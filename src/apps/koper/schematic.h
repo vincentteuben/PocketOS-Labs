@@ -1,11 +1,11 @@
 //
-//  #   #  ###  ####  ##### ####
-//  #  #  #   # #   # #     #   #
-//  ###   #   # ####  ####  ####
-//  #  #  #   # #     #     #  #
-//  #   #  ###  #     ##### #   #
+//  ####  ### ##### ##### ###  #### #####  ###
+//  #   #  #     #     #   #  #       #   #   #
+//  ####   #    #     #    #   ###    #   #####
+//  #  #   #   #     #     #      #   #   #   #
+//  #   # ### ##### ##### ### ####    #   #   #
 //
-//  PocketOS Labs - Koper - schematic model
+//  PocketOS Labs - RIZZISTA - schematic model
 //
 //  Turns a .kicad_sch file into lines, areas and texts in millimetres, plus
 //  the parts, pins and wires that belong to them. It knows nothing about
@@ -160,8 +160,8 @@ struct Placed {
 bool is_sheet_name( Node property );
 bool is_sheet_file( Node property );
 
-// Whether a file is the first sheet of a project. Only there KiCad keeps the
-// list of all sheets; what lies deeper has its names from above.
+// Whether a file is, or once was, the first sheet of a project. Only there KiCad
+// keeps the list of all sheets.
 bool is_main_sheet( Node root );
 
 Placed placed( Node symbol, const std::string& path, const Uses& uses );
@@ -197,7 +197,6 @@ struct Schematic {
     int lost_letters = 0; // Shown as a question mark.
     int outside = 0; // Lines and texts far away from the page.
     bool newer_format = false;
-    bool main = false; // The first sheet of a project.
 
     // Reads one sheet. (path) selects the names of a repeated sheet, such as
     // "/root-uuid/sheet-uuid"; empty takes the names stored in the parts.

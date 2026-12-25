@@ -1,11 +1,11 @@
 //
-//  #   #  ###  ####  ##### ####
-//  #  #  #   # #   # #     #   #
-//  ###   #   # ####  ####  ####
-//  #  #  #   # #     #     #  #
-//  #   #  ###  #     ##### #   #
+//  ####  ### ##### ##### ###  #### #####  ###
+//  #   #  #     #     #   #  #       #   #   #
+//  ####   #    #     #    #   ###    #   #####
+//  #  #   #   #     #     #      #   #   #   #
+//  #   # ### ##### ##### ### ####    #   #   #
 //
-//  PocketOS Labs - Koper - application
+//  PocketOS Labs - RIZZISTA - application
 //
 //  Opens KiCad schematics to look at them and to change names and values.
 //
@@ -51,6 +51,7 @@ constexpr int EDIT_CAPACITY = 128; // Of the PocketOS text field, with its end.
 constexpr float ZOOM_STEP = 1.6f;
 constexpr uint16_t WARNING = 0xD9A6;
 constexpr uint32_t PRESS_MS = 160;
+constexpr const char* SAVE_FIRST = "Save or undo your changes first";
 
 enum class Screen : uint8_t { Welcome, List, Sheet };
 
@@ -90,7 +91,6 @@ struct State {
     Notice notice;
     Next next = Next::None;
     bool let_go = false; // The user chose to lose the changes.
-    bool main = false;   // The first sheet belongs to no other.
     bool editing = false;
     Field field = Field::Value;
     std::string shown_text; // What the text field started with.
@@ -233,7 +233,7 @@ bool show( std::vector<Place> trail, bool example = false ) {
     }
 
     if ( place.path.empty() ) place.path = "/" + next->uuid;
-    if ( first ) state->uses = next->uses, state->main = next->main;
+    if ( first ) state->uses = next->uses;
     state->tidy = tidy_texts( *next );
     state->parts = part_count( *next );
     state->sheet = std::move( next );
@@ -315,8 +315,9 @@ void undo() {
 }
 
 void begin_edit( PocketOSAppContext& c, Field field ) {
-    if ( !state->main ) {
-        state->notice = { "Not possible from here", NOT_MAIN, "Names and values belong to the whole project", true };
+    const auto reason = state->project.closed( state->places.front().file );
+    if ( !reason.empty() ) {
+        state->notice = { "Not possible from here", reason, "Names and values belong to the whole project", true };
         return;
     }
 
@@ -532,7 +533,7 @@ bool incomplete() {
 }
 
 void message_card( PocketOSAppContext& c, const Canvas& area ) {
-    if ( !state->message.empty() ) card( c, area, "Cannot open this file", state->message, "Tap to go on", WARNING );
+    if ( !state->message.empty() ) card( c, area, state->message == SAVE_FIRST ? "Your changes are not saved" : "Cannot open this file", state->message, "Tap to go on", WARNING );
 }
 
 std::string count( int number, const char* one, const char* many ) {
@@ -681,7 +682,7 @@ void draw_sheet( PocketOSAppContext& c ) {
 
 void draw_welcome( PocketOSAppContext& c ) {
     c.clear( c.theme_color( Color::Background ) );
-    c.center_text( "Koper", c.height() / 2 - 190, Size::Big, c.theme_color( Color::Text ) );
+    c.center_text( "RIZZISTA", c.height() / 2 - 190, Size::Big, c.theme_color( Color::Text ) );
     c.center_text( "Look at KiCad schematics, change names and values", c.height() / 2 - 96, Size::Normal, c.theme_color( Color::TextMuted ) );
 
     const auto open = welcome_button( c, 0 ), example = welcome_button( c, 1 );
@@ -693,7 +694,7 @@ void draw_welcome( PocketOSAppContext& c ) {
 
 void draw_list( PocketOSAppContext& c ) {
     const int total = int( state->files.size() );
-    const auto layout = c.gui_list_begin( state->list, "Choose a sheet", "Koper", total );
+    const auto layout = c.gui_list_begin( state->list, "Choose a sheet", "RIZZISTA", total );
     state->list_layout = layout;
     for ( int i = layout.first; i <= layout.last; ++i ) {
         const auto& name = state->files[size_t( i )];
@@ -922,7 +923,7 @@ void ask_to_close() {
 }
 
 void refuse_files() {
-    if ( state ) state->message = "Save or undo your changes first";
+    if ( state ) state->message = SAVE_FIRST;
 }
 
 void pinch( float factor, float x, float y ) {
@@ -942,7 +943,7 @@ void ignore_touch() {
 
 PocketOSApp pocket_os_koper_app() {
     PocketOSApp app{};
-    std::memcpy( app.id, "KOPER", 6 );
+    std::memcpy( app.id, "RIZZISTA", 9 );
     app.description = "Look at KiCad schematics, change names and values";
     app.icon = pocket_os_icon( PocketOSIcon::Registry );
     app.init = pocketos::koper::init;

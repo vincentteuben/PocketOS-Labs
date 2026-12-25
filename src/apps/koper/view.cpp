@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - Koper - view of a sheet
+//  PocketOS Labs - RIZZISTA - view of a sheet
 //
 
 // Includes

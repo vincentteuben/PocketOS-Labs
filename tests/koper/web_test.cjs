@@ -1,4 +1,4 @@
-// Koper in a real browser: the route a person takes, with a finger.
+// RIZZISTA in a real browser: the route a person takes, with a finger.
 // Usage: node tests/koper/web_test.cjs [folder for screenshots]
 "use strict";
 
@@ -218,5 +218,5 @@ const shots = process.argv[2];
     }
 
     await browser.close();
-    console.log("Koper browser route PASS");
+    console.log("RIZZISTA browser route PASS");
 })().catch(error => { console.error(error); process.exit(1); });

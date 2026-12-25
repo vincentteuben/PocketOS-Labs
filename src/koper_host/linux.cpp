@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - Koper - Linux program
+//  PocketOS Labs - RIZZISTA - Linux program
 //
 //     koper FOLDER              look at the schematics in a folder
 //     koper FILE                look at one schematic
@@ -212,7 +212,7 @@ int window() {
         return 1;
     }
 
-    SDL_Window* view = SDL_CreateWindow( "Koper - PocketOS Labs", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width,
+    SDL_Window* view = SDL_CreateWindow( "RIZZISTA - PocketOS Labs", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width,
         height, SDL_WINDOW_RESIZABLE );
     SDL_Renderer* renderer = view ? SDL_CreateRenderer( view, -1, SDL_RENDERER_PRESENTVSYNC ) : nullptr;
     SDL_Texture* texture = renderer ? SDL_CreateTexture( renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING,

@@ -1,15 +1,15 @@
 //
-//  #   #  ###  ####  ##### ####
-//  #  #  #   # #   # #     #   #
-//  ###   #   # ####  ####  ####
-//  #  #  #   # #     #     #  #
-//  #   #  ###  #     ##### #   #
+//  ####  ### ##### ##### ###  #### #####  ###
+//  #   #  #     #     #   #  #       #   #   #
+//  ####   #    #     #    #   ###    #   #####
+//  #  #   #   #     #     #      #   #   #   #
+//  #   # ### ##### ##### ### ####    #   #   #
 //
-//  PocketOS Labs - Koper - changes in a project
+//  PocketOS Labs - RIZZISTA - changes in a project
 //
 //  Changes the name or the value of a part inside the text of the file. Only
 //  the letters of that name or value are replaced: every other byte stays as
-//  KiCad wrote it, also things that Koper does not know.
+//  KiCad wrote it, also things that RIZZISTA does not know.
 //
 //     host file -> read() -> change() -> unsaved() -> host saves -> saved()
 //                               |
@@ -52,6 +52,9 @@ public:
 
     // The file with its changes.
     bool read( const std::string& name, std::string& content ) const;
+
+    // Why nothing can change when (first) is the first sheet, or empty.
+    std::string closed( const std::string& first ) const;
 
     // Changes part number (index) of the sheet (here), as counted in
     // Schematic::symbols. All units of one chip change together. (first) is

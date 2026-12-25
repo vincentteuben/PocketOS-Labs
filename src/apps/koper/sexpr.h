@@ -1,11 +1,11 @@
 //
-//  #   #  ###  ####  ##### ####
-//  #  #  #   # #   # #     #   #
-//  ###   #   # ####  ####  ####
-//  #  #  #   # #     #     #  #
-//  #   #  ###  #     ##### #   #
+//  ####  ### ##### ##### ###  #### #####  ###
+//  #   #  #     #     #   #  #       #   #   #
+//  ####   #    #     #    #   ###    #   #####
+//  #  #   #   #     #     #      #   #   #   #
+//  #   # ### ##### ##### ### ####    #   #   #
 //
-//  PocketOS Labs - Koper - S-expression reader
+//  PocketOS Labs - RIZZISTA - S-expression reader
 //
 //  Reads the text format shared by all KiCad 6+ files into one flat array.
 //  Nodes refer to the text itself, so a file costs its own size plus 24 bytes

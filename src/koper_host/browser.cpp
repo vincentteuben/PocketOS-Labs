@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - Koper - browser functions
+//  PocketOS Labs - RIZZISTA - browser functions
 //
 
 // Includes

@@ -1,11 +1,11 @@
 //
-//  #   #  ###  ####  ##### ####
-//  #  #  #   # #   # #     #   #
-//  ###   #   # ####  ####  ####
-//  #  #  #   # #     #     #  #
-//  #   #  ###  #     ##### #   #
+//  ####  ### ##### ##### ###  #### #####  ###
+//  #   #  #     #     #   #  #       #   #   #
+//  ####   #    #     #    #   ###    #   #####
+//  #  #   #   #     #     #      #   #   #   #
+//  #   # ### ##### ##### ### ####    #   #   #
 //
-//  PocketOS Labs - Koper - project files
+//  PocketOS Labs - RIZZISTA - project files
 //
 //  The only door to the outside. Each host supplies these functions: the
 //  browser hands over files the user picked, Linux uses one folder. A Tab5

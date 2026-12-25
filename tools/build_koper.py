@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds Koper with the pinned, unchanged PocketOS Core.
+"""Builds RIZZISTA with the pinned, unchanged PocketOS Core.
 
     build_koper.py linux     build/koper/koper, a window (needs SDL2)
     build_koper.py test      build/koper/koper-test, without a window

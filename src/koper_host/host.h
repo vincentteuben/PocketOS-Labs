@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - Koper - virtual device
+//  PocketOS Labs - RIZZISTA - virtual device
 //
 //  A PocketOS screen in memory with one app on it. The browser and the Linux
 //  program both use it; they only add a window, a finger and files.

@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - Koper - tests
+//  PocketOS Labs - RIZZISTA - tests
 //
 //     koper-test                 tests with small drawings made here
 //     koper-test FOLDER          also opens every schematic below FOLDER in the
@@ -368,6 +368,19 @@ void test_change_together() {
     EXPECT( change( project, alone, alone, 0, Field::Value, "5" ) == NOT_MAIN );
     EXPECT( project.unsaved().empty() );
 
+    // Also when it was a project of its own before; alone it only warns.
+    const std::string former = sheet( part( "100 100 0", ( "(instances (project \"big\" (path \"/aa/bb\" (reference \"R8\") (unit 1)))"
+        " (project \"small\" (path \"" + ROOT + "\" (reference \"R1\") (unit 1))))" ).c_str() ) + "(sheet_instances)" );
+    give( { { "sub.kicad_sch", former }, { first.file, twice( "" ) } } );
+    EXPECT( change( project, alone, alone, 0, Field::Name, "R5" ) == "This sheet is part of a.kicad_sch, open that one" );
+    EXPECT( change( project, alone, alone, 0, Field::Value, "5" ) == "This sheet is part of a.kicad_sch, open that one" );
+    EXPECT( project.closed( first.file ).empty() );
+    give( { { "sub.kicad_sch", former } } );
+    EXPECT( change( project, alone, alone, 0, Field::Name, "R5" ).empty() );
+    EXPECT( project.remark() == "Project big keeps its own name for this part" );
+    EXPECT( text_of( project, "sub.kicad_sch" ).find( "\"R8\"" ) != std::string::npos );
+    project.clear();
+
     // A place that KiCad did not store yet: no guess, also not for another use.
     give( { { first.file, twice( "" ) }, { "sub.kicad_sch", sheet( part( "100 100 0" ) ) } } );
     EXPECT( change( project, first, b, 0, Field::Name, "R5" ).find( "save it in KiCad" ) != std::string::npos );
@@ -414,7 +427,7 @@ void test_change_together() {
     give( { { "sub.kicad_sch", twice( many.c_str() ) } } );
     EXPECT( change( project, alone, alone, 0, Field::Value, "5" ).find( "contains itself" ) != std::string::npos );
     give( { { first.file, twice( "" ) }, { "sub.kicad_sch", replaced( twice( many.c_str() ), "sub.kicad_sch", first.file ) } } );
-    EXPECT( change( project, alone, alone, 0, Field::Value, "5" ).find( "contains itself" ) != std::string::npos );
+    EXPECT( change( project, alone, alone, 0, Field::Value, "5" ).find( "part of" ) != std::string::npos );
 
     // A few files can still make a very large project.
     std::vector<ProjectFile> tower;
@@ -455,8 +468,9 @@ void change_and_restore( const std::filesystem::path& file, const std::string& c
         for ( size_t i = 0; i < s.symbols.size(); i += step ) {
             if ( s.symbols[i].power ) continue;
             const auto error = project.change( first, here, s.symbols[i], int( i ), Field::Value, "Test 1" );
-            if ( !top.main ) {
-                expect( error == NOT_MAIN, ( name + ": " + error ).c_str(), __LINE__ );
+            const auto closed = project.closed( name );
+            if ( !closed.empty() ) {
+                expect( error == closed, ( name + ": " + error ).c_str(), __LINE__ );
                 return;
             }
             expect( error.empty(), ( name + " in " + here.file + ": " + error ).c_str(), __LINE__ );
@@ -932,6 +946,6 @@ int main( int argc, char** argv ) {
     test_change_together();
     test_app( argc > 1 ? argv[1] : nullptr );
 
-    std::printf( "Koper tests: %d checks, %d failed\n", checks, failures );
+    std::printf( "RIZZISTA tests: %d checks, %d failed\n", checks, failures );
     return failures ? 1 : 0;
 }

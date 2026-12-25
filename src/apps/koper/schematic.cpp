@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - Koper - schematic model
+//  PocketOS Labs - RIZZISTA - schematic model
 //
 
 // Includes
@@ -1120,14 +1120,13 @@ const char* Schematic::load( std::string text, const std::string& path, const Us
     if ( const char* error = tree.parse( std::move( text ) ) ) return error;
 
     const auto root = tree.root();
-    if ( root.name() == "kicad_pcb" ) return "This is a board, Koper opens schematics";
+    if ( root.name() == "kicad_pcb" ) return "This is a board, RIZZISTA opens schematics";
     if ( root.name() == "kicad_symbol_lib" ) return "This is a parts library, not a schematic";
     if ( root.name() != "kicad_sch" ) return "This is not a KiCad schematic";
 
     newer_format = root.find( "version" ).word( 1 ) > NEWEST_FORMAT;
 
     uses = read_uses( root );
-    main = is_main_sheet( root );
     Builder( *this, path, shared && !shared->empty() ? *shared : uses ).build( root );
     return nullptr;
 }

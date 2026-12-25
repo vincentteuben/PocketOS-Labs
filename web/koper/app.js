@@ -1,10 +1,10 @@
-// PocketOS Labs - Koper - browser window, finger and files.
+// PocketOS Labs - RIZZISTA - browser window, finger and files.
 // Nothing is sent anywhere: chosen files go to the memory of this page, and
 // Save gives the changed files back as a download.
 "use strict";
 
 (async () => {
-    const VERSION = "Koper 0.2.1";
+    const VERSION = "RIZZISTA 0.2.2";
     const MAX_FILE = 16 * 1024 * 1024;
     const $ = id => document.getElementById(id);
     const canvas = $("screen"), picker = $("files");
@@ -29,7 +29,7 @@
         koper = await createKoper();
         if (!koper._koper_start(width, height)) throw Error("PocketOS did not start.");
     } catch (error) {
-        status("This browser cannot start Koper: " + (error.message || error));
+        status("This browser cannot start RIZZISTA: " + (error.message || error));
         return;
     }
 
@@ -309,7 +309,7 @@
         try {
             koper._koper_step(performance.now() - epoch);
         } catch (error) {
-            status("Koper stopped. Reload the page to start again.");
+            status("RIZZISTA stopped. Reload the page to start again.");
             console.error(error);
             return;
         }
@@ -323,7 +323,7 @@
         if (count !== shown) {
             shown = count;
             show();
-            const words = "PocketOS screen. Koper: " + koper.UTF8ToString(koper._koper_situation());
+            const words = "PocketOS screen. RIZZISTA: " + koper.UTF8ToString(koper._koper_situation());
             if (canvas.getAttribute("aria-label") !== words) canvas.setAttribute("aria-label", words);
         }
         requestAnimationFrame(frame);

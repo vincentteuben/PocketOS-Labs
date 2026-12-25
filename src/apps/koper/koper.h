@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - Koper - application
+//  PocketOS Labs - RIZZISTA - application
 //
 
 #pragma once

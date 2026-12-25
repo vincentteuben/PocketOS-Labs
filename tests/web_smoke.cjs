@@ -42,21 +42,70 @@ const {webkit} = require("playwright");
         // Instantiate the real WASM module and verify its exported Core API.
         assert(await page.evaluate(async () => {
             const m = await createDoomLab({labAudio: new LabAudio()});
-            return typeof m._lab_frames === "function" && typeof m._lab_pixels === "function" && typeof m.FS.writeFile === "function";
+            return typeof m._lab_frames === "function" && typeof m._lab_pixels === "function" && typeof m._lab_shell_mode === "function" && typeof m._lab_game_ticks === "function" && typeof m.FS.writeFile === "function";
         }));
         if (process.env.WAD_PATH) {
             // The default file must work without the upload picker.
             await page.locator("#start").click();
             await page.locator("#game").waitFor({state: "visible", timeout: 60000});
             await page.waitForFunction(() => Number.parseFloat(document.querySelector("#fps").textContent) > 0, {timeout: 30000});
+            const waitMode = value => page.waitForFunction(v => moduleInstance._lab_shell_mode() === v,
+                value, {timeout: 20000});
+            await waitMode(1); // real Core has finished booting the native launcher
+            await page.screenshot({path: "build/web-launcher.png"});
+            // Magic Keyboard activates the first native launcher tile, DOOM.
+            await page.keyboard.press("Enter");
+            await waitMode(2);
+            await page.waitForFunction(() => moduleInstance._lab_game_ticks() > 5);
             await page.keyboard.press("Escape", {delay: 150});
             await page.waitForTimeout(500);
-            await page.keyboard.press("Enter", {delay: 150});
-            await page.waitForTimeout(500);
-            await page.keyboard.press("Enter", {delay: 150});
-            await page.waitForTimeout(500);
-            await page.keyboard.press("Enter", {delay: 150});
-            await page.waitForTimeout(1000);
+            for (let i = 0; i < 3; i++) {
+                await page.keyboard.press("Enter", {delay: 150});
+                await page.waitForTimeout(500);
+            }
+
+            // Core's real touch recognizer: top edge down opens PULSE.
+            const bounds = await page.locator("#screen").boundingBox();
+            assert(bounds);
+            const x = bounds.x + bounds.width * .5;
+            await page.mouse.move(x, bounds.y + bounds.height * .04);
+            await page.mouse.down();
+            await page.mouse.move(x, bounds.y + bounds.height * .35, {steps: 8});
+            await page.mouse.up();
+            await waitMode(3);
+            const paused = await page.evaluate(() => moduleInstance._lab_game_ticks());
+            await page.waitForTimeout(400);
+            assert.equal(await page.evaluate(() => moduleInstance._lab_game_ticks()), paused);
+            await page.screenshot({path: "build/web-pulse.png"});
+            await page.keyboard.press("F2");
+            await waitMode(2);
+            await page.waitForFunction(t => moduleInstance._lab_game_ticks() > t, paused);
+
+            // Bottom edge up returns HOME without destroying the game.
+            const b = await page.locator("#screen").boundingBox();
+            const mx = b.x + b.width * .5;
+            await page.mouse.move(mx, b.y + b.height * .96);
+            await page.mouse.down();
+            await page.mouse.move(mx, b.y + b.height * .65, {steps: 8});
+            await page.mouse.up();
+            await waitMode(1);
+            const homeTicks = await page.evaluate(() => moduleInstance._lab_game_ticks());
+            await page.waitForTimeout(400);
+            assert.equal(await page.evaluate(() => moduleInstance._lab_game_ticks()), homeTicks);
+            await page.keyboard.press("Enter");
+            await waitMode(2);
+            await page.waitForFunction(t => moduleInstance._lab_game_ticks() > t, homeTicks);
+
+            // Fullscreen viewport with no application header/footer. 
+            await page.keyboard.press("F10");
+            await page.waitForFunction(() => document.body.classList.contains("immersive"));
+            assert(await page.locator("header").isHidden());
+            assert(await page.locator("footer").isHidden());
+            assert(await page.locator("#controls").isHidden());
+            await page.screenshot({path: "build/web-fullscreen.png"});
+            console.log("Native Silk launcher, PULSE edge gestures, frozen/resumed DOOM ticks and fullscreen PASS");
+            await page.keyboard.press("F10");
+            await page.waitForFunction(() => !document.body.classList.contains("immersive"));
             await page.screenshot({path: "build/web-smoke.png"});
         }
         assert.deepEqual(errors, []);

@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - Koper - neat drawing
+//  PocketOS Labs - RIZZISTA - neat drawing
 //
 
 // Includes

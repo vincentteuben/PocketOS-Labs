@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - Koper - changes in a project
+//  PocketOS Labs - RIZZISTA - changes in a project
 //
 
 // Includes
@@ -141,6 +141,26 @@ bool Project::read( const std::string& name, std::string& content ) const {
     return true;
 }
 
+std::string Project::closed( const std::string& first ) const {
+    std::string content;
+    Tree tree;
+    if ( !read( first, content ) || tree.parse( std::move( content ) ) ) return first + " is not among the opened files";
+    if ( !is_main_sheet( tree.root() ) ) return NOT_MAIN;
+
+    // A sheet that was a project of its own once still looks like a main sheet.
+    for ( const auto& name : project_files() ) {
+        std::string text;
+        if ( name == first || !read( name, text ) || text.find( first ) == std::string::npos ) continue;
+        Tree other;
+        if ( other.parse( std::move( text ) ) ) continue;
+        for ( Node item = other.root().first(); item; item = item.next() )
+            for ( Node p = item.name() == "sheet" ? item.first() : Node(); p; p = p.next() )
+                if ( is_sheet_file( p ) && base_name( std::string( p.word( 2 ) ) ) == first )
+                    return "This sheet is part of " + name + ", open that one";
+    }
+    return {};
+}
+
 std::string Project::change( const Place& first, const Place& here, const Symbol& part, int index, Field field,
     const std::string& text ) {
     remark_.clear();
@@ -154,7 +174,8 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
     const Tree* first_tree = walk.open( first.file );
     if ( !first_tree ) return first.file + " is not among the opened files";
     const Node first_root = first_tree->root();
-    if ( !is_main_sheet( first_root ) ) return NOT_MAIN;
+    const auto reason = closed( first.file );
+    if ( !reason.empty() ) return reason;
     walk.visit( first );
     if ( !walk.problem.empty() ) return walk.problem;
 
@@ -199,6 +220,7 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
         if ( node ) spots[file][node.position()] = node;
     };
 
+    std::set<std::string> others; // Projects that have their own name for this part.
     std::map<std::string, Node, std::less<>> table; // Of KiCad 6, in the first sheet.
     for ( Node path = first_root.find( "symbol_instances" ).first(); path; path = path.next() )
         if ( path.name() == "path" ) table[std::string( path.word( 1 ) )] = path;
@@ -209,6 +231,7 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
         const std::string old( stored.text() );
         bool found = false;
         bool elsewhere = false;
+        const std::string own_root = first.path + "/";
 
         for ( Node project = use->symbol.find( "instances" ).first(); project; project = project.next() )
             for ( Node path = project.first(); path; path = path.next() ) {
@@ -219,6 +242,8 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
                     spot( use->file, path.find( "reference" ).at( 1 ) );
                     found = true;
                 } else {
+                    const std::string place = std::string( path.word( 1 ) ) + "/";
+                    if ( place.compare( 0, own_root.size(), own_root ) ) others.insert( std::string( project.word( 1 ) ) );
                     elsewhere = true;
                 }
             }
@@ -293,6 +318,10 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
         }
     }
     if ( field == Field::Name && !walk.complete ) remark_ = "Not all sheets are open, " + text + " can be in use there";
+    if ( field == Field::Name && !others.empty() ) {
+        if ( !remark_.empty() ) remark_ += ". ";
+        remark_ += "Project " + *others.begin() + ( others.size() > 1 ? " and others keep" : " keeps" ) + " its own name for this part";
+    }
     if ( several_units && !walk.complete ) {
         if ( !remark_.empty() ) remark_ += ". ";
         remark_ += "Other units can be in sheets that are not open";

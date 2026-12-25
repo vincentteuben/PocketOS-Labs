@@ -112,15 +112,37 @@ python3 -m http.server 8080 --directory build/web
 All source and licenses for the linked WASM distribution are included as
 `source.zip`. The CI artifact and the Pages deployment contain no WAD.
 
-## Experiment 003 — Koper, look at KiCad schematics and change values
+### Experiment 003 — Silk console
+
+The browser builds the original pinned Core launcher and Silk, plus the native
+Hello, Fountain and Theme apps. The DOOM tile launches the external engine on
+first activation. HOME and PULSE pause simulation and music without recreating
+the engine or losing the current level. The host samples the read-only Silk
+view (as the native acceptance adapter does); application code uses the public
+app context. Core sources are never patched.
+
+- Top-edge swipe down: open PULSE. Bottom-edge swipe up: HOME (actual pinned
+  Core defaults). Swipe up in PULSE closes it. F1/Home and F2 are host shortcuts.
+- Tap the native DOOM tile or use the launcher arrows and Enter to resume.
+- F10 / Fullscreen hides HTML navigation and game controls; the small menu
+  offers HOME, PULSE, touch controls and exit. Native fullscreen is attempted
+  when supported. On iPad, add to Home Screen as a standalone web app to remove
+  Safari browser chrome; the browser cannot force this install.
+- The original 640x480 RGB565 framebuffer scales without distortion. PULSE
+  volume/mute drives the WebAudio master and brightness controls the virtual
+  display only. The physical iPad brightness is not changed.
+- GitHub Pages deployment is opt-in via repository variable ENABLE_GITHUB_PAGES
+  (set to true after configuring Pages). WASM and WebKit CI run regardless.
+  The private mirror may preload the owner-supplied IWAD.
+
+## Experiment 004 — RIZZISTA, look at KiCad schematics and change values
 
 A PocketOS app that opens `.kicad_sch` files of KiCad 6 to 10. Drag to move,
 use `-`, `+`, two fingers or the wheel to zoom, tap a part for its details and
 a sheet to go inside. **Check** walks along untidy places: colliding lines,
 lines through a part, parts or texts on top of each other and lines that
-leave a pin the wrong way. Edit value and Edit name
-change a part, Undo takes it back, and Save gives a file in which only those
-letters differ. Files stay on the device.
+leave a pin the wrong way. **Edit value** and **Edit name** change a part, Undo
+takes it back, and Save gives a file in which only those letters differ. Files stay on the device.
 
 ```sh
 python3 tools/build_koper.py web      # build/koper/web/index.html, one page
@@ -128,4 +150,4 @@ python3 tools/build_koper.py linux    # build/koper/koper FOLDER, needs SDL2
 python3 tools/build_koper.py test && build/koper/koper-test
 ```
 
-See [what works and what does not](doc/KOPER.md).
+See [what works and what does not](doc/RIZZISTA.md).

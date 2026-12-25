@@ -12,6 +12,13 @@ const keyboard = new Map([
     ["Digit1", 10], ["Digit2", 11], ["Digit3", 12], ["Digit4", 13], ["Digit5", 14], ["Digit6", 15]
 ]);
 let moduleInstance, file = null, defaultWad = null, running = false, started = false;
+// Actual mode is read from the pinned Silk host after each serialized loop.
+const MODE = {BOOT: 0, LAUNCHER: 1, DOOM: 2, PULSE: 3, OTHER: 4, TRANSITION: 5};
+let mode = MODE.BOOT, immersive = false, touchOverlay = false, shellPointer = null;
+const shellNav = new Map([
+    ["ArrowLeft", 8], ["ArrowRight", 9], ["ArrowUp", 10], ["ArrowDown", 11],
+    ["Enter", 12], ["Space", 12], ["PageDown", 13], ["PageUp", 14], ["Escape", 15]
+]);
 let diagnosticUntil = 0;
 let lastDiagnostic = 0;
 const held = new Map(), pendingRelease = new Map();
@@ -58,9 +65,9 @@ async function discoverDefaultWad() {
         defaultWad = config;
         if (!file) {
             $("fileName").textContent = "DOOM Shareware geselecteerd";
-            $("wadIntro").textContent = "Start DOOM direct, of kies een eigen WAD.";
+            $("wadIntro").textContent = "Start PocketOS met DOOM Shareware, of kies een eigen WAD.";
             $("start").disabled = false;
-            $("start").textContent = "Start DOOM met geluid";
+            $("start").textContent = "Start PocketOS met geluid";
         }
     } catch { /* No bundled file in the public build. */ }
 }
@@ -105,7 +112,7 @@ function releaseAll() {
 
 for (const button of document.querySelectorAll("[data-key]")) {
     button.addEventListener("pointerdown", event => {
-        if (!running) return;
+        if (!running || mode !== MODE.DOOM) return;
         event.preventDefault();
         button.setPointerCapture(event.pointerId);
         press("p" + event.pointerId, Number(button.dataset.key));
@@ -113,16 +120,126 @@ for (const button of document.querySelectorAll("[data-key]")) {
     for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
         button.addEventListener(name, event => release("p" + event.pointerId, name === "pointercancel"));
 }
-window.addEventListener("keydown", event => {
-    if (!running || !keyboard.has(event.code)) return;
+function shellCommand(command) {
+    if (!running || !moduleInstance) return;
+    releaseAll();
+    const queue = moduleInstance.labShellQueue;
+    if (queue.length < 16) queue.push(command);
+}
+
+function packedTouch(event, down) {
+    const rect = screen.getBoundingClientRect();
+    const x = Math.max(0, Math.min(639, Math.floor((event.clientX - rect.left) * 640 / rect.width)));
+    const y = Math.max(0, Math.min(479, Math.floor((event.clientY - rect.top) * 480 / rect.height)));
+    return (1 << 21) | (down ? 1 << 20 : 0) | (y << 10) | x;
+}
+
+function queueTouch(event, down, move = false) {
+    if (!running || !moduleInstance) return;
+    const queue = moduleInstance.labTouchQueue;
+    const sample = packedTouch(event, down);
+    // Keep press/release endpoints. Coalesce only intermediate move samples.
+    if (move && queue.length > 1 && (queue[queue.length - 1] & (1 << 20))) queue[queue.length - 1] = sample;
+    else if (queue.length < 63) queue.push(sample);
+    else if (!down) queue.push(sample);
+}
+
+screen.addEventListener("pointerdown", event => {
+    if (!running || shellPointer !== null) return;
     event.preventDefault();
-    press(event.code, keyboard.get(event.code));
+    shellPointer = event.pointerId;
+    screen.setPointerCapture(event.pointerId);
+    queueTouch(event, true);
+});
+screen.addEventListener("pointermove", event => {
+    if (event.pointerId === shellPointer) queueTouch(event, true, true);
+});
+function endTouch(event) {
+    if (event.pointerId !== shellPointer) return;
+    // The pinned Silk recognizer uses the last DOWN point to classify release.
+    queueTouch(event, true, true);
+    queueTouch(event, false);
+    shellPointer = null;
+}
+screen.addEventListener("pointerup", endTouch);
+screen.addEventListener("pointercancel", endTouch);
+screen.addEventListener("lostpointercapture", endTouch);
+
+function presentationMode() {
+    document.body.classList.toggle("immersive", immersive);
+    $("immersiveHud").hidden = !immersive;
+    $("fullscreen").setAttribute("aria-pressed", String(immersive));
+    $("touchToggle").setAttribute("aria-pressed", String(touchOverlay));
+    $("controls").hidden = mode !== MODE.DOOM || (immersive && !touchOverlay);
+    document.body.dataset.shell = Object.keys(MODE).find(key => MODE[key] === mode).toLowerCase();
+}
+
+function syncMode(next) {
+    if (mode === next) return;
+    releaseAll();
+    mode = next;
+    audio.setGameForeground(mode === MODE.DOOM && !document.hidden);
+    presentationMode();
+}
+
+async function toggleFullscreen() {
+    immersive = !immersive;
+    presentationMode();
+    if (immersive && document.fullscreenEnabled && document.documentElement.requestFullscreen) {
+        try { await document.documentElement.requestFullscreen(); } catch { /* iPad webapp/viewport fallback */ }
+    } else if (!immersive && document.fullscreenElement && document.exitFullscreen) {
+        try { await document.exitFullscreen(); } catch {}
+    }
+}
+
+document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && immersive && !document.querySelector(":fullscreen")) {
+        immersive = false;
+        presentationMode();
+    }
+});
+
+$("fullscreen").addEventListener("click", toggleFullscreen);
+$("immersiveExit").addEventListener("click", toggleFullscreen);
+$("immersiveMenu").addEventListener("click", () => {
+    $("immersiveActions").hidden = !$("immersiveActions").hidden;
+    $("immersiveMenu").setAttribute("aria-expanded", String(!$("immersiveActions").hidden));
+});
+$("touchToggle").addEventListener("click", () => {
+    touchOverlay = !touchOverlay;
+    presentationMode();
+});
+for (const id of ["home", "immersiveHome"]) $(id).addEventListener("click", () => shellCommand(1));
+for (const id of ["pulse", "immersivePulse"]) $(id).addEventListener("click", () => shellCommand(2));
+
+window.addEventListener("keydown", event => {
+    if (event.code === "F10") { event.preventDefault(); if (!event.repeat) toggleFullscreen(); return; }
+    if (!running) return;
+    if (event.code === "F1" || event.code === "Home" || event.code === "F2") {
+        event.preventDefault();
+        if (!event.repeat) shellCommand(event.code === "F2" ? 2 : 1);
+        return;
+    }
+    if (mode === MODE.DOOM && keyboard.has(event.code)) {
+        event.preventDefault();
+        press(event.code, keyboard.get(event.code));
+    } else if (mode !== MODE.DOOM && shellNav.has(event.code)) {
+        event.preventDefault();
+        if (!event.repeat) shellCommand(shellNav.get(event.code));
+    }
 });
 window.addEventListener("keyup", event => {
-    if (keyboard.has(event.code)) { event.preventDefault(); release(event.code); }
+    if (held.has(event.code)) { event.preventDefault(); release(event.code); }
 });
 window.addEventListener("blur", releaseAll);
-document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
+document.addEventListener("visibilitychange", () => {
+    releaseAll();
+    if (!moduleInstance) return;
+    if (document.hidden) {
+        audio.setGameForeground(false);
+        moduleInstance.labClockReset = 1;
+    } else if (mode === MODE.DOOM) audio.setGameForeground(true);
+});
 
 $("wad").addEventListener("change", () => {
     file = $("wad").files[0] || null;
@@ -153,7 +270,7 @@ async function validWad(file) {
 $("start").addEventListener("click", async () => {
     if ((!file && !defaultWad) || started) return;
     $("start").disabled = true;
-    status("Game en geluid starten…");
+    status("PocketOS en geluid starten…");
     try {
         // A missing audio route must not prevent the known-good game from starting.
         // The test/route buttons can recover audio without restarting the engine.
@@ -168,7 +285,7 @@ $("start").addEventListener("click", async () => {
         }
         const bytes = await validWad(selected);
         moduleInstance = await createDoomLab({
-            labAudio: audio,
+            labAudio: audio, labTouchQueue: [], labShellQueue: [], labBrightness: 100,
             print: line => console.debug(line),
             printErr: line => console.warn(line)
         });
@@ -180,6 +297,9 @@ $("start").addEventListener("click", async () => {
         $("setup").hidden = true;
         $("game").hidden = false;
         $("reset").hidden = false;
+        $("home").hidden = false;
+        $("pulse").hidden = false;
+        presentationMode();
         status("");
         requestAnimationFrame(loop);
     } catch (error) {
@@ -197,6 +317,9 @@ async function loop(now) {
         // Exactly one asynchronous engine tick at a time; user keys remain responsive
         // while the original engine waits for its 35-Hz simulation timer.
         await moduleInstance.ccall("lab_step", null, [], [], {async: true});
+        syncMode(moduleInstance._lab_shell_mode());
+        if (moduleInstance.labRestart) { location.reload(); return; }
+        screen.style.filter = "brightness(" + (moduleInstance.labBrightness / 100) + ")";
         const presented = moduleInstance._lab_frames() >>> 0;
         if (presented !== lastCount) {
             lastCount = presented;
@@ -214,6 +337,7 @@ async function loop(now) {
         if (!fpsBase) { fpsBase = now; fpsCount = presented; }
         if (now - fpsBase >= 1000) {
             $("fps").textContent = ((presented - fpsCount) * 1000 / (now - fpsBase)).toFixed(1) + " FPS";
+            $("immersiveFps").textContent = $("fps").textContent;
             fpsBase = now;
             fpsCount = presented;
         }

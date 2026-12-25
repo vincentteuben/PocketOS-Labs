@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Lets KiCad itself judge the files that Koper changed.
+"""Lets KiCad itself judge the files that RIZZISTA changed.
 
     kicad_test.py FIRST.kicad_sch [...]
 
-For each project Koper changes two of every three parts. KiCad then makes a
+For each project RIZZISTA changes two of every three parts. KiCad then makes a
 netlist of the project before and after. The connections must be the same, and
 exactly the changed names and values must differ. Needs kicad-cli and
 build/koper/koper-test; the KiCad version must be able to read the project.

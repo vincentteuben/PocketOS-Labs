@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - Koper - virtual device
+//  PocketOS Labs - RIZZISTA - virtual device
 //
 
 // Includes

@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - Koper - S-expression reader
+//  PocketOS Labs - RIZZISTA - S-expression reader
 //
 
 // Includes
