@@ -96,39 +96,170 @@
             this.playing = false;
             this.voices = new Set();
             this.musicLevel = 0.6;
-            this.effectsLevel = 0.8;
+            this.effectsLevel = 1;
             this.muted = false;
+            this.route = "direct";
+            this.effectsStarted = 0;
+            this.songsRegistered = 0;
+            this.notesStarted = 0;
+            this.testPeak = 0;
+            this.signalPeak = 0;
+            this.lastError = "";
         }
 
-        async unlock() {
-            if (!this.ctx) {
-                const AudioContext = root.AudioContext || root.webkitAudioContext;
-                if (!AudioContext) throw new Error("WebAudio ontbreekt");
-                this.ctx = new AudioContext();
-                this.master = this.ctx.createGain();
-                this.master.gain.value = this.muted ? 0 : 0.7;
-                this.master.connect(this.ctx.destination);
-                this.sfx = this.ctx.createGain();
-                this.sfx.gain.value = this.effectsLevel;
-                this.sfx.connect(this.master);
-                this.music = this.ctx.createGain();
-                this.music.gain.value = this.musicLevel;
-                this.music.connect(this.master);
+        initialize() {
+            if (this.ctx) return;
+            const AudioContext = root.AudioContext || root.webkitAudioContext;
+            if (!AudioContext) throw new Error("WebAudio ontbreekt");
+
+            this.ctx = new AudioContext();
+            this.master = this.ctx.createGain();
+            this.master.gain.value = this.muted ? 0 : 0.95;
+            this.sfx = this.ctx.createGain();
+            this.sfx.gain.value = this.effectsLevel;
+            this.sfx.connect(this.master);
+            this.music = this.ctx.createGain();
+            this.music.gain.value = this.musicLevel;
+            this.music.connect(this.master);
+
+            // Limit summed voices and expose measured digital output, not a
+            // claim that the device's speaker is physically audible.
+            this.output = this.ctx.createAnalyser();
+            this.output.fftSize = 512;
+            this.meter = new Float32Array(this.output.fftSize);
+            this.byteMeter = new Uint8Array(this.output.fftSize);
+            if (this.ctx.createDynamicsCompressor) {
+                this.limiter = this.ctx.createDynamicsCompressor();
+                this.limiter.threshold.value = -12;
+                this.limiter.ratio.value = 4;
+                this.master.connect(this.limiter);
+                this.limiter.connect(this.output);
+            } else this.master.connect(this.output);
+            this.output.connect(this.ctx.destination);
+
+            this.noise = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate / 4), this.ctx.sampleRate);
+            const pcm = this.noise.getChannelData(0);
+            for (let i = 0; i < pcm.length; i++) pcm[i] = Math.random() * 2 - 1;
+        }
+
+        choosePlaybackSession() {
+            // Safari's supported media-session route may bypass silent-mode
+            // ambient audio behavior. Feature detection keeps other browsers safe.
+            try {
+                if (root.navigator && root.navigator.audioSession)
+                    root.navigator.audioSession.type = "playback";
+            } catch {}
+        }
+
+        setRoute(route) {
+            if (route === "direct") {
+                if (this.route !== "direct") {
+                    this.output.disconnect();
+                    this.output.connect(this.ctx.destination);
+                    if (this.media) this.media.pause();
+                }
+                this.route = "direct";
+                return Promise.resolve();
             }
 
-            // A real user gesture is required on iPad Safari.
-            await this.ctx.resume();
-            if (this.ctx.state !== "running") throw new Error("Tik opnieuw om audio te activeren");
-            if (!this.noise) {
-                this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate / 4, this.ctx.sampleRate);
-                const pcm = this.noise.getChannelData(0);
-                for (let i = 0; i < pcm.length; i++) pcm[i] = Math.random() * 2 - 1;
+            // Alternate route: the same mixed PCM through a playing media
+            // element. Activation must begin during the user's tap.
+            if (!this.ctx.createMediaStreamDestination || !root.document)
+                return Promise.reject(new Error("Media-route niet beschikbaar"));
+            if (!this.mediaDestination) {
+                this.mediaDestination = this.ctx.createMediaStreamDestination();
+                this.media = root.document.getElementById("mediaOutput") || root.document.createElement("audio");
+                this.media.playsInline = true;
+                this.media.srcObject = this.mediaDestination.stream;
+                this.media.muted = false;
+                this.media.volume = 1;
             }
+            if (this.route !== "media") {
+                this.output.disconnect();
+                this.output.connect(this.mediaDestination);
+                this.route = "media";
+            }
+            let play;
+            try { play = this.media.play(); }
+            catch (error) {
+                this.setRoute("direct");
+                return Promise.reject(error);
+            }
+            return Promise.resolve(play).catch(error => {
+                this.setRoute("direct");
+                throw error;
+            });
+        }
+
+        testTone() {
+            const ctx = this.ctx, oscillator = ctx.createOscillator(), gain = ctx.createGain();
+            const now = ctx.currentTime + 0.05;
+            oscillator.type = "sine";
+            oscillator.frequency.value = 660;
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(0.16, now + 0.025);
+            gain.gain.setValueAtTime(0.16, now + 0.26);
+            gain.gain.linearRampToValueAtTime(0, now + 0.32);
+            oscillator.connect(gain); gain.connect(this.master);
+            oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+            oscillator.start(now); oscillator.stop(now + 0.34);
+            this.testPeak = 0;
+        }
+
+        async unlock({test = false, route = this.route} = {}) {
+            this.choosePlaybackSession();
+            this.initialize();
+            this.lastError = "";
+            this.setMuted(false);
+
+            // Resume, media.play() and scheduling all begin synchronously in
+            // the trusted click, before a file read, fetch or WASM startup.
+            const resume = this.ctx.resume();
+            const routing = this.setRoute(route).catch(error => {
+                this.lastError = "Media-route geweigerd; directe audio actief";
+                return error;
+            });
+            if (test) this.testTone();
+            let timeout;
+            try {
+                await Promise.race([
+                    Promise.all([resume, routing]),
+                    new Promise((_, reject) => {
+                        timeout = setTimeout(() => reject(new Error("Audio wacht op een nieuwe tik")), 1800);
+                    })
+                ]);
+            } finally { clearTimeout(timeout); }
+            if (this.ctx.state !== "running") throw new Error("Tik opnieuw op Test geluid om audio te activeren");
         }
 
         setMuted(muted) {
             this.muted = muted;
-            if (this.master) this.master.gain.value = muted ? 0 : 0.7;
+            if (this.master) this.master.gain.value = muted ? 0 : 0.95;
+        }
+
+        measure() {
+            if (!this.output) return 0;
+            let peak = 0;
+            if (this.output.getFloatTimeDomainData) {
+                this.output.getFloatTimeDomainData(this.meter);
+                for (const value of this.meter) peak = Math.max(peak, Math.abs(value));
+            } else {
+                this.output.getByteTimeDomainData(this.byteMeter);
+                for (const value of this.byteMeter) peak = Math.max(peak, Math.abs((value - 128) / 128));
+            }
+            this.signalPeak = Math.max(peak, this.signalPeak * 0.965);
+            this.testPeak = Math.max(peak, this.testPeak);
+            return peak;
+        }
+
+        diagnostic() {
+            return {
+                state: this.ctx ? this.ctx.state : "not started",
+                route: this.route, muted: this.muted,
+                peak: this.signalPeak, testPeak: this.testPeak,
+                effects: this.effectsStarted, songs: this.songsRegistered,
+                notes: this.notesStarted, error: this.lastError
+            };
         }
 
         effect(channel, lump, bytes, volume, sep) {
@@ -155,6 +286,7 @@
             source.onended = () => { if (this.effects.get(channel) === value) this.effects.delete(channel); };
             this.effectParams(channel, volume, sep);
             source.start();
+            this.effectsStarted++;
             return true;
         }
 
@@ -173,9 +305,13 @@
             try { e.source.stop(); } catch {}
         }
 
-        registerSong(bytes) { this.stopSong(); this.song = decodeMus(bytes); }
+        registerSong(bytes) {
+            this.stopSong();
+            this.song = decodeMus(bytes);
+            if (this.song) this.songsRegistered++;
+        }
         musicVolume(volume) {
-            this.musicLevel = clamp(volume / 127, 0, 1) * 0.65;
+            this.musicLevel = clamp(volume / 127, 0, 1) * 0.9;
             if (this.music) this.music.gain.value = this.musicLevel;
         }
 
@@ -207,6 +343,7 @@
             source.onended = () => this.voices.delete(source);
             source.start(when);
             source.stop(when + length + 0.03);
+            this.notesStarted++;
         }
 
         schedule() {

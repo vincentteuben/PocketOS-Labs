@@ -52,3 +52,12 @@ footer a { color: inherit; }
     .dpad button, .actions button { height: clamp(44px, 8vh, 68px); }
 }
 @media (max-width: 390px) { header { padding: 8px; } .readout { gap: 6px; font-size: 12px; } .control-deck { gap: 8px; } }
+
+#testAudio { white-space: nowrap; }
+#audioDiagnostic { position: fixed; right: 12px; bottom: calc(60px + env(safe-area-inset-bottom)); max-width: min(94vw, 410px); padding: 10px 14px; background: #182638; border: 1px solid #536b8e; border-radius: 12px; font-size: 13px; z-index: 3; pointer-events: none; font-variant-numeric: tabular-nums; }
+#audioRoute { white-space: nowrap; }
+@media (max-width: 560px) {
+    header, footer { flex-wrap: wrap; }
+    .readout { gap: 5px; font-size: 13px; }
+    .readout button, #audioRoute { padding: 8px; font-size: 13px; }
+}

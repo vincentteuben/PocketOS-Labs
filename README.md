@@ -91,7 +91,14 @@ the user-supplied MUS score are played from the WAD. Music uses a generic
 WebAudio synthesizer with approximate instrument timbres, not an original
 OPL emulator; pitch bends and MIDI-only WADs are not yet supported.
 The browser pauses rendering when hidden; audio must be activated by touch
-on iOS. The original 35 Hz game simulation and display FPS are different
+on iOS. Start or **Test geluid** resumes WebAudio during the actual trusted
+tap, selects the playback audio session where supported, and plays a brief
+diagnostic tone. The footer's **Audio: direct/media** switches output paths;
+the diagnostic reports measured digital peak and effect/song/voice counters
+(not proof of an audible device speaker). An owner-private deployment can
+provide a same-origin `default-iwad.json` with a `demo/*.wad` path to
+an operator-supplied file; otherwise manual IWAD selection is required.
+Public artifacts remain WAD-free. The original 35 Hz game simulation and display FPS are different
 metrics. Device acceptance on actual iPad hardware remains separate.
 
 Build with a clean Emscripten 3.1.74 environment:

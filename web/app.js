@@ -11,13 +11,60 @@ const keyboard = new Map([
     ["Enter", 6], ["Escape", 7], ["KeyQ", 8], ["KeyR", 9],
     ["Digit1", 10], ["Digit2", 11], ["Digit3", 12], ["Digit4", 13], ["Digit5", 14], ["Digit6", 15]
 ]);
-let moduleInstance, file = null, running = false, started = false;
+let moduleInstance, file = null, defaultWad = null, running = false, started = false;
+let diagnosticUntil = 0;
+let lastDiagnostic = 0;
 const held = new Map(), pendingRelease = new Map();
 const screen = $("screen"), context = screen.getContext("2d", {alpha: false});
 context.imageSmoothingEnabled = false;
 const raster = context.createImageData(640, 480);
 
 function status(message) { $("status").textContent = message; }
+
+function showAudioDiagnostic() {
+    diagnosticUntil = performance.now() + 12000;
+    $("audioDiagnostic").hidden = false;
+    updateAudioDiagnostic();
+}
+
+function updateAudioDiagnostic() {
+    audio.measure();
+    const now = performance.now();
+    if (now - lastDiagnostic < 180) return;
+    lastDiagnostic = now;
+    const d = audio.diagnostic();
+    $("audioRoute").textContent = "Audio: " + d.route;
+    $("mute").textContent = d.muted ? "Sound off" : "Sound on";
+    $("mute").setAttribute("aria-pressed", String(d.muted));
+    $("audioDiagnostic").hidden = now >= diagnosticUntil;
+    if (!$("audioDiagnostic").hidden) {
+        $("audioDiagnostic").textContent = "Audio " + d.state + " / " + d.route +
+            " · signaal " + (d.testPeak * 100).toFixed(0) + "% · FX " + d.effects +
+            " · muziek " + d.songs + " · stemmen " + d.notes +
+            (d.error ? " · " + d.error : "");
+    }
+}
+
+setInterval(updateAudioDiagnostic, 50);
+
+// Only the owner-private deployment supplies this manifest. Public Labs
+// distributions remain asset-free and accept operator-selected files.
+async function discoverDefaultWad() {
+    try {
+        const response = await fetch("default-iwad.json", {cache: "no-store"});
+        if (!response.ok) return;
+        const config = await response.json();
+        if (typeof config.path !== "string" || !/^demo\/[a-zA-Z0-9._-]+\.wad$/i.test(config.path)) return;
+        defaultWad = config;
+        if (!file) {
+            $("fileName").textContent = "DOOM Shareware geselecteerd";
+            $("wadIntro").textContent = "Start DOOM direct, of kies een eigen WAD.";
+            $("start").disabled = false;
+            $("start").textContent = "Start DOOM met geluid";
+        }
+    } catch { /* No bundled file in the public build. */ }
+}
+discoverDefaultWad();
 
 function publishKeys() {
     let mask = 0;
@@ -79,8 +126,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) relea
 
 $("wad").addEventListener("change", () => {
     file = $("wad").files[0] || null;
-    $("fileName").textContent = file ? file.name : "Geen WAD geselecteerd";
-    $("start").disabled = !file;
+    $("fileName").textContent = file ? file.name : defaultWad ? "DOOM Shareware geselecteerd" : "Geen WAD geselecteerd";
+    $("start").disabled = !file && !defaultWad;
 });
 
 async function validWad(file) {
@@ -104,12 +151,22 @@ async function validWad(file) {
 }
 
 $("start").addEventListener("click", async () => {
-    if (!file || started) return;
+    if ((!file && !defaultWad) || started) return;
     $("start").disabled = true;
     status("Game en geluid starten…");
     try {
-        await audio.unlock(); // invoked before any file read / asynchronous WASM compilation
-        const bytes = await validWad(file);
+        // A missing audio route must not prevent the known-good game from starting.
+        // The test/route buttons can recover audio without restarting the engine.
+        try { await audio.unlock({test: true}); }
+        catch (error) { audio.lastError = String(error.message || error); showAudioDiagnostic(); }
+
+        let selected = file;
+        if (!selected) {
+            const response = await fetch(defaultWad.path);
+            if (!response.ok) throw Error("Standaard-WAD niet beschikbaar; kies je eigen bestand.");
+            selected = await response.blob();
+        }
+        const bytes = await validWad(selected);
         moduleInstance = await createDoomLab({
             labAudio: audio,
             print: line => console.debug(line),
@@ -127,7 +184,7 @@ $("start").addEventListener("click", async () => {
         requestAnimationFrame(loop);
     } catch (error) {
         status(String(error && error.message || error) + (started ? " · Herlaad om opnieuw te proberen." : ""));
-        $("start").disabled = started;
+        $("start").disabled = started || (!file && !defaultWad);
         if (started) $("reset").hidden = false;
     }
 });
@@ -170,6 +227,16 @@ async function loop(now) {
     if (running) requestAnimationFrame(loop);
 }
 
+$("testAudio").addEventListener("click", async () => {
+    try { await audio.unlock({test: true}); }
+    catch (error) { audio.lastError = String(error.message || error); }
+    showAudioDiagnostic();
+});
+$("audioRoute").addEventListener("click", async () => {
+    try { await audio.unlock({test: true, route: audio.route === "direct" ? "media" : "direct"}); }
+    catch (error) { audio.lastError = String(error.message || error); }
+    showAudioDiagnostic();
+});
 $("mute").addEventListener("click", async () => {
     if (!audio.ctx || audio.ctx.state !== "running") {
         try { await audio.unlock(); } catch (error) { status(error.message); return; }
