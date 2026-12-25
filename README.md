@@ -111,3 +111,19 @@ python3 -m http.server 8080 --directory build/web
 
 All source and licenses for the linked WASM distribution are included as
 `source.zip`. The CI artifact and the Pages deployment contain no WAD.
+
+## Experiment 003 — Koper, look at KiCad schematics
+
+A PocketOS app that opens `.kicad_sch` files of KiCad 6 to 10. Drag to move,
+use `-`, `+`, two fingers or the wheel to zoom, tap a part for its details and
+a sheet to go inside. **Check** walks along untidy places: colliding lines,
+lines through a part, parts on top of each other and lines that leave a pin
+the wrong way. Files stay on the device.
+
+```sh
+python3 tools/build_koper.py web      # build/koper/web/index.html, one page
+python3 tools/build_koper.py linux    # build/koper/koper FOLDER, needs SDL2
+python3 tools/build_koper.py test && build/koper/koper-test
+```
+
+See [what works and what does not](doc/KOPER.md).
