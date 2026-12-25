@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Lets KiCad itself judge the files that RIZZISTA changed.
 
-    kicad_test.py [--move] FIRST.kicad_sch [...]
+    kicad_test.py [--move | --add] FIRST.kicad_sch [...]
     kicad_test.py --draw NUMBER
 
 For each project RIZZISTA changes two of every three parts. KiCad then makes a
 netlist of the project before and after. The connections must be the same, and
 exactly the changed names and values must differ. With --move every part is
 moved, turned and mirrored with its lines instead, and nothing at all may differ.
-With --draw RIZZISTA makes NUMBER new drawings at random, and KiCad must find
+With --add every sheet gets two new parts with a line between them, and only those
+may be new. With --draw RIZZISTA makes NUMBER new drawings at random, and KiCad must find
 exactly the connections that RIZZISTA promised. Needs kicad-cli and
 build/koper/koper-test; the KiCad version must be able to read the project.
 """
@@ -60,7 +61,7 @@ def netlist(first, target):
     return parts, nets
 
 
-def judge(first, move=False):
+def judge(first, mode):
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         shutil.copytree(first.parent, folder / "new")
@@ -68,16 +69,25 @@ def judge(first, move=False):
             old_parts, old_nets = netlist(first, folder / "old.net")
         except subprocess.CalledProcessError:
             return "SKIP, this KiCad cannot read it"
-        run = subprocess.run([ROOT / "build/koper/koper-test", "--move" if move else "--change", first.parent, first.name, folder / "new"],
+        run = subprocess.run([ROOT / "build/koper/koper-test", mode, first.parent, first.name, folder / "new"],
                              check=True, capture_output=True, text=True)
         new_parts, new_nets = netlist(folder / "new" / first.name, folder / "new.net")
 
-    if move:
+    if mode == "--move":
         kinds = [line.split("\t")[0] for line in run.stdout.splitlines()]
         counts = ", ".join(f"{kinds.count(k)} {k}" for k in ("done", "refused", "landed"))
         if (old_parts, old_nets) != (new_parts, new_nets):
             return f"FAIL {len(old_nets ^ new_nets)} connections differ: {[sorted(n)[:5] for n in list(old_nets ^ new_nets)[:4]]}, {counts}"
         return f"PASS {len(old_parts)} parts, {len(old_nets)} nets, {counts}"
+    if mode == "--add":
+        added = [line.split("\t")[1:3] for line in run.stdout.splitlines() if line.startswith("added")]
+        expected = old_nets | {n for r, c in added for n in
+                               (frozenset({(r, "1")}), frozenset({(r, "2"), (c, "1")}), frozenset({(c, "2")}))}
+        names = {name for pair in added for name in pair}
+        old = {name: part for name, part in new_parts.items() if name not in names}
+        if not added or len(names) != 2 * len(added) or old != old_parts or set(new_parts) != set(old_parts) | names or new_nets != expected:
+            return f"FAIL {len(expected ^ new_nets)} connections differ, {run.stdout[:300]!r}"
+        return f"PASS {len(old_parts)} parts, {len(added)} sheets with new parts"
     changes = [line.split("\t") for line in run.stdout.splitlines()]
     refused = [c for c in changes if c[3]]
     names, values, sheets = {}, {}, set()   # Old name to new name, and old name to value.
@@ -142,11 +152,11 @@ def draw(number):
 def main():
     if sys.argv[1:2] == ["--draw"]:
         sys.exit(draw(int(sys.argv[2])))
-    move = "--move" in sys.argv
-    files = [Path(a).resolve() for a in sys.argv[1:] if a != "--move"]
+    modes = [a for a in sys.argv[1:] if a in ("--move", "--add")]
+    files = [Path(a).resolve() for a in sys.argv[1:] if a not in modes]
     failed = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        for file, result in zip(files, pool.map(judge, files, [move] * len(files))):
+        for file, result in zip(files, pool.map(judge, files, [modes[0] if modes else "--change"] * len(files))):
             failed += result.startswith("FAIL")
             print(f"{file.parent.name}/{file.name}: {result}")
     sys.exit(1 if failed else 0)

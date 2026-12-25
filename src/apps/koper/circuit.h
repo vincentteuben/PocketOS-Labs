@@ -106,6 +106,8 @@ public:
     // The line below a place, or -1. (at) becomes the nearest point on it.
     int line_at( Point p, float reach, Knot& at ) const;
 
+    static bool on_line( const Line& line, Knot at );
+
     // For each terminal the number of its net. A sign for "not connected" has -1.
     std::vector<int> nets() const;
 

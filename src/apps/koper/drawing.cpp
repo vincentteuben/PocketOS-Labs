@@ -708,12 +708,8 @@ std::string Project::put_label( const Place& first, const Place& here, Knot at, 
     const Circuit circuit( sheet );
     int angle = -1;
     for ( const auto& l : circuit.lines ) {
-        if ( l.gone || l.bus ) continue;
-        Knot near;
+        if ( l.bus || !Circuit::on_line( l, at ) ) continue;
         const bool end = l.a == at || l.b == at;
-        Circuit one = circuit;
-        one.lines = { l };
-        if ( !end && ( one.line_at( point( at ), 0.001f, near ) < 0 ) ) continue;
         const Knot other = l.a == at ? l.b : l.a;
         if ( l.a.y == l.b.y ) angle = end && other.x < at.x ? 180 : 0;
         else angle = end && other.y > at.y ? 270 : 90;

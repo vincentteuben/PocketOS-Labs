@@ -10,6 +10,8 @@
 //                                with the file FIRST, for kicad_test.py
 //     koper-test --move FOLDER FIRST OUT
 //                                moves, turns and mirrors every part instead
+//     koper-test --add FOLDER FIRST OUT
+//                                adds two connected parts to every sheet instead
 //     koper-test --draw OUT NUMBER
 //                                writes drawings made at random
 //
@@ -29,6 +31,7 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <set>
 
 using namespace pocketos::koper;
@@ -941,7 +944,34 @@ void move_project( Project& project, const Place& first, const Place& here ) {
         }
 }
 
-int change_project( const std::filesystem::path& folder, const std::string& first_name, const std::filesystem::path& out, bool move ) {
+// Puts a resistor and a capacitor on a free place, with a line between them.
+bool add_parts( Project& project, const Place& first, const Place& here, std::pair<int, int>& added ) {
+    for ( int y = 20; y < 180; y += 9 )
+        for ( int x = 20; x < 220; x += 11 ) {
+            size_t steps = 0;
+            const auto good = [&]( const std::string& error ) { return error.empty() && ++steps; };
+            if ( good( project.place_part( first, here, "RIZZISTA:R", { x * GRID, y * GRID }, added.first ) ) &&
+                good( project.place_part( first, here, "RIZZISTA:C", { x * GRID, ( y + 10 ) * GRID }, added.second ) ) ) {
+                Schematic s;
+                if ( s.load( text_of( project, here.file ), here.path ) ) return false;
+                const auto& r = s.symbols[size_t( added.first )];
+                const auto& c = s.symbols[size_t( added.second )];
+                const Circuit circuit( s );
+                const auto nets = circuit.nets();
+                int others = 0; // Whatever a pin landed on.
+                for ( size_t i = 0; i < nets.size(); ++i )
+                    for ( size_t k = 0; k < nets.size(); ++k ) {
+                        const int a = circuit.terminals[i].symbol, b = circuit.terminals[k].symbol;
+                        others += i != k && ( a == added.first || a == added.second ) && a != b && nets[i] == nets[k];
+                    }
+                if ( !others && good( project.draw_line( first, here, knot( r.pins[1].end ), knot( c.pins[0].end ) ) ) ) return true;
+            }
+            while ( steps-- ) project.undo();
+        }
+    return false;
+}
+
+int change_project( const std::filesystem::path& folder, const std::string& first_name, const std::filesystem::path& out, bool move, bool add ) {
     koper_host::clear_files();
     for ( const auto& entry : std::filesystem::recursive_directory_iterator( folder ) )
         if ( entry.path().extension() == ".kicad_sch" ) {
@@ -955,12 +985,14 @@ int change_project( const std::filesystem::path& folder, const std::string& firs
     const Place first{ first_name, "/" + top.uuid };
     int number = 0;
     std::set<std::string> moved;
+    std::map<std::string, std::pair<int, int>> added;
 
     const std::function<void( const Place& )> walk = [&]( const Place& here ) {
         if ( move && moved.insert( here.file ).second ) move_project( project, first, here );
         Schematic s;
         if ( s.load( text_of( project, here.file ), here.path, here.path == first.path ? nullptr : &top.uses ) ) return;
-        for ( size_t i = 0; i < s.symbols.size() && !move; ++i ) {
+        if ( add && !added.count( here.file ) && !add_parts( project, first, here, added[here.file] ) ) std::printf( "no place in %s\n", here.file.c_str() );
+        for ( size_t i = 0; i < s.symbols.size() && !move && !add; ++i ) {
             // A change of another unit can have renamed this one.
             Schematic latest;
             top.load( text_of( project, first.file ), first.path );
@@ -980,6 +1012,17 @@ int change_project( const std::filesystem::path& folder, const std::string& firs
     };
     walk( first );
 
+    // Which names the new parts have in each use of their sheet.
+    const std::function<void( const Place& )> list = [&]( const Place& here ) {
+        Schematic s;
+        top.load( text_of( project, first.file ), first.path );
+        if ( s.load( text_of( project, here.file ), here.path, here.path == first.path ? nullptr : &top.uses ) ) return;
+        const auto [r, c] = added[here.file];
+        std::printf( "added\t%s\t%s\t\n", s.symbols[size_t( r )].reference.c_str(), s.symbols[size_t( c )].reference.c_str() );
+        for ( const auto& sheet : s.sheets ) list( { base_name( sheet.file ), here.path + "/" + sheet.uuid } );
+    };
+    if ( add ) list( first );
+
     write_project( project, out );
     return 0;
 }
@@ -989,9 +1032,10 @@ int change_project( const std::filesystem::path& folder, const std::string& firs
 
 int main( int argc, char** argv ) {
     std::setvbuf( stdout, nullptr, _IOLBF, 0 );
-    if ( argc == 5 && ( !std::strcmp( argv[1], "--change" ) || !std::strcmp( argv[1], "--move" ) ) )
-        return change_project( argv[2], argv[3], argv[4], !std::strcmp( argv[1], "--move" ) );
-    if ( argc == 4 && !std::strcmp( argv[1], "--draw" ) ) return write_drawings( argv[2], std::atoi( argv[3] ) ) || failures;
+    const std::string mode = argc > 1 ? argv[1] : "";
+    if ( argc == 5 && ( mode == "--change" || mode == "--move" || mode == "--add" ) )
+        return change_project( argv[2], argv[3], argv[4], mode == "--move", mode == "--add" );
+    if ( argc == 4 && mode == "--draw" ) return write_drawings( argv[2], std::atoi( argv[3] ) ) || failures;
 
     test_errors();
     test_places();

@@ -828,6 +828,10 @@ void Circuit::tidy( const std::set<Knot>& places ) {
     }
 }
 
+bool Circuit::on_line( const Line& line, Knot at ) {
+    return !line.gone && ( line.a == at || line.b == at || between( line.a, line.b, at ) );
+}
+
 int Circuit::line_at( Point p, float reach, Knot& at ) const {
     int best = -1;
     float nearest = reach;
