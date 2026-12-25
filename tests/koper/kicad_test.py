@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Lets KiCad itself judge the files that RIZZISTA changed.
 
-    kicad_test.py FIRST.kicad_sch [...]
+    kicad_test.py [--move] FIRST.kicad_sch [...]
+    kicad_test.py --draw NUMBER
 
 For each project RIZZISTA changes two of every three parts. KiCad then makes a
 netlist of the project before and after. The connections must be the same, and
-exactly the changed names and values must differ. Needs kicad-cli and
+exactly the changed names and values must differ. With --move every part is
+moved, turned and mirrored with its lines instead, and nothing at all may differ.
+With --draw RIZZISTA makes NUMBER new drawings at random, and KiCad must find
+exactly the connections that RIZZISTA promised. Needs kicad-cli and
 build/koper/koper-test; the KiCad version must be able to read the project.
 """
 import concurrent.futures
@@ -56,7 +60,7 @@ def netlist(first, target):
     return parts, nets
 
 
-def judge(first):
+def judge(first, move=False):
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         shutil.copytree(first.parent, folder / "new")
@@ -64,10 +68,16 @@ def judge(first):
             old_parts, old_nets = netlist(first, folder / "old.net")
         except subprocess.CalledProcessError:
             return "SKIP, this KiCad cannot read it"
-        run = subprocess.run([ROOT / "build/koper/koper-test", "--change", first.parent, first.name, folder / "new"],
+        run = subprocess.run([ROOT / "build/koper/koper-test", "--move" if move else "--change", first.parent, first.name, folder / "new"],
                              check=True, capture_output=True, text=True)
         new_parts, new_nets = netlist(folder / "new" / first.name, folder / "new.net")
 
+    if move:
+        kinds = [line.split("\t")[0] for line in run.stdout.splitlines()]
+        counts = ", ".join(f"{kinds.count(k)} {k}" for k in ("done", "refused", "landed"))
+        if (old_parts, old_nets) != (new_parts, new_nets):
+            return f"FAIL {len(old_nets ^ new_nets)} connections differ: {[sorted(n)[:5] for n in list(old_nets ^ new_nets)[:4]]}, {counts}"
+        return f"PASS {len(old_parts)} parts, {len(old_nets)} nets, {counts}"
     changes = [line.split("\t") for line in run.stdout.splitlines()]
     refused = [c for c in changes if c[3]]
     names, values, sheets = {}, {}, set()   # Old name to new name, and old name to value.
@@ -109,11 +119,34 @@ def judge(first):
         (f", {unjudged} values with simulation data not judged" if unjudged else "")
 
 
+def judge_drawing(file):
+    _, nets = netlist(file, file.with_suffix(".net"))
+    expected = {frozenset(tuple(pin.rsplit(".", 1)) for pin in line.split())
+                for line in file.with_suffix(".txt").read_text().splitlines()}
+    if nets != expected:
+        return f"FAIL {len(nets ^ expected)} connections differ: {[sorted(n)[:5] for n in list(nets ^ expected)[:4]]}"
+    return f"PASS {len(nets)} nets"
+
+
+def draw(number):
+    with tempfile.TemporaryDirectory() as folder:
+        subprocess.run([ROOT / "build/koper/koper-test", "--draw", folder, str(number)], check=True)
+        files = sorted(Path(folder).glob("*.kicad_sch"))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(judge_drawing, files))
+    for file, result in zip(files, results):
+        print(f"{file.name}: {result}")
+    return len(files) != number or any(r.startswith("FAIL") for r in results)
+
+
 def main():
-    files = [Path(a).resolve() for a in sys.argv[1:]]
+    if sys.argv[1:2] == ["--draw"]:
+        sys.exit(draw(int(sys.argv[2])))
+    move = "--move" in sys.argv
+    files = [Path(a).resolve() for a in sys.argv[1:] if a != "--move"]
     failed = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        for file, result in zip(files, pool.map(judge, files)):
+        for file, result in zip(files, pool.map(judge, files, [move] * len(files))):
             failed += result.startswith("FAIL")
             print(f"{file.parent.name}/{file.name}: {result}")
     sys.exit(1 if failed else 0)

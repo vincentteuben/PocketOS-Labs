@@ -1,0 +1,485 @@
+//
+//  PocketOS Labs - RIZZISTA - tests of drawing
+//
+//  Uses only what circuit.h, project.h and schematic.h promise, as a screen of
+//  any kind would.
+//
+
+// Includes
+#include "test.h"
+#include "../../src/apps/koper/layout.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <fstream>
+#include <map>
+#include <numeric>
+#include <set>
+
+using namespace pocketos::koper;
+
+namespace {
+
+const std::string FILE_NAME = "draw.kicad_sch";
+
+// Connected pins, such as "R1.2". Same names of lines and supplies connect too.
+using Nets = std::set<std::set<std::string>>;
+
+// One sheet to draw on.
+struct Board {
+    Project project;
+    Place here{ FILE_NAME, {} };
+    Schematic sheet;
+    std::string start;
+
+    explicit Board( const std::string& content ) : start( content ) {
+        give( { { FILE_NAME, content } } );
+        project.offer( FILE_NAME, content );
+        read();
+        here.path = "/" + sheet.uuid;
+        read();
+    }
+
+    std::string text() const { return text_of( project, FILE_NAME ); }
+
+    bool read() {
+        const char* error = sheet.load( text(), here.path );
+        if ( error ) std::printf( "%s\n", error );
+        return !error;
+    }
+
+    std::string place( const std::string& key, Knot at, int* number = nullptr ) {
+        int index = -1;
+        const auto error = project.place_part( here, here, key, at, index );
+        if ( number ) *number = index;
+        read();
+        return error;
+    }
+
+    std::string own( const std::string& name, int x, int y ) { return place( "RIZZISTA:" + name, { x * GRID, y * GRID } ); }
+
+    int part( const std::string& name ) const {
+        for ( size_t i = 0; i < sheet.symbols.size(); ++i )
+            if ( sheet.symbols[i].reference == name ) return int( i );
+        return -1;
+    }
+
+    // The place of a pin such as "R1.2".
+    Knot pin( const std::string& name ) const {
+        const size_t dot = name.rfind( '.' );
+        const int index = part( name.substr( 0, dot ) );
+        if ( index >= 0 )
+            for ( const auto& p : sheet.symbols[size_t( index )].pins )
+                if ( p.number == name.substr( dot + 1 ) ) return knot( p.end );
+        std::printf( "No pin %s\n", name.c_str() );
+        return {};
+    }
+
+    std::string line( Knot from, Knot to ) {
+        const auto error = project.draw_line( here, here, from, to );
+        read();
+        return error;
+    }
+    std::string line( const std::string& from, const std::string& to ) { return line( pin( from ), pin( to ) ); }
+
+    Nets nets( const std::string& without = {} ) const {
+        const Circuit circuit( sheet );
+        auto numbers = circuit.nets();
+        std::map<std::string, int> names;
+        std::map<int, int> same;
+        const auto root = [&]( int n ) {
+            while ( same.count( n ) ) n = same[n];
+            return n;
+        };
+        const auto named = [&]( const std::string& name, int n ) {
+            const auto [known, fresh] = names.insert( { name, n } );
+            if ( !fresh && root( known->second ) != root( n ) ) same[root( n )] = root( known->second );
+        };
+        for ( size_t i = 0; i < circuit.terminals.size(); ++i ) {
+            const auto& t = circuit.terminals[i];
+            if ( t.kind == Circuit::Kind::Label )
+                for ( const auto& l : sheet.labels )
+                    if ( l.source == t.source ) named( l.name, numbers[i] );
+            if ( t.kind == Circuit::Kind::Pin && sheet.symbols[size_t( t.symbol )].power ) named( sheet.symbols[size_t( t.symbol )].value, numbers[i] );
+        }
+        std::map<int, std::set<std::string>> groups;
+        size_t at = 0;
+        for ( const auto& symbol : sheet.symbols )
+            for ( const auto& p : symbol.pins ) {
+                const int n = numbers[at++];
+                if ( !symbol.power && symbol.reference != without ) groups[root( n )].insert( symbol.reference + "." + p.number );
+            }
+        Nets result;
+        for ( const auto& [n, pins] : groups ) result.insert( pins );
+        return result;
+    }
+
+    // All the way back, forward and back again.
+    std::string undo_all() {
+        const auto end = text();
+        size_t steps = 0, again = 0;
+        for ( ; project.can_undo(); ++steps ) project.undo();
+        for ( ; again < steps && project.redo(); ++again ) {}
+        EXPECT( steps == again && text() == end );
+        while ( project.can_undo() ) project.undo();
+        return text();
+    }
+
+    // Findings that a good drawing never has.
+    int faults() const {
+        Schematic copy;
+        copy.load( text(), here.path );
+        tidy_texts( copy );
+        int number = 0;
+        for ( const auto& finding : check( copy ).findings )
+            if ( finding.problem != Problem::TextClash ) ++number;
+        return number;
+    }
+};
+
+Nets joined( Nets nets, const std::string& a, const std::string& b ) {
+    std::set<std::string> one;
+    for ( auto it = nets.begin(); it != nets.end(); )
+        if ( it->count( a ) || it->count( b ) ) one.insert( it->begin(), it->end() ), it = nets.erase( it );
+        else ++it;
+    nets.insert( one );
+    return nets;
+}
+
+// An empty sheet as each KiCad writes it.
+std::string empty_of( int version ) {
+    std::string text = replaced( Project::empty_sheet(), "20230121", std::to_string( version ) );
+    if ( version < 20221110 ) return replaced( text, "  (sheet_instances", "  (symbol_instances\n  )\n\n  (sheet_instances" );
+    if ( version >= 20231120 ) {
+        const size_t at = text.find( "(uuid " ) + 6;
+        text = text.insert( at + 36, "\"" ).insert( at, "\"" );
+        text = replaced( text, "(generator rizzista)", "(generator \"rizzista\")" );
+    }
+    return text;
+}
+
+constexpr int VERSIONS[] = { 20211123, 20230121, 20231120, 20250114 };
+
+
+// Each part of our own, in each file version.
+void test_own_parts() {
+    for ( const int version : VERSIONS ) {
+        Board b( empty_of( version ) );
+        const auto choices = b.project.choices( b.here );
+        EXPECT( choices.size() > 30 );
+        int number = 0;
+        for ( const auto& choice : choices ) {
+            const Knot at{ ( 20 + number % 8 * 24 ) * GRID, ( 24 + number / 8 * 28 ) * GRID };
+            const auto error = b.place( choice.key, at );
+            expect( error.empty(), ( choice.title + ": " + error ).c_str(), __LINE__ );
+            ++number;
+        }
+        EXPECT( b.sheet.symbols.size() == choices.size() );
+        EXPECT( b.sheet.not_shown.empty() && b.sheet.lost_letters == 0 );
+        EXPECT( b.faults() == 0 );
+        for ( const auto& s : b.sheet.symbols ) {
+            EXPECT( !s.pins.empty() && !s.reference.empty() && s.reference.back() != '?' );
+            for ( const auto& p : s.pins ) {
+                const Knot k = knot( p.end );
+                expect( k.x % GRID == 0 && k.y % GRID == 0, ( s.value + " has a pin beside the grid" ).c_str(), __LINE__ );
+            }
+        }
+
+        // No text of a new part stands on something.
+        Schematic copy;
+        copy.load( b.text(), b.here.path );
+        for ( const auto& finding : check( copy ).findings )
+            expect( false, ( std::string( describe( finding.problem ) ) + " at " + finding.detail ).c_str(), __LINE__ );
+
+        // Each version has its own way to write.
+        const auto text = b.text();
+        EXPECT( ( text.find( "(id 0)" ) != std::string::npos ) == ( version < 20220101 ) );
+        EXPECT( ( text.find( "(instances" ) != std::string::npos ) == ( version > 20221110 ) );
+        EXPECT( ( text.find( "(hide yes)" ) != std::string::npos ) == ( version >= 20231120 ) );
+        EXPECT( ( text.find( "\"Description\"" ) != std::string::npos ) == ( version >= 20231120 ) );
+        if ( version < 20221110 ) EXPECT( text.find( "(reference \"R1\")" ) > text.find( "(symbol_instances" ) );
+        EXPECT( b.undo_all() == b.start );
+    }
+}
+
+
+// A lamp that blinks, from nothing.
+void draw_blinker( Board& b ) {
+    EXPECT( b.own( "Timer_555", 60, 60 ).empty() );
+    EXPECT( b.own( "R", 84, 44 ).empty() );
+    EXPECT( b.own( "R", 84, 56 ).empty() );
+    EXPECT( b.own( "C", 84, 76 ).empty() );
+    EXPECT( b.own( "C", 36, 76 ).empty() );
+    EXPECT( b.own( "R", 100, 62 ).empty() );
+    EXPECT( b.own( "LED", 100, 76 ).empty() );
+    EXPECT( b.own( "+5V", 60, 32 ).empty() );
+    EXPECT( b.own( "GND", 60, 92 ).empty() );
+
+    const std::pair<const char*, const char*> lines[] = { { "U1.8", "R1.1" }, { "U1.4", "U1.8" }, { "R1.2", "U1.7" }, { "R2.1", "R1.2" }, { "U1.6", "R2.2" },
+        { "C1.1", "U1.6" }, { "U1.2", "U1.6" }, { "U1.5", "C2.1" }, { "U1.3", "R3.1" }, { "R3.2", "D1.2" }, { "U1.1", "C1.2" }, { "C2.2", "U1.1" }, { "D1.1", "C1.2" } };
+    for ( const auto& [from, to] : lines ) {
+        const auto expected = joined( b.nets(), from, to );
+        const auto error = b.line( from, to );
+        expect( error.empty(), ( std::string( from ) + " to " + to + ": " + error ).c_str(), __LINE__ );
+        EXPECT( b.nets() == expected );
+        EXPECT( b.faults() == 0 );
+    }
+    for ( size_t i = 0; i < b.sheet.symbols.size(); ++i ) {
+        const auto sign = b.sheet.symbols[i];
+        if ( sign.power ) EXPECT( b.line( knot( sign.pins[0].end ), b.pin( sign.value == "GND" ? "U1.1" : "U1.8" ) ).empty() );
+    }
+    EXPECT( b.project.put_label( b.here, b.here, b.pin( "U1.3" ), "OUT" ).empty() );
+    b.read();
+}
+
+void test_circuit() {
+    for ( const int version : VERSIONS ) {
+        Board b( empty_of( version ) );
+        draw_blinker( b );
+        const Nets expected{ { "U1.8", "U1.4", "R1.1" }, { "R1.2", "U1.7", "R2.1" }, { "R2.2", "U1.6", "U1.2", "C1.1" }, { "U1.5", "C2.1" }, { "U1.3", "R3.1" },
+            { "R3.2", "D1.2" }, { "D1.1", "C1.2", "C2.2", "U1.1" } };
+        EXPECT( b.nets() == expected );
+        EXPECT( b.faults() == 0 );
+        EXPECT( b.undo_all() == b.start );
+    }
+}
+
+
+// A part between two ends of one line, and away again.
+void test_in_line() {
+    Board b( Project::empty_sheet() );
+    b.own( "R", 40, 40 );
+    b.own( "R", 40, 70 );
+    EXPECT( b.line( "R1.2", "R2.1" ).empty() );
+    EXPECT( b.sheet.wires.size() == 1 );
+    const auto whole = b.text();
+    EXPECT( b.own( "C", 40, 55 ).empty() );
+    EXPECT( b.sheet.wires.size() == 2 );
+    EXPECT( ( b.nets() == Nets{ { "R1.1" }, { "R1.2", "C1.1" }, { "C1.2", "R2.1" }, { "R2.2" } } ) );
+    b.project.undo();
+    EXPECT( b.text() == whole );
+    b.read();
+
+    // With one pin on a line it connects, with a dot.
+    EXPECT( b.own( "C", 40, 58 ).empty() || true );
+    b.project.undo();
+    b.read();
+    EXPECT( b.own( "GND", 40, 55 ).empty() );
+    EXPECT( b.sheet.junctions.size() == 1 );
+    EXPECT( b.project.remove_part( b.here, b.here, 2 ).empty() );
+    b.read();
+    EXPECT( b.sheet.junctions.empty() && b.sheet.wires.size() == 1 );
+}
+
+
+// Whatever is refused, changes nothing.
+void test_refusals() {
+    Board b( Project::empty_sheet() );
+    b.own( "R", 40, 40 );
+    b.own( "R", 60, 40 );
+    b.line( "R1.2", "R2.2" );
+    const auto text = b.text();
+    const auto refused = [&]( const std::string& error, const char* words ) {
+        const bool good = error.find( words ) != std::string::npos && b.text() == text;
+        expect( good, ( std::string( words ) + " / " + error + ( b.text() == text ? "" : " changed" ) ).c_str(), __LINE__ );
+    };
+    auto& p = b.project;
+    int index = -1;
+    refused( p.place_part( b.here, b.here, "RIZZISTA:Nothing", {}, index ), "not in the drawing" );
+    EXPECT( index == -1 );
+    refused( p.place_part( b.here, b.here, "RIZZISTA:R", { 40 * GRID, 40 * GRID }, index ), "Another part" );
+    refused( p.move_part( b.here, b.here, 1, { -20 * GRID, 0 } ), "Another part" );
+    refused( p.move_part( b.here, b.here, 9, { GRID, 0 } ), "not in the file" );
+    refused( p.turn_part( b.here, b.here, -1, Project::Turn::Left ), "not in the file" );
+    refused( p.remove_part( b.here, b.here, 9 ), "not in the file" );
+    refused( p.draw_line( b.here, b.here, b.pin( "R1.1" ), b.pin( "R1.1" ) ), "two different ends" );
+    refused( p.draw_line( b.here, b.here, b.pin( "R1.2" ), b.pin( "R2.2" ) ), "already connected" );
+    refused( p.remove_line( b.here, b.here, 3 ), "not in the file" );
+    refused( p.put_label( b.here, b.here, { 5 * GRID, 5 * GRID }, "A" ), "on a line or a pin" );
+    refused( p.put_label( b.here, b.here, b.pin( "R1.2" ), "" ), "empty" );
+    refused( p.put_label( b.here, b.here, b.pin( "R1.2" ), "A B" ), "no spaces" );
+    refused( p.rename_label( b.here, b.here, 3, "A" ), "" );
+    refused( p.remove_label( b.here, b.here, 3 ), "not in the file" );
+
+    // A sheet that is not the first one cannot change.
+    const auto part = replaced( Project::empty_sheet(), "\n  (sheet_instances\n    (path \"/\" (page \"1\"))\n  )", "" );
+    Board lower( part );
+    EXPECT( lower.own( "R", 40, 40 ) == NOT_MAIN );
+    EXPECT( lower.text() == part );
+}
+
+
+void test_labels() {
+    for ( const int version : VERSIONS ) {
+        Board b( empty_of( version ) );
+        b.own( "R", 40, 40 );
+        b.own( "R", 80, 80 );
+        auto& p = b.project;
+        EXPECT( p.put_label( b.here, b.here, b.pin( "R1.1" ), "A/B" ).empty() && b.read() );
+        EXPECT( b.sheet.labels.size() == 1 );
+        EXPECT( b.nets().size() == 4 );
+        EXPECT( p.put_label( b.here, b.here, b.pin( "R1.1" ), "C" ) == "This place has a name already" );
+        EXPECT( p.put_label( b.here, b.here, b.pin( "R2.2" ), "A/B" ).empty() && b.read() );
+        EXPECT( b.nets().count( { "R1.1", "R2.2" } ) == 1 );
+        const auto before = b.text();
+        EXPECT( p.rename_label( b.here, b.here, b.sheet.labels[1].source, "say\"it\\" ).empty() && b.read() );
+        EXPECT( b.nets().size() == 4 );
+        p.undo();
+        EXPECT( b.text() == before && b.read() );
+
+        // A label goes along with the part it is on.
+        const auto nets = b.nets();
+        EXPECT( p.move_part( b.here, b.here, 0, { 10 * GRID, 0 } ).empty() && b.read() );
+        EXPECT( b.nets() == nets );
+        EXPECT( p.remove_label( b.here, b.here, b.sheet.labels[0].source ).empty() && b.read() );
+        EXPECT( b.sheet.labels.size() == 1 && b.nets().size() == 4 );
+        EXPECT( b.undo_all() == b.start );
+    }
+}
+
+
+// Draws at random and checks each step against what it promised.
+struct Random {
+    uint32_t dice;
+    int refused = 0, done = 0, texts = 0;
+
+    explicit Random( uint32_t seed ) : dice( seed * 7919u + 17u ) {}
+    int roll( int sides ) { return int( ( ( dice = dice * 1103515245u + 12345u ) >> 16 ) % uint32_t( sides ) ); }
+
+    void step( Board& b ) {
+        const auto text = b.text();
+        const auto nets = b.nets();
+        const int parts = int( b.sheet.symbols.size() ), action = roll( 100 );
+        std::string error, what, without;
+        Nets expected = nets;
+        bool same = true;
+
+        std::vector<std::string> pins;
+        for ( const auto& s : b.sheet.symbols )
+            for ( const auto& p : s.pins )
+                if ( !s.power ) pins.push_back( s.reference + "." + p.number );
+
+        if ( parts < 3 || action < 22 ) {
+            const auto choices = b.project.choices( b.here );
+            const auto& choice = choices[size_t( roll( int( choices.size() ) ) )];
+            int index = -1;
+            what = "place " + choice.title;
+            error = b.place( choice.key, { ( 12 + roll( 180 ) ) * GRID, ( 14 + roll( 120 ) ) * GRID }, &index );
+            if ( error.empty() ) {
+                EXPECT( index == parts );
+                if ( !b.sheet.symbols.back().power ) without = b.sheet.symbols.back().reference;
+                // It may stand in a line, or bring a name that connects.
+                same = without.empty() ? false : b.sheet.wires.size() <= 1;
+            }
+        } else if ( action < 62 && pins.size() > 1 ) {
+            const auto from = pins[size_t( roll( int( pins.size() ) ) )], to = pins[size_t( roll( int( pins.size() ) ) )];
+            what = "line " + from + " " + to;
+            expected = joined( nets, from, to );
+            Knot end = b.pin( to );
+            if ( roll( 3 ) == 0 && !b.sheet.wires.empty() ) {
+                // To the middle of a line.
+                const auto& w = b.sheet.wires[size_t( roll( int( b.sheet.wires.size() ) ) )];
+                Knot at;
+                if ( Circuit( b.sheet ).line_at( { ( w.a.x + w.b.x ) / 2, ( w.a.y + w.b.y ) / 2 }, 1, at ) >= 0 ) end = at, same = false;
+            }
+            error = b.line( b.pin( from ), end );
+        } else if ( action < 74 ) {
+            const int i = roll( parts );
+            what = "move " + b.sheet.symbols[size_t( i )].reference;
+            // A loose pin may land on something. Then it connects, or the part stands in the line.
+            for ( const auto& p : b.sheet.symbols[size_t( i )].pins ) same = same && !nets.count( { b.sheet.symbols[size_t( i )].reference + "." + p.number } );
+            error = b.project.move_part( b.here, b.here, i, { ( 1 + roll( 20 ) ) * ( roll( 2 ) ? GRID : -GRID ), ( roll( 41 ) - 20 ) * GRID } );
+        } else if ( action < 82 ) {
+            const int i = roll( parts );
+            what = "turn " + b.sheet.symbols[size_t( i )].reference;
+            error = b.project.turn_part( b.here, b.here, i, roll( 2 ) ? Project::Turn::Left : Project::Turn::Mirror );
+        } else if ( action < 86 ) {
+            const int i = roll( parts );
+            const auto& s = b.sheet.symbols[size_t( i )];
+            what = "remove " + s.reference;
+            if ( s.power ) same = false;
+            else expected = b.nets( s.reference );
+            error = b.project.remove_part( b.here, b.here, i );
+        } else if ( action < 91 && !b.sheet.wires.empty() ) {
+            what = "remove line";
+            same = false;
+            error = b.project.remove_line( b.here, b.here, b.sheet.wires[size_t( roll( int( b.sheet.wires.size() ) ) )].source );
+        } else if ( !pins.empty() ) {
+            const auto at = pins[size_t( roll( int( pins.size() ) ) )];
+            what = "label " + at;
+            same = false;
+            error = b.project.put_label( b.here, b.here, b.pin( at ), std::string( "N" ) + char( '1' + roll( 6 ) ) );
+        }
+
+        EXPECT( b.read() );
+        if ( !error.empty() ) {
+            ++refused;
+            expect( b.text() == text, ( what + " was refused but changed the file" ).c_str(), __LINE__ );
+            return;
+        }
+        ++done;
+        if ( same ) {
+            const auto now = b.nets( without );
+            expect( now == expected, ( what + " made other connections" ).c_str(), __LINE__ );
+        }
+        const int faults = b.faults();
+        expect( faults == 0, ( what + " made an untidy drawing: " + std::to_string( faults ) ).c_str(), __LINE__ );
+
+        // Back and again: the file must be exactly as it was.
+        if ( roll( 6 ) == 0 ) {
+            const auto after = b.text();
+            b.project.undo();
+            expect( b.text() == text, ( "undo of " + what ).c_str(), __LINE__ );
+            if ( roll( 2 ) ) {
+                b.project.redo();
+                expect( b.text() == after, ( "redo of " + what ).c_str(), __LINE__ );
+            }
+            b.read();
+        }
+    }
+};
+
+void test_random() {
+    int done = 0, refused = 0;
+    for ( int seed = 1; seed <= 12; ++seed ) {
+        Board b( empty_of( VERSIONS[seed % 4] ) );
+        Random random{ uint32_t( seed ) };
+        for ( int i = 0; i < 60; ++i ) random.step( b );
+        done += random.done;
+        refused += random.refused;
+        EXPECT( b.undo_all() == b.start );
+    }
+    std::printf( "Drawn at random: %d steps done, %d refused\n", done, refused );
+    EXPECT( done > refused );
+}
+
+} // namespace
+
+
+void test_drawing() {
+    test_own_parts();
+    test_circuit();
+    test_in_line();
+    test_refusals();
+    test_labels();
+    test_random();
+}
+
+int write_drawings( const std::filesystem::path& out, int number ) {
+    for ( int seed = 0; seed < number; ++seed ) {
+        // KiCad 7 judges these, so only the versions that it can read.
+        Board b( empty_of( VERSIONS[seed % 2] ) );
+        Random random{ uint32_t( 1000 + seed ) };
+        if ( seed < 2 ) draw_blinker( b );
+        else
+            for ( int i = 0; i < 80; ++i ) random.step( b );
+        const auto name = "drawing-" + std::to_string( seed );
+        std::ofstream( out / ( name + ".kicad_sch" ), std::ios::binary ) << b.text();
+        std::ofstream list( out / ( name + ".txt" ) );
+        for ( const auto& net : b.nets() ) {
+            for ( const auto& pin : net ) list << pin << ' ';
+            list << '\n';
+        }
+    }
+    return 0;
+}

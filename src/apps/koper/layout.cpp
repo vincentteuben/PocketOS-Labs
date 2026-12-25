@@ -295,6 +295,7 @@ CheckResult check( const Schematic& schematic ) {
     for ( size_t s = 0; s < symbols.size(); ++s ) {
         if ( !symbols[s].body.empty() ) body_squares.add( symbols[s].body, uint32_t( s ) );
         for ( const auto& pin : symbols[s].pins ) {
+            if ( pin.hidden ) continue;
             pin_squares.add( around( pin.end, pin.end ), uint32_t( pins.size() ) );
             pins.push_back( pin.end );
         }
@@ -341,6 +342,7 @@ CheckResult check( const Schematic& schematic ) {
         if ( tired() ) break;
 
         for ( const auto& pin : symbol.pins ) {
+            if ( pin.hidden ) continue;
             bool connected = false;
             std::vector<Point> ends;
 
@@ -370,7 +372,7 @@ CheckResult check( const Schematic& schematic ) {
 
             const auto on_pin = [&]( Point p ) { return distance( p, pin.end ) < SAME; };
             if ( std::any_of( schematic.no_connects.begin(), schematic.no_connects.end(), on_pin ) ||
-                std::any_of( schematic.label_points.begin(), schematic.label_points.end(), on_pin ) )
+                std::any_of( schematic.labels.begin(), schematic.labels.end(), on_pin ) )
                 continue;
 
             for ( const Point end : ends ) {

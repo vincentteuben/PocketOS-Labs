@@ -8,12 +8,17 @@
 //     koper-test --change FOLDER FIRST OUT
 //                                changes many parts of the project that starts
 //                                with the file FIRST, for kicad_test.py
+//     koper-test --move FOLDER FIRST OUT
+//                                moves, turns and mirrors every part instead
+//     koper-test --draw OUT NUMBER
+//                                writes drawings made at random
 //
 
 // Includes
+#include "test.h"
+#include "../../src/apps/koper/circuit.h"
 #include "../../src/apps/koper/koper.h"
 #include "../../src/apps/koper/layout.h"
-#include "../../src/apps/koper/project.h"
 #include "../../src/koper_host/host.h"
 #include "pocketos/platform.h"
 
@@ -24,6 +29,7 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <set>
 
 using namespace pocketos::koper;
 
@@ -32,6 +38,8 @@ namespace {
 int failures = 0;
 int checks = 0;
 
+} // namespace
+
 void expect( bool good, const char* what, int line ) {
     ++checks;
     if ( good ) return;
@@ -39,7 +47,7 @@ void expect( bool good, const char* what, int line ) {
     std::printf( "FAIL line %d: %s\n", line, what );
 }
 
-#define EXPECT( condition ) expect( ( condition ), #condition, __LINE__ )
+namespace {
 
 bool near( float a, float b ) { return std::fabs( a - b ) < 0.01f; }
 bool near( Point p, float x, float y ) { return near( p.x, x ) && near( p.y, y ); }
@@ -53,10 +61,14 @@ const std::string LIBRARY = R"((lib_symbols (symbol "T:R" (pin_numbers hide) (pi
     (pin passive line (at 0 3.81 270) (length 1.27) (name "~" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
     (pin passive line (at 0 -3.81 90) (length 1.27) (name "~" (effects (font (size 1.27 1.27)))) (number "2" (effects (font (size 1.27 1.27)))))))))";
 
-std::string sheet( const std::string& content, const std::string& version = "20230121" ) {
+} // namespace
+
+std::string sheet( const std::string& content, const std::string& version ) {
     return "(kicad_sch (version " + version + ") (generator test) (uuid 11111111-0000-0000-0000-000000000000) (paper \"A4\")\n" +
         LIBRARY + content + ")";
 }
+
+namespace {
 
 std::string part( const char* at, const char* extra = "", const char* name_at = "104 100 0" ) {
     return std::string( "(symbol (lib_id \"T:R\") (at " ) + at + ") " + extra +
@@ -239,7 +251,8 @@ void test_layout() {
 }
 
 
-// Files for a Project, without the app.
+} // namespace
+
 void give( const std::vector<ProjectFile>& files ) {
     koper_host::clear_files();
     for ( const auto& file : files ) koper_host::add_file( file.name, file.content );
@@ -256,6 +269,8 @@ std::string replaced( std::string text, const std::string& from, const std::stri
         text.replace( at, from.size(), to );
     return text;
 }
+
+namespace {
 
 // Changes one part the way the app does it.
 std::string change( Project& project, const Place& first, const Place& here, int index, Field field, const std::string& text ) {
@@ -887,7 +902,46 @@ void test_app( const char* folder ) {
 
 // Changes many parts of one project and writes the files, so that KiCad can
 // judge them. Prints each change for the script.
-int change_project( const std::filesystem::path& folder, const std::string& first_name, const std::filesystem::path& out ) {
+void write_project( const Project& project, const std::filesystem::path& out ) {
+    for ( const auto& file : project.unsaved() )
+        for ( const auto& entry : std::filesystem::recursive_directory_iterator( out ) )
+            if ( entry.path().filename() == file.name ) std::ofstream( entry.path(), std::ios::binary ) << file.content;
+}
+
+// Moves, turns and mirrors every part. The nets must stay as they are, so a
+// part that lands on something else goes back.
+void move_project( Project& project, const Place& first, const Place& here ) {
+    uint32_t dice = 12345;
+    const auto roll = [&]( int sides ) { return int( ( dice = dice * 1103515245u + 12345u ) >> 16 ) % sides; };
+    const auto open = [&]( Schematic& s ) {
+        Schematic top;
+        if ( top.load( text_of( project, first.file ), first.path ) ) return false;
+        return s.load( text_of( project, here.file ), here.path, here.path == first.path ? nullptr : &top.uses ) == nullptr;
+    };
+    Schematic s;
+    if ( !open( s ) ) return;
+    const size_t parts = s.symbols.size();
+    for ( size_t i = 0; i < parts; ++i )
+        for ( int turn = 0; turn < 3; ++turn ) {
+            if ( !open( s ) ) return;
+            const auto before = Circuit( s ).nets();
+            const Knot by{ ( roll( 13 ) - 6 ) * GRID, ( roll( 13 ) - 6 ) * GRID };
+            const auto error = turn == 1 ? project.turn_part( first, here, int( i ), Project::Turn::Left )
+                : turn == 2 ? project.turn_part( first, here, int( i ), Project::Turn::Mirror ) : project.move_part( first, here, int( i ), by );
+            const char* words[] = { "move", "turn", "mirror" };
+            if ( !error.empty() ) {
+                std::printf( "refused\t%s\t%s\t%s\n", words[turn], s.symbols[i].reference.c_str(), error.c_str() );
+                continue;
+            }
+            Schematic next;
+            int broken = 1, joined = 1;
+            if ( open( next ) ) Circuit::compare( before, Circuit( next ).nets(), broken, joined );
+            if ( broken || joined ) project.undo();
+            std::printf( "%s\t%s\t%s\t\n", broken || joined ? "landed" : "done", words[turn], s.symbols[i].reference.c_str() );
+        }
+}
+
+int change_project( const std::filesystem::path& folder, const std::string& first_name, const std::filesystem::path& out, bool move ) {
     koper_host::clear_files();
     for ( const auto& entry : std::filesystem::recursive_directory_iterator( folder ) )
         if ( entry.path().extension() == ".kicad_sch" ) {
@@ -900,11 +954,13 @@ int change_project( const std::filesystem::path& folder, const std::string& firs
     if ( top.load( text_of( project, first_name ) ) ) return 1;
     const Place first{ first_name, "/" + top.uuid };
     int number = 0;
+    std::set<std::string> moved;
 
     const std::function<void( const Place& )> walk = [&]( const Place& here ) {
+        if ( move && moved.insert( here.file ).second ) move_project( project, first, here );
         Schematic s;
         if ( s.load( text_of( project, here.file ), here.path, here.path == first.path ? nullptr : &top.uses ) ) return;
-        for ( size_t i = 0; i < s.symbols.size(); ++i ) {
+        for ( size_t i = 0; i < s.symbols.size() && !move; ++i ) {
             // A change of another unit can have renamed this one.
             Schematic latest;
             top.load( text_of( project, first.file ), first.path );
@@ -924,9 +980,7 @@ int change_project( const std::filesystem::path& folder, const std::string& firs
     };
     walk( first );
 
-    for ( const auto& file : project.unsaved() )
-        for ( const auto& entry : std::filesystem::recursive_directory_iterator( out ) )
-            if ( entry.path().filename() == file.name ) std::ofstream( entry.path(), std::ios::binary ) << file.content;
+    write_project( project, out );
     return 0;
 }
 
@@ -935,7 +989,9 @@ int change_project( const std::filesystem::path& folder, const std::string& firs
 
 int main( int argc, char** argv ) {
     std::setvbuf( stdout, nullptr, _IOLBF, 0 );
-    if ( argc == 5 && !std::strcmp( argv[1], "--change" ) ) return change_project( argv[2], argv[3], argv[4] );
+    if ( argc == 5 && ( !std::strcmp( argv[1], "--change" ) || !std::strcmp( argv[1], "--move" ) ) )
+        return change_project( argv[2], argv[3], argv[4], !std::strcmp( argv[1], "--move" ) );
+    if ( argc == 4 && !std::strcmp( argv[1], "--draw" ) ) return write_drawings( argv[2], std::atoi( argv[3] ) ) || failures;
 
     test_errors();
     test_places();
@@ -944,6 +1000,7 @@ int main( int argc, char** argv ) {
     test_layout();
     test_change();
     test_change_together();
+    test_drawing();
     test_app( argc > 1 ? argv[1] : nullptr );
 
     std::printf( "RIZZISTA tests: %d checks, %d failed\n", checks, failures );

@@ -4,28 +4,16 @@
 
 // Includes
 #include "project.h"
+#include "walk.h"
 
 #include <algorithm>
-#include <memory>
 #include <set>
 
 namespace pocketos::koper {
 
 namespace {
 
-constexpr size_t MAX_VISITS = 2000; // Sheets in one project, repeated ones counted each time.
-constexpr size_t MAX_DEPTH = 32;
-constexpr size_t MAX_PARTS = 100000; // Counted in the same way. The largest KiCad demo has 5,000.
 constexpr size_t MAX_REMARK_NAMES = 4;
-
-// One part at one place in the project.
-struct Use {
-    std::string file;
-    std::string path;
-    int index = 0;
-    Node symbol;
-    std::string reference;
-};
 
 bool letter( char c ) { return ( c >= 'a' && c <= 'z' ) || ( c >= 'A' && c <= 'Z' ); }
 bool digit( char c ) { return c >= '0' && c <= '9'; }
@@ -39,88 +27,6 @@ bool good_name( const std::string& name ) {
 }
 
 bool has_number( const std::string& name ) { return !name.empty() && name.back() != '?'; }
-
-std::string escaped( const std::string& text ) {
-    std::string result;
-    for ( const char c : text ) {
-        if ( c == '"' || c == '\\' ) result += '\\';
-        result += c;
-    }
-    return result;
-}
-
-Node property( Node symbol, std::string_view name ) {
-    for ( Node p = symbol.first(); p; p = p.next() )
-        if ( p.name() == "property" && p.word( 1 ) == name ) return p;
-    return {};
-}
-
-// Walks from the first sheet to all sheets below it.
-class Walk {
-public:
-    explicit Walk( const Project& project ) : project_( project ) {}
-
-    void visit( const Place& place, size_t depth = 0 ) {
-        if ( !problem.empty() ) return;
-        if ( std::find( above_.begin(), above_.end(), place.file ) != above_.end() ) {
-            problem = place.file + " contains itself, so nothing can change";
-            return;
-        }
-        if ( depth >= MAX_DEPTH || ++visits_ > MAX_VISITS ) {
-            problem = TOO_LARGE;
-            return;
-        }
-
-        const Tree* tree = open( place.file );
-        if ( !tree ) {
-            complete = false;
-            return;
-        }
-        if ( !depth ) uses_ = read_uses( tree->root() );
-
-        above_.push_back( place.file );
-        int index = 0;
-        for ( Node item = tree->root().first(); item; item = item.next() ) {
-            if ( item.name() == "symbol" ) {
-                if ( uses.size() == MAX_PARTS ) {
-                    problem = TOO_LARGE;
-                    return;
-                }
-                uses.push_back( { place.file, place.path, index++, item, placed( item, place.path, uses_ ).reference } );
-            } else if ( item.name() == "sheet" ) {
-                std::string file;
-                for ( Node p = item.first(); p; p = p.next() )
-                    if ( is_sheet_file( p ) ) file = base_name( std::string( p.word( 2 ) ) );
-                visit( { file,
-                    place.path + "/" + std::string( item.find( "uuid" ).word( 1 ) ) }, depth + 1 );
-            }
-        }
-        above_.pop_back();
-    }
-
-    const Tree* open( const std::string& file ) {
-        const auto known = trees_.find( file );
-        if ( known != trees_.end() ) return known->second.get();
-
-        std::string content;
-        auto tree = std::make_unique<Tree>();
-        if ( !project_.read( file, content ) || tree->parse( std::move( content ) ) ) tree.reset();
-        return ( trees_[file] = std::move( tree ) ).get();
-    }
-
-    std::vector<Use> uses;
-    bool complete = true;  // False when a sheet is not among the opened files.
-    std::string problem;   // Why this project cannot be followed to its end.
-
-private:
-    static constexpr const char* TOO_LARGE = "This project is too large to change here";
-
-    const Project& project_;
-    std::map<std::string, std::unique_ptr<Tree>> trees_;
-    Uses uses_;
-    std::vector<std::string> above_; // The files from the first sheet to this one.
-    size_t visits_ = 0;
-};
 
 } // namespace
 
@@ -302,6 +208,7 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
                                             : old_name + " is " + old_text + " again";
     for ( auto& [file, document] : next ) documents_[file] = std::move( document );
     steps_.push_back( std::move( step ) );
+    undone_.clear();
 
     // Be open about what changed outside the picture.
     if ( field == Field::Value ) {
@@ -332,12 +239,24 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
 std::string Project::undo() {
     if ( steps_.empty() ) return {};
 
-    const Step step = std::move( steps_.back() );
+    undone_.push_back( std::move( steps_.back() ) );
     steps_.pop_back();
     remark_.clear();
+    const Step& step = undone_.back();
     for ( auto it = step.splices.rbegin(); it != step.splices.rend(); ++it )
         documents_[it->file].current.replace( it->at, it->after.size(), it->before );
     return step.description;
+}
+
+bool Project::redo() {
+    if ( undone_.empty() ) return false;
+
+    steps_.push_back( std::move( undone_.back() ) );
+    undone_.pop_back();
+    remark_.clear();
+    for ( const auto& splice : steps_.back().splices )
+        documents_[splice.file].current.replace( splice.at, splice.before.size(), splice.after );
+    return true;
 }
 
 bool Project::changed( const std::string& name ) const {

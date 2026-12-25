@@ -30,20 +30,7 @@ constexpr size_t MAX_TEXT = 20000;      // Letters in one text.
 constexpr size_t MAX_WORK = 4000000;    // Library items, over all parts together.
 constexpr float MAX_DASHES = 400.0f;
 
-// Linear part of a symbol placement, from library axes (y up) to page axes
-// (y down).
-struct Transform {
-    float xx = 1, xy = 0;
-    float yx = 0, yy = -1;
-    Point origin;
-
-    Point direction( float x, float y ) const { return { xx * x + xy * y, yx * x + yy * y }; }
-
-    Point operator()( float x, float y ) const {
-        const auto d = direction( x, y );
-        return { origin.x + d.x, origin.y + d.y };
-    }
-};
+} // namespace
 
 Transform placement( Node symbol ) {
     const auto at = symbol.find( "at" );
@@ -60,6 +47,8 @@ Transform placement( Node symbol ) {
     t.yy = -t.yy;
     return t;
 }
+
+namespace {
 
 
 // Text style from (effects ...).
@@ -552,8 +541,6 @@ void Builder::field( Node property, const Transform* turn, Role role, std::strin
 
 void Builder::pin( Node item, const Transform& t, Node instance, bool hide_number, bool hide_name,
     float offset ) {
-    if ( item.flag( "hide" ) ) return;
-
     const auto at = item.find( "at" );
     const float angle = at.value( 3 ) * PI / 180.0f;
     const float length = item.find( "length" ).value( 1 );
@@ -574,6 +561,12 @@ void Builder::pin( Node item, const Transform& t, Node instance, bool hide_numbe
     for ( Node p = instance.first(); p; p = p.next() )
         if ( p.name() == "pin" && p.word( 1 ) == result.number && p.find( "alternate" ) )
             result.name = std::string( p.find( "alternate" ).word( 1 ) );
+
+    if ( item.flag( "hide" ) ) {
+        result.hidden = true;
+        out_.symbols[size_t( owner_ )].pins.push_back( std::move( result ) );
+        return;
+    }
 
     const Point in = result.inward;
     const Point side{ -std::fabs( in.y ), -std::fabs( in.x ) }; // Above, or left of a standing pin.
@@ -677,6 +670,7 @@ void Builder::symbol_part( Node part, const Transform& t, Node instance, bool hi
 void Builder::symbol( Node item ) {
     owner_ = int( out_.symbols.size() );
     out_.symbols.emplace_back();
+    out_.symbols.back().source = item.position();
 
     const auto id = item.find( "lib_id" ).word( 1 );
     const auto local = item.find( "lib_name" ).word( 1 );
@@ -826,12 +820,25 @@ void Builder::label( Node item ) {
     if ( kind == "pin" && shape == "input" ) shape = "output";
     else if ( kind == "pin" && shape == "output" ) shape = "input";
 
-    if ( kind != "pin" ) out_.label_points.push_back( point );
+    if ( kind == "pin" ) out_.sheet_pins.push_back( point );
+    const size_t first_text = out_.texts.size();
+    const auto remember = [&] {
+        if ( kind == "pin" ) return;
+        Label label;
+        label.x = point.x;
+        label.y = point.y;
+        label.source = item.position();
+        label.kind = std::string( kind );
+        label.name = std::string( item.word( 1 ) );
+        if ( first_text < out_.texts.size() ) label.box = out_.texts[first_text].box();
+        out_.labels.push_back( std::move( label ) );
+    };
 
     if ( kind == "label" ) {
         // A plain label stands on its wire, with a little air.
         style.down = 1;
         text( item.word( 1 ), { point.x + up.x * h * LABEL_LIFT, point.y + up.y * h * LABEL_LIFT }, vertical, style, Role::Label );
+        remember();
         return;
     }
 
@@ -853,6 +860,7 @@ void Builder::label( Node item ) {
         text( item.word( 1 ), { point.x + along.x * start, point.y + along.y * start }, vertical, style, Role::Label );
         label_shape( shape, point, along, h, h / 2 );
     }
+    remember();
 
     for ( Node p = item.first(); p; p = p.next() )
         if ( p.name() == "property" && p.word( 1 ) != "Intersheetrefs" && p.word( 1 ) != "Intersheet References" )
@@ -1015,11 +1023,12 @@ void Builder::element( Node item ) {
         const bool bus = name == "bus";
         const auto stroke = item.find( "stroke" );
         Node before;
+        const size_t first = out_.wires.size();
 
         for ( Node p = item.find( "pts" ).first(); p; p = p.next() ) {
             if ( p.name() != "xy" ) continue;
             if ( before ) {
-                const Wire wire{ { before.value( 1 ), before.value( 2 ) }, { p.value( 1 ), p.value( 2 ) }, bus };
+                const Wire wire{ { before.value( 1 ), before.value( 2 ) }, { p.value( 1 ), p.value( 2 ) }, bus, true, item.position() };
                 out_.wires.push_back( wire );
                 const float width = stroke.find( "width" ).value( 1 );
                 line( wire.a, wire.b, bus ? Role::Bus : Role::Wire, width > 0 ? width : bus ? 0.3048f : 0,
@@ -1027,14 +1036,15 @@ void Builder::element( Node item ) {
             }
             before = p;
         }
+        for ( size_t i = first; out_.wires.size() - first > 1 && i < out_.wires.size(); ++i ) out_.wires[i].plain = false;
     } else if ( name == "junction" ) {
         const float diameter = item.find( "diameter" ).value( 1 );
-        out_.junctions.push_back( spot() );
+        out_.junctions.push_back( { spot(), item.position() } );
         out_.dots.push_back( { spot(), diameter > 0 ? diameter / 2 : 0.4572f, Role::Wire } );
     } else if ( name == "no_connect" ) {
         const auto p = spot();
         const float r = 0.6f;
-        out_.no_connects.push_back( p );
+        out_.no_connects.push_back( { p, item.position() } );
         line( { p.x - r, p.y - r }, { p.x + r, p.y + r }, Role::Mark );
         line( { p.x - r, p.y + r }, { p.x + r, p.y - r }, Role::Mark );
     } else if ( name == "bus_entry" ) {

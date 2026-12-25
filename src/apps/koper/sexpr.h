@@ -43,6 +43,10 @@ public:
     size_t position() const;
     bool quoted() const;
 
+    // Behind the last letter: the closing bracket of a list. Not for a text in
+    // quotes, which can be longer in the file than here.
+    size_t end() const;
+
     // First word of a list, such as "wire".
     std::string_view name() const;
 

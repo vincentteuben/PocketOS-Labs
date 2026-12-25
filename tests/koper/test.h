@@ -1,0 +1,33 @@
+//
+//  PocketOS Labs - RIZZISTA - tests
+//
+//  What the test files share.
+//
+
+#pragma once
+
+// Includes
+#include "../../src/apps/koper/project.h"
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+void expect( bool good, const char* what, int line );
+
+#define EXPECT( condition ) expect( ( condition ), #condition, __LINE__ )
+
+// A small sheet with the resistor "T:R" in its library.
+std::string sheet( const std::string& content, const std::string& version = "20230121" );
+
+// Files for a Project, without the app.
+void give( const std::vector<pocketos::koper::ProjectFile>& files );
+std::string text_of( const pocketos::koper::Project& project, const std::string& name );
+std::string replaced( std::string text, const std::string& from, const std::string& to );
+
+// Drawing: known circuits, refusals, all file versions, and drawing at random.
+void test_drawing();
+
+// Writes drawings made at random, each with the connections it should have, so
+// that KiCad can judge them.
+int write_drawings( const std::filesystem::path& out, int number );

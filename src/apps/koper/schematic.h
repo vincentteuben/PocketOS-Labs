@@ -110,6 +110,7 @@ struct Pin {
     Point end;       // Where a wire connects.
     Point inward;    // Unit direction from the end to the body.
     float length = 0;
+    bool hidden = false; // Not in the picture, but it does connect.
 };
 
 struct Symbol {
@@ -127,12 +128,26 @@ struct Symbol {
     Box body; // Drawing without pins and texts.
     Box box;  // Drawing with pins.
     std::vector<Pin> pins;
+    size_t source = 0; // Where the part begins in the file.
 };
 
 struct Wire {
     Point a;
     Point b;
     bool bus = false;
+    bool plain = true; // Two points, as KiCad writes every line.
+    size_t source = 0;
+};
+
+// A place that belongs to one item in the file.
+struct Spot : Point {
+    size_t source = 0;
+};
+
+struct Label : Spot {
+    std::string kind; // "label", "global_label" or "hierarchical_label".
+    std::string name; // As the file has it.
+    Box box;          // The letters.
 };
 
 struct Sheet {
@@ -177,10 +192,11 @@ struct Schematic {
 
     std::vector<Symbol> symbols;
     std::vector<Wire> wires;
-    std::vector<Point> junctions;
-    std::vector<Point> no_connects;
+    std::vector<Spot> junctions;
+    std::vector<Spot> no_connects;
     std::vector<Point> bus_entries; // Both ends of each entry.
-    std::vector<Point> label_points;
+    std::vector<Label> labels;
+    std::vector<Point> sheet_pins;
     std::vector<Sheet> sheets;
     Uses uses; // Only filled by the first sheet of a KiCad 6 project.
 
@@ -204,6 +220,23 @@ struct Schematic {
     // Returns null, or a readable reason. The old content is then gone.
     const char* load( std::string text, const std::string& path = {}, const Uses* shared = nullptr );
 };
+
+// Linear part of a symbol placement, from library axes (y up) to page axes
+// (y down).
+struct Transform {
+    float xx = 1, xy = 0;
+    float yx = 0, yy = -1;
+    Point origin;
+
+    Point direction( float x, float y ) const { return { xx * x + xy * y, yx * x + yy * y }; }
+
+    Point operator()( float x, float y ) const {
+        const auto d = direction( x, y );
+        return { origin.x + d.x, origin.y + d.y };
+    }
+};
+
+Transform placement( Node symbol );
 
 // Width of a text in units of its height, in the PocketOS font.
 float text_width( const std::string& value );

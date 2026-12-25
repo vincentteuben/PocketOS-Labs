@@ -84,11 +84,11 @@ def main():
         window = args.target == "linux"
         sdl = [subprocess.check_output(["sdl2-config", o], text=True).split() if window else []
                for o in ("--cflags", "--libs")]
-        main_file = ROOT / ("src/koper_host/linux.cpp" if window else "tests/koper/koper_test.cpp")
+        own = [ROOT / "src/koper_host/linux.cpp"] if window else sorted((ROOT / "tests/koper").glob("*.cpp"))
         extra = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if args.sanitize else []
         folder = build / ("sanitize" if args.sanitize else "linux")
         objects = compile_all(os.environ.get("CXX", "clang++"), flags + extra + sdl[0],
-                              sources + [main_file], folder, core)
+                              sources + own, folder, core)
         output = build / (("koper" if window else "koper-test") + ("-sanitize" if args.sanitize else ""))
         run(os.environ.get("CXX", "clang++"), *extra, *objects, *sdl[1], "-lpthread", "-lm", "-o", output)
         print("Program:", output)

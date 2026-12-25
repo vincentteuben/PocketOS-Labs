@@ -48,6 +48,10 @@ size_t Node::position() const {
     return tree_ ? tree_->records_[index_].begin : 0;
 }
 
+size_t Node::end() const {
+    return tree_ ? size_t( tree_->records_[index_].begin ) + tree_->records_[index_].length : 0;
+}
+
 bool Node::quoted() const {
     return tree_ && tree_->records_[index_].quoted;
 }
@@ -131,6 +135,7 @@ const char* Tree::parse( std::string text ) {
 
             Record record;
             record.list = true;
+            record.begin = uint32_t( position );
             parent[depth] = append( record );
             last[++depth] = NONE;
             ++position;
@@ -138,6 +143,8 @@ const char* Tree::parse( std::string text ) {
             if ( !depth ) return "File has an unexpected closing bracket";
             --depth;
             ++position;
+            auto& closed = records_[parent[depth]];
+            closed.length = uint32_t( position - closed.begin );
         } else if ( !depth ) {
             return "This is not a KiCad file";
         } else if ( c == '"' ) {
