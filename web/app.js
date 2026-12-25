@@ -1,0 +1,181 @@
+// PocketOS Labs - browser controls. Game data never leaves this origin's memory.
+// SPDX-License-Identifier: GPL-2.0-or-later
+"use strict";
+
+const $ = id => document.getElementById(id);
+const audio = new LabAudio();
+const keyboard = new Map([
+    ["ArrowUp", 0], ["KeyW", 0], ["ArrowDown", 1], ["KeyS", 1],
+    ["ArrowLeft", 2], ["KeyA", 2], ["ArrowRight", 3], ["KeyD", 3],
+    ["Space", 4], ["ControlLeft", 4], ["ControlRight", 4], ["KeyE", 5],
+    ["Enter", 6], ["Escape", 7], ["KeyQ", 8], ["KeyR", 9],
+    ["Digit1", 10], ["Digit2", 11], ["Digit3", 12], ["Digit4", 13], ["Digit5", 14], ["Digit6", 15]
+]);
+let moduleInstance, file = null, running = false, started = false;
+const held = new Map(), pendingRelease = new Map();
+const screen = $("screen"), context = screen.getContext("2d", {alpha: false});
+context.imageSmoothingEnabled = false;
+const raster = context.createImageData(640, 480);
+
+function status(message) { $("status").textContent = message; }
+
+function publishKeys() {
+    let mask = 0;
+    for (const {key} of held.values()) mask |= 1 << key;
+    if (moduleInstance && started) moduleInstance.labKeyMask = mask;
+    for (const button of document.querySelectorAll("[data-key]"))
+        button.classList.toggle("pressed", !!(mask & (1 << Number(button.dataset.key))));
+}
+
+function press(id, key) {
+    if (held.has(id)) return;
+    if (pendingRelease.has(id)) clearTimeout(pendingRelease.get(id));
+    pendingRelease.delete(id);
+    held.set(id, {key, time: performance.now()});
+    publishKeys();
+}
+
+function release(id, immediate = false) {
+    const value = held.get(id);
+    if (!value) return;
+    const wait = immediate ? 0 : 85 - (performance.now() - value.time);
+    if (wait > 0) {
+        clearTimeout(pendingRelease.get(id));
+        pendingRelease.set(id, setTimeout(() => release(id, true), wait));
+        return;
+    }
+    pendingRelease.delete(id);
+    held.delete(id);
+    publishKeys();
+}
+
+function releaseAll() {
+    for (const timer of pendingRelease.values()) clearTimeout(timer);
+    pendingRelease.clear();
+    held.clear();
+    publishKeys();
+}
+
+for (const button of document.querySelectorAll("[data-key]")) {
+    button.addEventListener("pointerdown", event => {
+        if (!running) return;
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        press("p" + event.pointerId, Number(button.dataset.key));
+    });
+    for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
+        button.addEventListener(name, event => release("p" + event.pointerId, name === "pointercancel"));
+}
+window.addEventListener("keydown", event => {
+    if (!running || !keyboard.has(event.code)) return;
+    event.preventDefault();
+    press(event.code, keyboard.get(event.code));
+});
+window.addEventListener("keyup", event => {
+    if (keyboard.has(event.code)) { event.preventDefault(); release(event.code); }
+});
+window.addEventListener("blur", releaseAll);
+document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
+
+$("wad").addEventListener("change", () => {
+    file = $("wad").files[0] || null;
+    $("fileName").textContent = file ? file.name : "Geen WAD geselecteerd";
+    $("start").disabled = !file;
+});
+
+async function validWad(file) {
+    if (!file || file.size < 12 || file.size > 64 * 1024 * 1024) throw Error("Kies een IWAD van maximaal 64 MiB.");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const view = new DataView(bytes.buffer);
+    if (String.fromCharCode(...bytes.slice(0, 4)) !== "IWAD") throw Error("Dit is geen DOOM IWAD.");
+    const count = view.getUint32(4, true), offset = view.getUint32(8, true);
+    if (count < 1 || count > 100000 || offset > bytes.length || count * 16 > bytes.length - offset) throw Error("Ongeldige WAD-directory.");
+    let palette = false, level = false;
+    for (let i = 0; i < count; i++) {
+        const pos = offset + i * 16;
+        const start = view.getUint32(pos, true), len = view.getUint32(pos + 4, true);
+        if (start > bytes.length || len > bytes.length - start) throw Error("Ongeldige WAD-lump.");
+        const name = String.fromCharCode(...bytes.subarray(pos + 8, pos + 16)).replace(/\0.*$/, "");
+        if (name === "PLAYPAL") palette = true;
+        if (name === "E1M1" || name === "MAP01") level = true;
+    }
+    if (!palette || !level) throw Error("Kies een DOOM-compatibele IWAD.");
+    return bytes;
+}
+
+$("start").addEventListener("click", async () => {
+    if (!file || started) return;
+    $("start").disabled = true;
+    status("Game en geluid starten…");
+    try {
+        await audio.unlock(); // invoked before any file read / asynchronous WASM compilation
+        const bytes = await validWad(file);
+        moduleInstance = await createDoomLab({
+            labAudio: audio,
+            print: line => console.debug(line),
+            printErr: line => console.warn(line)
+        });
+        moduleInstance.FS.writeFile("/game.wad", bytes);
+        started = true;
+        const ok = await moduleInstance.ccall("lab_start", "number", [], [], {async: true});
+        if (!ok) throw Error("PocketOS Core kon niet starten.");
+        running = true;
+        $("setup").hidden = true;
+        $("game").hidden = false;
+        $("reset").hidden = false;
+        status("");
+        requestAnimationFrame(loop);
+    } catch (error) {
+        status(String(error && error.message || error) + (started ? " · Herlaad om opnieuw te proberen." : ""));
+        $("start").disabled = started;
+        if (started) $("reset").hidden = false;
+    }
+});
+
+let lastCount = 0, fpsBase = 0, fpsCount = 0;
+async function loop(now) {
+    if (!running) return;
+    if (document.hidden) { requestAnimationFrame(loop); return; }
+    try {
+        // Exactly one asynchronous engine tick at a time; user keys remain responsive
+        // while the original engine waits for its 35-Hz simulation timer.
+        await moduleInstance.ccall("lab_step", null, [], [], {async: true});
+        const presented = moduleInstance._lab_frames() >>> 0;
+        if (presented !== lastCount) {
+            lastCount = presented;
+            const ptr = moduleInstance._lab_pixels() >>> 1;
+            const pixels = moduleInstance.HEAPU16.subarray(ptr, ptr + 640 * 480);
+            for (let i = 0, j = 0; i < pixels.length; i++, j += 4) {
+                const p = pixels[i];
+                raster.data[j] = ((p >>> 11) * 255 / 31) | 0;
+                raster.data[j+1] = (((p >>> 5) & 63) * 255 / 63) | 0;
+                raster.data[j+2] = ((p & 31) * 255 / 31) | 0;
+                raster.data[j+3] = 255;
+            }
+            context.putImageData(raster, 0, 0);
+        }
+        if (!fpsBase) { fpsBase = now; fpsCount = presented; }
+        if (now - fpsBase >= 1000) {
+            $("fps").textContent = ((presented - fpsCount) * 1000 / (now - fpsBase)).toFixed(1) + " FPS";
+            fpsBase = now;
+            fpsCount = presented;
+        }
+    } catch (error) {
+        running = false;
+        releaseAll();
+        audio.stopSong();
+        status("Engine gestopt. Kies Nieuwe WAD om opnieuw te starten.");
+        console.warn(error);
+    }
+    if (running) requestAnimationFrame(loop);
+}
+
+$("mute").addEventListener("click", async () => {
+    if (!audio.ctx || audio.ctx.state !== "running") {
+        try { await audio.unlock(); } catch (error) { status(error.message); return; }
+        audio.setMuted(false);
+    } else audio.setMuted(!audio.muted);
+    $("mute").textContent = audio.muted ? "Sound off" : "Sound on";
+    $("mute").setAttribute("aria-pressed", String(audio.muted));
+});
+$("reset").addEventListener("click", () => location.reload());

@@ -75,3 +75,32 @@ See [architecture and qualification](doc/ENGINE_LAB.md), the editable
 The original Labs adapter code is MIT, except the engine-linked worker
 adapter, which is GPL-2.0-or-later. The externally built engine remains under
 its upstream license. See [LICENSE](LICENSE) and [NOTICE](NOTICE.md).
+
+## Experiment 002 — Browser / iPad
+
+The **Labs browser target** links the pinned PocketOS Core and separately
+licensed external engine in a WASM module. It uses the RGB565 app compositor
+and a virtual display; no change to PocketOS main or the RAITH targets is
+necessary. Open the Labs Pages deployment in Safari, select your authorized
+DOOM / DOOM II IWAD in Files, and tap **Start met geluid**. The WAD is read
+into WebAssembly memory, never uploaded or persisted by the site.
+
+Multitouch, keyboard, measured framebuffer presentation FPS, and WebAudio
+are provided by browser adapters. Exact engine sound-effect samples and
+the user-supplied MUS score are played from the WAD. Music uses a generic
+WebAudio synthesizer with approximate instrument timbres, not an original
+OPL emulator; pitch bends and MIDI-only WADs are not yet supported.
+The browser pauses rendering when hidden; audio must be activated by touch
+on iOS. The original 35 Hz game simulation and display FPS are different
+metrics. Device acceptance on actual iPad hardware remains separate.
+
+Build with a clean Emscripten 3.1.74 environment:
+
+```sh
+python3 tools/build_web.py
+node tests/web_audio_test.cjs
+python3 -m http.server 8080 --directory build/web
+```
+
+All source and licenses for the linked WASM distribution are included as
+`source.zip`. The CI artifact and the Pages deployment contain no WAD.

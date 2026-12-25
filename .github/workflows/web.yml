@@ -1,0 +1,72 @@
+name: Labs browser WASM
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: labs-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native adapter FAST
+        run: sh build.sh fast
+      - name: Web audio and input checks
+        run: |
+          node --check web/audio.js
+          node --check web/app.js
+          node tests/web_audio_test.cjs
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+          actions-cache-folder: emsdk-cache
+      - name: Build pinned Core and external engine for WASM
+        run: python3 tools/build_web.py
+      - name: WebKit WASM smoke test
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps webkit
+          node tests/web_smoke.cjs
+      - name: Check distribution has no game data
+        run: |
+          test -s build/web/engine.js
+          test -s build/web/source.zip
+          test -z "$(find build/web -iname '*.wad' -o -iname '*.dat')"
+          python3 -c "import zipfile; assert not any(n.lower().endswith(('.wad','.dat')) for n in zipfile.ZipFile('build/web/source.zip').namelist())"
+      - name: Upload browser build
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketOS-Labs-WASM
+          path: build/web/
+      - name: Package Pages artifact
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web/
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Deploy asset-free browser app
+        id: deployment
+        uses: actions/deploy-pages@v4

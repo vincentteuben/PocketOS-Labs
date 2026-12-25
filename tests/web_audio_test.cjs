@@ -1,0 +1,30 @@
+const assert = require("node:assert/strict");
+const {decodeEffect, decodeMus} = require("../web/audio.js");
+
+// Synthetic fixtures only: test sample and two short isolated exercise notes.
+const sample = new Uint8Array(44);
+const sampleHeader = new DataView(sample.buffer);
+sampleHeader.setUint16(0, 3, true);
+sampleHeader.setUint16(2, 11025, true);
+sampleHeader.setUint32(4, 36, true);
+sample.set([0, 128, 255, 64], 24);
+const decoded = decodeEffect(sample);
+assert.equal(decoded.rate, 11025);
+assert.equal(decoded.pcm.length, 4);
+assert.equal(decoded.pcm[0], -1);
+assert.equal(decoded.pcm[1], 0);
+assert.equal(decodeEffect(sample.slice(0, 12)), null);
+const events = Uint8Array.from([0x90, 0xbc, 90, 14, 0x80, 60, 14, 0x60]);
+const mus = new Uint8Array(16 + events.length);
+mus.set([77, 85, 83, 26]);
+const head = new DataView(mus.buffer);
+head.setUint16(4, events.length, true);
+head.setUint16(6, 16, true);
+mus.set(events, 16);
+const song = decodeMus(mus);
+assert.equal(song.notes.length, 1);
+assert.equal(song.notes[0].note, 60);
+assert.equal(song.notes[0].duration, 0.1);
+assert.equal(song.duration, 0.2);
+assert.equal(decodeMus(mus.slice(0, 18)), null);
+console.log("WebAudio decoder FAST: PASS");

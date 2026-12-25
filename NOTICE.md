@@ -18,3 +18,9 @@
 - The project includes no Doom game data, copyrighted levels, characters,
   sprites, WADs or original music. Any engine game data is provided by the
   operator and must be lawfully usable.
+
+- The linked browser target (PocketOS Core + Doomgeneric) and Labs browser
+  adapter are distributed under GPL-2.0-or-later, with the original MIT and
+  GPL source notices retained. The source bundle accompanies the WASM site.
+  WebAudio plays only game data selected by the operator. It includes a
+  generic MUS playback implementation, no bundled score or instrument samples.

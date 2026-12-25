@@ -1,0 +1,54 @@
+:root {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #e8edf5; background: #111827; color-scheme: dark;
+    -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+header, footer { padding: 12px clamp(12px, 3vw, 36px); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+header { border-bottom: 1px solid #293445; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand strong { display: block; font-size: 19px; letter-spacing: -.5px; }
+.brand small { color: #98a6bb; font-size: 11px; }
+.mark { display: grid; place-items: center; border-radius: 12px; width: 40px; height: 40px; font-size: 25px; font-weight: 800; background: #dae6fc; color: #183259; }
+.readout { display: flex; align-items: center; gap: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: #95e9a9; white-space: nowrap; }
+button, .picker { font: inherit; border: 1px solid #405065; color: #e8edf5; background: #263445; border-radius: 12px; padding: 10px 15px; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .42; cursor: not-allowed; }
+button:focus-visible, .picker:focus-within { outline: 3px solid #83a9e3; outline-offset: 3px; }
+main { flex: 1; display: grid; place-items: center; min-height: 0; padding: 10px; }
+#setup { max-width: 500px; padding: clamp(24px, 5vw, 48px); border: 1px solid #405065; border-radius: 24px; background: #1b2535; text-align: center; }
+#setup h1 { font-size: clamp(32px, 5vw, 54px); margin: 0 0 10px; letter-spacing: -1.5px; }
+#setup p { line-height: 1.5; }
+.picker { display: block; position: relative; margin-top: 24px; border-style: dashed; padding: 18px; }
+.picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+#start { width: 100%; background: #d7e5ff; color: #142c4d; font-weight: 800; border: 0; padding: 15px; }
+.muted, footer { color: #96a4b7; font-size: 13px; overflow-wrap: anywhere; }
+#game { width: 100%; max-width: 1220px; display: grid; gap: 12px; place-items: center; }
+#game[hidden], [hidden] { display: none !important; }
+.display { background: #05080c; border-radius: 12px; overflow: hidden; width: min(100%, 640px, calc((100dvh - 190px) * 4 / 3)); aspect-ratio: 4 / 3; box-shadow: 0 12px 40px #0007; }
+canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.control-deck { display: flex; justify-content: space-between; align-items: center; width: min(100%, 640px); gap: 18px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.dpad { display: grid; gap: 4px; grid-template-columns: repeat(3, minmax(46px, 70px)); grid-template-areas: "sl u sr" "l d r"; }
+.dpad button:nth-child(1) { grid-area: u; }
+.dpad button:nth-child(2) { grid-area: l; }
+.dpad button:nth-child(3) { grid-area: d; }
+.dpad button:nth-child(4) { grid-area: r; }
+.dpad button:nth-child(5) { grid-area: sl; }
+.dpad button:nth-child(6) { grid-area: sr; }
+.dpad button, .actions button { padding: 0; min-width: 46px; height: 48px; font-weight: 800; touch-action: none; }
+.actions { display: grid; grid-template-columns: repeat(2, minmax(48px, 88px)); gap: 5px; }
+.actions .fire { color: #20150e; background: #ffba82; border-color: #ffba82; }
+[data-key].pressed { background: #9dc0f2; color: #13253f; transform: scale(.96); }
+#status { font-size: 13px; color: #fbbf8a; text-align: center; margin: 6px 0; }
+#status:empty { display: none; }
+footer { border-top: 1px solid #293445; }
+footer a { color: inherit; }
+@media (orientation: landscape) and (min-width: 800px) {
+    #game { grid-template-columns: minmax(154px, 1fr) minmax(0, 640px) minmax(115px, 1fr); gap: 14px; }
+    .display { grid-column: 2; grid-row: 1; width: min(100%, calc((100dvh - 122px) * 4 / 3)); }
+    .control-deck { display: contents; }
+    .dpad { grid-column: 1; grid-row: 1; align-self: end; justify-self: center; }
+    .actions { grid-column: 3; grid-row: 1; align-self: end; justify-self: center; }
+    .dpad button, .actions button { height: clamp(44px, 8vh, 68px); }
+}
+@media (max-width: 390px) { header { padding: 8px; } .readout { gap: 6px; font-size: 12px; } .control-deck { gap: 8px; } }
