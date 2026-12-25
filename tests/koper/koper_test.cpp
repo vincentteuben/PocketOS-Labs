@@ -66,7 +66,7 @@ int found( const std::string& content, Problem problem ) {
     Schematic schematic;
     if ( schematic.load( sheet( content ) ) ) return -1;
     int number = 0;
-    for ( const auto& finding : check( schematic ) ) number += finding.problem == problem;
+    for ( const auto& finding : check( schematic ).findings ) number += finding.problem == problem;
     return number;
 }
 
@@ -103,6 +103,16 @@ void test_errors() {
     EXPECT( s.load( sheet( "(hologram (at 1 2))" ) ) == nullptr );
     EXPECT( s.not_shown.count( "hologram" ) == 1 );
 
+    // Content that looks like a keyword is still content.
+    EXPECT( s.load( sheet( "(text \"hide\" (at 1 2 0)) (label \"hide\" (at 1 9 0))" ) ) == nullptr );
+    EXPECT( s.texts.size() == 2 );
+    EXPECT( s.load( sheet( "(text \"Gr\u00f6\u00dfe \u00c4 \u4e2d\" (at 1 2 0))" ) ) == nullptr );
+    EXPECT( s.texts.size() == 1 && s.texts[0].value == "Grosse A ?" && s.replaced_characters == 4 );
+
+    // One lost line does not decide the size of the picture.
+    EXPECT( s.load( sheet( wire( "10 10", "20 10" ) + wire( "9000000 1", "9000001 1" ) ) ) == nullptr );
+    EXPECT( s.extent.x1 < 300 && s.outside == 1 );
+
     EXPECT( s.load( sheet( "", "20990101" ) ) == nullptr && s.newer_format );
     EXPECT( s.load( sheet( "" ) ) == nullptr && !s.newer_format );
 }
@@ -131,12 +141,56 @@ void test_places() {
     }
 }
 
+void test_repeated_sheet() {
+    // KiCad 6 keeps the names of a repeated sheet in the first sheet.
+    const std::string id = "22222222-0000-0000-0000-000000000000";
+    Schematic root, sub;
+    EXPECT( root.load( sheet( "(symbol_instances (path \"/a/" + id + "\" (reference \"R7\") (unit 1))"
+                              " (path \"/b/" + id + "\" (reference \"R207\") (unit 1)))" ) ) == nullptr );
+    EXPECT( sub.load( sheet( part( "100 100 0" ) ), "/root/a", &root.uses ) == nullptr );
+    EXPECT( sub.symbols[0].reference == "R7" );
+    EXPECT( sub.load( sheet( part( "100 100 0" ) ), "/root/b", &root.uses ) == nullptr );
+    EXPECT( sub.symbols[0].reference == "R207" );
+
+    // KiCad 7 and later keep them with the part.
+    const std::string uses = "(instances (project \"p\" (path \"/root/a\" (reference \"R8\") (unit 1))"
+                             " (path \"/root/b\" (reference \"R208\") (unit 1))))";
+    EXPECT( sub.load( sheet( part( "100 100 0", uses.c_str() ) ), "/root/b" ) == nullptr );
+    EXPECT( sub.symbols[0].reference == "R208" );
+}
+
+// The tip of the arrow is the only place where two slanted lines meet.
+Point tip( const Schematic& s ) {
+    for ( const auto& a : s.lines )
+        for ( const auto& b : s.lines )
+            if ( &a != &b && a.role == Role::Label && b.role == Role::Label && !near( a.a.x, a.b.x ) &&
+                !near( a.a.y, a.b.y ) && !near( b.a.x, b.b.x ) && !near( b.a.y, b.b.y ) && near( a.b, b.a.x, b.a.y ) )
+                return a.b;
+    return {};
+}
+
+void test_arrows() {
+    Schematic s;
+    const auto edge = []( const char* shape ) {
+        return sheet( std::string( "(sheet (at 50 50) (size 40 40) (uuid 3) (pin \"A\" " ) + shape +
+            " (at 50 60 180) (effects (font (size 2 2)) (justify left))))" );
+    };
+    EXPECT( s.load( edge( "input" ) ) == nullptr );
+    EXPECT( near( tip( s ), 52, 60 ) ); // Points into the sheet.
+    EXPECT( s.load( edge( "output" ) ) == nullptr );
+    EXPECT( near( tip( s ), 50, 60 ) );
+
+    // Inside the sheet an input label points at its wire.
+    EXPECT( s.load( sheet( "(hierarchical_label \"A\" (shape input) (at 50 60 0) (effects (font (size 2 2)) (justify left)))" ) ) == nullptr );
+    EXPECT( near( tip( s ), 50, 60 ) );
+}
+
 void test_layout() {
     // A neat resistor in a line gives no findings.
     const std::string neat = part( "100 100 0" ) + wire( "100 90", "100 96.19" ) + wire( "100 103.81", "100 110" );
     Schematic s;
     EXPECT( s.load( sheet( neat ) ) == nullptr );
-    EXPECT( check( s ).empty() );
+    EXPECT( check( s ).findings.empty() );
 
     EXPECT( found( wire( "10 10", "30 10" ) + wire( "20 10", "40 10" ), Problem::LinesOverlap ) == 1 );
     EXPECT( found( wire( "10 10", "20 10" ) + wire( "20 10", "40 10" ), Problem::LinesOverlap ) == 0 );
@@ -146,6 +200,10 @@ void test_layout() {
     EXPECT( found( part( "100 100 0" ) + wire( "100 96.19", "100 99" ), Problem::WrongTakeOff ) == 1 );
     EXPECT( found( part( "100 100 0" ) + wire( "100 90", "100 95.8" ), Problem::NearMiss ) == 1 );
 
+    // Two notes on top of each other cannot move, so they are reported.
+    EXPECT( found( "(text \"ABCD\" (at 10 10 0)) (text \"EFGH\" (at 11 10 0))", Problem::TextClash ) == 1 );
+    EXPECT( found( "(text \"ABCD\" (at 10 10 0)) (text \"EFGH\" (at 30 10 0))", Problem::TextClash ) == 0 );
+
     // The name stands on a line: it moves, and then stands free.
     EXPECT( s.load( sheet( part( "100 100 0" ) + wire( "105 90", "105 120" ) ) ) == nullptr );
     const auto tidy = tidy_texts( s );
@@ -153,7 +211,7 @@ void test_layout() {
     for ( const auto& text : s.texts ) {
         const Box box = text.box();
         EXPECT( box.x1 < 105 || box.x0 > 105 );
-        EXPECT( std::hypot( text.moved.x, text.moved.y ) <= MAX_TEXT_SHIFT * 1.5f );
+        EXPECT( std::hypot( text.moved.x, text.moved.y ) <= MAX_TEXT_SHIFT + 0.001f );
     }
 
     // A tidy drawing stays exactly as its maker left it.
@@ -185,6 +243,12 @@ uint32_t picture() {
     return sum;
 }
 
+bool says( const char* words ) {
+    if ( situation().find( words ) != std::string::npos ) return true;
+    std::printf( "The screen says: %s\n", situation().c_str() );
+    return false;
+}
+
 // The buttons beside a wide screen: Open, minus, Fit, plus, Check.
 void press( int index ) { tap( 1212, 130 + index * 126 ); }
 
@@ -206,8 +270,8 @@ int open_all( const char* folder ) {
         koper_host::publish_files();
         run( 32 );
         const uint32_t opened = picture();
-        if ( opened == before ) std::printf( "FAIL %s: the picture did not change\n", name.c_str() );
-        expect( opened != before, name.c_str(), __LINE__ );
+        expect( opened != before && says( ( name + ", " ).c_str() ) && situation().find( "message" ) == std::string::npos,
+            name.c_str(), __LINE__ );
 
         for ( int i = 0; i < 4; ++i ) {
             pinch( 2.0f, 500, 380 );
@@ -233,6 +297,7 @@ void test_app( const char* folder ) {
     tap( 451, 247 );
     const uint32_t card = picture();
     EXPECT( card != example );
+    EXPECT( says( "11 parts, chosen R1" ) );
     tap( 451, 247 );
     EXPECT( picture() == example );
 
@@ -268,6 +333,41 @@ void test_app( const char* folder ) {
     tap( 60, 30 );
     EXPECT( picture() == main );
 
+    // Back after the main sheet went away: a message, and the sheet stays.
+    tap( 572, 390 );
+    EXPECT( says( "sub.kicad_sch" ) );
+    koper_host::clear_files();
+    koper_host::add_file( "photo.png", "x" );
+    koper_host::publish_files();
+    run( 100 );
+    EXPECT( says( "message: Choose a file" ) );
+    tap( 572, 390 );
+    tap( 60, 30 );
+    EXPECT( says( "sub.kicad_sch, 1 part, message: main.kicad_sch: is not among" ) );
+    tap( 572, 390 );
+    tap( 60, 30 );
+    tap( 572, 390 );
+    EXPECT( says( "sub.kicad_sch" ) );
+
+    // A broken file in a list gives its reason and leaves the list.
+    koper_host::clear_files();
+    koper_host::add_file( "a.kicad_sch", "(kicad_sch (version" );
+    koper_host::add_file( "b.kicad_sch", sheet( "" ) );
+    koper_host::publish_files();
+    run( 400 );
+    const uint32_t list = picture();
+    tap( 300, 118 );
+    EXPECT( says( "Choose a sheet, 2 files, message: a.kicad_sch: File is cut off" ) );
+    EXPECT( picture() != list );
+    tap( 300, 400 );
+    EXPECT( picture() == list );
+
+    // A tap between two frames still counts.
+    koper_host::touch( 300, 190, true );
+    koper_host::touch( 300, 190, false );
+    run( 400 );
+    EXPECT( says( "b.kicad_sch, 0 parts" ) );
+
     // A missing sheet says so and leaves the main sheet open.
     koper_host::clear_files();
     koper_host::add_file( "main.kicad_sch",
@@ -292,6 +392,8 @@ void test_app( const char* folder ) {
 int main( int argc, char** argv ) {
     test_errors();
     test_places();
+    test_repeated_sheet();
+    test_arrows();
     test_layout();
     test_app( argc > 1 ? argv[1] : nullptr );
 

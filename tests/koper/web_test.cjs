@@ -43,8 +43,11 @@ const shots = process.argv[2];
         await page.waitForTimeout(900);
     }
     const picture = page => page.evaluate(() => document.querySelector("canvas").toDataURL());
-    async function check(page, name, before) {
+    // The page tells in words what the PocketOS screen shows.
+    async function check(page, name, before, words) {
         const now = await picture(page);
+        const said = await page.locator("canvas").getAttribute("aria-label");
+        if (words) assert(said.includes(words), name + ": the screen says " + said);
         if (before) assert.notEqual(now, before, name + ": the screen did not change");
         assert.deepEqual(page.problems, [], name);
         if (shots) await page.screenshot({path: path.join(shots, String(++step).padStart(2, "0") + "-" + name + ".png")});
@@ -59,9 +62,9 @@ const shots = process.argv[2];
         const tool = i => wide ? [w - 68, 72 + 8 + i * Math.floor((h - 90) / 5) + 50]
             : [18 + i * Math.floor((w - 26) / 5) + 50, h - 46];
 
-        let seen = await check(page, shape + "-welcome");
+        let seen = await check(page, shape + "-welcome", null, "Start");
         await tap(page, w / 2, h / 2 + 134);
-        seen = await check(page, shape + "-example", seen);
+        seen = await check(page, shape + "-example", seen, "blinking lights, 11 parts");
         const fitted = seen;
         await tap(page, ...tool(3));
         seen = await check(page, shape + "-zoom-in", seen);
@@ -80,7 +83,7 @@ const shots = process.argv[2];
         console.log("PASS", shape + "-fit");
 
         await tap(page, ...tool(4));
-        seen = await check(page, shape + "-check", fitted);
+        seen = await check(page, shape + "-check", fitted, "tidy");
         await tap(page, w / 2, 30);
         seen = await check(page, shape + "-information", seen);
 
@@ -103,7 +106,7 @@ const shots = process.argv[2];
         await tap(page, ...tool(0));
         await (await chooser).setFiles(EXAMPLE);
         await page.waitForTimeout(1200);
-        seen = await check(page, shape + "-own-file", seen);
+        seen = await check(page, shape + "-own-file", seen, "blinking-lights.kicad_sch, 11 parts");
 
         const send = async files => {
             await page.locator("#files").setInputFiles(files);
@@ -111,15 +114,15 @@ const shots = process.argv[2];
         };
         const schematic = fs.readFileSync(EXAMPLE);
         await send([{name: "broken.kicad_sch", mimeType: "", buffer: schematic.subarray(0, 9000)}]);
-        seen = await check(page, shape + "-broken-file", seen);
+        seen = await check(page, shape + "-broken-file", seen, "broken.kicad_sch: File is cut off");
         await tap(page, w / 2, h / 2);
         await send([{name: "photo.png", mimeType: "image/png", buffer: Buffer.from([1, 2, 3, 0, 255])}]);
-        seen = await check(page, shape + "-other-file");
+        seen = await check(page, shape + "-other-file", null, "Choose a file that ends in .kicad_sch");
         await tap(page, w / 2, h / 2);
         await send([{name: "a.kicad_sch", mimeType: "", buffer: schematic}, {name: "b.kicad_sch", mimeType: "", buffer: schematic}]);
-        seen = await check(page, shape + "-two-files", seen);
+        seen = await check(page, shape + "-two-files", seen, "2 files");
         await tap(page, w / 2, 118);
-        await check(page, shape + "-chosen-from-list", seen);
+        await check(page, shape + "-chosen-from-list", seen, "a.kicad_sch, 11 parts");
 
         assert.deepEqual(page.requests.filter(url => !url.startsWith("file:") && !url.startsWith("data:")), [],
             "nothing goes over the network");

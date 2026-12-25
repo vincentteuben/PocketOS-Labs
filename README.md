@@ -117,8 +117,8 @@ All source and licenses for the linked WASM distribution are included as
 A PocketOS app that opens `.kicad_sch` files of KiCad 6 to 10. Drag to move,
 use `-`, `+`, two fingers or the wheel to zoom, tap a part for its details and
 a sheet to go inside. **Check** walks along untidy places: colliding lines,
-lines through a part, parts on top of each other and lines that leave a pin
-the wrong way. Files stay on the device.
+lines through a part, parts or texts on top of each other and lines that
+leave a pin the wrong way. Files stay on the device.
 
 ```sh
 python3 tools/build_koper.py web      # build/koper/web/index.html, one page

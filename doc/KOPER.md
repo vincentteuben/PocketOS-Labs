@@ -27,13 +27,17 @@ app uses the public app interface and the public system font only.
   text moves at most 5.08 mm in the picture. The information card (tap the
   title) says how many moved.
 - **Honest about gaps.** An element that the app does not know is counted and
-  named on the information card.
+  named on the information card, and the title bar says "Not all shown".
 - **Standing text.** PocketOS draws horizontal text only. Koper turns the
   letters of the system font itself.
 
 ## Known limits
 
 - Pictures in a schematic are not shown, only reported.
+- A text that has no free place nearby stays where it is; Check reports it.
+  Names and numbers of pins never move, because they belong to the symbol.
+- A drawing with more than 100,000 lines or 20,000 texts is shown in part, and
+  the app says so. The largest KiCad demo has 7,000 lines and 1,600 texts.
 - Letters outside ASCII become a plain letter or a question mark, because the
   system font has no more.
 - The page border and the title block are not drawn; the title, date and
@@ -45,7 +49,7 @@ app uses the public app interface and the public system font only.
 
 ## Tests
 
-`koper-test` covers damaged files, all rotations and mirrors, each kind of
-finding, and the app with taps. With a folder it also opens every schematic in
+`koper-test` covers damaged files, all rotations and mirrors, repeated
+sheets, arrows, each kind of finding, and the app with taps. With a folder it also opens every schematic in
 it, for example the `demos` folder of KiCad (CC BY-SA 4.0, not included here).
 `node tests/koper/web_test.cjs` follows the route of a person in the browser.

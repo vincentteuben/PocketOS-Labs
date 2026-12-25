@@ -15,6 +15,7 @@ namespace {
 
 constexpr float FIT_MARGIN = 4.0f;   // Millimetres around a fitted drawing.
 constexpr int READABLE = 8;          // Smallest text cell in pixels.
+constexpr int LARGEST = 4000;
 constexpr uint16_t WARNING = 0xD9A6; // Red that reads on light and dark.
 
 int whole( float value ) {
@@ -240,7 +241,7 @@ void View::text( PocketOSAppContext& c, const Text& text, uint16_t color, uint16
         y0 > float( canvas_.y + canvas_.h ) )
         return;
 
-    const int cell = whole( text.height * scale_ * CELL_PER_CAPITAL );
+    const int cell = whole( std::min( text.height * scale_ * CELL_PER_CAPITAL, 1e6f ) );
 
     if ( cell < READABLE ) {
         // Too small to read: a faint bar shows that there is text.
@@ -248,6 +249,10 @@ void View::text( PocketOSAppContext& c, const Text& text, uint16_t color, uint16
             c.fill_rect( whole( x0 ), whole( y0 ), std::max( 1, whole( x1 - x0 ) ), std::max( 1, whole( y1 - y0 ) ), 0, faint );
         return;
     }
+
+    // Letters larger than the screen show nothing but a colour, and their size
+    // no longer fits the integers of the text renderer.
+    if ( cell > LARGEST ) return;
 
     // Capitals fill rows 1 to 25 of the 33 rows in a font cell.
     const float above = float( cell ) * 1.0f / 33.0f;

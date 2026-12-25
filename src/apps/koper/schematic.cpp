@@ -19,10 +19,13 @@ constexpr float DEFAULT_SIZE = 1.27f;
 constexpr float DEFAULT_WIDTH = 0.1524f;
 constexpr float LINE_PITCH = 1.62f;
 constexpr float LABEL_MARGIN = 0.5f;
+constexpr float LABEL_LIFT = 0.4f;  // Air between a wire and the label or
+constexpr float NOTE_LIFT = 0.29f;  // note above it, as KiCad prints it.
 constexpr std::string_view NEWEST_FORMAT = "20260306"; // KiCad 10.0.9
 
 // Limits against files that would never finish drawing.
-constexpr size_t MAX_ITEMS = 400000;
+constexpr size_t MAX_ITEMS = 100000;
+constexpr size_t MAX_TEXTS = 20000;
 constexpr size_t MAX_TEXT = 20000;      // Letters in one text.
 constexpr size_t MAX_WORK = 4000000;    // Library items, over all parts together.
 constexpr float MAX_DASHES = 400.0f;
@@ -410,7 +413,7 @@ std::string Builder::resolve( std::string_view value ) const {
 void Builder::text( std::string_view value, Point at, bool vertical, const Style& style, Role role,
     const Transform* turn ) {
     if ( style.hidden ) return;
-    if ( out_.texts.size() >= MAX_ITEMS ) return missing( "text beyond the limit" );
+    if ( out_.texts.size() >= MAX_TEXTS ) return missing( "text beyond the limit" );
     if ( value.size() > MAX_TEXT ) missing( "end of a very long text" );
 
     const auto whole = printable( unescape( resolve( value ) ), out_.replaced_characters );
@@ -781,7 +784,7 @@ void Builder::label( Node item ) {
     if ( kind == "label" ) {
         // A plain label stands on its wire, with a little air.
         style.down = 1;
-        text( item.word( 1 ), { point.x + up.x * h * 0.3f, point.y + up.y * h * 0.3f }, vertical, style, Role::Label );
+        text( item.word( 1 ), { point.x + up.x * h * LABEL_LIFT, point.y + up.y * h * LABEL_LIFT }, vertical, style, Role::Label );
         return;
     }
 
@@ -1005,7 +1008,12 @@ void Builder::element( Node item ) {
         sheet( item );
     } else if ( name == "text" ) {
         const auto at = item.find( "at" );
-        text( item.word( 1 ), spot(), is_vertical( at.value( 3 ) ), style_of( item ), Role::Note );
+        const auto style = style_of( item );
+        const bool vertical = is_vertical( at.value( 3 ) );
+        const float lift = style.down > 0 ? style.height * NOTE_LIFT : 0;
+        Point place = spot();
+        ( vertical ? place.x : place.y ) -= lift;
+        text( item.word( 1 ), place, vertical, style, Role::Note );
     } else if ( name == "text_box" ) {
         text_box( item );
     } else if ( name == "table" ) {
