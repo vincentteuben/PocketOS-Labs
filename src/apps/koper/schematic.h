@@ -167,7 +167,7 @@ struct Schematic {
 
     // Honest limits: what the file holds and this app does not show.
     std::map<std::string, int> not_shown;
-    int replaced_characters = 0;
+    int lost_letters = 0; // Shown as a question mark.
     int outside = 0; // Lines and texts far away from the page.
     bool newer_format = false;
 

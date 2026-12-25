@@ -385,14 +385,13 @@ CheckResult check( const Schematic& schematic ) {
         }
     }
 
-    // Texts that still stand on something, also after tidy_texts(). A touch of
-    // the air around the letters is no clash, so the boxes shrink a little.
+    // Texts that still stand on something, also after tidy_texts(). The boxes
+    // shrink by a hair, because letters may touch the air of each other.
     const auto& texts = schematic.texts;
-    const auto ink = [&]( size_t k ) { return texts[k].box().grown( -0.15f * texts[k].height ); };
+    const auto ink = [&]( size_t k ) { return texts[k].box().grown( -0.05f * texts[k].height ); };
     for ( size_t k = 0; k < texts.size(); ++k ) text_squares.add( texts[k].box(), uint32_t( k ) );
     for ( size_t k = 0; k < schematic.lines.size(); ++k )
-        if ( schematic.lines[k].role == Role::Wire || schematic.lines[k].role == Role::Bus ||
-            schematic.lines[k].role == Role::Pin )
+        if ( schematic.lines[k].role != Role::Mark )
             line_squares.add( around( schematic.lines[k].a, schematic.lines[k].b ), uint32_t( k ) );
 
     for ( size_t i = 0; i < texts.size() && !tired(); ++i ) {
@@ -408,7 +407,12 @@ CheckResult check( const Schematic& schematic ) {
         if ( clash ) continue;
 
         line_squares.near( box, [&]( uint32_t k ) {
-            if ( clash || !touches( schematic.lines[k], box ) ) return;
+            const auto& line = schematic.lines[k];
+            if ( clash || !touches( line, box ) ) return;
+
+            // How a symbol places its own pin names and words is up to its maker.
+            if ( !movable( texts[i] ) && texts[i].symbol != NO_OWNER && line.symbol == texts[i].symbol ) return;
+
             clash = true;
             add( Problem::TextClash, box.center(), "\"" + texts[i].value + "\" on a line" );
         } );

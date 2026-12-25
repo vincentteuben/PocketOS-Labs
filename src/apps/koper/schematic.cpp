@@ -118,7 +118,7 @@ constexpr Replacement REPLACEMENTS[] = {
     { 0x2248, "~" }, { 0x2264, "<=" }, { 0x2265, ">=" }
 };
 
-std::string printable( std::string_view source, int& replaced ) {
+std::string printable( std::string_view source, int& lost ) {
     std::string result;
 
     for ( size_t i = 0; i < source.size(); ) {
@@ -138,12 +138,13 @@ std::string printable( std::string_view source, int& replaced ) {
         for ( size_t k = 0; k < extra && i < source.size() && ( uint8_t( source[i] ) & 0xc0 ) == 0x80; ++k )
             code = code << 6 | ( uint8_t( source[i++] ) & 0x3f );
 
-        const char* text = "?";
-        for ( const auto& entry : REPLACEMENTS )
-            if ( entry.code == code ) text = entry.text;
+        const auto known = std::find_if( std::begin( REPLACEMENTS ), std::end( REPLACEMENTS ),
+            [&]( const Replacement& entry ) { return entry.code == code; } );
+        const bool readable = known != std::end( REPLACEMENTS );
+        const char* text = readable ? known->text : "?";
+        if ( !readable ) ++lost;
 
         result += text;
-        ++replaced;
     }
 
     return result;
@@ -416,7 +417,7 @@ void Builder::text( std::string_view value, Point at, bool vertical, const Style
     if ( out_.texts.size() >= MAX_TEXTS ) return missing( "text beyond the limit" );
     if ( value.size() > MAX_TEXT ) missing( "end of a very long text" );
 
-    const auto whole = printable( unescape( resolve( value ) ), out_.replaced_characters );
+    const auto whole = printable( unescape( resolve( value ) ), out_.lost_letters );
     std::vector<std::string> rows( 1 );
     for ( const char c : whole ) {
         if ( c == '\n' ) rows.emplace_back();
@@ -1058,6 +1059,7 @@ void Builder::build( Node root ) {
         fit( box );
     }
     for ( const auto& t : out_.texts ) fit( t.box() );
+    for ( const auto& d : out_.dots ) fit( Box{ d.center.x, d.center.y, d.center.x, d.center.y }.grown( d.radius ) );
     if ( out_.extent.empty() ) out_.extent = out_.page;
 }
 
@@ -1084,7 +1086,7 @@ const char* Schematic::load( std::string text, const std::string& path, const Us
             uses[std::string( use.word( 1 ) )] = { std::string( use.find( "reference" ).word( 1 ) ),
                 int( use.find( "unit" ).value( 1 ) ) };
 
-    Builder( *this, path, uses.empty() ? shared : &uses ).build( root );
+    Builder( *this, path, shared && !shared->empty() ? shared : &uses ).build( root );
     return nullptr;
 }
 

@@ -107,7 +107,7 @@ void test_errors() {
     EXPECT( s.load( sheet( "(text \"hide\" (at 1 2 0)) (label \"hide\" (at 1 9 0))" ) ) == nullptr );
     EXPECT( s.texts.size() == 2 );
     EXPECT( s.load( sheet( "(text \"Gr\u00f6\u00dfe \u00c4 \u4e2d\" (at 1 2 0))" ) ) == nullptr );
-    EXPECT( s.texts.size() == 1 && s.texts[0].value == "Grosse A ?" && s.replaced_characters == 4 );
+    EXPECT( s.texts.size() == 1 && s.texts[0].value == "Grosse A ?" && s.lost_letters == 1 );
 
     // One lost line does not decide the size of the picture.
     EXPECT( s.load( sheet( wire( "10 10", "20 10" ) + wire( "9000000 1", "9000001 1" ) ) ) == nullptr );
@@ -150,6 +150,11 @@ void test_repeated_sheet() {
     EXPECT( sub.load( sheet( part( "100 100 0" ) ), "/root/a", &root.uses ) == nullptr );
     EXPECT( sub.symbols[0].reference == "R7" );
     EXPECT( sub.load( sheet( part( "100 100 0" ) ), "/root/b", &root.uses ) == nullptr );
+    EXPECT( sub.symbols[0].reference == "R207" );
+
+    // A table left behind in the sheet itself does not count.
+    EXPECT( sub.load( sheet( part( "100 100 0" ) + "(symbol_instances (path \"/" + id +
+                          "\" (reference \"R1\") (unit 1)))" ), "/root/b", &root.uses ) == nullptr );
     EXPECT( sub.symbols[0].reference == "R207" );
 
     // KiCad 7 and later keep them with the part.
@@ -203,6 +208,8 @@ void test_layout() {
     // Two notes on top of each other cannot move, so they are reported.
     EXPECT( found( "(text \"ABCD\" (at 10 10 0)) (text \"EFGH\" (at 11 10 0))", Problem::TextClash ) == 1 );
     EXPECT( found( "(text \"ABCD\" (at 10 10 0)) (text \"EFGH\" (at 30 10 0))", Problem::TextClash ) == 0 );
+
+    EXPECT( found( part( "100 100 0" ) + "(text \"AB\" (at 101 100 0))", Problem::TextClash ) == 1 );
 
     // The name stands on a line: it moves, and then stands free.
     EXPECT( s.load( sheet( part( "100 100 0" ) + wire( "105 90", "105 120" ) ) ) == nullptr );

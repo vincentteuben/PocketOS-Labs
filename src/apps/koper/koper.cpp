@@ -126,7 +126,9 @@ std::string base_name( const std::string& path ) {
 
 bool is_schematic( const std::string& name ) {
     constexpr std::string_view END = ".kicad_sch";
-    return name.size() > END.size() && name.compare( name.size() - END.size(), END.size(), END ) == 0;
+    return name.size() > END.size() &&
+        std::equal( END.begin(), END.end(), name.end() - END.size(),
+            []( char a, char b ) { return a == std::tolower( uint8_t( b ) ); } );
 }
 
 
@@ -228,7 +230,7 @@ void next_finding() {
     if ( ++state->finding >= int( state->findings.size() ) ) {
         const bool none = state->findings.empty();
         state->finding = -1;
-        state->checked = none;
+        state->checked = none || !state->complete;
         if ( !none ) state->view.fit( state->sheet->extent );
         return;
     }
@@ -307,7 +309,8 @@ void card( PocketOSAppContext& c, const Canvas& area, const std::string& title, 
 
 // Something in the file that the picture does not show.
 bool incomplete() {
-    return state->sheet->newer_format || !state->sheet->not_shown.empty();
+    const auto& sheet = *state->sheet;
+    return sheet.newer_format || !sheet.not_shown.empty() || sheet.lost_letters || sheet.outside;
 }
 
 void message_card( PocketOSAppContext& c, const Canvas& area ) {
@@ -329,7 +332,8 @@ void draw_cards( PocketOSAppContext& c ) {
     } else if ( state->finding >= 0 ) {
         const auto& found = state->findings[size_t( state->finding )];
         card( c, area, describe( found.problem ), found.detail.empty() ? "In the drawing itself" : found.detail,
-            std::to_string( state->finding + 1 ) + " of " + std::to_string( state->findings.size() ) +
+            std::to_string( state->finding + 1 ) + " of " + ( state->complete ? "" : "more than " ) +
+                std::to_string( state->findings.size() ) +
                 ", tap Check for the next",
             WARNING );
     } else if ( state->checked ) {
@@ -337,8 +341,8 @@ void draw_cards( PocketOSAppContext& c ) {
             card( c, area, "The drawing is tidy", "No colliding lines, parts or texts, every line leaves its pin well",
                 "This is not an electrical check", accent );
         else
-            card( c, area, "Not everything was checked", "This drawing is too large to check in full",
-                "Nothing found in the first part", WARNING );
+            card( c, area, "Not everything was checked", "This drawing has too much to check in full",
+                state->findings.empty() ? "Nothing found in the first part" : "There may be more than the list showed", WARNING );
     } else if ( state->information ) {
         std::string second = count( state->parts, "part", "parts" ) + ", " +
             count( int( sheet.wires.size() ), "line", "lines" );
@@ -351,7 +355,7 @@ void draw_cards( PocketOSAppContext& c ) {
         if ( sheet.newer_format ) add( "Made with a newer KiCad, something may be missing" );
         for ( const auto& [what, number] : sheet.not_shown ) add( "Not shown: " + what + " x" + std::to_string( number ) );
         if ( state->tidy.moved ) add( count( state->tidy.moved, "text", "texts" ) + " moved to stay readable" );
-        if ( sheet.replaced_characters ) add( count( sheet.replaced_characters, "letter", "letters" ) + " replaced by a plain one" );
+        if ( sheet.lost_letters ) add( count( sheet.lost_letters, "letter", "letters" ) + " shown as a question mark" );
         if ( sheet.outside ) add( count( sheet.outside, "item", "items" ) + " far outside the page" );
         if ( third.empty() ) add( "Everything in the file is shown" );
         card( c, area, sheet.title.empty() ? state->places.back().file : sheet.title, second, third, accent );

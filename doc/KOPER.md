@@ -38,8 +38,8 @@ app uses the public app interface and the public system font only.
   Names and numbers of pins never move, because they belong to the symbol.
 - A drawing with more than 100,000 lines or 20,000 texts is shown in part, and
   the app says so. The largest KiCad demo has 7,000 lines and 1,600 texts.
-- Letters outside ASCII become a plain letter or a question mark, because the
-  system font has no more.
+- Accented letters lose their accent. Other letters outside ASCII become a
+  question mark, because the system font has no more; the app reports them.
 - The page border and the title block are not drawn; the title, date and
   revision are on the information card.
 - Letters are a little narrower than in KiCad, so a label can end sooner.
