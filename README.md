@@ -134,3 +134,9 @@ app context. Core sources are never patched.
 - GitHub Pages deployment is opt-in via repository variable ENABLE_GITHUB_PAGES
   (set to true after configuring Pages). WASM and WebKit CI run regardless.
   The private mirror may preload the owner-supplied IWAD.
+
+## Sprint journal
+
+- [2026-12-26 — Does it run DOOM?](journal/2026-12-26_sprint_crown.md) —
+  owner-accepted iPad DOOM and genuine Silk navigation; sprint crown and
+  engineering closeout.

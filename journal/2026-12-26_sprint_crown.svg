@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title description">
+  <title id="title">PocketOS Labs — Does it run DOOM?</title>
+  <desc id="description">Original pixel crown celebrating native Silk navigation, sound and the maintainer's level three iPad playtest. Eline and SID, 26 December 2026.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" x2="0.85" y1="0" y2="1">
+      <stop stop-color="#172725"/>
+      <stop offset="1" stop-color="#090e11"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#ff8474"/><stop offset="1" stop-color="#b92b34"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#ffe39b"/><stop offset=".52" stop-color="#dbab4d"/><stop offset="1" stop-color="#966227"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#81dab0"/><stop offset="1" stop-color="#227f60"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#69847c" stroke-opacity=".15"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="1200" fill="url(#background)"/>
+  <rect x="34" y="34" width="1132" height="1132" rx="8" fill="none" stroke="#c5a36d" stroke-width="1.5"/>
+  <rect x="46" y="46" width="1108" height="1108" rx="3" fill="none" stroke="#c5a36d" stroke-opacity=".32"/>
+  <path d="M34 140V34H140 M1060 34H1166V140 M34 1060V1166H140 M1060 1166H1166V1060" fill="none" stroke="#dfc18d" stroke-width="3"/>
+
+  <g text-anchor="middle" fill="#ede5d0" font-family="DejaVu Sans">
+    <text x="600" y="105" font-size="24" letter-spacing="9" font-weight="bold">POCKETOS LABS</text>
+    <text x="600" y="146" font-size="15" letter-spacing="4">SPRINT CROWN • 26 DEC 2026</text>
+  </g>
+  <circle cx="600" cy="505" r="329" fill="url(#grid)" stroke="#b69a67" stroke-opacity=".33"/>
+  <circle cx="600" cy="505" r="349" fill="none" stroke="#b69a67" stroke-opacity=".38" stroke-width="2" stroke-dasharray="2 13"/>
+  <path d="M600 174V220 M599 793V836 M251 505H193 M949 505H1007" stroke="#a78b59" stroke-opacity=".54" stroke-width="2"/>
+
+  <!-- An original stepped crown, shaped like three modular pixel circuits. -->
+  <g transform="translate(0 10)" fill="#080d0e" opacity=".8">
+    <path d="M165 340H277V384H321V431H365V477H408V529H445V706H256V662H214V583H180V485H165Z"/>
+    <path d="M412 390H456V344H501V298H548V251H652V298H699V344H744V390H788V706H412Z"/>
+    <path d="M755 529H792V477H835V431H879V384H923V340H1035V485H1020V583H986V662H944V706H755Z"/>
+  </g>
+  <path d="M165 340H277V384H321V431H365V477H408V529H445V706H256V662H214V583H180V485H165Z" fill="url(#red)" stroke="#ffab98" stroke-width="2.5"/>
+  <path d="M755 529H792V477H835V431H879V384H923V340H1035V485H1020V583H986V662H944V706H755Z" fill="url(#green)" stroke="#9ce6b8" stroke-width="2.5"/>
+  <path d="M412 390H456V344H501V298H548V251H652V298H699V344H744V390H788V706H412Z" fill="url(#gold)" stroke="#f8e2a1" stroke-width="3"/>
+
+  <!-- Left: a generic gamepad directional cross, not any game asset. -->
+  <g transform="translate(282 526)">
+    <path d="M-20-62H20V-20H62V20H20V62H-20V20H-62V-20H-20Z" fill="#301c24" stroke="#ffa59a" stroke-width="2"/>
+    <rect x="-12" y="-12" width="24" height="24" rx="2" fill="#ffb5a4"/>
+  </g>
+  <path d="M196 372H252V415H277" fill="none" stroke="#ffd0b6" stroke-width="3" stroke-opacity=".73"/>
+  <path d="M237 617V646H324V672H375" fill="none" stroke="#ffc2a7" stroke-width="2" stroke-opacity=".62"/>
+
+  <!-- Center: frame containing the native launcher as symbolic 2x2 tiles. -->
+  <rect x="464" y="380" width="272" height="224" rx="19" fill="#433217" opacity=".30"/>
+  <rect x="458" y="372" width="284" height="224" rx="19" fill="#101a1c" stroke="#fbecb2" stroke-width="3"/>
+  <rect x="475" y="389" width="250" height="190" rx="11" fill="#233838" stroke="#6b8375"/>
+  <rect x="490" y="402" width="220" height="14" rx="7" fill="#c6d5bd" fill-opacity=".26"/>
+  <g>
+    <rect x="509" y="432" width="74" height="56" rx="9" fill="#d84e46"/>
+    <path d="M538 445L560 460L538 475Z" fill="#fff1d2"/>
+    <rect x="617" y="432" width="74" height="56" rx="9" fill="#e1ae4e"/>
+    <path d="M633 461H644L652 444L662 476L672 461H682" fill="none" stroke="#402b15" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="509" y="505" width="74" height="56" rx="9" fill="#349b74"/>
+    <circle cx="546" cy="533" r="13" fill="none" stroke="#fff1d2" stroke-width="4"/>
+    <path d="M546 513V552M526 533H566" stroke="#fff1d2" stroke-width="3"/>
+    <rect x="617" y="505" width="74" height="56" rx="9" fill="#E9DFC1"/>
+    <path d="M635 524H673M635 542H673" fill="none" stroke="#29423d" stroke-width="3.5"/>
+    <circle cx="646" cy="524" r="5" fill="#29423d"/><circle cx="664" cy="542" r="5" fill="#29423d"/>
+  </g>
+  <circle cx="600" cy="584" r="4" fill="#c8b27b"/>
+  <g fill="#402b15" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="bold" letter-spacing="2">
+    <text x="600" y="322">SILK</text>
+  </g>
+
+  <!-- Right: independent waveform, symbol of SID's browser audio. -->
+  <g fill="none" stroke="#112c26" stroke-width="10" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M841 535H861V504H883V567H905V485H927V576H949V519H969V535H991"/>
+  </g>
+  <path d="M1009 370H951V414H922 M963 623V649H877V673H825" fill="none" stroke="#d4f4d0" stroke-opacity=".68" stroke-width="2.5"/>
+
+  <!-- Crown base, RGB565 pixel legend and a polished center medallion. -->
+  <rect x="237" y="688" width="726" height="57" rx="9" fill="#060a0a"/>
+  <rect x="237" y="680" width="726" height="56" rx="9" fill="url(#gold)" stroke="#f6df92" stroke-width="2"/>
+  <rect x="250" y="693" width="700" height="30" rx="5" fill="#172824"/>
+  <g>
+    <rect x="272" y="701" width="43" height="14" rx="2" fill="#ed645c"/>
+    <rect x="322" y="701" width="43" height="14" rx="2" fill="#e3b759"/>
+    <rect x="372" y="701" width="43" height="14" rx="2" fill="#53b487"/>
+    <rect x="785" y="701" width="43" height="14" rx="2" fill="#53b487"/>
+    <rect x="835" y="701" width="43" height="14" rx="2" fill="#e3b759"/>
+    <rect x="885" y="701" width="43" height="14" rx="2" fill="#ed645c"/>
+  </g>
+  <path d="M600 674L626 688V717L600 732L574 717V688Z" fill="#e9bf63" stroke="#ffe8aa" stroke-width="2"/>
+  <path d="M587 703L597 713L614 692" fill="none" stroke="#24362a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <g fill="#d9c99d" text-anchor="middle" font-family="DejaVu Sans">
+    <text x="600" y="790" font-size="15" letter-spacing="3.5">RGB565 • SILK PULSE • WEBAUDIO</text>
+    <path d="M363 818H837" stroke="#9c885d" stroke-opacity=".6"/>
+    <text x="600" y="848" font-size="16" font-family="DejaVu Sans Mono" letter-spacing="2" fill="#a5dabb">LEVEL 03 / iPAD ACCEPTED</text>
+  </g>
+
+  <g text-anchor="middle" font-family="Bebas Neue">
+    <text x="600" y="950" font-size="96" letter-spacing="2.8" fill="#f3e7cb">DOES IT RUN DOOM?</text>
+    <text x="600" y="1010" font-size="43" letter-spacing="7" fill="#e5b85f">HELL YES.</text>
+  </g>
+  <g text-anchor="middle" font-family="DejaVu Sans">
+    <text x="600" y="1056" font-size="15" letter-spacing="4" fill="#b9c9b8">ELINE × SID</text>
+    <circle cx="566" cy="1091" r="7" fill="#e9635d"/>
+    <circle cx="600" cy="1091" r="7" fill="#e2b64f"/>
+    <circle cx="634" cy="1091" r="7" fill="#52b584"/>
+    <text x="600" y="1132" font-size="14" letter-spacing="2.3" fill="#e6ddc9">ONE OS — ONE STYLE — EVERY DEVICE</text>
+  </g>
+</svg>
