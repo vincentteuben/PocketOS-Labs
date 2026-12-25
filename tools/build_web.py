@@ -44,7 +44,7 @@ def main():
     objdir = ROOT / "build/web-objects"
     objdir.mkdir(parents=True, exist_ok=True)
     defines = ["-DDOOMGENERIC_RESX=320", "-DDOOMGENERIC_RESY=200"]
-    cflags = ["-std=gnu99", "-O2", "-w", "-DNORMALUNIX", "-DLINUX", "-D_DEFAULT_SOURCE", "-fcommon", *defines]
+    cflags = ["-std=gnu99", "-O2", "-w", "-DNORMALUNIX", "-DLINUX", "-D_DEFAULT_SOURCE", "-fno-common", *defines]
     cxxflags = ["-std=c++17", "-O2", *defines, "-I", str(ROOT / "src/web"), "-I", str(core_src), "-I", str(src)]
     objects = re.search(r"^SRC_DOOM\s*=\s*(.+)$", (src / "Makefile").read_text(), re.M).group(1).split()
     cfiles = [src / name.replace(".o", ".c") for name in objects if name not in ("doomgeneric_xlib.o", "i_sound.o")]
