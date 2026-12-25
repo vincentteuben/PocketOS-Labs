@@ -23,6 +23,8 @@ constexpr std::string_view NEWEST_FORMAT = "20260306"; // KiCad 10.0.9
 
 // Limits against files that would never finish drawing.
 constexpr size_t MAX_ITEMS = 400000;
+constexpr size_t MAX_TEXT = 20000;      // Letters in one text.
+constexpr size_t MAX_WORK = 4000000;    // Library items, over all parts together.
 constexpr float MAX_DASHES = 400.0f;
 
 // Linear part of a symbol placement, from library axes (y up) to page axes
@@ -96,14 +98,21 @@ struct Replacement {
 };
 
 constexpr Replacement REPLACEMENTS[] = {
-    { 0xa0, " " }, { 0xb0, "deg" }, { 0xb1, "+/-" }, { 0xb2, "2" }, { 0xb3, "3" }, { 0xb5, "u" },
-    { 0xb7, "." }, { 0xd7, "x" }, { 0xe0, "a" }, { 0xe1, "a" }, { 0xe2, "a" }, { 0xe4, "a" },
-    { 0xe7, "c" }, { 0xe8, "e" }, { 0xe9, "e" }, { 0xea, "e" }, { 0xeb, "e" }, { 0xed, "i" },
-    { 0xef, "i" }, { 0xf1, "n" }, { 0xf3, "o" }, { 0xf4, "o" }, { 0xf6, "o" }, { 0xfa, "u" },
-    { 0xfc, "u" }, { 0x3a9, "Ohm" }, { 0x3bc, "u" }, { 0x2010, "-" }, { 0x2011, "-" },
-    { 0x2013, "-" }, { 0x2014, "-" }, { 0x2018, "'" }, { 0x2019, "'" }, { 0x201c, "\"" },
-    { 0x201d, "\"" }, { 0x2022, "*" }, { 0x2026, "..." }, { 0x2103, "degC" }, { 0x2126, "Ohm" },
-    { 0x2192, "->" }, { 0x2264, "<=" }, { 0x2265, ">=" }
+    { 0xa0, " " }, { 0xa7, "par." }, { 0xb0, "deg" }, { 0xb1, "+/-" }, { 0xb2, "2" }, { 0xb3, "3" },
+    { 0xb5, "u" }, { 0xb7, "." }, { 0xbd, "1/2" }, { 0xc0, "A" }, { 0xc1, "A" }, { 0xc2, "A" }, { 0xc3, "A" },
+    { 0xc4, "A" }, { 0xc5, "A" }, { 0xc6, "AE" }, { 0xc7, "C" }, { 0xc8, "E" }, { 0xc9, "E" }, { 0xca, "E" },
+    { 0xcb, "E" }, { 0xcc, "I" }, { 0xcd, "I" }, { 0xce, "I" }, { 0xcf, "I" }, { 0xd0, "D" }, { 0xd1, "N" },
+    { 0xd2, "O" }, { 0xd3, "O" }, { 0xd4, "O" }, { 0xd5, "O" }, { 0xd6, "O" }, { 0xd7, "x" }, { 0xd8, "O" },
+    { 0xd9, "U" }, { 0xda, "U" }, { 0xdb, "U" }, { 0xdc, "U" }, { 0xdd, "Y" }, { 0xde, "Th" }, { 0xdf, "ss" },
+    { 0xe0, "a" }, { 0xe1, "a" }, { 0xe2, "a" }, { 0xe3, "a" }, { 0xe4, "a" }, { 0xe5, "a" }, { 0xe6, "ae" },
+    { 0xe7, "c" }, { 0xe8, "e" }, { 0xe9, "e" }, { 0xea, "e" }, { 0xeb, "e" }, { 0xec, "i" }, { 0xed, "i" },
+    { 0xee, "i" }, { 0xef, "i" }, { 0xf0, "d" }, { 0xf1, "n" }, { 0xf2, "o" }, { 0xf3, "o" }, { 0xf4, "o" },
+    { 0xf5, "o" }, { 0xf6, "o" }, { 0xf7, "/" }, { 0xf8, "o" }, { 0xf9, "u" }, { 0xfa, "u" }, { 0xfb, "u" },
+    { 0xfc, "u" }, { 0xfd, "y" }, { 0xfe, "th" }, { 0xff, "y" }, { 0x394, "Delta" }, { 0x3a9, "Ohm" },
+    { 0x3bc, "u" }, { 0x3c0, "pi" }, { 0x2010, "-" }, { 0x2011, "-" }, { 0x2013, "-" }, { 0x2014, "-" },
+    { 0x2018, "'" }, { 0x2019, "'" }, { 0x201c, "\"" }, { 0x201d, "\"" }, { 0x2022, "*" }, { 0x2026, "..." },
+    { 0x20ac, "EUR" }, { 0x2103, "degC" }, { 0x2126, "Ohm" }, { 0x2192, "->" }, { 0x2212, "-" },
+    { 0x2248, "~" }, { 0x2264, "<=" }, { 0x2265, ">=" }
 };
 
 std::string printable( std::string_view source, int& replaced ) {
@@ -138,18 +147,27 @@ std::string printable( std::string_view source, int& replaced ) {
 }
 
 // Names such as {slash} stand for characters that KiCad cannot store as is.
-std::string unescape( std::string value ) {
-    constexpr std::pair<const char*, const char*> NAMES[] = { { "{slash}", "/" }, { "{backslash}", "\\" },
-        { "{dblquote}", "\"" }, { "{quote}", "'" }, { "{lt}", "<" }, { "{gt}", ">" }, { "{colon}", ":" },
-        { "{space}", " " }, { "{brace}", "{" }, { "{bar}", "|" }, { "{tab}", " " }, { "{return}", " " } };
+std::string unescape( std::string_view value ) {
+    constexpr std::pair<std::string_view, char> NAMES[] = { { "{slash}", '/' }, { "{backslash}", '\\' },
+        { "{dblquote}", '"' }, { "{quote}", '\'' }, { "{lt}", '<' }, { "{gt}", '>' }, { "{colon}", ':' },
+        { "{space}", ' ' }, { "{brace}", '{' }, { "{bar}", '|' }, { "{tab}", ' ' }, { "{return}", ' ' } };
 
-    for ( const auto& [name, sign] : NAMES ) {
-        const std::string pattern = name;
-        for ( size_t at = 0; ( at = value.find( pattern, at ) ) != std::string::npos; ++at )
-            value.replace( at, pattern.size(), sign );
+    std::string result;
+    for ( size_t at = 0; at < value.size(); ) {
+        const auto rest = value.substr( at );
+        const auto known = rest.front() != '{' ? std::end( NAMES ) :
+            std::find_if( std::begin( NAMES ), std::end( NAMES ),
+                [&]( const auto& name ) { return rest.substr( 0, name.first.size() ) == name.first; } );
+
+        if ( known == std::end( NAMES ) ) {
+            result += value[at++];
+        } else {
+            result += known->second;
+            at += known->first.size();
+        }
     }
 
-    return value;
+    return result;
 }
 
 } // namespace
@@ -204,7 +222,8 @@ namespace {
 // Builds one Schematic from one Tree.
 class Builder {
 public:
-    Builder( Schematic& out, std::string path ) : out_( out ), path_( std::move( path ) ) {}
+    Builder( Schematic& out, std::string path, const Uses* uses )
+        : out_( out ), path_( std::move( path ) ), uses_( uses ) {}
 
     void build( Node root );
 
@@ -236,6 +255,8 @@ private:
 
     Schematic& out_;
     std::string path_;
+    const Uses* uses_;
+    size_t work_ = 0;
     std::map<std::string, Node, std::less<>> library_;
     Names names_;             // Title block words, for ${TITLE}.
     const Names* fields_ = nullptr; // Fields of the current symbol, for ${VALUE}.
@@ -244,7 +265,7 @@ private:
 
 
 void Builder::line( Point a, Point b, Role role, float width, std::string_view dash ) {
-    if ( out_.lines.size() >= MAX_ITEMS ) return;
+    if ( out_.lines.size() >= MAX_ITEMS ) return missing( "line beyond the limit" );
     if ( width <= 0 ) width = DEFAULT_WIDTH;
 
     const float length = std::hypot( b.x - a.x, b.y - a.y );
@@ -355,34 +376,32 @@ bool Builder::shape( Node item, Role role, const std::function<Point( float, flo
 // Replaces ${NAME} by a field or a title block word. Unknown names stay
 // readable, so nothing disappears silently.
 std::string Builder::resolve( std::string_view value ) const {
-    std::string result( value );
+    const auto same = []( char a, char b ) { return std::toupper( uint8_t( a ) ) == std::toupper( uint8_t( b ) ); };
+    std::string result;
 
-    for ( size_t at = 0; ( at = result.find( "${", at ) ) != std::string::npos; ) {
-        const size_t end = result.find( '}', at );
-        if ( end == std::string::npos ) break;
+    while ( !value.empty() && result.size() < MAX_TEXT ) {
+        const size_t at = value.find( "${" );
+        const size_t end = at == value.npos ? at : value.find( '}', at );
+        if ( end == value.npos ) break;
 
-        const auto name = result.substr( at + 2, end - at - 2 );
+        const auto name = value.substr( at + 2, end - at - 2 );
         const std::string* found = nullptr;
 
         if ( fields_ )
             for ( const auto& [key, text] : *fields_ )
-                if ( key.size() == name.size() && std::equal( key.begin(), key.end(), name.begin(),
-                         []( char a, char b ) { return std::toupper( uint8_t( a ) ) == std::toupper( uint8_t( b ) ); } ) )
-                    found = &text;
+                if ( key.size() == name.size() && std::equal( key.begin(), key.end(), name.begin(), same ) ) found = &text;
 
         const auto known = names_.find( name );
         if ( !found && known != names_.end() ) found = &known->second;
 
-        if ( !found || found->find( "${" ) != std::string::npos ) {
-            at = end;
-            continue;
-        }
-
-        const std::string replacement = *found;
-        result.replace( at, end - at + 1, replacement );
-        at += replacement.size();
+        result += value.substr( 0, at );
+        if ( found && found->find( "${" ) == std::string::npos ) result += *found;
+        else result += value.substr( at, end - at + 1 );
+        value.remove_prefix( end + 1 );
     }
 
+    result += value.substr( 0, MAX_TEXT );
+    if ( result.size() > MAX_TEXT ) result.resize( MAX_TEXT );
     return result;
 }
 
@@ -390,7 +409,9 @@ std::string Builder::resolve( std::string_view value ) const {
 // store their angle and alignment as if the symbol was not turned.
 void Builder::text( std::string_view value, Point at, bool vertical, const Style& style, Role role,
     const Transform* turn ) {
-    if ( style.hidden || out_.texts.size() >= MAX_ITEMS ) return;
+    if ( style.hidden ) return;
+    if ( out_.texts.size() >= MAX_ITEMS ) return missing( "text beyond the limit" );
+    if ( value.size() > MAX_TEXT ) missing( "end of a very long text" );
 
     const auto whole = printable( unescape( resolve( value ) ), out_.replaced_characters );
     std::vector<std::string> rows( 1 );
@@ -571,6 +592,7 @@ void Builder::symbol_part( Node part, const Transform& t, Node instance, bool hi
     const auto place = [&]( float x, float y ) { return t( x, y ); };
 
     for ( Node item = part.first(); item; item = item.next() ) {
+        if ( ++work_ > MAX_WORK ) return missing( "part beyond the limit" );
         const auto name = item.name();
 
         if ( name == "pin" ) {
@@ -610,6 +632,17 @@ void Builder::symbol( Node item ) {
                     if ( const auto r = use.find( "reference" ) ) fields["Reference"] = std::string( r.word( 1 ) );
                     if ( const auto u = use.find( "unit" ) ) unit = int( u.value( 1 ) );
                 }
+
+    // KiCad 6 keeps those names together in the first sheet.
+    if ( uses_ ) {
+        const size_t below_root = path_.find( '/', 1 );
+        const auto sheet_path = below_root == std::string::npos ? std::string() : path_.substr( below_root );
+        const auto use = uses_->find( sheet_path + "/" + std::string( item.find( "uuid" ).word( 1 ) ) );
+        if ( use != uses_->end() ) {
+            fields["Reference"] = use->second.first;
+            if ( use->second.second > 0 ) unit = use->second.second;
+        }
+    }
 
     if ( unit < 1 ) unit = 1;
     if ( body < 1 ) body = 1;
@@ -654,6 +687,7 @@ void Builder::symbol( Node item ) {
 
     // One of several units is shown as U1A, U1B and so on.
     auto& reference = fields["Reference"];
+    out_.symbols[size_t( owner_ )].part = reference;
     if ( units > 1 && !reference.empty() ) {
         std::string letters;
         for ( int n = unit; n > 0; n = ( n - 1 ) / 26 ) letters.insert( letters.begin(), char( 'A' + ( n - 1 ) % 26 ) );
@@ -736,7 +770,11 @@ void Builder::label( Node item ) {
     const Point along = vertical ? Point{ 0, -sign } : Point{ sign, 0 };
     const Point up = vertical ? Point{ -1, 0 } : Point{ 0, -1 };
     const float h = style.height;
-    const auto shape = item.find( "shape" ) ? item.find( "shape" ).word( 1 ) : item.word( 2 );
+    auto shape = item.find( "shape" ) ? item.find( "shape" ).word( 1 ) : item.word( 2 );
+
+    // On the edge of a sheet the arrow is seen from outside: an input points in.
+    if ( kind == "pin" && shape == "input" ) shape = "output";
+    else if ( kind == "pin" && shape == "output" ) shape = "input";
 
     if ( kind != "pin" ) out_.label_points.push_back( point );
 
@@ -997,19 +1035,28 @@ void Builder::build( Node root ) {
     page( root );
     for ( Node item = root.first().next(); item; item = item.next() ) element( item );
 
-    // The view fits the drawing itself, not an almost empty page.
+    // The view fits the drawing itself, not an almost empty page. One lost
+    // line far away must not make everything else too small to see.
+    const Box around = out_.page.grown( 2 * std::max( out_.page.width(), out_.page.height() ) );
+    const auto fit = [&]( const Box& box ) {
+        if ( around.contains( { box.x0, box.y0 } ) && around.contains( { box.x1, box.y1 } ) ) out_.extent.add( box );
+        else ++out_.outside;
+    };
+
     for ( const auto& l : out_.lines ) {
-        out_.extent.add( l.a );
-        out_.extent.add( l.b );
+        Box box;
+        box.add( l.a );
+        box.add( l.b );
+        fit( box );
     }
-    for ( const auto& t : out_.texts ) out_.extent.add( t.box() );
+    for ( const auto& t : out_.texts ) fit( t.box() );
     if ( out_.extent.empty() ) out_.extent = out_.page;
 }
 
 } // namespace
 
 
-const char* Schematic::load( std::string text, const std::string& path ) {
+const char* Schematic::load( std::string text, const std::string& path, const Uses* shared ) {
     *this = {};
 
     if ( text.rfind( "EESchema", 0 ) == 0 ) return "KiCad 5 or older: save it once in a newer KiCad";
@@ -1023,7 +1070,13 @@ const char* Schematic::load( std::string text, const std::string& path ) {
     if ( root.name() != "kicad_sch" ) return "This is not a KiCad schematic";
 
     newer_format = root.find( "version" ).word( 1 ) > NEWEST_FORMAT;
-    Builder( *this, path ).build( root );
+
+    for ( Node use = root.find( "symbol_instances" ).first(); use; use = use.next() )
+        if ( use.name() == "path" )
+            uses[std::string( use.word( 1 ) )] = { std::string( use.find( "reference" ).word( 1 ) ),
+                int( use.find( "unit" ).value( 1 ) ) };
+
+    Builder( *this, path, uses.empty() ? shared : &uses ).build( root );
     return nullptr;
 }
 

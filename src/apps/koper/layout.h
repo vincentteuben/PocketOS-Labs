@@ -29,6 +29,7 @@ constexpr float MAX_TEXT_SHIFT = 5.08f;
 struct TidyResult {
     int moved = 0;
     int unsolved = 0; // Still collides, because there is no free place nearby.
+    bool complete = true;
 };
 
 TidyResult tidy_texts( Schematic& schematic );
@@ -39,7 +40,8 @@ enum class Problem : uint8_t {
     LineThroughPart, // A wire crosses the drawing of a part.
     PartsOverlap,   // Two parts stand on top of each other.
     WrongTakeOff,   // A wire leaves a pin backwards, over the pin itself.
-    NearMiss        // A wire ends just beside a pin and does not connect.
+    NearMiss,       // A wire ends just beside a pin and does not connect.
+    TextClash       // A text stands on a line or on another text.
 };
 
 struct Finding {
@@ -49,6 +51,11 @@ struct Finding {
 };
 
 const char* describe( Problem problem );
-std::vector<Finding> check( const Schematic& schematic );
+struct CheckResult {
+    std::vector<Finding> findings;
+    bool complete = true; // False when the drawing was too large to finish.
+};
+
+CheckResult check( const Schematic& schematic );
 
 } // namespace pocketos::koper

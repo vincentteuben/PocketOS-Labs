@@ -77,7 +77,7 @@ Node Node::find( std::string_view name ) const {
 
 bool Node::flag( std::string_view name ) const {
     for ( Node node = first(); node; node = node.next() ) {
-        if ( !node.list() && node.text() == name ) return true;
+        if ( !node.list() && !tree_->records_[node.index_].quoted && node.text() == name ) return true;
         if ( node.list() && node.name() == name ) return node.word( 1 ) != "no";
     }
 
@@ -135,6 +135,7 @@ const char* Tree::parse( std::string text ) {
         } else if ( c == '"' ) {
             // Resolve escapes in place; the result is never longer.
             Record record;
+            record.quoted = true;
             record.begin = uint32_t( ++position );
             size_t out = position;
 

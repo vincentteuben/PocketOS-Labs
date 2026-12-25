@@ -54,7 +54,7 @@ public:
     std::string_view word( size_t position ) const { return at( position ).text(); }
     float value( size_t position ) const { return at( position ).number(); }
 
-    // True for (hide yes), (hide) and a bare hide.
+    // True for (hide yes), (hide) and a bare hide. A quoted "hide" is content.
     bool flag( std::string_view name ) const;
 
 private:
@@ -86,6 +86,7 @@ private:
         uint32_t child = NONE;
         uint32_t next = NONE;
         bool list = false;
+        bool quoted = false;
     };
 
     std::string text_;

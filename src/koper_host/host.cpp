@@ -10,7 +10,9 @@
 #include "pocketos/pocket_os.h"
 #include "pocketos/settings.h"
 
+#include <algorithm>
 #include <cstring>
+#include <deque>
 #include <map>
 #include <memory>
 #include <vector>
@@ -29,9 +31,17 @@ uint32_t clock_ms = 0;
 uint32_t awake_until = 0;
 uint32_t frame_count = 0;
 
-bool finger = false;
-int finger_x = 0;
-int finger_y = 0;
+// A quick tap can start and end between two frames. Each change waits here
+// until PocketOS had time to see the one before.
+struct Finger {
+    int x, y;
+    bool down;
+};
+
+constexpr uint32_t FINGER_MS = 30;
+std::deque<Finger> fingers;
+Finger finger{ 0, 0, false };
+uint32_t finger_since = 0;
 
 std::map<std::string, std::string> files;
 uint32_t revision = 0;
@@ -47,9 +57,15 @@ bool platform_init( void*, PocketOSPlatformState* state ) {
 }
 
 void platform_update( void*, PocketOSPlatformState* state ) {
-    state->touching = finger;
-    state->touch_x = uint16_t( finger_x );
-    state->touch_y = uint16_t( finger_y );
+    if ( !fingers.empty() && ( fingers.front().down == finger.down || clock_ms - finger_since >= FINGER_MS ) ) {
+        if ( fingers.front().down != finger.down ) finger_since = clock_ms;
+        finger = fingers.front();
+        fingers.pop_front();
+    }
+
+    state->touching = finger.down;
+    state->touch_x = uint16_t( finger.x );
+    state->touch_y = uint16_t( finger.y );
 }
 
 uint16_t* video_buffer( void*, size_t* capacity ) {
@@ -150,15 +166,19 @@ void wake() {
 }
 
 void touch( int x, int y, bool down ) {
-    finger_x = x < 0 ? 0 : x >= width ? width - 1 : x;
-    finger_y = y < 0 ? 0 : y >= height ? height - 1 : y;
-    finger = down;
+    const Finger next{ std::clamp( x, 0, width - 1 ), std::clamp( y, 0, height - 1 ), down };
+
+    // Moves of the same finger melt together, changes do not.
+    if ( !fingers.empty() && fingers.back().down == down ) fingers.back() = next;
+    else fingers.push_back( next );
     wake();
 }
 
 void cancel_touch() {
     pocketos::koper::ignore_touch();
-    finger = false;
+    fingers.clear();
+    finger.down = false;
+    finger_since = clock_ms;
     wake();
 }
 

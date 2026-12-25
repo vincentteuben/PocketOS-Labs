@@ -7,9 +7,14 @@
 // Includes
 #include "pocketos/app.h"
 
+#include <string>
+
 PocketOSApp pocket_os_koper_app();
 
 namespace pocketos::koper {
+
+// What is on the screen, in words: for screen readers and for tests.
+std::string situation();
 
 // Extra input that PocketOS events do not carry: two fingers or a wheel.
 void pinch( float factor, float x, float y );

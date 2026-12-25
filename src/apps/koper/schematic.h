@@ -114,6 +114,7 @@ struct Pin {
 
 struct Symbol {
     std::string reference;
+    std::string part; // Reference without the letter of a unit.
     std::string value;
     std::string library;
     std::string footprint;
@@ -138,6 +139,9 @@ struct Sheet {
     Box box;
 };
 
+// Name and unit of a part for each place where its sheet is used.
+using Uses = std::map<std::string, std::pair<std::string, int>>;
+
 struct Schematic {
     std::vector<Area> areas;
     std::vector<Line> lines;
@@ -151,6 +155,7 @@ struct Schematic {
     std::vector<Point> bus_entries; // Both ends of each entry.
     std::vector<Point> label_points;
     std::vector<Sheet> sheets;
+    Uses uses; // Only filled by the first sheet of a KiCad 6 project.
 
     std::string title;
     std::string date;
@@ -163,12 +168,14 @@ struct Schematic {
     // Honest limits: what the file holds and this app does not show.
     std::map<std::string, int> not_shown;
     int replaced_characters = 0;
+    int outside = 0; // Lines and texts far away from the page.
     bool newer_format = false;
 
     // Reads one sheet. (path) selects the names of a repeated sheet, such as
     // "/root-uuid/sheet-uuid"; empty takes the names stored in the parts.
+    // (shared) is what the first sheet holds in (uses).
     // Returns null, or a readable reason. The old content is then gone.
-    const char* load( std::string text, const std::string& path = {} );
+    const char* load( std::string text, const std::string& path = {}, const Uses* shared = nullptr );
 };
 
 // Width of a text in units of its height, in the PocketOS font.

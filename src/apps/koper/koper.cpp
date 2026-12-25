@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <set>
 
 namespace pocketos::koper {
 
@@ -64,6 +65,9 @@ struct State {
     View view;
     TidyResult tidy;
     std::vector<Finding> findings;
+    bool complete = true;
+    int parts = 0;
+    Uses uses; // Names of repeated sheets, from the first sheet.
     int finding = -1; // -1 is off.
     bool checked = false;
     int selected = NO_OWNER;
@@ -126,8 +130,23 @@ bool is_schematic( const std::string& name ) {
 }
 
 
-// Loads the last place. On failure the previous sheet stays open.
-bool show( Place place, bool example = false ) {
+// The gates of one chip are one part. Power signs are no parts.
+int part_count( const Schematic& sheet ) {
+    std::set<std::string> names;
+    int nameless = 0;
+
+    for ( const auto& symbol : sheet.symbols ) {
+        if ( symbol.power ) continue;
+        if ( symbol.part.empty() || symbol.part.back() == '?' ) ++nameless;
+        else names.insert( symbol.part );
+    }
+
+    return int( names.size() ) + nameless;
+}
+
+// Opens the last of (trail). On failure everything stays as it was.
+bool show( std::vector<Place> trail, bool example = false ) {
+    auto& place = trail.back();
     std::string content;
     auto next = std::make_unique<Schematic>();
     const char* error = nullptr;
@@ -135,21 +154,24 @@ bool show( Place place, bool example = false ) {
     if ( example ) content = example_file();
     else if ( !read_project_file( place.file, content ) ) error = "is not among the opened files";
 
-    if ( !error ) error = next->load( std::move( content ), place.path );
+    const bool first = trail.size() == 1;
+    if ( !error ) error = next->load( std::move( content ), place.path, first ? nullptr : &state->uses );
     if ( error ) {
         state->message = place.file + ": " + error;
         return false;
     }
 
     if ( place.path.empty() ) place.path = "/" + next->uuid;
+    if ( first ) state->uses = next->uses;
     state->tidy = tidy_texts( *next );
-    state->findings = check( *next );
+    state->parts = part_count( *next );
     state->sheet = std::move( next );
-    state->places.push_back( std::move( place ) );
+    state->places = std::move( trail );
     state->screen = Screen::Sheet;
     state->message.clear();
     state->selected = NO_OWNER;
     state->information = false;
+    state->findings.clear();
     state->finding = -1;
     state->checked = false;
     state->example = example;
@@ -159,18 +181,17 @@ bool show( Place place, bool example = false ) {
 
 // New files: one schematic opens at once, more give a list.
 void take_files() {
-    state->files.clear();
+    std::vector<std::string> files;
     for ( const auto& name : project_files() )
-        if ( is_schematic( name ) ) state->files.push_back( name );
+        if ( is_schematic( name ) ) files.push_back( name );
 
-    state->list = {};
-    if ( state->files.empty() ) {
+    if ( files.empty() ) {
         state->message = "Choose a file that ends in .kicad_sch";
-    } else if ( state->files.size() == 1 ) {
-        const auto places = std::move( state->places );
-        state->places.clear();
-        if ( !show( { state->files.front(), {} } ) ) state->places = places;
+    } else if ( files.size() == 1 ) {
+        show( { { files.front(), {} } } );
     } else {
+        state->files = std::move( files );
+        state->list = {};
         state->screen = Screen::List;
         state->message.clear();
     }
@@ -186,11 +207,9 @@ void open_files() {
 void back() {
     if ( state->places.size() < 2 ) return;
 
-    const bool example = state->example;
-    state->places.pop_back();
-    Place previous = std::move( state->places.back() );
-    state->places.pop_back();
-    show( std::move( previous ), example );
+    auto trail = state->places;
+    trail.pop_back();
+    show( std::move( trail ), state->example );
 }
 
 
@@ -198,12 +217,18 @@ void back() {
 void next_finding() {
     state->selected = NO_OWNER;
     state->information = false;
+    state->message.clear();
+    if ( !state->checked && state->finding < 0 ) {
+        auto result = check( *state->sheet );
+        state->findings = std::move( result.findings );
+        state->complete = result.complete;
+    }
     state->checked = true;
 
     if ( ++state->finding >= int( state->findings.size() ) ) {
         const bool none = state->findings.empty();
         state->finding = -1;
-        state->checked = none && !state->message.size();
+        state->checked = none;
         if ( !none ) state->view.fit( state->sheet->extent );
         return;
     }
@@ -259,15 +284,16 @@ void tap_sheet( Point p ) {
     for ( const auto& sheet : state->sheet->sheets )
         if ( sheet.box.contains( p ) ) {
             const auto& here = state->places.back();
-            show( { base_name( sheet.file ), here.path + "/" + sheet.uuid } );
+            auto trail = state->places;
+            trail.push_back( { base_name( sheet.file ), here.path + "/" + sheet.uuid } );
+            show( std::move( trail ) );
             return;
         }
 }
 
 
-void card( PocketOSAppContext& c, const std::string& title, const std::string& second, const std::string& third,
+void card( PocketOSAppContext& c, const Canvas& area, const std::string& title, const std::string& second, const std::string& third,
     uint16_t accent ) {
-    const auto area = canvas( c );
     const int y = area.y + area.h - CARD, w = area.w - 2 * MARGIN;
     c.fill_rect( MARGIN - 4, y - 4, w + 8, CARD + 4, 24, c.theme_color( Color::Background ) );
     c.gui_panel( MARGIN, y, w, CARD - 8, 20, true );
@@ -279,9 +305,13 @@ void card( PocketOSAppContext& c, const std::string& title, const std::string& s
     c.text( x, y + 82, Size::Small, c.theme_color( Color::TextMuted ), fitted( c, third, Size::Small, room ).c_str() );
 }
 
-int part_count() {
-    return int( std::count_if( state->sheet->symbols.begin(), state->sheet->symbols.end(),
-        []( const Symbol& symbol ) { return !symbol.power; } ) );
+// Something in the file that the picture does not show.
+bool incomplete() {
+    return state->sheet->newer_format || !state->sheet->not_shown.empty();
+}
+
+void message_card( PocketOSAppContext& c, const Canvas& area ) {
+    if ( !state->message.empty() ) card( c, area, "Cannot open this file", state->message, "Tap to go on", WARNING );
 }
 
 std::string count( int number, const char* one, const char* many ) {
@@ -292,19 +322,25 @@ void draw_cards( PocketOSAppContext& c ) {
     const auto& sheet = *state->sheet;
     const uint16_t accent = c.theme_color( Color::AccentBright );
 
+    const auto area = canvas( c );
+
     if ( !state->message.empty() ) {
-        card( c, "Cannot open this file", state->message, "Tap to go on", WARNING );
+        message_card( c, area );
     } else if ( state->finding >= 0 ) {
         const auto& found = state->findings[size_t( state->finding )];
-        card( c, describe( found.problem ), found.detail.empty() ? "In the drawing itself" : found.detail,
+        card( c, area, describe( found.problem ), found.detail.empty() ? "In the drawing itself" : found.detail,
             std::to_string( state->finding + 1 ) + " of " + std::to_string( state->findings.size() ) +
                 ", tap Check for the next",
             WARNING );
     } else if ( state->checked ) {
-        card( c, "The drawing is tidy", "No colliding lines or parts, every line leaves its pin well",
-            "This is not an electrical check", accent );
+        if ( state->complete )
+            card( c, area, "The drawing is tidy", "No colliding lines, parts or texts, every line leaves its pin well",
+                "This is not an electrical check", accent );
+        else
+            card( c, area, "Not everything was checked", "This drawing is too large to check in full",
+                "Nothing found in the first part", WARNING );
     } else if ( state->information ) {
-        std::string second = count( part_count(), "part", "parts" ) + ", " +
+        std::string second = count( state->parts, "part", "parts" ) + ", " +
             count( int( sheet.wires.size() ), "line", "lines" );
         if ( !sheet.date.empty() ) second += ", " + sheet.date;
         if ( !sheet.revision.empty() ) second += ", rev " + sheet.revision;
@@ -315,15 +351,17 @@ void draw_cards( PocketOSAppContext& c ) {
         if ( sheet.newer_format ) add( "Made with a newer KiCad, something may be missing" );
         for ( const auto& [what, number] : sheet.not_shown ) add( "Not shown: " + what + " x" + std::to_string( number ) );
         if ( state->tidy.moved ) add( count( state->tidy.moved, "text", "texts" ) + " moved to stay readable" );
+        if ( sheet.replaced_characters ) add( count( sheet.replaced_characters, "letter", "letters" ) + " replaced by a plain one" );
+        if ( sheet.outside ) add( count( sheet.outside, "item", "items" ) + " far outside the page" );
         if ( third.empty() ) add( "Everything in the file is shown" );
-        card( c, sheet.title.empty() ? state->places.back().file : sheet.title, second, third, accent );
+        card( c, area, sheet.title.empty() ? state->places.back().file : sheet.title, second, third, accent );
     } else if ( state->selected != NO_OWNER ) {
         const auto& part = sheet.symbols[size_t( state->selected )];
         std::string second = part.description.empty() ? part.library : part.description;
         std::string third = count( int( part.pins.size() ), "pin", "pins" );
         if ( !part.footprint.empty() ) third += ", footprint " + part.footprint;
         if ( part.dnp ) third = "Not placed on the board, " + third;
-        card( c, part.power ? part.value : part.reference + "  " + part.value, second, third, accent );
+        card( c, area, part.power ? part.value : part.reference + "  " + part.value, second, third, accent );
     }
 }
 
@@ -351,12 +389,12 @@ void draw_sheet( PocketOSAppContext& c ) {
         x += BACK_WIDTH + 16;
     }
 
-    const std::string parts = count( part_count(), "part", "parts" );
+    const std::string parts = incomplete() ? "Not all shown" : count( state->parts, "part", "parts" );
     const int parts_width = c.text_width( parts.c_str(), Size::Small );
     const std::string title = fitted( c, state->places.back().file, Size::Normal, c.width() - x - parts_width - 2 * MARGIN );
     c.text( x, ( HEADER - c.text_height( Size::Normal ) ) / 2, Size::Normal, c.theme_color( Color::Text ), title.c_str() );
     c.text( c.width() - MARGIN - parts_width, ( HEADER - c.text_height( Size::Small ) ) / 2, Size::Small,
-        c.theme_color( Color::TextMuted ), parts.c_str() );
+        incomplete() ? WARNING : c.theme_color( Color::TextMuted ), parts.c_str() );
 
     draw_cards( c );
 
@@ -384,9 +422,7 @@ void draw_welcome( PocketOSAppContext& c ) {
     c.gui_button( open.x, open.y, open.w, open.h, "Open a file", false, true );
     c.gui_button( example.x, example.y, example.w, example.h, "Show the example" );
 
-    if ( !state->message.empty() )
-        c.center_text( fitted( c, state->message, Size::Small, c.width() - 2 * MARGIN ).c_str(), example.y + example.h + 24,
-            Size::Small, WARNING );
+    message_card( c, { 0, 0, c.width(), c.height() - 12 } );
 }
 
 void draw_list( PocketOSAppContext& c ) {
@@ -395,6 +431,7 @@ void draw_list( PocketOSAppContext& c ) {
     state->list_layout = layout;
     for ( int i = layout.first; i <= layout.last; ++i ) c.gui_list_item( layout, i, state->files[size_t( i )].c_str() );
     c.gui_list_end( layout, state->list );
+    message_card( c, { 0, 0, c.width(), c.height() - 12 } );
 }
 
 
@@ -449,11 +486,6 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     default: return false;
     }
 
-    if ( !state->message.empty() ) {
-        state->message.clear();
-        return true;
-    }
-
     for ( int i = 0; i < BUTTONS; ++i )
         if ( tool( c, i ).contains( e.x, e.y ) ) {
             press_tool( c, i );
@@ -482,6 +514,11 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         return true;
     }
 
+    if ( !state->message.empty() && e.type == PocketOSEventType::Tap ) {
+        state->message.clear();
+        return true;
+    }
+
     if ( state->screen == Screen::Sheet ) return sheet_event( c, e );
 
     if ( state->screen == Screen::List ) {
@@ -495,8 +532,7 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 
         if ( row < 0 || size_t( row ) >= state->files.size() ) return false;
         state->list.selected = row;
-        state->places.clear();
-        if ( !show( { state->files[size_t( row )], {} } ) ) state->screen = Screen::Welcome;
+        show( { { state->files[size_t( row )], {} } } );
         return true;
     }
 
@@ -506,8 +542,7 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         return true;
     }
     if ( welcome_button( c, 1 ).contains( e.x, e.y ) ) {
-        state->places.clear();
-        show( { "Example: blinking lights", {} }, true );
+        show( { { "Example: blinking lights", {} } }, true );
         return true;
     }
     return false;
@@ -515,6 +550,26 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 
 } // namespace
 
+
+std::string situation() {
+    if ( !state ) return "closed";
+
+    std::string result;
+    switch ( state->screen ) {
+    case Screen::Welcome: result = "Start"; break;
+    case Screen::List: result = "Choose a sheet, " + count( int( state->files.size() ), "file", "files" ); break;
+    case Screen::Sheet:
+        result = state->places.back().file + ", " + count( state->parts, "part", "parts" );
+        if ( incomplete() ) result += ", not all shown";
+        if ( state->selected != NO_OWNER ) result += ", chosen " + state->sheet->symbols[size_t( state->selected )].reference;
+        if ( state->finding >= 0 ) result += std::string( ", " ) + describe( state->findings[size_t( state->finding )].problem );
+        else if ( state->checked ) result += state->complete ? ", tidy" : ", not fully checked";
+        break;
+    }
+
+    if ( !state->message.empty() ) result += ", message: " + state->message;
+    return result;
+}
 
 void pinch( float factor, float x, float y ) {
     if ( state && state->screen == Screen::Sheet && factor > 0.1f && factor < 10.0f ) state->view.zoom( factor, x, y );

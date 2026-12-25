@@ -88,14 +88,16 @@
             koper._koper_pan(after.x - before.x, after.y - before.y);
         } else if (!pinching) koper._koper_touch(p.x, p.y, 1);
     });
-    for (const name of ["pointerup", "pointercancel"])
-        canvas.addEventListener(name, event => {
-            const p = fingers.get(event.pointerId);
-            if (!p) return;
-            fingers.delete(event.pointerId);
-            if (!pinching) koper._koper_touch(p.x, p.y, 0);
-            if (!fingers.size) pinching = false;
-        });
+    function lift(event, cancelled) {
+        const p = fingers.get(event.pointerId);
+        if (!p) return;
+        fingers.delete(event.pointerId);
+        if (!pinching && cancelled) koper._koper_cancel();
+        else if (!pinching) koper._koper_touch(p.x, p.y, 0);
+        if (!fingers.size) pinching = false;
+    }
+    canvas.addEventListener("pointerup", event => lift(event, false));
+    canvas.addEventListener("pointercancel", event => lift(event, true));
 
     canvas.addEventListener("wheel", event => {
         event.preventDefault();
@@ -191,6 +193,8 @@
         if (count !== shown) {
             shown = count;
             show();
+            const words = "PocketOS screen. Koper: " + koper.UTF8ToString(koper._koper_situation());
+            if (canvas.getAttribute("aria-label") !== words) canvas.setAttribute("aria-label", words);
         }
         requestAnimationFrame(frame);
     }

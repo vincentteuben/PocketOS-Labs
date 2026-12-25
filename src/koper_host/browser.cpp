@@ -42,4 +42,11 @@ EMSCRIPTEN_KEEPALIVE int koper_take_file_request() { return koper_host::take_fil
 EMSCRIPTEN_KEEPALIVE const uint16_t* koper_pixels() { return koper_host::pixels(); }
 EMSCRIPTEN_KEEPALIVE uint32_t koper_frames() { return koper_host::frames(); }
 
+// Read out by screen readers, and used by the tests.
+EMSCRIPTEN_KEEPALIVE const char* koper_situation() {
+    static std::string words;
+    words = pocketos::koper::situation();
+    return words.c_str();
+}
+
 } // extern "C"

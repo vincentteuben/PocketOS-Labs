@@ -185,6 +185,15 @@ void View::line( PocketOSAppContext& c, Point a, Point b, int width, uint16_t co
         return;
     }
 
+    if ( width > 12 ) {
+        // A slanted beam is an area; line by line would take too long.
+        const float half_width = float( width ) / 2 / std::hypot( x1 - x0, y1 - y0 );
+        const Point side{ -( y1 - y0 ) * half_width, ( x1 - x0 ) * half_width };
+        area( c, { to_sheet( x0 + side.x, y0 + side.y ), to_sheet( x1 + side.x, y1 + side.y ),
+                     to_sheet( x1 - side.x, y1 - side.y ), to_sheet( x0 - side.x, y0 - side.y ) }, color );
+        return;
+    }
+
     const bool steep = std::abs( by - ay ) > std::abs( bx - ax );
     for ( int i = 0; i < width; ++i ) {
         const int shift = i - half;
@@ -247,6 +256,16 @@ void View::text( PocketOSAppContext& c, const Text& text, uint16_t color, uint16
         standing_text( c, text.value, whole( x0 - above ), whole( y1 ), cell, color );
     else
         c.text_at_height( whole( x0 ), whole( y0 - above ), PocketOSTextSize::Normal, cell, color, text.value.c_str() );
+
+    // At small sizes the font loses its point, and 3.3V would read as 33V.
+    if ( cell < 18 )
+        for ( size_t at = text.value.find( '.' ); at != std::string::npos; at = text.value.find( '.', at + 1 ) ) {
+            const float middle = ( text_width( text.value.substr( 0, at ) ) + text_width( "." ) / 2 ) * text.height * scale_;
+            const int size = cell < 12 ? 1 : 2;
+            const int px = text.vertical ? whole( y1 - middle ) : whole( x0 + middle );
+            if ( text.vertical ) c.fill_rect( whole( x1 ) - size, px - size / 2, size, size + 1, 0, color );
+            else c.fill_rect( px - size / 2, whole( y1 ) - size, size + 1, size, 0, color );
+        }
 
     for ( const auto& [begin, end] : text.bars ) {
         const float from = text_width( text.value.substr( 0, begin ) ) * text.height;

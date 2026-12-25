@@ -101,7 +101,7 @@ def main():
     run("em++", "-O2", *objects, "--no-entry", "-sMODULARIZE=1", "-sEXPORT_NAME=createKoper", "-sSINGLE_FILE=1",
         "-sENVIRONMENT=web", "-sALLOW_MEMORY_GROWTH=1", "-sINITIAL_MEMORY=33554432", "-sMAXIMUM_MEMORY=536870912",
         "-sSTACK_SIZE=1048576", "-sEXPORTED_FUNCTIONS=['_malloc','_free']",
-        "-sEXPORTED_RUNTIME_METHODS=['HEAPU8','HEAPU16','stringToUTF8','lengthBytesUTF8']", "-o", engine)
+        "-sEXPORTED_RUNTIME_METHODS=['HEAPU8','HEAPU16','stringToUTF8','lengthBytesUTF8','UTF8ToString']", "-o", engine)
 
     # One page that also works from a disk: nothing is fetched, nothing is sent.
     page = (ROOT / "web/koper/index.html").read_text()
