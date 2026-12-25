@@ -69,11 +69,11 @@ const shots = process.argv[2];
         const page = await open(viewport);
         const [w, h] = page.size;
         const wide = w > h;
-        const tool = i => wide ? [w - 68, 72 + 8 + i * Math.floor((h - 90) / 5) + 50]
-            : [18 + i * Math.floor((w - 26) / 5) + 50, h - 46];
+        const tool = i => wide ? [w - 68, 72 + 8 + i * Math.floor((h - 90) / 6) + 47]
+            : [18 + i * Math.floor((w - 26) / 6) + 50, h - 46];
 
         let seen = await check(page, shape + "-welcome", null, "Start");
-        await tap(page, w / 2, h / 2 + 134);
+        await tap(page, w / 2, h / 2 + 222);
         seen = await check(page, shape + "-example", seen, "blinking lights, 11 parts");
         const fitted = seen;
         await tap(page, ...tool(3));
@@ -137,6 +137,45 @@ const shots = process.argv[2];
         seen = await check(page, shape + "-back-to-list", seen, "2 files");
         await tap(page, w - 70, 34);
         seen = await check(page, shape + "-back-to-start", seen, "Start");
+
+        // A drawing of one's own: two parts, a line, and a part that moves.
+        const [cx, cy] = wide ? [(w - 136) / 2, 72 + (h - 72) / 2] : [w / 2, 72 + (h - 164) / 2];
+        await tap(page, w / 2, h / 2 + 134);
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(600);
+        seen = await check(page, shape + "-new-drawing", seen, "drawing.kicad_sch, 0 parts, drawing");
+        await tap(page, ...tool(0));
+        seen = await check(page, shape + "-part-list", seen, "Choose a part");
+        await tap(page, 200, 118);
+        await tap(page, cx - 100, cy - 100);
+        seen = await check(page, shape + "-first-part", seen, "1 part, chosen R1");
+        await tap(page, ...tool(0));
+        await tap(page, 200, 118);
+        await tap(page, cx + 100, cy);
+        await tap(page, ...tool(1));
+        await tap(page, cx - 100, cy - 66);
+        seen = await check(page, shape + "-line-begun", seen, "Tap the next pin");
+        await tap(page, cx + 100, cy - 34);
+        seen = await check(page, shape + "-line-drawn", seen, "2 parts, drawing");
+        await tap(page, ...tool(1));
+        const grip = await at(page, cx + 100, cy), goal = await at(page, cx + 180, cy + 60);
+        await page.mouse.move(...grip);
+        await page.mouse.down();
+        await page.mouse.move(...goal, {steps: 10});
+        await page.waitForTimeout(100);
+        seen = await check(page, shape + "-part-dragged", seen);
+        await page.mouse.up();
+        await page.waitForTimeout(500);
+        seen = await check(page, shape + "-part-moved", seen, "chosen R2");
+        const drawing = page.waitForEvent("download", {timeout: 5000});
+        await tap(page, w - 74, 34);
+        const drawn = fs.readFileSync(await (await drawing).path(), "utf8");
+        assert(drawn.includes('(reference "R2")') && drawn.includes("(wire (pts"), "the saved drawing");
+        console.log("PASS", shape + "-drawing-saved");
+        await tap(page, w / 2, h / 2);
+        await tap(page, 70, 34);
+        await tap(page, 70, 34);
+        seen = await check(page, shape + "-start-again", null, "Start");
 
         // Change a value and a name, save, and compare the file byte for byte.
         await send([{name: "lights.kicad_sch", mimeType: "", buffer: schematic}]);

@@ -4,7 +4,7 @@
 "use strict";
 
 (async () => {
-    const VERSION = "RIZZISTA 0.2.2";
+    const VERSION = "RIZZISTA 0.3.0";
     const MAX_FILE = 16 * 1024 * 1024;
     const $ = id => document.getElementById(id);
     const canvas = $("screen"), picker = $("files");

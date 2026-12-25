@@ -553,8 +553,11 @@ bool says( const char* words ) {
     return false;
 }
 
-// The buttons beside a wide screen: Open, minus, Fit, plus, Check.
-void press( int index ) { tap( 1212, 130 + index * 126 ); }
+bool silent( const char* words ) { return situation().find( words ) == std::string::npos; }
+
+// The buttons beside a wide screen: Open, minus, Fit, plus, Check, Draw. While
+// drawing: Part, Line, Label, minus, plus, Done.
+void press( int index ) { tap( 1212, 127 + index * 105 ); }
 
 int open_all( const char* folder ) {
     int files = 0;
@@ -781,11 +784,125 @@ void test_app_interrupted() {
     EXPECT( may_close() );
 }
 
+void drag( int x, int y, int to_x, int to_y ) {
+    koper_host::touch( x, y, true );
+    run( 48 );
+    for ( int i = 1; i <= 6; ++i ) {
+        koper_host::touch( x + ( to_x - x ) * i / 6, y + ( to_y - y ) * i / 6, true );
+        run( 32 );
+    }
+    koper_host::touch( to_x, to_y, false );
+    run( 400 );
+}
+
+// Draws with a finger, from nothing to a saved file, on a wide screen.
+void test_app_draw() {
+    enum { PART, LINE, LABEL, MINUS, PLUS, DONE };
+    constexpr int DRAW = 5, FIRST_ROW = 118, HEADER_ROW = 30, UNDO = 1080, SAVE = 1206, CARD_ROW = 650;
+    std::vector<ProjectFile> files;
+    koper_host::clear_files();
+    koper_host::publish_files();
+    run( 100 );
+    tap( 572, 390 );
+    while ( situation() != "Start" && situation().find( "Start," ) != 0 ) tap( 60, HEADER_ROW );
+
+    tap( 640, 495 );
+    EXPECT( says( "typing a name" ) );
+    type( "lamp/x", 7 );
+    koper_host::key( TextKeySubmit );
+    run( 200 );
+    EXPECT( says( "A name of a file cannot have" ) );
+    tap( 640, 300 );
+    tap( 640, 495 );
+    type( "lamp", 7 );
+    koper_host::key( TextKeySubmit );
+    run( 200 );
+    EXPECT( says( "lamp.kicad_sch, 0 parts, drawing: Tap Part to choose" ) );
+
+    // A part from the list, a second one, and a line between them.
+    press( PART );
+    EXPECT( says( "Choose a part, 3" ) );
+    tap( 300, FIRST_ROW );
+    EXPECT( says( "Tap where it goes: Resistor" ) );
+    tap( 572, 250 );
+    EXPECT( says( "1 part, chosen R1 1k, drawing: Tap to choose" ) );
+    press( PART );
+    tap( 300, FIRST_ROW );
+    tap( 772, 350 );
+    EXPECT( says( "2 parts, chosen R2 1k" ) );
+    press( LINE );
+    tap( 200, 200 );
+    EXPECT( says( "Start on a pin" ) );
+    tap( 572, 284 );
+    EXPECT( says( "Tap the next pin" ) );
+    tap( 772, 316 );
+    EXPECT( says( "Tap the pin or line where it starts" ) );
+
+    // A corner on an empty place, and on from there.
+    tap( 572, 220 );
+    tap( 400, 200 );
+    EXPECT( says( "Tap the next pin" ) );
+    tap( 400, 450 );
+    koper_host::key( TextKeyCancel );
+    press( LINE );
+    EXPECT( says( "drag a part" ) );
+
+    // The part takes its lines along. A short drag counts too.
+    const uint32_t before = picture();
+    drag( 772, 350, 850, 420 );
+    EXPECT( says( "chosen R2" ) && picture() != before );
+    drag( 850, 420, 850, 440 );
+    EXPECT( says( "chosen R2" ) && silent( "message" ) );
+    tap( 60, 600 );
+
+    // A name on a line, and another name.
+    press( LABEL );
+    tap( 400, 330 );
+    type( "OUT" );
+    koper_host::key( TextKeySubmit );
+    run( 200 );
+    EXPECT( says( "drag a part" ) );
+
+    // A line is chosen and deleted; Undo brings it back.
+    tap( 400, 400 );
+    EXPECT( says( "chosen line" ) );
+    const uint32_t line = picture();
+    tap( 1064, CARD_ROW );
+    EXPECT( picture() != line && silent( "chosen line" ) );
+    tap( UNDO, HEADER_ROW );
+    EXPECT( says( "message: Undone" ) );
+
+    // Turn and delete a part.
+    tap( 572, 250 );
+    EXPECT( says( "chosen R1" ) );
+    tap( 504, CARD_ROW );
+    EXPECT( says( "chosen R1" ) );
+    tap( UNDO, HEADER_ROW );
+    tap( 60, 300 );
+
+    press( DONE );
+    EXPECT( says( "2 parts" ) && silent( "drawing" ) );
+    press( DRAW );
+    EXPECT( says( "drawing" ) );
+    tap( 60, HEADER_ROW );
+    EXPECT( silent( "drawing" ) );
+
+    tap( SAVE, HEADER_ROW );
+    EXPECT( koper_host::take_save( files ) );
+    EXPECT( files.size() == 1 && files[0].name == "lamp.kicad_sch" );
+    Schematic s;
+    EXPECT( s.load( files[0].content ) == nullptr && s.symbols.size() == 2 && s.labels.size() == 1 && s.wires.size() > 2 );
+    koper_host::finish_save( true, "in a test" );
+    run( 200 );
+    EXPECT( !unsaved() );
+    tap( 572, 390 );
+}
+
 void test_app( const char* folder ) {
     EXPECT( koper_host::start( 1280, 720 ) );
     run( 6000 );
     const uint32_t welcome = picture();
-    tap( 640, 495 );
+    tap( 640, 583 );
     const uint32_t example = picture();
     EXPECT( example != welcome );
 
@@ -838,7 +955,7 @@ void test_app( const char* folder ) {
     EXPECT( picture() == welcome );
 
     // The example did not come from the list, so Back skips it.
-    tap( 640, 495 );
+    tap( 640, 583 );
     EXPECT( says( "11 parts" ) );
     tap( 60, 30 );
     EXPECT( says( "Start" ) );
@@ -896,6 +1013,7 @@ void test_app( const char* folder ) {
 
     test_app_change();
     test_app_interrupted();
+    test_app_draw();
 
     if ( !folder ) return;
     const int files = open_all( folder );

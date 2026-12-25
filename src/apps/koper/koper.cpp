@@ -7,7 +7,9 @@
 //
 //  PocketOS Labs - RIZZISTA - application
 //
-//  Opens KiCad schematics to look at them and to change names and values.
+//  Opens KiCad schematics to look at them, to change names and values, and to
+//  draw. Everything that knows a circuit is in project.h and circuit.h; this
+//  file only turns touches into those calls.
 //
 //     +--------------------------------+
 //     | Back  title             parts  |  header, tap for information; Undo and
@@ -16,7 +18,8 @@
 //     |            sheet               |  drag, tap a part or a sheet
 //     |                                |
 //     | card with the chosen part      |
-//     | Open    -    Fit    +   Check  |  at the side on a wide screen
+//     | Open  -  Fit  +  Check  Draw   |  at the side on a wide screen
+//     | Part Line Label  -  +   Done   |  while drawing
 //     +--------------------------------+
 //
 
@@ -27,6 +30,7 @@
 #include "view.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <set>
@@ -44,16 +48,31 @@ constexpr int SIDEBAR = 136;    // Width beside a wide screen.
 constexpr int CARD = 128;
 constexpr int CARD_BUTTONS = 76; // Extra height for the buttons on a tall screen.
 constexpr int MARGIN = 18;
-constexpr int BUTTONS = 5;
+constexpr int BUTTONS = 6;
 constexpr int BACK_WIDTH = 112;
 constexpr int EDIT_WIDTH = 190;
+constexpr int DRAW_WIDTH = 124; // The same while drawing, for more buttons.
+constexpr int HINT = 40;        // Height of the line of help while drawing.
+constexpr float TOUCH = 22;     // Pixels between a finger and what it means.
 constexpr int EDIT_CAPACITY = 128; // Of the PocketOS text field, with its end.
 constexpr float ZOOM_STEP = 1.6f;
 constexpr uint16_t WARNING = 0xD9A6;
 constexpr uint32_t PRESS_MS = 160;
 constexpr const char* SAVE_FIRST = "Save or undo your changes first";
 
-enum class Screen : uint8_t { Welcome, List, Sheet };
+enum class Screen : uint8_t { Welcome, List, Sheet, Parts };
+
+enum class Action : uint8_t { Open, Minus, Fit, Plus, Check, Draw, Part, Line, Label, Done };
+constexpr Action VIEW_ACTIONS[BUTTONS] = { Action::Open, Action::Minus, Action::Fit, Action::Plus, Action::Check, Action::Draw };
+constexpr Action DRAW_ACTIONS[BUTTONS] = { Action::Part, Action::Line, Action::Label, Action::Minus, Action::Plus, Action::Done };
+
+// What a tap on the sheet does while drawing.
+enum class Tool : uint8_t { Hand, Part, Line, Label };
+
+// What the text field is for.
+enum class Typing : uint8_t { Name, Value, NewLabel, Label, NewDrawing };
+
+constexpr size_t NOTHING = size_t( -1 );
 
 // What waits behind the question about unsaved changes.
 enum class Next : uint8_t { None, Open, Leave, Close };
@@ -92,7 +111,24 @@ struct State {
     Next next = Next::None;
     bool let_go = false; // The user chose to lose the changes.
     bool editing = false;
-    Field field = Field::Value;
+    Typing typing = Typing::Value;
+
+    // Drawing.
+    bool drawing = false;
+    Tool tool = Tool::Hand;
+    std::vector<Choice> choices;
+    PocketOSListViewState choice_list;
+    size_t choice = 0;
+    std::unique_ptr<Circuit> circuit; // Of the open sheet.
+    bool has_start = false; // The line that is being drawn has its first end.
+    Knot start;
+    size_t line = NOTHING;  // The chosen line and label, as their place in the file.
+    size_t label = NOTHING;
+    Knot label_at;
+    int held = NO_OWNER;    // The part under the finger.
+    int touch_x = 0, touch_y = 0;
+    Knot shift;             // How far it is dragged.
+
     std::string shown_text; // What the text field started with.
     std::vector<ProjectFile> saving;
     uint32_t revision = 0;
@@ -130,7 +166,7 @@ Button tool( PocketOSAppContext& c, int index ) {
 
 // At the left above a sheet; at the right above the list, where the title is at the left.
 Button back_button( PocketOSAppContext& c ) {
-    return { state->screen == Screen::List ? c.width() - MARGIN - BACK_WIDTH : MARGIN, 8, BACK_WIDTH, HEADER - 20 };
+    return { state->screen != Screen::Sheet ? c.width() - MARGIN - BACK_WIDTH : MARGIN, 8, BACK_WIDTH, HEADER - 20 };
 }
 
 Button welcome_button( PocketOSAppContext& c, int index ) {
@@ -148,17 +184,31 @@ bool can_edit() {
     return state->selected != NO_OWNER && !state->sheet->symbols[size_t( state->selected )].power;
 }
 
-int part_card_height( PocketOSAppContext& c ) {
-    return CARD + ( can_edit() && !wide( c ) ? CARD_BUTTONS : 0 );
+// The buttons on the card of what is chosen.
+enum class CardAction : uint8_t { Value, Name, Turn, Mirror, Delete, Rename };
+
+std::vector<CardAction> card_actions() {
+    using A = CardAction;
+    if ( !state->drawing ) return can_edit() ? std::vector<A>{ A::Value, A::Name } : std::vector<A>{};
+    if ( state->selected != NO_OWNER )
+        return can_edit() ? std::vector<A>{ A::Turn, A::Mirror, A::Delete, A::Value, A::Name } : std::vector<A>{ A::Turn, A::Mirror, A::Delete };
+    if ( state->label != NOTHING ) return { A::Rename, A::Delete };
+    if ( state->line != NOTHING ) return { A::Delete };
+    return {};
 }
 
-// On the card of the chosen part: 0 changes the value, 1 the name.
-Button edit_button( PocketOSAppContext& c, int index ) {
-    const auto area = canvas( c );
-    const int bottom = area.y + area.h - 8;
-    if ( wide( c ) ) return { area.w - MARGIN - ( 2 - index ) * ( EDIT_WIDTH + 14 ), bottom - 92, EDIT_WIDTH, 64 };
+int card_button_width() { return state->drawing ? DRAW_WIDTH : EDIT_WIDTH; }
 
-    const int w = ( area.w - 2 * MARGIN - 42 ) / 2;
+int part_card_height( PocketOSAppContext& c ) {
+    return CARD + ( !card_actions().empty() && !wide( c ) ? CARD_BUTTONS : 0 );
+}
+
+Button card_button( PocketOSAppContext& c, int index ) {
+    const auto area = canvas( c );
+    const int bottom = area.y + area.h - 8, number = int( card_actions().size() ), width = card_button_width();
+    if ( wide( c ) ) return { area.w - MARGIN - ( number - index ) * ( width + 14 ), bottom - 92, width, 64 };
+
+    const int w = ( area.w - 2 * MARGIN - 14 * ( number + 1 ) ) / number;
     return { MARGIN + 14 + index * ( w + 14 ), bottom - 78, w, 64 };
 }
 
@@ -211,6 +261,14 @@ std::string title_of( const Place& place ) {
     return state->example ? "Example: blinking lights" : place.file;
 }
 
+// Nothing is chosen and no line is half done.
+void let_loose() {
+    state->selected = NO_OWNER;
+    state->line = state->label = NOTHING;
+    state->has_start = false;
+    state->held = NO_OWNER;
+}
+
 // Opens the last of (trail). On failure everything stays as it was.
 bool show( std::vector<Place> trail, bool example = false ) {
     auto& place = trail.back();
@@ -237,11 +295,14 @@ bool show( std::vector<Place> trail, bool example = false ) {
     state->tidy = tidy_texts( *next );
     state->parts = part_count( *next );
     state->sheet = std::move( next );
+    state->circuit = std::make_unique<Circuit>( *state->sheet );
+    if ( first ) state->drawing = false;
+    state->tool = Tool::Hand;
     state->places = std::move( trail );
     state->screen = Screen::Sheet;
     state->message.clear();
     state->notice = {};
-    state->selected = NO_OWNER;
+    let_loose();
     state->information = false;
     state->findings.clear();
     state->finding = -1;
@@ -271,6 +332,8 @@ void refresh() {
     state->tidy = tidy_texts( *sheet );
     state->parts = part_count( *sheet );
     state->sheet = std::move( sheet );
+    state->circuit = std::make_unique<Circuit>( *state->sheet );
+    state->line = state->label = NOTHING; // Their places in the file are old.
     state->findings.clear();
     state->finding = -1;
     state->checked = false;
@@ -310,20 +373,19 @@ void follow_save() {
 void undo() {
     const auto words = state->project.undo();
     if ( words.empty() ) return;
+    if ( state->drawing ) let_loose();
     refresh();
     state->notice = { "Undone", words, {}, false };
 }
 
-void begin_edit( PocketOSAppContext& c, Field field ) {
+// Why nothing can change on this sheet, shown as a message.
+bool closed() {
     const auto reason = state->project.closed( state->places.front().file );
-    if ( !reason.empty() ) {
-        state->notice = { "Not possible from here", reason, "Names and values belong to the whole project", true };
-        return;
-    }
+    if ( !reason.empty() ) state->notice = { "Not possible from here", reason, "A change belongs to the whole project", true };
+    return !reason.empty();
+}
 
-    const auto& part = state->sheet->symbols[size_t( state->selected )];
-    int ignored = 0;
-    std::string text = printable( field == Field::Name ? part.stored_reference : part.stored_value, ignored );
+void begin_typing( PocketOSAppContext& c, Typing typing, std::string text, const char* hint ) {
     std::replace( text.begin(), text.end(), '\n', ' ' );
     if ( text.size() >= size_t( EDIT_CAPACITY ) ) {
         state->notice = { "Too long to change here", "This text has more than 127 letters", {}, true };
@@ -331,29 +393,86 @@ void begin_edit( PocketOSAppContext& c, Field field ) {
     }
 
     const auto b = edit_field( c );
-    state->editing = c.begin_text_edit( b.x, b.y, b.w, b.h, text.c_str(), field == Field::Name ? "R1" : "10k", EDIT_CAPACITY );
-    state->field = field;
+    state->editing = c.begin_text_edit( b.x, b.y, b.w, b.h, text.c_str(), hint, EDIT_CAPACITY );
+    state->typing = typing;
     state->shown_text = text;
+}
+
+void begin_edit( PocketOSAppContext& c, Typing typing ) {
+    if ( closed() ) return;
+    const auto& part = state->sheet->symbols[size_t( state->selected )];
+    int ignored = 0;
+    const bool name = typing == Typing::Name;
+    begin_typing( c, typing, printable( name ? part.stored_reference : part.stored_value, ignored ), name ? "R1" : "10k" );
+}
+
+// The answer of a drawing action. True when something changed.
+bool drawn( const char* title, const std::string& error ) {
+    if ( !error.empty() ) {
+        state->notice = { title, error, {}, true };
+        return false;
+    }
+    refresh();
+    if ( !state->project.remark().empty() ) state->notice = { "Done", state->project.remark(), {}, false };
+    return true;
+}
+
+void new_drawing( std::string name ) {
+    constexpr std::string_view END = ".kicad_sch";
+    if ( name.empty() ) name = "drawing";
+    if ( is_schematic( name ) ) name.resize( name.size() - END.size() );
+    if ( name.find_first_of( "/\\:*?\"<>|" ) != std::string::npos ) {
+        state->message = "A name of a file cannot have / \\ : * ? \" < > |";
+        return;
+    }
+    name += END;
+    std::string there;
+    if ( read_project_file( name, there ) ) {
+        state->message = name + ": exists already, choose another name";
+        return;
+    }
+    state->project.clear();
+    state->example = false;
+    state->project.offer( name, Project::empty_sheet() );
+    if ( !show( { { name, {} } } ) ) return;
+    state->from_list = false;
+    state->drawing = true;
+    const auto& page = state->sheet->page;
+    state->view.look_at( page.center(), 8 );
+    state->view.step( false );
 }
 
 void finish_edit( std::string text ) {
     // New files are waiting, so this text belongs to a sheet that is gone.
-    if ( text == state->shown_text || state->revision != project_revision() ) return;
+    if ( state->revision != project_revision() ) return;
+    const bool same = text == state->shown_text;
     const size_t begin = text.find_first_not_of( ' ' );
     text = begin == std::string::npos ? "" : text.substr( begin, text.find_last_not_of( ' ' ) - begin + 1 );
+    if ( state->typing == Typing::NewDrawing ) return new_drawing( text );
+    if ( same ) return;
+
+    const auto &first = state->places.front(), &here = state->places.back();
+    if ( state->typing == Typing::NewLabel ) {
+        if ( drawn( "No name here", state->project.put_label( first, here, state->label_at, text ) ) ) state->tool = Tool::Hand;
+        return;
+    }
+    if ( state->typing == Typing::Label ) {
+        drawn( "Name not changed", state->project.rename_label( first, here, state->label, text ) );
+        return;
+    }
     if ( state->selected == NO_OWNER ) return;
 
+    const bool name = state->typing == Typing::Name;
     const auto& part = state->sheet->symbols[size_t( state->selected )];
-    const auto error = state->project.change( state->places.front(), state->places.back(), part, state->selected,
-        state->field, text );
+    const auto error = state->project.change( first, here, part, state->selected, name ? Field::Name : Field::Value, text );
     if ( !error.empty() ) {
-        state->notice = { state->field == Field::Name ? "Name not changed" : "Value not changed", error, {}, true };
+        state->notice = { name ? "Name not changed" : "Value not changed", error, {}, true };
         return;
     }
 
     refresh();
     if ( !state->project.remark().empty() )
-        state->notice = { state->field == Field::Name ? "Name changed" : "Value changed", state->project.remark(), {}, false };
+        state->notice = { name ? "Name changed" : "Value changed", state->project.remark(), {}, false };
 }
 
 // New files: one schematic opens at once, more give a list.
@@ -391,6 +510,17 @@ void open_files() {
 
 // One step back: the sheet above, then the list if there was one, then the start.
 void back() {
+    if ( state->screen == Screen::Parts ) {
+        state->screen = Screen::Sheet;
+        state->tool = Tool::Hand;
+        return;
+    }
+    if ( state->screen == Screen::Sheet && state->drawing && state->places.size() < 2 ) {
+        state->drawing = false;
+        let_loose();
+        return;
+    }
+
     if ( state->screen != Screen::Sheet || state->places.size() < 2 ) {
         const bool list = state->screen == Screen::Sheet && state->from_list;
         if ( !list && has_unsaved() && !state->let_go ) {
@@ -433,22 +563,48 @@ void next_finding() {
     state->view.look_at( state->findings[size_t( state->finding )].place, std::max( 8.0f, state->view.scale() ) );
 }
 
-void press_tool( PocketOSAppContext& c, int index ) {
+const Action* actions() { return state->drawing ? DRAW_ACTIONS : VIEW_ACTIONS; }
+
+void choose_tool( Tool tool ) {
+    let_loose();
+    state->tool = state->tool == tool && tool != Tool::Part ? Tool::Hand : tool;
+}
+
+void press_tool( PocketOSAppContext& c, Action action ) {
     const auto area = canvas( c );
     const float x = float( area.x ) + float( area.w ) / 2, y = float( area.y ) + float( area.h ) / 2;
-    state->pressed = index;
+    state->pressed = int( std::find( actions(), actions() + BUTTONS, action ) - actions() );
     state->pressed_at = c.millis();
 
     // Another action than Check puts its result away.
-    if ( index != 4 && index != 1 && index != 3 ) state->finding = -1;
-    if ( index != 4 ) state->checked = false;
+    const bool zoom = action == Action::Minus || action == Action::Plus;
+    if ( action != Action::Check && !zoom ) state->finding = -1;
+    if ( action != Action::Check ) state->checked = false;
 
-    switch ( index ) {
-    case 0: open_files(); break;
-    case 1: state->view.zoom( 1 / ZOOM_STEP, x, y ); break;
-    case 2: state->view.fit( state->sheet->extent ); break;
-    case 3: state->view.zoom( ZOOM_STEP, x, y ); break;
-    default: next_finding(); break;
+    switch ( action ) {
+    case Action::Open: open_files(); break;
+    case Action::Minus: state->view.zoom( 1 / ZOOM_STEP, x, y ); break;
+    case Action::Fit: state->view.fit( state->sheet->extent ); break;
+    case Action::Plus: state->view.zoom( ZOOM_STEP, x, y ); break;
+    case Action::Check: next_finding(); break;
+    case Action::Draw:
+        if ( closed() ) break;
+        let_loose();
+        state->information = false;
+        state->drawing = true;
+        state->tool = Tool::Hand;
+        break;
+    case Action::Part:
+        choose_tool( Tool::Part );
+        state->choices = state->project.choices( state->places.back() );
+        state->screen = Screen::Parts;
+        break;
+    case Action::Line: choose_tool( Tool::Line ); break;
+    case Action::Label: choose_tool( Tool::Label ); break;
+    case Action::Done:
+        let_loose();
+        state->drawing = false;
+        break;
     }
 }
 
@@ -464,13 +620,8 @@ void uncover_part( PocketOSAppContext& c ) {
         float( area.y ) + float( area.h ) / 2 + std::min( hidden, room ) ), state->view.scale() );
 }
 
-void tap_sheet( PocketOSAppContext& c, Point p ) {
-    const bool had_card = state->selected != NO_OWNER || state->information || state->checked || state->finding >= 0;
-    state->information = false;
-    state->checked = false;
-    state->finding = -1;
-
-    // The smallest part below the finger, so a part inside another is reachable.
+// The smallest part below the finger, so a part inside another is reachable.
+int part_at( Point p ) {
     const float reach = 6.0f / state->view.scale();
     int best = NO_OWNER;
     float best_size = 1e9f;
@@ -485,8 +636,94 @@ void tap_sheet( PocketOSAppContext& c, Point p ) {
     // The name and the value belong to their part.
     for ( const auto& text : state->sheet->texts )
         if ( best == NO_OWNER && text.symbol != NO_OWNER && text.box().grown( reach ).contains( p ) ) best = text.symbol;
+    return best;
+}
 
-    if ( best != NO_OWNER ) {
+// The pin, line or label that a finger means. False on an empty place; then
+// (at) is on the grid.
+bool snap( Point p, Knot& at ) {
+    const float reach = TOUCH / state->view.scale();
+    float nearest = reach;
+    at = on_grid( p );
+    for ( const auto& t : state->circuit->terminals ) {
+        const Point place = point( t.at );
+        const float away = std::hypot( place.x - p.x, place.y - p.y );
+        if ( t.kind == Circuit::Kind::NoConnect || away >= nearest ) continue;
+        nearest = away;
+        at = t.at;
+    }
+    return nearest < reach || state->circuit->line_at( p, reach, at ) >= 0;
+}
+
+// Chooses a label or a line below the finger.
+bool choose_line( Point p ) {
+    const float reach = 6.0f / state->view.scale();
+    for ( const auto& l : state->sheet->labels )
+        if ( l.kind != "hierarchical_label" && l.box.grown( reach ).contains( p ) ) {
+            state->label = l.source;
+            return true;
+        }
+
+    Knot at;
+    const int line = state->circuit->line_at( p, TOUCH / 2 / state->view.scale(), at );
+    if ( line < 0 ) return false;
+    state->line = state->circuit->lines[size_t( line )].source;
+    return true;
+}
+
+// A tap while drawing. False when it means the same as without drawing.
+bool tap_drawing( PocketOSAppContext& c, Point p ) {
+    const auto &first = state->places.front(), &here = state->places.back();
+    Knot at;
+    switch ( state->tool ) {
+    case Tool::Part: {
+        int index = NO_OWNER;
+        if ( drawn( "It cannot stand here", state->project.place_part( first, here, state->choices[state->choice].key, on_grid( p ), index ) ) ) {
+            state->tool = Tool::Hand;
+            state->selected = index;
+        }
+        return true;
+    }
+    case Tool::Line: {
+        const bool hit = snap( p, at );
+        if ( !state->has_start ) {
+            state->has_start = hit;
+            state->start = at;
+            if ( !hit ) state->notice = { "Start on a pin or a line", "Tap closer to one", {}, true };
+        } else if ( at == state->start ) {
+            state->has_start = false;
+        } else if ( drawn( "No line made", state->project.draw_line( first, here, state->start, at ) ) ) {
+            // On an empty place the line goes on from there.
+            state->has_start = !hit;
+            state->start = at;
+        }
+        return true;
+    }
+    case Tool::Label:
+        if ( snap( p, state->label_at ) ) begin_typing( c, Typing::NewLabel, "", "OUT" );
+        else state->notice = { "No name here", "A name belongs on a line or a pin", {}, true };
+        return true;
+    case Tool::Hand: break;
+    }
+
+    // The body of a part goes before a line, and a line before the room around a part.
+    const int part = part_at( p );
+    state->line = state->label = NOTHING;
+    if ( part != NO_OWNER && state->sheet->symbols[size_t( part )].body.contains( p ) ) return false;
+    if ( !choose_line( p ) ) return false;
+    state->selected = NO_OWNER;
+    return true;
+}
+
+void tap_sheet( PocketOSAppContext& c, Point p ) {
+    const bool had_card = state->selected != NO_OWNER || state->information || state->checked || state->finding >= 0 ||
+        state->line != NOTHING || state->label != NOTHING;
+    state->information = false;
+    state->checked = false;
+    state->finding = -1;
+    if ( state->drawing && tap_drawing( c, p ) ) return;
+
+    if ( const int best = part_at( p ); best != NO_OWNER ) {
         state->selected = best == state->selected ? NO_OWNER : best;
         if ( state->selected != NO_OWNER ) uncover_part( c );
         return;
@@ -503,6 +740,41 @@ void tap_sheet( PocketOSAppContext& c, Point p ) {
             show( std::move( trail ) );
             return;
         }
+}
+
+void press_card( PocketOSAppContext& c, CardAction action ) {
+    const auto &first = state->places.front(), &here = state->places.back();
+    auto& project = state->project;
+    const int part = state->selected;
+    switch ( action ) {
+    case CardAction::Value: begin_edit( c, Typing::Value ); break;
+    case CardAction::Name: begin_edit( c, Typing::Name ); break;
+    case CardAction::Turn: drawn( "It cannot turn here", project.turn_part( first, here, part, Project::Turn::Left ) ); break;
+    case CardAction::Mirror: drawn( "It cannot turn here", project.turn_part( first, here, part, Project::Turn::Mirror ) ); break;
+    case CardAction::Rename: {
+        std::string name;
+        for ( const auto& l : state->sheet->labels )
+            if ( l.source == state->label ) name = l.name;
+        begin_typing( c, Typing::Label, name, "OUT" );
+        break;
+    }
+    case CardAction::Delete: {
+        const auto error = part != NO_OWNER ? project.remove_part( first, here, part )
+            : state->label != NOTHING ? project.remove_label( first, here, state->label ) : project.remove_line( first, here, state->line );
+        if ( error.empty() ) let_loose();
+        drawn( "Nothing deleted", error );
+        break;
+    }
+    }
+}
+
+// Where a part would go when the finger lifts now.
+Knot dragged( const PocketOSEvent& e ) {
+    // A finger is never quite still, so a tap moves nothing.
+    constexpr int STILL = 12;
+    if ( std::max( std::abs( e.x - state->touch_x ), std::abs( e.y - state->touch_y ) ) < STILL ) return {};
+    const float scale = state->view.scale();
+    return on_grid( { float( e.x - state->touch_x ) / scale, float( e.y - state->touch_y ) / scale } );
 }
 
 
@@ -538,6 +810,25 @@ void message_card( PocketOSAppContext& c, const Canvas& area ) {
 
 std::string count( int number, const char* one, const char* many ) {
     return std::to_string( number ) + " " + ( number == 1 ? one : many );
+}
+
+// The card of what is chosen, with its buttons.
+void choice_card( PocketOSAppContext& c, const Canvas& area, const std::string& title, const std::string& second, const std::string& third ) {
+    const auto buttons = card_actions();
+    card( c, area, title, second, third, c.theme_color( Color::AccentBright ), part_card_height( c ),
+        wide( c ) ? int( buttons.size() ) * ( card_button_width() + 14 ) : 0 );
+    for ( size_t i = 0; i < buttons.size(); ++i ) {
+        const char* label = "";
+        switch ( buttons[i] ) {
+        case CardAction::Value: label = state->drawing ? "Value" : "Edit value"; break;
+        case CardAction::Name: label = state->drawing ? "Name" : "Edit name"; break;
+        case CardAction::Turn: label = "Turn"; break;
+        case CardAction::Mirror: label = "Mirror"; break;
+        case CardAction::Delete: label = "Delete"; break;
+        case CardAction::Rename: label = "Rename"; break;
+        }
+        panel_button( c, card_button( c, int( i ) ), label );
+    }
 }
 
 void draw_cards( PocketOSAppContext& c ) {
@@ -588,18 +879,28 @@ void draw_cards( PocketOSAppContext& c ) {
         if ( !part.footprint.empty() ) third += ", footprint " + part.footprint;
         if ( part.dnp ) third = "Not placed on the board, " + third;
         if ( part.power ) third = "This name makes a connection, so it stays as it is";
-        card( c, area, part.power ? part.value : part.reference + "  " + part.value, second, third, accent,
-            part_card_height( c ), can_edit() && wide( c ) ? 2 * ( EDIT_WIDTH + 14 ) : 0 );
-        for ( int i = 0; can_edit() && i < 2; ++i ) panel_button( c, edit_button( c, i ), i ? "Edit name" : "Edit value" );
+        choice_card( c, area, part.power ? part.value : part.reference + "  " + part.value, second, third );
+    } else if ( state->label != NOTHING ) {
+        for ( const auto& l : sheet.labels )
+            if ( l.source == state->label ) choice_card( c, area, l.name, "Name of a line", "Lines with the same name are connected" );
+    } else if ( state->line != NOTHING ) {
+        choice_card( c, area, "Line", "Up to the next pin or dot", "" );
     }
 }
 
 // Below the on-screen keyboard only the title remains, because that keyboard
 // brings its own field and keys.
 void draw_edit( PocketOSAppContext& c ) {
-    const auto& part = state->sheet->symbols[size_t( state->selected )];
     const auto b = edit_field( c );
-    const std::string title = ( state->field == Field::Name ? "New name for " : "New value for " ) + part.reference;
+    const auto part = [] { return state->selected == NO_OWNER ? std::string() : state->sheet->symbols[size_t( state->selected )].reference; };
+    std::string title;
+    switch ( state->typing ) {
+    case Typing::Name: title = "New name for " + part(); break;
+    case Typing::Value: title = "New value for " + part(); break;
+    case Typing::NewLabel: title = "Name of this line"; break;
+    case Typing::Label: title = "New name of this line"; break;
+    case Typing::NewDrawing: title = "Name of the new drawing"; break;
+    }
     constexpr int KEYBOARD_TOP = 56;
 
     c.clear( c.theme_color( Color::Background ) );
@@ -625,6 +926,31 @@ void draw_question( PocketOSAppContext& c ) {
     for ( int i = 0; i < 3; ++i ) panel_button( c, question_button( c, i ), LABELS[i], i == 0 );
 }
 
+// What drawing adds to the picture of the sheet.
+void draw_choices( PocketOSAppContext& c ) {
+    const uint16_t accent = c.theme_color( Color::AccentBright );
+    if ( state->line != NOTHING )
+        for ( size_t i = 0; i < state->circuit->lines.size(); ++i )
+            if ( state->circuit->lines[i].source == state->line )
+                for ( const int k : state->circuit->run( int( i ) ) )
+                    state->view.draw_line( c, point( state->circuit->lines[size_t( k )].a ), point( state->circuit->lines[size_t( k )].b ), accent );
+    if ( state->label != NOTHING )
+        for ( const auto& l : state->sheet->labels )
+            if ( l.source == state->label ) state->view.draw_box( c, l.box.grown( 0.5f ), accent );
+    if ( state->has_start ) state->view.draw_marker( c, point( state->start ), accent );
+    if ( state->held != NO_OWNER && state->shift != Knot{} ) state->view.draw_ghost( c, *state->sheet, state->held, point( state->shift ), accent );
+}
+
+std::string hint() {
+    switch ( state->tool ) {
+    case Tool::Part: return "Tap where it goes: " + state->choices[state->choice].title;
+    case Tool::Line: return state->has_start ? "Tap the next pin or line, or an empty place for a corner" : "Tap the pin or line where it starts";
+    case Tool::Label: return "Tap the pin or line that gets a name";
+    case Tool::Hand: break;
+    }
+    return state->sheet->symbols.empty() ? "Tap Part to choose the first part" : "Tap to choose, drag a part to move it";
+}
+
 void draw_sheet( PocketOSAppContext& c ) {
     const uint16_t background = c.theme_color( Color::Background );
     const auto area = canvas( c );
@@ -632,7 +958,9 @@ void draw_sheet( PocketOSAppContext& c ) {
     state->view.resize( area );
     state->view.step( c.animations_enabled() );
     c.clear( background );
+    if ( state->drawing ) state->view.draw_paper( c, state->sheet->page );
     state->view.draw( c, *state->sheet, state->selected );
+    if ( state->drawing ) draw_choices( c );
 
     if ( state->finding >= 0 )
         state->view.draw_marker( c, state->findings[size_t( state->finding )].place, WARNING );
@@ -663,31 +991,41 @@ void draw_sheet( PocketOSAppContext& c ) {
             incomplete() ? WARNING : c.theme_color( Color::TextMuted ), parts.c_str() );
     }
 
+    if ( state->drawing ) {
+        c.fill_rect( 0, HEADER, area.w, HINT, 0, c.theme_color( Color::Surface ) );
+        c.text( MARGIN, HEADER + ( HINT - c.text_height( Size::Small ) ) / 2, Size::Small, c.theme_color( Color::Text ),
+            fitted( c, hint(), Size::Small, area.w - 2 * MARGIN ).c_str() );
+    }
     draw_cards( c );
 
-    constexpr const char* LABELS[BUTTONS] = { "Open", "", "Fit", "", "Check" };
+    constexpr const char* LABELS[] = { "Open", "", "Fit", "", "Check", "Draw", "Part", "Line", "Label", "Done" };
     const bool lit = state->pressed >= 0 && c.millis() - state->pressed_at < PRESS_MS;
     for ( int i = 0; i < BUTTONS; ++i ) {
         const auto b = tool( c, i );
-        c.gui_button( b.x, b.y, b.w, b.h, LABELS[i], lit && state->pressed == i, i == 4 && state->finding >= 0 );
+        const Action action = actions()[i];
+        const bool active = action == Action::Check ? state->finding >= 0 : ( action == Action::Part && state->tool == Tool::Part ) ||
+            ( action == Action::Line && state->tool == Tool::Line ) || ( action == Action::Label && state->tool == Tool::Label );
+        c.gui_button( b.x, b.y, b.w, b.h, LABELS[size_t( action )], lit && state->pressed == i, active );
 
         // The minus and plus of the font are too small for a finger to aim at.
         constexpr int SIGN = 26, STROKE = 4;
         const int x = b.x + b.w / 2, y = b.y + b.h / 2;
         const uint16_t ink = c.theme_color( Color::Text );
-        if ( i == 1 || i == 3 ) c.fill_rect( x - SIGN / 2, y - STROKE / 2, SIGN, STROKE, 0, ink );
-        if ( i == 3 ) c.fill_rect( x - STROKE / 2, y - SIGN / 2, STROKE, SIGN, 0, ink );
+        if ( action == Action::Minus || action == Action::Plus ) c.fill_rect( x - SIGN / 2, y - STROKE / 2, SIGN, STROKE, 0, ink );
+        if ( action == Action::Plus ) c.fill_rect( x - STROKE / 2, y - SIGN / 2, STROKE, SIGN, 0, ink );
     }
 }
 
 void draw_welcome( PocketOSAppContext& c ) {
     c.clear( c.theme_color( Color::Background ) );
     c.center_text( "RIZZISTA", c.height() / 2 - 190, Size::Big, c.theme_color( Color::Text ) );
-    c.center_text( "Look at KiCad schematics, change names and values", c.height() / 2 - 96, Size::Normal, c.theme_color( Color::TextMuted ) );
+    c.center_text( "Look at KiCad schematics, change them, or draw your own", c.height() / 2 - 96, Size::Normal, c.theme_color( Color::TextMuted ) );
 
-    const auto open = welcome_button( c, 0 ), example = welcome_button( c, 1 );
-    c.gui_button( open.x, open.y, open.w, open.h, "Open a file", false, true );
-    c.gui_button( example.x, example.y, example.w, example.h, "Show the example" );
+    constexpr const char* LABELS[] = { "Open a file", "New drawing", "Show the example" };
+    for ( int i = 0; i < 3; ++i ) {
+        const auto b = welcome_button( c, i );
+        c.gui_button( b.x, b.y, b.w, b.h, LABELS[i], false, i == 0 );
+    }
 
     message_card( c, { 0, 0, c.width(), c.height() - 12 } );
 }
@@ -704,6 +1042,19 @@ void draw_list( PocketOSAppContext& c ) {
     const auto button = back_button( c );
     c.gui_button( button.x, button.y, button.w, button.h, "Back" );
     message_card( c, { 0, 0, c.width(), c.height() - 12 } );
+}
+
+void draw_parts( PocketOSAppContext& c ) {
+    const int total = int( state->choices.size() );
+    const auto layout = c.gui_list_begin( state->choice_list, "Choose a part", "RIZZISTA", total );
+    state->list_layout = layout;
+    for ( int i = layout.first; i <= layout.last; ++i ) {
+        const auto& choice = state->choices[size_t( i )];
+        c.gui_list_item( layout, i, choice.title.c_str(), nullptr, choice.prefix.empty() ? nullptr : choice.prefix.c_str() );
+    }
+    c.gui_list_end( layout, state->choice_list );
+    const auto button = back_button( c );
+    c.gui_button( button.x, button.y, button.w, button.h, "Back" );
 }
 
 
@@ -731,6 +1082,7 @@ void update( PocketOSAppContext& c ) {
     switch ( state->screen ) {
     case Screen::Welcome: draw_welcome( c ); break;
     case Screen::List: draw_list( c ); break;
+    case Screen::Parts: draw_parts( c ); break;
     case Screen::Sheet: draw_sheet( c ); break;
     }
     if ( state->next != Next::None ) draw_question( c );
@@ -765,20 +1117,46 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     switch ( e.type ) {
     case Type::DragStart:
         state->dragging = on_canvas;
+        state->held = NO_OWNER;
+        state->shift = {};
+        state->touch_x = e.x;
+        state->touch_y = e.y;
+        if ( on_canvas && state->drawing && state->tool == Tool::Hand ) {
+            const Point p = state->view.to_sheet( e.x, e.y );
+            const bool card = !card_actions().empty() && e.y >= area.y + area.h - part_card_height( c );
+            if ( const int part = part_at( p ); !card && part != NO_OWNER && state->sheet->symbols[size_t( part )].box.contains( p ) ) state->held = part;
+        }
         return true;
     case Type::Drag:
-        if ( state->dragging ) state->view.pan( e.dx, e.dy );
+        if ( state->held != NO_OWNER ) state->shift = dragged( e );
+        else if ( state->dragging ) state->view.pan( e.dx, e.dy );
         return true;
-    case Type::DragEnd:
+    case Type::DragEnd: {
+        const int part = state->held;
+        state->held = NO_OWNER;
         state->dragging = false;
+        if ( part == NO_OWNER || state->shift == Knot{} ) return true;
+        state->notice = {};
+        state->line = state->label = NOTHING;
+        drawn( "It stays where it was", state->project.move_part( state->places.front(), state->places.back(), part, state->shift ) );
+        state->selected = part;
         return true;
+    }
     case Type::KeyLeft: state->view.pan( KEY_PAN, 0 ); return true;
     case Type::KeyRight: state->view.pan( -KEY_PAN, 0 ); return true;
     case Type::KeyUp: state->view.pan( 0, KEY_PAN ); return true;
     case Type::KeyDown: state->view.pan( 0, -KEY_PAN ); return true;
-    case Type::KeyNextPage: press_tool( c, 1 ); return true;
-    case Type::KeyPreviousPage: press_tool( c, 3 ); return true;
-    case Type::Tap: break;
+    case Type::KeyNextPage: press_tool( c, Action::Minus ); return true;
+    case Type::KeyPreviousPage: press_tool( c, Action::Plus ); return true;
+    case Type::Tap:
+        // A short drag also counts as a tap. DragEnd comes next and moves the part.
+        if ( state->held != NO_OWNER && state->shift != Knot{} ) return true;
+        break;
+    case Type::KeyEscape:
+        if ( !state->drawing ) return false;
+        let_loose();
+        state->tool = Tool::Hand;
+        return true;
     default: return false;
     }
 
@@ -787,7 +1165,7 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 
     for ( int i = 0; i < BUTTONS; ++i )
         if ( tool( c, i ).contains( e.x, e.y ) ) {
-            press_tool( c, i );
+            press_tool( c, actions()[i] );
             return true;
         }
 
@@ -801,18 +1179,22 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
             else undo();
         } else {
             state->information = !state->information;
-            state->selected = NO_OWNER;
+            let_loose();
             state->finding = -1;
             state->checked = false;
         }
-    } else if ( on_canvas && noticed ) {
+    } else if ( on_canvas && noticed && ( !state->drawing || e.y >= area.y + area.h - CARD ) ) {
         // This tap only puts the message away.
-    } else if ( on_canvas && state->selected != NO_OWNER && e.y >= area.y + area.h - part_card_height( c ) ) {
-        for ( int i = 0; i < 2 && can_edit(); ++i )
-            if ( edit_button( c, i ).contains( e.x, e.y ) ) {
-                begin_edit( c, i ? Field::Name : Field::Value );
+    } else if ( on_canvas && ( state->selected != NO_OWNER || state->line != NOTHING || state->label != NOTHING ) &&
+        e.y >= area.y + area.h - part_card_height( c ) ) {
+        const auto buttons = card_actions();
+        for ( size_t i = 0; i < buttons.size(); ++i )
+            if ( card_button( c, int( i ) ).contains( e.x, e.y ) ) {
+                press_card( c, buttons[i] );
                 break;
             }
+    } else if ( on_canvas && state->drawing && e.y < HEADER + HINT ) {
+        // The line of help is no part of the sheet.
     } else if ( on_canvas ) {
         tap_sheet( c, state->view.to_sheet( e.x, e.y ) );
     }
@@ -831,6 +1213,7 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 
     if ( state->ignore ) {
         state->dragging = false;
+        state->held = NO_OWNER;
         return true;
     }
 
@@ -848,7 +1231,10 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 
     if ( state->screen == Screen::Sheet ) return sheet_event( c, e );
 
-    if ( state->screen == Screen::List ) {
+    if ( state->screen == Screen::List || state->screen == Screen::Parts ) {
+        const bool parts = state->screen == Screen::Parts;
+        auto& list = parts ? state->choice_list : state->list;
+        const size_t total = parts ? state->choices.size() : state->files.size();
         if ( e.type == PocketOSEventType::Tap && back_button( c ).contains( e.x, e.y ) ) {
             back();
             return true;
@@ -857,13 +1243,18 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         int row = -1;
 
         // The list helper only reports a change of row, so a tap finds its own.
-        if ( e.type == PocketOSEventType::KeyActivate ) row = state->list.selected;
-        else if ( e.type != PocketOSEventType::Tap ) return c.gui_list_event( state->list, e, int( state->files.size() ) );
+        if ( e.type == PocketOSEventType::KeyActivate ) row = list.selected;
+        else if ( e.type != PocketOSEventType::Tap ) return c.gui_list_event( list, e, int( total ) );
         else if ( e.y >= state->list_layout.top && e.y < state->list_layout.bottom )
-            row = int( ( float( e.y - state->list_layout.top ) + state->list.scroll ) / float( state->list_layout.row_height ) );
+            row = int( ( float( e.y - state->list_layout.top ) + list.scroll ) / float( state->list_layout.row_height ) );
 
-        if ( row < 0 || size_t( row ) >= state->files.size() ) return false;
-        state->list.selected = row;
+        if ( row < 0 || size_t( row ) >= total ) return false;
+        list.selected = row;
+        if ( parts ) {
+            state->choice = size_t( row );
+            state->screen = Screen::Sheet;
+            return true;
+        }
         if ( show( { { state->files[size_t( row )], {} } } ) ) state->from_list = true;
         return true;
     }
@@ -874,6 +1265,10 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         return true;
     }
     if ( welcome_button( c, 1 ).contains( e.x, e.y ) ) {
+        begin_typing( c, Typing::NewDrawing, "drawing", "drawing" );
+        return true;
+    }
+    if ( welcome_button( c, 2 ).contains( e.x, e.y ) ) {
         if ( show( { { "blinking-lights.kicad_sch", {} } }, true ) ) state->from_list = false;
         return true;
     }
@@ -890,6 +1285,7 @@ std::string situation() {
     switch ( state->screen ) {
     case Screen::Welcome: result = "Start"; break;
     case Screen::List: result = "Choose a sheet, " + count( int( state->files.size() ), "file", "files" ); break;
+    case Screen::Parts: break;
     case Screen::Sheet:
         result = title_of( state->places.back() ) + ", " + count( state->parts, "part", "parts" );
         if ( incomplete() ) result += ", not all shown";
@@ -900,9 +1296,15 @@ std::string situation() {
         break;
     }
 
+    if ( state->screen == Screen::Parts ) result = "Choose a part, " + count( int( state->choices.size() ), "part", "parts" );
+    if ( state->screen == Screen::Sheet && state->drawing ) {
+        result += ", drawing: " + hint();
+        if ( state->line != NOTHING ) result += ", chosen line";
+        if ( state->label != NOTHING ) result += ", chosen name";
+    }
     if ( has_unsaved() ) result += ", not saved";
     if ( !state->saving.empty() ) result += ", saving";
-    if ( state->editing ) result += state->field == Field::Name ? ", typing a name" : ", typing a value";
+    if ( state->editing ) result += state->typing == Typing::Value ? ", typing a value" : ", typing a name";
     if ( state->next != Next::None ) result += ", question: Save your changes?";
     if ( !state->notice.title.empty() ) result += ", message: " + state->notice.title + ": " + state->notice.second;
     if ( !state->message.empty() ) result += ", message: " + state->message;
@@ -927,7 +1329,7 @@ void refuse_files() {
 }
 
 void pinch( float factor, float x, float y ) {
-    if ( state && state->screen == Screen::Sheet && !state->editing && state->next == Next::None && factor > 0.1f && factor < 10.0f ) state->view.zoom( factor, x, y );
+    if ( state && state->screen == Screen::Sheet && !state->editing && state->next == Next::None && factor > 0.1f && factor < 10.0f ) state->held = NO_OWNER, state->view.zoom( factor, x, y );
 }
 
 void pan( float dx, float dy ) {
@@ -944,7 +1346,7 @@ void ignore_touch() {
 PocketOSApp pocket_os_koper_app() {
     PocketOSApp app{};
     std::memcpy( app.id, "RIZZISTA", 9 );
-    app.description = "Look at KiCad schematics, change names and values";
+    app.description = "Draw and change KiCad schematics";
     app.icon = pocket_os_icon( PocketOSIcon::Registry );
     app.init = pocketos::koper::init;
     app.update = pocketos::koper::update;

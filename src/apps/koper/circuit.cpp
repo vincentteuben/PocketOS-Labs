@@ -15,7 +15,6 @@ namespace pocketos::koper {
 
 namespace {
 
-constexpr float UNIT = 0.0001f;
 
 // Ways to go: right, down, left, up.
 constexpr int DX[] = { 1, 0, -1, 0 };

@@ -311,12 +311,37 @@ void View::draw( PocketOSAppContext& c, const Schematic& schematic, int selected
 
     if ( selected >= 0 && size_t( selected ) < schematic.symbols.size() ) {
         const Box b = schematic.symbols[size_t( selected )].box.grown( 1.0f );
-        const uint16_t accent = c.theme_color( PocketOSThemeColor::AccentBright );
-        line( c, { b.x0, b.y0 }, { b.x1, b.y0 }, 3, accent );
-        line( c, { b.x1, b.y0 }, { b.x1, b.y1 }, 3, accent );
-        line( c, { b.x1, b.y1 }, { b.x0, b.y1 }, 3, accent );
-        line( c, { b.x0, b.y1 }, { b.x0, b.y0 }, 3, accent );
+        draw_box( c, b, c.theme_color( PocketOSThemeColor::AccentBright ) );
     }
+}
+
+void View::draw_box( PocketOSAppContext& c, const Box& b, uint16_t color ) const {
+    line( c, { b.x0, b.y0 }, { b.x1, b.y0 }, 3, color );
+    line( c, { b.x1, b.y0 }, { b.x1, b.y1 }, 3, color );
+    line( c, { b.x1, b.y1 }, { b.x0, b.y1 }, 3, color );
+    line( c, { b.x0, b.y1 }, { b.x0, b.y0 }, 3, color );
+}
+
+void View::draw_paper( PocketOSAppContext& c, const Box& page ) const {
+    constexpr float PITCH = 2.54f;
+    constexpr float SMALLEST = 14; // Pixels between two dots.
+    const uint16_t color = c.theme_color( PocketOSThemeColor::Surface );
+    if ( page.empty() ) return;
+    draw_box( c, page, color );
+    if ( PITCH * scale_ < SMALLEST ) return;
+
+    const Point low = to_sheet( float( canvas_.x ), float( canvas_.y ) );
+    const Point high = to_sheet( float( canvas_.x + canvas_.w ), float( canvas_.y + canvas_.h ) );
+    const int size = scale_ > 12 ? 3 : 2;
+    for ( int k = int( std::ceil( std::max( low.y, page.y0 ) / PITCH ) ); float( k ) * PITCH <= std::min( high.y, page.y1 ); ++k )
+        for ( int i = int( std::ceil( std::max( low.x, page.x0 ) / PITCH ) ); float( i ) * PITCH <= std::min( high.x, page.x1 ); ++i )
+            c.fill_rect( whole( screen_x( float( i ) * PITCH ) ) - size / 2, whole( screen_y( float( k ) * PITCH ) ) - size / 2, size, size, 0,
+                c.theme_color( PocketOSThemeColor::TextMuted ) );
+}
+
+void View::draw_ghost( PocketOSAppContext& c, const Schematic& schematic, int symbol, Point shift, uint16_t color ) const {
+    for ( const auto& l : schematic.lines )
+        if ( l.symbol == symbol ) line( c, { l.a.x + shift.x, l.a.y + shift.y }, { l.b.x + shift.x, l.b.y + shift.y }, 2, color );
 }
 
 void View::draw_marker( PocketOSAppContext& c, Point place, uint16_t color ) const {
