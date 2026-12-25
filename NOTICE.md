@@ -25,11 +25,11 @@
   WebAudio plays only game data selected by the operator. It includes a
   generic MUS playback implementation, no bundled score or instrument samples.
 
-- **Koper** (`src/apps/koper`, `src/koper_host`, `web/koper`, `tests/koper`,
+- **RIZZISTA** (`src/apps/koper`, `src/koper_host`, `web/koper`, `tests/koper`,
   `examples/koper`, `tools/build_koper.py`) is original work under the MIT
   License. It contains no KiCad source code, symbols, footprints or demo
   drawings. It reads the file format that KiCad documents at
   https://dev-docs.kicad.org/en/file-formats/ . The program and the browser
   page link PocketOS Core (MIT) and no GPL code.
-  KiCad is made by the KiCad developers; Koper is not their product and is
+  KiCad is made by the KiCad developers; RIZZISTA is not their product and is
   not endorsed by them.
