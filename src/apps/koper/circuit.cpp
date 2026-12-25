@@ -191,6 +191,7 @@ bool Circuit::route( const Goal& from, const Goal& to, float room, bool strict, 
     constexpr int STEP = 10;     // Cost of one grid step.
     constexpr int BEND = 60;
     constexpr int EARLY = 15;    // A bend right at a pin.
+    constexpr int SIDEWAYS = 130; // A pin that is left sideways: better than a zigzag, worse than two bends.
     constexpr int CROSSING = 40;
     constexpr int TEXT = 50;
     constexpr int CLOSE = 6;     // Along a part.
@@ -348,9 +349,10 @@ bool Circuit::route( const Goal& from, const Goal& to, float room, bool strict, 
     std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
     for ( size_t start = 0; start < begins.size(); ++start )
         for ( int d = 0; d < 4; ++d )
-            if ( begins[start] != NOWHERE && ( from.way < 0 || ( strict ? from.way == d : ( from.way + 2 ) % 4 != d ) ) ) {
-                cost[start * 4 + size_t( d )] = uint32_t( begins[start] );
-                open.push( { uint32_t( begins[start] ), uint32_t( start * 4 + size_t( d ) ) } );
+            if ( begins[start] != NOWHERE && ( from.way < 0 || ( from.way + 2 ) % 4 != d ) ) {
+                const auto price = uint32_t( begins[start] + ( from.way < 0 || from.way == d ? 0 : SIDEWAYS ) );
+                cost[start * 4 + size_t( d )] = price;
+                open.push( { price, uint32_t( start * 4 + size_t( d ) ) } );
             }
 
     size_t last = FAR;
@@ -361,7 +363,7 @@ bool Circuit::route( const Goal& from, const Goal& to, float room, bool strict, 
         const size_t at = state / 4;
         const int d = int( state % 4 );
         if ( ends[at] != NOWHERE ) {
-            if ( to.way >= 0 && ( strict ? to.way != d : ( to.way + 2 ) % 4 == d ) ) continue;
+            if ( to.way >= 0 && ( to.way + 2 ) % 4 == d ) continue;
             last = state;
             break;
         }
@@ -380,6 +382,7 @@ bool Circuit::route( const Goal& from, const Goal& to, float room, bool strict, 
             const int length = std::abs( xs[size_t( i2 )] - here.x ) + std::abs( ys[size_t( k2 )] - here.y );
             uint32_t price = now + uint32_t( STEP * length / GRID + 1 ) + ( level ? beside_x : beside_y )[step];
             price += uint32_t( ends[next] != NOWHERE ? ends[next] : extra[next] );
+            if ( ends[next] != NOWHERE && to.way >= 0 && turn != to.way ) price += SIDEWAYS;
             if ( turn != d ) {
                 price += BEND;
                 if ( from.way >= 0 && distance( here, from.at ) < 2 * GRID ) price += EARLY;
@@ -407,8 +410,8 @@ bool Circuit::route( const Goal& from, const Goal& to, float room, bool strict, 
     return true;
 }
 
-// First looks nearby, then further around. In a tight corner a line may leave a
-// pin sideways and pass close to a part, but never through one.
+// First looks nearby, then further around. In a tight corner a line may pass
+// close to a part, but never through one.
 bool Circuit::lead( const Goal& from, const Goal& to, std::vector<Knot>& path ) const {
     return route( from, to, 20, true, path ) || route( from, to, 80, true, path ) || route( from, to, 30, false, path );
 }

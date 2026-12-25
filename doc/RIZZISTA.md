@@ -1,15 +1,19 @@
 # RIZZISTA
 
-RIZZISTA (called Koper before) shows KiCad schematics on PocketOS, and changes the
-names and values of parts. This is round 2. Drawing comes in round 3.
+RIZZISTA (called Koper before) shows KiCad schematics on PocketOS, changes the
+names and values of parts, and draws. This is round 3. The electrical check and the
+printed circuit board come in round 4.
 
 ## Contract of a change
 
-1. In goes a part of an open schematic and a new name or value.
-2. Out comes the same file in which only that name or value differs. Every other
-   byte stays as KiCad wrote it, also things that RIZZISTA does not know.
+1. In goes one action: a new name or value, or something to place, move, turn,
+   connect or delete.
+2. Out comes the same file in which only the items of that action differ. Every
+   other byte stays as KiCad wrote it, also things that RIZZISTA does not know.
 3. When something is not possible, the app says why and nothing changes. It says
    "Saved" only after the host has stored the file or handed it to the browser.
+
+The [contract of the core](RIZZISTA-CORE.md) has the details per action.
 
 ## How it is built
 
@@ -18,9 +22,12 @@ names and values of parts. This is round 2. Drawing comes in round 3.
 | `src/apps/koper/sexpr` | Reads the bracket notation, with limits on size and depth |
 | `src/apps/koper/schematic` | Turns a sheet into lines, areas, dots, texts and parts, in millimetres |
 | `src/apps/koper/layout` | Moves colliding names and values in the picture, and finds untidy places |
+| `src/apps/koper/circuit` | Lines, pins and labels as a network; leads lines around parts |
+| `src/apps/koper/parts` | Our own 32 parts, drawn the European way |
 | `src/apps/koper/view` | Draws the visible part with public PocketOS calls |
 | `src/apps/koper/koper` | The app: screens, buttons and touches |
-| `src/apps/koper/project` | Changes names and values in the text of the file, with undo |
+| `src/apps/koper/project` | Changes in the text of the files, with undo and redo |
+| `src/apps/koper/drawing.cpp` | The drawing actions of `project` |
 | `src/apps/koper/files.h` | The only door to the outside; each host fills it in |
 | `src/koper_host` | Virtual PocketOS device for the browser, Linux and the tests |
 
@@ -41,6 +48,14 @@ app uses the public app interface and the public system font only.
   value stands in the file and replaces those letters only. The app never
   writes a schematic from its own model, so it cannot lose what it does not
   know.
+- **Prove every change.** A drawing action works on a copy. The copy is read again
+  and its connections are compared with those before. When anything else would
+  come loose or touch, the copy is thrown away and the app says why.
+- **Lines that find their way.** The router leaves a pin straight, avoids parts and
+  texts, and prefers few bends and crossings. When a pin has a line already, the new
+  line joins that line where it reads best, instead of going to the pin itself.
+- **Own parts.** KiCad's symbols have their own licence, so RIZZISTA has a small set
+  drawn for this app. Every part that a drawing already has can be placed again.
 - **One part, one name.** The units of one chip (U1A, U1B) change together, also
   across sheets. A sheet that is used more than once has a name for each use, but
   one value for all of them, with all units that belong to those parts; the app
@@ -87,7 +102,14 @@ app uses the public app interface and the public system font only.
   name. A KiCad 6 file has no trace of the other project.
 - In the Linux window, the question about unsaved changes stays behind an open
   PocketOS panel, and closing while typing drops that one text.
-- Only names and values change. Footprints and other fields come later.
+- Footprints and other fields cannot change yet. New parts have no footprint.
+- New bus lines, sheets, texts and signs for "not connected" cannot be drawn yet.
+- In a full corner RIZZISTA can refuse a move that a person would still find room
+  for. In the demo projects of KiCad that was about one in six moves, turns and
+  mirrors at random; in the crowded project "electric" more than half.
+- The names and values of our own parts can stand close to a line that is drawn
+  later. The app moves them in the picture; KiCad shows them where they are.
+- The size of the sheet is A4 for a new drawing.
 - A browser cannot tell whether a download really reached the disk.
 - Check looks at the drawing. It is not an electrical rules check.
 - Tested on Linux and in Chromium. Not tested on a Tab5, other browsers, or a
@@ -102,9 +124,22 @@ It also changes and restores parts of every schematic there.
 `node tests/koper/web_test.cjs` follows the route of a person in the browser, and
 compares the saved file byte for byte.
 
-`tests/koper/kicad_test.py` lets KiCad judge. RIZZISTA changes two of every three
-parts of a project, and the netlist that KiCad makes must differ in exactly those
-names and values. On 25 December 2026 all 38 demo projects of KiCad 6.0.11 and
-7.0.11 passed with KiCad 7.0.11. Values of parts with simulation data were not
-judged there, because KiCad 7 rewrites those itself. Files of KiCad 8, 9 and 10 were
-only checked by RIZZISTA's own tests.
+`drawing_test.cpp` draws a known circuit in the file versions of KiCad 6, 7, 8 and 9,
+tries every refusal, and draws at random. After each step it checks the
+connections and the tidiness, and at the end undo must give back the first file
+byte for byte.
+
+`tests/koper/kicad_test.py` lets KiCad judge. On 25 December 2026, with KiCad 7.0.11:
+
+- Names and values: two of every three parts of a project change, and the netlist
+  must differ in exactly those. All 38 demo projects of KiCad 6.0.11 and 7.0.11.
+  Values of parts with simulation data were not judged, because KiCad 7 rewrites
+  those itself.
+- `--move`: every part is moved, turned and mirrored; the netlist must be the
+  same. The same 38 projects.
+- `--add`: every sheet gets two new parts with a line; only those may be new. 36
+  projects.
+- `--draw 200`: new drawings made at random, up to 80 steps each; KiCad must find
+  exactly the connections that RIZZISTA promised. 200 drawings.
+
+Files in the form of KiCad 8, 9 and 10 were only checked by RIZZISTA's own tests.

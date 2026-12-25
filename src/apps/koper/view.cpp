@@ -332,11 +332,10 @@ void View::draw_paper( PocketOSAppContext& c, const Box& page ) const {
 
     const Point low = to_sheet( float( canvas_.x ), float( canvas_.y ) );
     const Point high = to_sheet( float( canvas_.x + canvas_.w ), float( canvas_.y + canvas_.h ) );
-    const int size = scale_ > 12 ? 3 : 2;
+    constexpr int size = 3;
     for ( int k = int( std::ceil( std::max( low.y, page.y0 ) / PITCH ) ); float( k ) * PITCH <= std::min( high.y, page.y1 ); ++k )
         for ( int i = int( std::ceil( std::max( low.x, page.x0 ) / PITCH ) ); float( i ) * PITCH <= std::min( high.x, page.x1 ); ++i )
-            c.fill_rect( whole( screen_x( float( i ) * PITCH ) ) - size / 2, whole( screen_y( float( k ) * PITCH ) ) - size / 2, size, size, 0,
-                c.theme_color( PocketOSThemeColor::TextMuted ) );
+            c.fill_rect( whole( screen_x( float( i ) * PITCH ) ) - size / 2, whole( screen_y( float( k ) * PITCH ) ) - size / 2, size, size, 0, color );
 }
 
 void View::draw_ghost( PocketOSAppContext& c, const Schematic& schematic, int symbol, Point shift, uint16_t color ) const {

@@ -135,14 +135,18 @@ app context. Core sources are never patched.
   (set to true after configuring Pages). WASM and WebKit CI run regardless.
   The private mirror may preload the owner-supplied IWAD.
 
-## Experiment 004 — RIZZISTA, look at KiCad schematics and change values
+## Experiment 004 — RIZZISTA, draw and change KiCad schematics
 
 A PocketOS app that opens `.kicad_sch` files of KiCad 6 to 10. Drag to move,
 use `-`, `+`, two fingers or the wheel to zoom, tap a part for its details and
 a sheet to go inside. **Check** walks along untidy places: colliding lines,
 lines through a part, parts or texts on top of each other and lines that
-leave a pin the wrong way. **Edit value** and **Edit name** change a part, Undo
-takes it back, and Save gives a file in which only those letters differ. Files stay on the device.
+leave a pin the wrong way.
+
+**Draw** places parts, leads lines around them, names lines, and moves, turns and
+deletes. Lines go along when a part moves. **New drawing** starts from nothing.
+Undo and Redo go through every change, and Save gives a file in which only the
+changed items differ. Files stay on the device.
 
 ```sh
 python3 tools/build_koper.py web      # build/koper/web/index.html, one page
@@ -150,4 +154,5 @@ python3 tools/build_koper.py linux    # build/koper/koper FOLDER, needs SDL2
 python3 tools/build_koper.py test && build/koper/koper-test
 ```
 
-See [what works and what does not](doc/RIZZISTA.md).
+See [what works and what does not](doc/RIZZISTA.md), and the
+[contract of the core](doc/RIZZISTA-CORE.md) for another user interface on top of it.

@@ -833,13 +833,13 @@ void test_app_draw() {
     press( LINE );
     tap( 200, 200 );
     EXPECT( says( "Start on a pin" ) );
-    tap( 572, 284 );
+    tap( 572, 296 );
     EXPECT( says( "Tap the next pin" ) );
-    tap( 772, 316 );
+    tap( 772, 304 );
     EXPECT( says( "Tap the pin or line where it starts" ) );
 
     // A corner on an empty place, and on from there.
-    tap( 572, 220 );
+    tap( 572, 204 );
     tap( 400, 200 );
     EXPECT( says( "Tap the next pin" ) );
     tap( 400, 450 );
@@ -871,6 +871,10 @@ void test_app_draw() {
     EXPECT( picture() != line && silent( "chosen line" ) );
     tap( UNDO, HEADER_ROW );
     EXPECT( says( "message: Undone" ) );
+
+    tap( UNDO - 122, HEADER_ROW );
+    EXPECT( says( "message: Done again" ) );
+    tap( UNDO, HEADER_ROW );
 
     // Turn and delete a part.
     tap( 572, 250 );

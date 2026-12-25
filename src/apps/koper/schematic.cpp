@@ -683,6 +683,11 @@ void Builder::symbol( Node item ) {
     for ( Node p = item.first(); p; p = p.next() )
         if ( p.name() == "property" ) fields[std::string( p.word( 1 ) )] = std::string( p.word( 2 ) );
 
+    // KiCad 6 and 7 keep the description with the part in the library only.
+    if ( fields["Description"].empty() && found != library_.end() )
+        for ( Node p = found->second.first(); p; p = p.next() )
+            if ( p.name() == "property" && p.word( 1 ) == "ki_description" ) fields["Description"] = std::string( p.word( 2 ) );
+
     const auto use = placed( item, path_, *uses_ );
     fields["Reference"] = use.reference;
     const int unit = use.unit;

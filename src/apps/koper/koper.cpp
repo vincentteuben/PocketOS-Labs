@@ -174,7 +174,7 @@ Button welcome_button( PocketOSAppContext& c, int index ) {
     return { ( c.width() - w ) / 2, c.height() / 2 + 10 + index * 88, w, 72 };
 }
 
-// At the right of the header: 0 is Save, 1 is Undo. They keep their places, so
+// At the right of the header: 0 is Save, 1 is Undo, 2 is Redo. They keep their places, so
 // a second tap never lands on another button.
 Button header_button( PocketOSAppContext& c, int index ) {
     return { c.width() - MARGIN - BACK_WIDTH - index * ( BACK_WIDTH + 10 ), 8, BACK_WIDTH, HEADER - 20 };
@@ -378,6 +378,13 @@ void undo() {
     state->notice = { "Undone", words, {}, false };
 }
 
+void redo() {
+    if ( !state->project.redo() ) return;
+    if ( state->drawing ) let_loose();
+    refresh();
+    state->notice = { "Done again", "The change is back", {}, false };
+}
+
 // Why nothing can change on this sheet, shown as a message.
 bool closed() {
     const auto reason = state->project.closed( state->places.front().file );
@@ -438,7 +445,7 @@ void new_drawing( std::string name ) {
     state->from_list = false;
     state->drawing = true;
     const auto& page = state->sheet->page;
-    state->view.look_at( page.center(), 8 );
+    state->view.look_at( page.center(), 12 );
     state->view.step( false );
 }
 
@@ -621,8 +628,8 @@ void uncover_part( PocketOSAppContext& c ) {
 }
 
 // The smallest part below the finger, so a part inside another is reachable.
-int part_at( Point p ) {
-    const float reach = 6.0f / state->view.scale();
+int part_at( Point p, float pixels = 6 ) {
+    const float reach = pixels / state->view.scale();
     int best = NO_OWNER;
     float best_size = 1e9f;
     for ( size_t i = 0; i < state->sheet->symbols.size(); ++i ) {
@@ -976,9 +983,9 @@ void draw_sheet( PocketOSAppContext& c ) {
     const int x = button.x + button.w + 16;
 
     // After a change Undo and Save take the place of the number of parts.
-    const bool changes = state->project.can_undo() || has_unsaved();
+    const bool changes = state->project.can_undo() || state->project.can_redo() || has_unsaved();
     const std::string parts = incomplete() ? "Not all shown" : count( state->parts, "part", "parts" );
-    const int parts_width = changes ? 2 * BACK_WIDTH + 10 : c.text_width( parts.c_str(), Size::Small );
+    const int parts_width = changes ? ( state->project.can_redo() ? 3 : 2 ) * ( BACK_WIDTH + 10 ) - 10 : c.text_width( parts.c_str(), Size::Small );
     const std::string title = fitted( c, title_of( state->places.back() ), Size::Normal, c.width() - x - parts_width - 2 * MARGIN );
     c.text( x, ( HEADER - c.text_height( Size::Normal ) ) / 2, Size::Normal, c.theme_color( Color::Text ), title.c_str() );
     if ( changes ) {
@@ -986,6 +993,8 @@ void draw_sheet( PocketOSAppContext& c ) {
         if ( has_unsaved() )
             c.gui_button( keep.x, keep.y, keep.w, keep.h, state->saving.empty() ? "Save" : "...", false, state->saving.empty() );
         if ( state->project.can_undo() ) c.gui_button( revert.x, revert.y, revert.w, revert.h, "Undo" );
+        const auto again = header_button( c, 2 );
+        if ( state->project.can_redo() ) c.gui_button( again.x, again.y, again.w, again.h, "Redo" );
     } else {
         c.text( c.width() - MARGIN - parts_width, ( HEADER - c.text_height( Size::Small ) ) / 2, Size::Small,
             incomplete() ? WARNING : c.theme_color( Color::TextMuted ), parts.c_str() );
@@ -1019,7 +1028,7 @@ void draw_sheet( PocketOSAppContext& c ) {
 void draw_welcome( PocketOSAppContext& c ) {
     c.clear( c.theme_color( Color::Background ) );
     c.center_text( "RIZZISTA", c.height() / 2 - 190, Size::Big, c.theme_color( Color::Text ) );
-    c.center_text( "Look at KiCad schematics, change them, or draw your own", c.height() / 2 - 96, Size::Normal, c.theme_color( Color::TextMuted ) );
+    c.center_text( "Read, change and draw KiCad schematics", c.height() / 2 - 96, Size::Normal, c.theme_color( Color::TextMuted ) );
 
     constexpr const char* LABELS[] = { "Open a file", "New drawing", "Show the example" };
     for ( int i = 0; i < 3; ++i ) {
@@ -1124,7 +1133,9 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         if ( on_canvas && state->drawing && state->tool == Tool::Hand ) {
             const Point p = state->view.to_sheet( e.x, e.y );
             const bool card = !card_actions().empty() && e.y >= area.y + area.h - part_card_height( c );
-            if ( const int part = part_at( p ); !card && part != NO_OWNER && state->sheet->symbols[size_t( part )].box.contains( p ) ) state->held = part;
+            if ( const int part = part_at( p, TOUCH / 2 ); !card && part != NO_OWNER &&
+                state->sheet->symbols[size_t( part )].box.grown( TOUCH / 2 / state->view.scale() ).contains( p ) )
+                state->held = part;
         }
         return true;
     case Type::Drag:
@@ -1172,7 +1183,9 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     if ( e.y < HEADER ) {
         if ( e.x < MARGIN + BACK_WIDTH + 8 ) {
             back();
-        } else if ( ( state->project.can_undo() || has_unsaved() ) && e.x >= header_button( c, 1 ).x - 5 ) {
+        } else if ( state->project.can_redo() && e.x >= header_button( c, 2 ).x - 5 && e.x < header_button( c, 1 ).x - 5 ) {
+            redo();
+        } else if ( ( state->project.can_undo() || state->project.can_redo() || has_unsaved() ) && e.x >= header_button( c, 1 ).x - 5 ) {
             // Only a button that is there does something, so a second tap on
             // Undo cannot become Save.
             if ( e.x >= header_button( c, 0 ).x - 5 ) save();

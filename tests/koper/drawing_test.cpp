@@ -453,10 +453,33 @@ void test_random() {
     EXPECT( done > refused );
 }
 
+// The example in doc/RIZZISTA-CORE.md.
+void test_example() {
+    Project project;
+    project.offer( "lamp.kicad_sch", Project::empty_sheet() );
+
+    Schematic sheet;
+    std::string text;
+    project.read( "lamp.kicad_sch", text );
+    sheet.load( text );
+    const Place here{ "lamp.kicad_sch", "/" + sheet.uuid };
+
+    int lamp = -1, battery = -1;
+    project.place_part( here, here, "RIZZISTA:Lamp", { 40 * GRID, 40 * GRID }, lamp );
+    project.place_part( here, here, "RIZZISTA:Battery", { 20 * GRID, 40 * GRID }, battery );
+
+    project.read( "lamp.kicad_sch", text );
+    sheet.load( text, here.path );
+    const auto pin = [&]( int part, size_t number ) { return knot( sheet.symbols[size_t( part )].pins[number].end ); };
+    const auto problem = project.draw_line( here, here, pin( battery, 0 ), pin( lamp, 0 ) );
+    EXPECT( problem.empty() && lamp == 0 && battery == 1 );
+}
+
 } // namespace
 
 
 void test_drawing() {
+    test_example();
     test_own_parts();
     test_circuit();
     test_in_line();
