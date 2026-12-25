@@ -1,0 +1,9 @@
+/build/
+/.pio/
+/vendor/
+*.wad
+*.WAD
+*.b64
+*.wav
+*.dat
+__pycache__/

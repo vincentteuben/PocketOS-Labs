@@ -1,0 +1,58 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")"
+ROOT=$(pwd -P)
+mkdir -p build
+
+case "${1:-fast}" in
+    fast)
+        "${CXX:-c++}" -std=c++17 -O2 -Wall -Wextra -Werror -pthread \
+            tests/bridge_test.cpp src/apps/doomlab/bridge.cpp -o build/bridge-test
+        "$ROOT/build/bridge-test"
+        ;;
+    engine)
+        shift
+        python3 tools/build_engine.py "$@"
+        ;;
+    test-engine)
+        sh build.sh fast
+        test -x build/engine/doomgeneric-worker || sh build.sh engine
+        "$ROOT/build/bridge-test" "$ROOT/build/engine/doomgeneric-worker"
+        ;;
+    run)
+        shift
+        if [ "$#" -lt 1 ]; then
+            echo "Usage: sh build.sh run /path/to/your-authorized.wad [local-pocketos-checkout]" >&2
+            exit 2
+        fi
+
+        WAD=$(realpath "$1")
+        test -r "$WAD" && test -f "$WAD"
+        test -x build/engine/doomgeneric-worker || sh build.sh engine
+
+        # The developer's checkout is never modified. The overlay is applied
+        # only to an ephemeral clone underneath this Labs working directory.
+        POCKETOS_SOURCE=${2:-https://github.com/vincentteuben/PocketOS.git}
+        python3 tools/prepare_pocketos.py "$POCKETOS_SOURCE"
+        export POCKETOS_LAB_ENGINE="$ROOT/build/engine/doomgeneric-worker"
+        export POCKETOS_LAB_WAD="$WAD"
+        mkdir -p "$ROOT/build/engine-state"
+        export POCKETOS_LAB_STATE="$ROOT/build/engine-state"
+
+        if command -v ffmpeg >/dev/null 2>&1 && [ "${POCKETOS_LAB_MUSIC:-on}" != off ]; then
+            ffmpeg -v error -y -i assets/iron-circuit.ogg -ac 1 -ar 22050 \
+                -af 'afade=t=in:st=0:d=0.25,afade=t=out:st=23.75:d=0.25' -f s16le build/iron-circuit.pcm
+            export POCKETOS_LAB_SCORE="$ROOT/build/iron-circuit.pcm"
+        else
+            unset POCKETOS_LAB_SCORE
+        fi
+
+        cd build/pocketos
+        exec pio run -e raith_linux -t pocketos_run
+        ;;
+    *)
+        echo "Usage: sh build.sh {fast|engine|test-engine|run <wad> [checkout]}" >&2
+        exit 2
+        ;;
+esac

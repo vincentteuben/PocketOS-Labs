@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="800" viewBox="0 0 1240 800">
+  <title>PocketOS Labs — Engine Lab design sheet</title>
+  <desc>Editable PocketOS-native game-engine viewport with adaptive controls, launch and error states. Placeholder geometries contain no game artwork.</desc>
+  <defs>
+    <style>
+      text { font-family: PocketOS-SemiBold; font-weight: 600; }
+      .caption { font-size: 15px; fill: #516170; }
+      .heading { font-size: 22px; fill: #172330; }
+      .lightButton { fill: #eff3f7; stroke: #bfcedb; }
+      .darkButton { fill: #273442; stroke: #405365; }
+      .lightLabel { fill: #182b3c; font-size: 16px; text-anchor: middle; }
+      .darkLabel { fill: #f0f5f8; font-size: 16px; text-anchor: middle; }
+    </style>
+    <g id="placeholder">
+      <rect width="360" height="270" rx="0" fill="#141d28"/>
+      <path d="M0 200L180 80 360 200M0 230L180 105 360 230M180 80V270" fill="none" stroke="#516477" stroke-width="2"/>
+      <rect x="134" y="106" width="92" height="72" rx="4" fill="#263d52" stroke="#93adbf" stroke-width="2"/>
+      <text x="180" y="252" fill="#b9cad5" font-size="12" text-anchor="middle">External frame placeholder</text>
+    </g>
+    <g id="lightControls">
+      <g class="lightButton">
+        <rect x="4" y="4" width="116" height="35" rx="8"/><rect x="128" y="4" width="116" height="35" rx="8"/>
+        <rect x="252" y="4" width="116" height="35" rx="8"/><rect x="376" y="4" width="116" height="35" rx="8"/>
+        <rect x="4" y="44" width="116" height="35" rx="8" fill="#c6def2"/><rect x="128" y="44" width="116" height="35" rx="8"/>
+        <rect x="252" y="44" width="116" height="35" rx="8"/><rect x="376" y="44" width="116" height="35" rx="8"/>
+      </g>
+      <g class="lightLabel">
+        <text x="62" y="27">Up</text><text x="186" y="27">Down</text><text x="310" y="27">Left</text><text x="434" y="27">Right</text>
+        <text x="62" y="67">Fire</text><text x="186" y="67">Use</text><text x="310" y="67">OK</text><text x="434" y="67">Menu</text>
+      </g>
+    </g>
+    <g id="darkControls">
+      <g class="darkButton">
+        <rect x="4" y="4" width="116" height="35" rx="8"/><rect x="128" y="4" width="116" height="35" rx="8"/>
+        <rect x="252" y="4" width="116" height="35" rx="8"/><rect x="376" y="4" width="116" height="35" rx="8"/>
+        <rect x="4" y="44" width="116" height="35" rx="8" fill="#426d91"/><rect x="128" y="44" width="116" height="35" rx="8"/>
+        <rect x="252" y="44" width="116" height="35" rx="8"/><rect x="376" y="44" width="116" height="35" rx="8"/>
+      </g>
+      <g class="darkLabel">
+        <text x="62" y="27">Up</text><text x="186" y="27">Down</text><text x="310" y="27">Left</text><text x="434" y="27">Right</text>
+        <text x="62" y="67">Fire</text><text x="186" y="67">Use</text><text x="310" y="67">OK</text><text x="434" y="67">Menu</text>
+      </g>
+    </g>
+  </defs>
+  <rect width="1240" height="800" fill="#f3f6f9"/>
+  <text x="40" y="50" font-size="31" fill="#182b3c">Engine Lab</text>
+  <text x="40" y="80" class="caption">PocketOS Labs · Games · Linux experiment</text>
+  <g id="landscape-light">
+    <text x="40" y="124" class="heading">Landscape · light</text>
+    <rect x="40" y="140" width="496" height="279" rx="12" fill="#fff" stroke="#bfcbd6"/>
+    <rect x="40" y="140" width="496" height="195.3" rx="12" fill="#000"/>
+    <use href="#placeholder" transform="translate(157.8 140) scale(.72333)"/>
+    <use href="#lightControls" transform="translate(40 335.3) scale(1 .6723)"/>
+    <text x="288" y="412" class="caption" text-anchor="middle">Swipe up for HOME</text>
+  </g>
+  <g id="landscape-dark">
+    <text x="600" y="124" class="heading">Landscape · dark</text>
+    <rect x="600" y="140" width="496" height="279" rx="12" fill="#18242e" stroke="#bfcbd6"/>
+    <rect x="600" y="140" width="496" height="195.3" rx="12" fill="#000"/>
+    <use href="#placeholder" transform="translate(717.8 140) scale(.72333)"/>
+    <use href="#darkControls" transform="translate(600 335.3) scale(1 .6723)"/>
+    <text x="848" y="412" fill="#9faebd" font-size="15" text-anchor="middle">Swipe up for HOME</text>
+  </g>
+  <g id="portrait">
+    <text x="40" y="464" class="heading">Portrait</text>
+    <rect x="40" y="480" width="170" height="295" rx="8" fill="#18242e"/>
+    <rect x="40" y="480" width="170" height="207" rx="8" fill="#000"/>
+    <use href="#placeholder" transform="translate(40 520) scale(.4722)"/>
+    <use href="#darkControls" transform="translate(40 687) scale(.3427 .71)"/>
+    <text x="125" y="763" fill="#afbeca" font-size="9" text-anchor="middle">Swipe up for HOME</text>
+  </g>
+  <g id="loading">
+    <text x="250" y="464" class="heading">Starting</text>
+    <rect x="250" y="480" width="280" height="205" rx="10" fill="#fff" stroke="#bfcbd6"/>
+    <text x="390" y="544" font-size="20" text-anchor="middle" fill="#182b3c">Engine Lab</text>
+    <text x="390" y="570" class="caption" text-anchor="middle">Starting engine...</text>
+    <use href="#lightControls" transform="translate(250 623) scale(.5645 .53)"/>
+    <text x="390" y="679" font-size="10" fill="#516170" text-anchor="middle">Swipe up for HOME</text>
+  </g>
+  <g id="error">
+    <text x="568" y="464" class="heading">Unavailable / exited</text>
+    <rect x="568" y="480" width="280" height="205" rx="10" fill="#fff" stroke="#bfcbd6"/>
+    <text x="708" y="544" font-size="20" text-anchor="middle" fill="#182b3c">Engine Lab</text>
+    <text x="708" y="570" font-size="11" fill="#516170" text-anchor="middle">Engine stopped — check the terminal</text>
+    <use href="#lightControls" transform="translate(568 623) scale(.5645 .53)"/>
+    <text x="708" y="679" font-size="10" fill="#516170" text-anchor="middle">Swipe up for HOME</text>
+  </g>
+  <g id="notes">
+    <text x="880" y="464" class="heading">Behaviour</text>
+    <text x="880" y="500" class="caption">• 4:3 viewport; no stretched pixels</text>
+    <text x="880" y="526" class="caption">• Two rows of held touch controls</text>
+    <text x="880" y="552" class="caption">• Lower 10% reserved for SILK</text>
+    <text x="880" y="578" class="caption">• App lifecycle owns worker</text>
+    <text x="880" y="604" class="caption">• Optional original score</text>
+    <text x="880" y="630" class="caption">• Missing data: clear terminal hint</text>
+    <text x="880" y="656" class="caption">• No game artwork shipped</text>
+    <text x="880" y="682" class="caption">• Native animation and theme</text>
+  </g>
+</svg>

@@ -1,0 +1,29 @@
+name: Labs FAST and engine
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh build.sh fast
+      - name: Bridge sanitizers
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -pthread tests/bridge_test.cpp src/apps/doomlab/bridge.cpp -o build/bridge-sanitized
+          "$PWD/build/bridge-sanitized"
+      - name: Compile real pinned upstream engine
+        run: sh build.sh engine
+      - name: Isolated engine rejection and lifecycle
+        run: sh build.sh test-engine
+      - name: Verify native app against actual PocketOS public headers
+        run: |
+          git clone --no-checkout https://github.com/vincentteuben/PocketOS.git build/baseline
+          git -C build/baseline checkout --detach fac3bce1d87224370fe5f2c042545f73f8de8db7
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Ibuild/baseline/src -Ibuild/baseline/src/platform/raith_linux -c src/apps/doomlab/doomlab.cpp -o build/doomlab.o
+          python3 tools/prepare_pocketos.py "$PWD/build/baseline"
+          grep -F 'hello_world/bridge.cpp' build/pocketos/src/sources.sh

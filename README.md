@@ -1,3 +1,77 @@
 # PocketOS Labs
 
-Experimental software. Protected Core. Unlimited curiosity.
+**Experimental software. Protected Core. Unlimited curiosity.**
+
+Independent experiments for Vincent Teuben's [PocketOS](https://github.com/vincentteuben/PocketOS).
+Labs has its own main branch. Nothing here is merged, pushed or installed into the
+production PocketOS repository, Contracts, ATUM or RAITH.
+
+## Experiment 001 — External engine lab
+
+A Linux native PocketOS app for running an unmodified, separately built
+[doomgeneric](https://github.com/ozkl/doomgeneric) engine process. This project
+implements original adapter code only. It ships no original game data, levels,
+artwork, sound effects or soundtrack. Bring a WAD that you are authorized to
+use. No download of game data is automated. The external process uses normal
+host privileges: process separation is not a security sandbox.
+
+### Try it
+
+On Linux x86_64, install Git, Python 3, a C/C++17 toolchain, PlatformIO,
+CMake, pkg-config, SDL3 development libraries (>= 3.2.2), zlib development
+libraries, and optionally FFmpeg (for Lab music).
+
+```sh
+git clone https://github.com/vincentteuben/PocketOS-Labs.git
+cd PocketOS-Labs
+sh build.sh fast
+sh build.sh engine
+sh build.sh run /absolute/path/to/your-authorized.wad
+```
+
+The runner clones the pinned PocketOS source into `build/pocketos`, patches
+**only that disposable checkout**, disables its origin push URL, then invokes
+the supported PlatformIO `raith_linux` run target. It replaces the existing
+Hello app slot rather than increasing Core's app capacity. Open the **DOOMLAB**
+tile (or use `app launch DOOMLAB` in the PocketOS console). The engine worker
+runs outside Core and transmits complete RGB565 frames over bounded local IPC.
+
+The original PocketOS design, launcher, Home/PULSE gestures, fonts and
+navigation remain authoritative. The app uses published PocketOSAppContext
+and INPUT services, not Core internals. It does not introduce another
+renderer in the OS. Touch controls are the recommended first input path:
+hold/tap Up, Down, Left, Right, Fire, Use, OK or Menu. RAITH desktop's physical
+left/right keys can switch catalogue apps, so dedicated desktop keyboard
+capture remains a follow-up. Escape or bottom-edge upward swipe returns to
+HOME. No actual on-device UX acceptance is claimed.
+
+The optional **Iron Circuit** score is original generated instrumental music.
+It is not the game's soundtrack. FFmpeg decodes it into a local temporary PCM
+clip; PocketOS owns playback, mute and stop. Set `POCKETOS_LAB_MUSIC=off` to
+skip it. Engine sound and music are disabled in this first experiment.
+
+### Developer commands
+
+| Command | Purpose |
+| --- | --- |
+| `sh build.sh fast` | Small, dependency-free native adapter/transport tests |
+| `sh build.sh engine` | Fetch the pinned GPL engine source and compile it without game data |
+| `sh build.sh test-engine` | FAST plus actual engine rejection of deliberately invalid data |
+| `sh build.sh run /path/to/data.wad [local-pocketos-checkout]` | Prepare and run the disposable Linux candidate via PlatformIO |
+
+See [architecture and qualification](doc/ENGINE_LAB.md), the editable
+[design sheet](src/apps/doomlab/design.svg) and [third-party notices](NOTICE.md).
+
+## Repository rules
+
+- Never write to the protected PocketOS repository.
+- Respect pinned contracts and public interfaces. Record limitations honestly.
+- Keep experimental changes here, with design and tests. No generated build
+  products, source archives, original game files, or private credentials.
+- C++17, readable functions, explicit includes, PocketOS spacing and blank
+  lines between independent operations. Third-party source is never reformatted.
+- Labs' FAST gate is not PocketOS's production FAST or hardware acceptance.
+
+The original Labs adapter code is MIT, except the engine-linked worker
+adapter, which is GPL-2.0-or-later. The externally built engine remains under
+its upstream license. See [LICENSE](LICENSE) and [NOTICE](NOTICE.md).

@@ -1,0 +1,20 @@
+# Third-party and media notices
+
+- PocketOS by Vincent Teuben, MIT: https://github.com/vincentteuben/PocketOS
+  Original PocketOS crown, fonts, graphics, interface and contracts remain
+  in that repository. Labs uses its public API and standard app lifecycle.
+- doomgeneric by its contributors, based on the publicly released Doom
+  engine source by id Software and related port contributors. Source:
+  https://github.com/ozkl/doomgeneric/tree/e257a09527062bfb986b6e5e0780839b6cbd5b71
+  License: GPL v2 (upstream source notices allow GPL-2.0-or-later where
+  stated). Keep upstream notices intact. The linked worker adapter
+  `src/worker/doomgeneric_worker.cpp` is GPL-2.0-or-later. Any distribution
+  of the linked external engine must comply with its GPL obligations.
+  The MIT app-side adapter communicates with the separate process via IPC.
+- **Iron Circuit**, in `assets/iron-circuit.ogg`, is an original generated
+  instrumental created specifically for this project, not the DOOM
+  soundtrack or a recreation of its music. It is included for use with this
+  experiment; the original supplied file is not required for playback.
+- The project includes no Doom game data, copyrighted levels, characters,
+  sprites, WADs or original music. Any engine game data is provided by the
+  operator and must be lawfully usable.
