@@ -43,14 +43,19 @@ app uses the public app interface and the public system font only.
   know.
 - **One part, one name.** The units of one chip (U1A, U1B) change together, also
   across sheets. A sheet that is used more than once has a name for each use, but
-  one value for all of them; the app then says which other parts changed.
+  one value for all of them, with all units that belong to those parts; the app
+  then says which other parts changed.
 - **Where a name is.** KiCad 7 and later keep it with the part for each use of the
-  sheet, KiCad 6 in a table in the first sheet. A sheet that is opened without its
-  main sheet can therefore refuse a new name.
+  sheet, KiCad 6 in a table in the first sheet.
+- **Changes start from the main sheet.** KiCad 6 also keeps a value in the main
+  sheet and then ignores the one in the sheet below, and units of one chip can be
+  anywhere in the project. A sheet that is opened without its main sheet can be
+  viewed, not changed. A file is a main sheet when it has `sheet_instances`.
 - **Rules for a name.** A letter first, a number or a question mark last, and not in
   use by another part.
 - **Saving.** Linux writes a new file beside the old one and then swaps them. It
-  refuses when another program changed the file in the meantime. A browser gives
+  refuses when another program changed the file in the meantime, or when the file
+  is protected. A browser gives
   a download. On claude.ai a page may not offer a `.kicad_sch` file, so there the
   changed files come in a zip.
 - **Standing text.** PocketOS draws horizontal text only. Koper turns the
@@ -74,6 +79,8 @@ app uses the public app interface and the public system font only.
   it only changes when the user changes it.
 - After a new name, KiCad's board still has the old one until "Update PCB from
   Schematic" is done in KiCad.
+- A project that contains itself, or has more than 2,000 sheets or 100,000 parts
+  with repeats counted, can be viewed and not changed.
 - Only names and values change. Footprints and other fields come later.
 - A browser cannot tell whether a download really reached the disk.
 - Check looks at the drawing. It is not an electrical rules check.

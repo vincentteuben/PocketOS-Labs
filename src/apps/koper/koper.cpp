@@ -55,7 +55,7 @@ constexpr uint32_t PRESS_MS = 160;
 enum class Screen : uint8_t { Welcome, List, Sheet };
 
 // What waits behind the question about unsaved changes.
-enum class Next : uint8_t { None, Open, Leave };
+enum class Next : uint8_t { None, Open, Leave, Close };
 
 // A message that stays until the next tap.
 struct Notice {
@@ -90,6 +90,7 @@ struct State {
     Notice notice;
     Next next = Next::None;
     bool let_go = false; // The user chose to lose the changes.
+    bool main = false;   // The first sheet belongs to no other.
     bool editing = false;
     Field field = Field::Value;
     std::string shown_text; // What the text field started with.
@@ -101,6 +102,7 @@ struct State {
 };
 
 std::unique_ptr<State> state;
+bool close_now = false; // The host may close the program.
 
 
 bool wide( PocketOSAppContext& c ) {
@@ -231,7 +233,7 @@ bool show( std::vector<Place> trail, bool example = false ) {
     }
 
     if ( place.path.empty() ) place.path = "/" + next->uuid;
-    if ( first ) state->uses = next->uses;
+    if ( first ) state->uses = next->uses, state->main = next->main;
     state->tidy = tidy_texts( *next );
     state->parts = part_count( *next );
     state->sheet = std::move( next );
@@ -313,6 +315,11 @@ void undo() {
 }
 
 void begin_edit( PocketOSAppContext& c, Field field ) {
+    if ( !state->main ) {
+        state->notice = { "Not possible from here", NOT_MAIN, "Names and values belong to the whole project", true };
+        return;
+    }
+
     const auto& part = state->sheet->symbols[size_t( state->selected )];
     int ignored = 0;
     std::string text = printable( field == Field::Name ? part.stored_reference : part.stored_value, ignored );
@@ -329,7 +336,8 @@ void begin_edit( PocketOSAppContext& c, Field field ) {
 }
 
 void finish_edit( std::string text ) {
-    if ( text == state->shown_text ) return;
+    // New files are waiting, so this text belongs to a sheet that is gone.
+    if ( text == state->shown_text || state->revision != project_revision() ) return;
     const size_t begin = text.find_first_not_of( ' ' );
     text = begin == std::string::npos ? "" : text.substr( begin, text.find_last_not_of( ' ' ) - begin + 1 );
     if ( state->selected == NO_OWNER ) return;
@@ -712,7 +720,7 @@ void update( PocketOSAppContext& c ) {
     if ( state->ignore ) --state->ignore;
 
     follow_save();
-    if ( state->revision != project_revision() ) {
+    if ( !state->editing && state->revision != project_revision() ) {
         state->revision = project_revision();
         take_files();
     }
@@ -740,6 +748,7 @@ void answer_question( PocketOSAppContext& c, const PocketOSEvent& e ) {
         state->next = Next::None;
         state->let_go = true;
         if ( next == Next::Open ) open_files();
+        else if ( next == Next::Close ) close_now = true;
         else back();
     } else if ( question_button( c, 2 ).contains( e.x, e.y ) ) {
         state->next = Next::None;
@@ -784,10 +793,11 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     if ( e.y < HEADER ) {
         if ( e.x < MARGIN + BACK_WIDTH + 8 ) {
             back();
-        } else if ( state->project.can_undo() && header_button( c, 1 ).contains( e.x, e.y ) ) {
-            undo();
-        } else if ( ( state->project.can_undo() || has_unsaved() ) && e.x >= header_button( c, 1 ).x ) {
-            save();
+        } else if ( ( state->project.can_undo() || has_unsaved() ) && e.x >= header_button( c, 1 ).x - 5 ) {
+            // Only a button that is there does something, so a second tap on
+            // Undo cannot become Save.
+            if ( e.x >= header_button( c, 0 ).x - 5 ) save();
+            else undo();
         } else {
             state->information = !state->information;
             state->selected = NO_OWNER;
@@ -900,6 +910,19 @@ std::string situation() {
 
 bool unsaved() {
     return state && has_unsaved() && !state->let_go;
+}
+
+bool may_close() {
+    return close_now;
+}
+
+void ask_to_close() {
+    if ( state && has_unsaved() ) state->next = Next::Close;
+    else close_now = true;
+}
+
+void refuse_files() {
+    if ( state ) state->message = "Save or undo your changes first";
 }
 
 void pinch( float factor, float x, float y ) {

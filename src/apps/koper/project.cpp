@@ -15,6 +15,7 @@ namespace {
 
 constexpr size_t MAX_VISITS = 2000; // Sheets in one project, repeated ones counted each time.
 constexpr size_t MAX_DEPTH = 32;
+constexpr size_t MAX_PARTS = 100000; // Counted in the same way. The largest KiCad demo has 5,000.
 constexpr size_t MAX_REMARK_NAMES = 4;
 
 // One part at one place in the project.
@@ -60,8 +61,13 @@ public:
     explicit Walk( const Project& project ) : project_( project ) {}
 
     void visit( const Place& place, size_t depth = 0 ) {
+        if ( !problem.empty() ) return;
+        if ( std::find( above_.begin(), above_.end(), place.file ) != above_.end() ) {
+            problem = place.file + " contains itself, so nothing can change";
+            return;
+        }
         if ( depth >= MAX_DEPTH || ++visits_ > MAX_VISITS ) {
-            complete = false;
+            problem = TOO_LARGE;
             return;
         }
 
@@ -72,9 +78,14 @@ public:
         }
         if ( !depth ) uses_ = read_uses( tree->root() );
 
+        above_.push_back( place.file );
         int index = 0;
         for ( Node item = tree->root().first(); item; item = item.next() ) {
             if ( item.name() == "symbol" ) {
+                if ( uses.size() == MAX_PARTS ) {
+                    problem = TOO_LARGE;
+                    return;
+                }
                 uses.push_back( { place.file, place.path, index++, item, placed( item, place.path, uses_ ).reference } );
             } else if ( item.name() == "sheet" ) {
                 std::string file;
@@ -84,6 +95,7 @@ public:
                     place.path + "/" + std::string( item.find( "uuid" ).word( 1 ) ) }, depth + 1 );
             }
         }
+        above_.pop_back();
     }
 
     const Tree* open( const std::string& file ) {
@@ -97,12 +109,16 @@ public:
     }
 
     std::vector<Use> uses;
-    bool complete = true;
+    bool complete = true;  // False when a sheet is not among the opened files.
+    std::string problem;   // Why this project cannot be followed to its end.
 
 private:
+    static constexpr const char* TOO_LARGE = "This project is too large to change here";
+
     const Project& project_;
     std::map<std::string, std::unique_ptr<Tree>> trees_;
     Uses uses_;
+    std::vector<std::string> above_; // The files from the first sheet to this one.
     size_t visits_ = 0;
 };
 
@@ -135,30 +151,47 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
         return "A name starts with a letter and ends with a number, like R12";
 
     Walk walk( *this );
+    const Tree* first_tree = walk.open( first.file );
+    if ( !first_tree ) return first.file + " is not among the opened files";
+    const Node first_root = first_tree->root();
+    if ( !is_main_sheet( first_root ) ) return NOT_MAIN;
     walk.visit( first );
+    if ( !walk.problem.empty() ) return walk.problem;
 
     const auto target = std::find_if( walk.uses.begin(), walk.uses.end(), [&]( const Use& use ) {
         return use.file == here.file && use.path == here.path && use.index == index;
     } );
     if ( target == walk.uses.end() ) return "The part is not in the file any more";
 
-    // The units of one chip carry one name and one value.
+    // The units of one chip carry one name and one value. A repeated sheet has
+    // one value for all its uses, and each of those can again have units on
+    // other sheets, so for a value the group grows until nothing is added.
     const std::string old_name = target->reference;
-    const auto library = target->symbol.find( "lib_id" ).word( 1 );
     const bool several_units = part.units > 1 && has_number( old_name );
-    std::vector<const Use*> group;
-    for ( const auto& use : walk.uses )
-        if ( &use == &*target || ( several_units && use.reference == old_name &&
-            use.symbol.find( "lib_id" ).word( 1 ) == library ) )
-            group.push_back( &use );
+    using Key = std::pair<std::string, std::string>;
+    std::map<Key, std::vector<const Use*>> chips;
+    std::map<std::pair<std::string, int>, std::vector<const Use*>> drawings;
+    const auto chip = []( const Use& use ) { return Key( use.reference, use.symbol.find( "lib_id" ).word( 1 ) ); };
+    for ( const auto& use : walk.uses ) {
+        if ( several_units && has_number( use.reference ) ) chips[chip( use )].push_back( &use );
+        drawings[{ use.file, use.index }].push_back( &use );
+    }
 
-    const auto in_group = [&]( const Use& use ) {
-        return std::find( group.begin(), group.end(), &use ) != group.end();
+    std::vector<const Use*> group{ &*target };
+    std::set<const Use*> known{ &*target };
+    const auto join = [&]( const std::vector<const Use*>& others ) {
+        for ( const Use* use : others )
+            if ( known.insert( use ).second ) group.push_back( use );
     };
+    for ( size_t i = 0; i < group.size(); ++i ) {
+        const Use* use = group[i];
+        if ( several_units && has_number( use->reference ) ) join( chips[chip( *use )] );
+        if ( field == Field::Value ) join( drawings[{ use->file, use->index }] );
+    }
 
     if ( field == Field::Name && has_number( text ) )
         for ( const auto& use : walk.uses )
-            if ( use.reference == text && !in_group( use ) ) return text + " is already in use";
+            if ( use.reference == text && !known.count( &use ) ) return text + " is already in use";
 
     // The places in the text, sorted, each only once.
     std::map<std::string, std::map<size_t, Node>> spots;
@@ -166,16 +199,16 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
         if ( node ) spots[file][node.position()] = node;
     };
 
-    const Tree* first_tree = walk.open( first.file );
-    const Node first_root = first_tree->root();
+    std::map<std::string, Node, std::less<>> table; // Of KiCad 6, in the first sheet.
+    for ( Node path = first_root.find( "symbol_instances" ).first(); path; path = path.next() )
+        if ( path.name() == "path" ) table[std::string( path.word( 1 ) )] = path;
 
     for ( const Use* use : group ) {
         const bool name = field == Field::Name;
         const Node stored = property( use->symbol, name ? "Reference" : "Value" ).at( 2 );
         const std::string old( stored.text() );
         bool found = false;
-        int elsewhere = 0;
-        Node other;
+        bool elsewhere = false;
 
         for ( Node project = use->symbol.find( "instances" ).first(); project; project = project.next() )
             for ( Node path = project.first(); path; path = path.next() ) {
@@ -186,29 +219,20 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
                     spot( use->file, path.find( "reference" ).at( 1 ) );
                     found = true;
                 } else {
-                    ++elsewhere;
-                    other = path.find( "reference" ).at( 1 );
+                    elsewhere = true;
                 }
             }
 
-        // The table of KiCad 6. A value there belongs to every use of the sheet.
-        for ( const auto& each : walk.uses ) {
-            if ( &each != use && ( name || each.file != use->file || each.index != use->index ) ) continue;
-            const auto key = use_key( each.path, each.symbol );
-            for ( Node path = first_root.find( "symbol_instances" ).first(); path; path = path.next() ) {
-                if ( path.name() != "path" || path.word( 1 ) != key ) continue;
-                const Node node = path.find( name ? "reference" : "value" ).at( 1 );
-                if ( name || node.text() == old ) spot( first.file, node );
-                found = true;
-            }
+        const auto entry = table.find( use_key( use->path, use->symbol ) );
+        if ( entry != table.end() ) {
+            const Node node = entry->second.find( name ? "reference" : "value" ).at( 1 );
+            if ( name || node.text() == old ) spot( first.file, node );
+            found = true;
         }
 
-        if ( name && !found ) {
-            // This sheet was opened by itself, so its names belong to a sheet above.
-            if ( elsewhere > 1 ) return "This sheet is used more than once, open the main sheet first";
-            if ( elsewhere == 1 ) spot( use->file, other );
-            else if ( !first_root.find( "sheet_instances" ) ) return "The main sheet holds this name, open that first";
-        }
+        // Guessing would give the name to another use of this sheet.
+        if ( name && !found && ( elsewhere || drawings[{ use->file, use->index }].size() > 1 ) )
+            return "The project has no name for this place, save it in KiCad first";
 
         // Another use of a repeated sheet can be the one that is stored here.
         if ( !name || !found || old == old_name ) spot( use->file, stored );
@@ -219,8 +243,8 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
     std::map<std::string, Document> next;
     for ( const auto& [file, nodes] : spots ) {
         Document document;
-        const auto known = documents_.find( file );
-        if ( known != documents_.end() ) document = known->second;
+        const auto open = documents_.find( file );
+        if ( open != documents_.end() ) document = open->second;
         else if ( read_project_file( file, document.stored ) ) document.current = document.stored;
         else return file + " is not among the opened files";
 
@@ -257,10 +281,8 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
     // Be open about what changed outside the picture.
     if ( field == Field::Value ) {
         std::set<std::string> also;
-        for ( const auto& use : walk.uses )
-            for ( const Use* changed : group )
-                if ( use.file == changed->file && use.index == changed->index && use.reference != old_name )
-                    also.insert( use.reference );
+        for ( const Use* use : group )
+            if ( use->reference != old_name ) also.insert( use->reference );
         size_t number = 0;
         for ( const auto& name : also ) {
             if ( number++ == MAX_REMARK_NAMES ) {

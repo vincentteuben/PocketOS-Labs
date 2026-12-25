@@ -37,6 +37,9 @@ struct Place {
 // The name without its folders.
 std::string base_name( const std::string& path );
 
+// Why a sheet that was opened without its main sheet cannot change.
+constexpr const char* NOT_MAIN = "This sheet is part of a project, open its main sheet";
+
 enum class Field : uint8_t { Name, Value };
 
 class Project {
@@ -52,7 +55,7 @@ public:
 
     // Changes part number (index) of the sheet (here), as counted in
     // Schematic::symbols. All units of one chip change together. (first) is
-    // the sheet that the user opened, from where the others are found.
+    // the main sheet, from where the others are found.
     // Returns an empty text, or a readable reason; then nothing changed.
     std::string change( const Place& first, const Place& here, const Symbol& part, int index, Field field,
         const std::string& text );

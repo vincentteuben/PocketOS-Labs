@@ -20,6 +20,13 @@ std::string situation();
 // takes files that the user did not choose with Open.
 bool unsaved();
 
+// A host that wants to stop asks here, and stops once it may.
+void ask_to_close();
+bool may_close();
+
+// Tells the user that new files have to wait for the changes.
+void refuse_files();
+
 // Extra input that PocketOS events do not carry: two fingers or a wheel.
 void pinch( float factor, float x, float y );
 void pan( float dx, float dy );

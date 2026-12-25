@@ -160,6 +160,10 @@ struct Placed {
 bool is_sheet_name( Node property );
 bool is_sheet_file( Node property );
 
+// Whether a file is the first sheet of a project. Only there KiCad keeps the
+// list of all sheets; what lies deeper has its names from above.
+bool is_main_sheet( Node root );
+
 Placed placed( Node symbol, const std::string& path, const Uses& uses );
 
 // Text with the letters that the system font has. Counts the others.
@@ -193,6 +197,7 @@ struct Schematic {
     int lost_letters = 0; // Shown as a question mark.
     int outside = 0; // Lines and texts far away from the page.
     bool newer_format = false;
+    bool main = false; // The first sheet of a project.
 
     // Reads one sheet. (path) selects the names of a repeated sheet, such as
     // "/root-uuid/sheet-uuid"; empty takes the names stored in the parts.

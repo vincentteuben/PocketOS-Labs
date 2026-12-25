@@ -33,6 +33,9 @@ void key( uint16_t code );
 void has_keyboard( bool available );
 bool editing();
 
+// Ends the editing of a text without keeping it.
+void cancel_edit();
+
 // RGB565, width * height. The counter changes with each new picture.
 const uint16_t* pixels();
 uint32_t frames();

@@ -241,6 +241,10 @@ std::string use_key( const std::string& path, Node symbol ) {
     return sheet_path + "/" + std::string( symbol.find( "uuid" ).word( 1 ) );
 }
 
+bool is_main_sheet( Node root ) {
+    return bool( root.find( "sheet_instances" ) );
+}
+
 Placed placed( Node symbol, const std::string& path, const Uses& uses ) {
     Placed result;
     result.unit = int( symbol.find( "unit" ).value( 1 ) );
@@ -1123,6 +1127,7 @@ const char* Schematic::load( std::string text, const std::string& path, const Us
     newer_format = root.find( "version" ).word( 1 ) > NEWEST_FORMAT;
 
     uses = read_uses( root );
+    main = is_main_sheet( root );
     Builder( *this, path, shared && !shared->empty() ? *shared : uses ).build( root );
     return nullptr;
 }

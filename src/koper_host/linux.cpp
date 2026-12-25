@@ -17,6 +17,7 @@
 #include "pocketos/platform.h"
 
 #include <SDL.h>
+#include <unistd.h>
 
 #include <cstdio>
 #include <cstring>
@@ -55,6 +56,14 @@ void add( const fs::path& path ) {
     koper_host::add_file( name, sources[name].content );
 }
 
+// The swap below would also replace a protected file, so ask first. The mode
+// counts too, because everything is writable for an administrator.
+bool writable( const fs::path& path ) {
+    std::error_code error;
+    const auto mode = fs::status( path, error ).permissions();
+    return !error && ( mode & fs::perms::owner_write ) != fs::perms::none && access( path.c_str(), W_OK ) == 0;
+}
+
 // Writes all files beside the old ones first, and only then puts them in their
 // place. A full disk therefore never damages a schematic.
 void save_changes() {
@@ -74,6 +83,7 @@ void save_changes() {
         fs::path target = known != sources.end() ? fs::canonical( known->second.path, error ) : folder / file.name;
         if ( known != sources.end() && ( error || read( target ) != known->second.content ) )
             problem = file.name + " was changed by another program";
+        else if ( known != sources.end() && !writable( target ) ) problem = file.name + " is protected against changes";
         else if ( known == sources.end() && fs::exists( target, error ) ) problem = file.name + " exists already";
         if ( !problem.empty() ) break;
 
@@ -219,11 +229,13 @@ int window() {
     koper_host::has_keyboard( true );
     SDL_StartTextInput();
 
-    for ( bool open = true; open; ) {
+    while ( !pocketos::koper::may_close() ) {
         for ( SDL_Event e; SDL_PollEvent( &e ); ) {
             switch ( e.type ) {
             case SDL_QUIT:
-                open = false;
+                koper_host::cancel_edit();
+                pocketos::koper::ask_to_close();
+                koper_host::wake();
                 break;
             case SDL_MOUSEBUTTONDOWN:
             case SDL_MOUSEBUTTONUP:
@@ -256,7 +268,10 @@ int window() {
                 break;
             case SDL_DROPFILE:
                 // Changes that are not saved are worth more than a dropped file.
-                if ( !pocketos::koper::unsaved() ) {
+                if ( pocketos::koper::unsaved() ) {
+                    pocketos::koper::refuse_files();
+                    koper_host::wake();
+                } else {
                     koper_host::clear_files();
                     add_all( e.drop.file );
                 }

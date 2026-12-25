@@ -217,6 +217,7 @@ void add_file( const std::string& name, std::string content ) {
 }
 
 void publish_files() {
+    cancel_edit();
     ++revision;
     wake();
 }
@@ -233,6 +234,13 @@ void key( uint16_t code ) {
     if ( !text_focus ) return;
     keys.push_back( code );
     keyboard = true;
+    wake();
+}
+
+void cancel_edit() {
+    if ( !text_focus ) return;
+    keys.clear();
+    keys.push_back( TextKeyCancel );
     wake();
 }
 

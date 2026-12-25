@@ -361,11 +361,31 @@ void test_change_together() {
     EXPECT( project.remark().find( "R202" ) != std::string::npos );
     EXPECT( project.unsaved().size() == 1 );
 
-    // The same sheet opened by itself does not know which name is meant.
+    // The same sheet opened by itself cannot reach the rest of the project.
     const Place alone{ "sub.kicad_sch", ROOT };
     project.clear();
-    EXPECT( change( project, alone, alone, 0, Field::Name, "R5" ).find( "main sheet" ) != std::string::npos );
-    EXPECT( change( project, alone, alone, 0, Field::Value, "5" ).empty() );
+    EXPECT( change( project, alone, alone, 0, Field::Name, "R5" ) == NOT_MAIN );
+    EXPECT( change( project, alone, alone, 0, Field::Value, "5" ) == NOT_MAIN );
+    EXPECT( project.unsaved().empty() );
+
+    // A place that KiCad did not store yet: no guess, also not for another use.
+    give( { { first.file, twice( "" ) }, { "sub.kicad_sch", sheet( part( "100 100 0" ) ) } } );
+    EXPECT( change( project, first, b, 0, Field::Name, "R5" ).find( "save it in KiCad" ) != std::string::npos );
+
+    // A chip with one unit in a repeated sheet and one in the main sheet for
+    // each use: the value of all of them goes together.
+    const auto gate = [&]( const char* name ) { return replaced( replaced( second, "\"R1\"", std::string( "\"" ) + name + "\"" ), LIBRARY, gates ); };
+    project.clear();
+    give( { { first.file, replaced( twice( ( gate( "R1" ) + gate( "R201" ) + gate( "R7" ) ).c_str() ), LIBRARY, gates ) },
+        { "sub.kicad_sch", replaced( sub, LIBRARY, gates ) } } );
+    EXPECT( change( project, first, a, 0, Field::Value, "1k" ).empty() );
+    Schematic top;
+    EXPECT( !top.load( text_of( project, first.file ), first.path ) && top.symbols.size() == 3 );
+    EXPECT( top.symbols[0].stored_value == "1k" && top.symbols[1].stored_value == "1k" && top.symbols[2].stored_value == "10k" );
+    EXPECT( project.remark().find( "R201" ) != std::string::npos );
+    EXPECT( change( project, first, a, 0, Field::Name, "R3" ).empty() );
+    EXPECT( !top.load( text_of( project, first.file ), first.path ) );
+    EXPECT( top.symbols[0].stored_reference == "R3" && top.symbols[1].stored_reference == "R201" );
 
     // KiCad 6: the names, and a copy of the values, are in the first sheet.
     const std::string id = "22222222-0000-0000-0000-000000000000";
@@ -385,39 +405,68 @@ void test_change_together() {
     project.undo();
     project.undo();
     EXPECT( project.unsaved().empty() );
-    EXPECT( change( project, alone, alone, 0, Field::Name, "R5" ).find( "main sheet" ) != std::string::npos );
+    EXPECT( change( project, alone, alone, 0, Field::Value, "5" ) == NOT_MAIN );
 
-    // A sheet inside itself ends.
+    // A sheet inside itself, directly or through another one, never ends.
     project.clear();
-    give( { { "sub.kicad_sch", twice( part( "100 100 0" ).c_str() ) } } );
-    EXPECT( change( project, alone, alone, 0, Field::Value, "5" ).empty() );
+    std::string many;
+    for ( int i = 0; i < 5000; ++i ) many += part( "100 100 0" );
+    give( { { "sub.kicad_sch", twice( many.c_str() ) } } );
+    EXPECT( change( project, alone, alone, 0, Field::Value, "5" ).find( "contains itself" ) != std::string::npos );
+    give( { { first.file, twice( "" ) }, { "sub.kicad_sch", replaced( twice( many.c_str() ), "sub.kicad_sch", first.file ) } } );
+    EXPECT( change( project, alone, alone, 0, Field::Value, "5" ).find( "contains itself" ) != std::string::npos );
+
+    // A few files can still make a very large project.
+    std::vector<ProjectFile> tower;
+    for ( int i = 0; i < 6; ++i )
+        tower.push_back( { std::to_string( i ), replaced( twice( many.c_str() ), "sub.kicad_sch", std::to_string( i + 1 ) ) } );
+    give( tower );
+    const Place base{ "0", ROOT };
+    EXPECT( change( project, base, base, 0, Field::Value, "5" ).find( "too large" ) != std::string::npos );
+    EXPECT( project.unsaved().empty() );
 }
 
-// Changes and restores parts of a real file. A second look at the file, token
-// by token, must find only the new texts.
-void change_and_restore( const std::string& name, const std::string& content ) {
-    give( { { name, content } } );
-    Schematic s;
-    if ( s.load( content ) ) return;
-    Project project;
-    const Place here{ name, "/" + s.uuid };
+// Changes and restores parts of a real project: its main sheet and the sheets
+// in that. A second look at the files, token by token, must find only the new
+// texts. Any other sheet must refuse.
+void change_and_restore( const std::filesystem::path& file, const std::string& content ) {
+    const std::string name = file.filename().string();
+    koper_host::clear_files();
+    for ( const auto& entry : std::filesystem::recursive_directory_iterator( file.parent_path() ) )
+        if ( entry.path().extension() == ".kicad_sch" ) {
+            std::ifstream in( entry.path(), std::ios::binary );
+            koper_host::add_file( entry.path().filename().string(), std::string( std::istreambuf_iterator<char>( in ), {} ) );
+        }
+    koper_host::add_file( name, content );
 
-    const size_t step = std::max<size_t>( 1, s.symbols.size() / 12 );
+    Schematic top;
+    if ( top.load( content ) ) return;
+    Project project;
+    const Place first{ name, "/" + top.uuid };
+    std::vector<Place> places{ first };
+    for ( const auto& sheet : top.sheets ) places.push_back( { base_name( sheet.file ), first.path + "/" + sheet.uuid } );
+
     size_t changes = 0;
-    for ( size_t i = 0; i < s.symbols.size(); i += step ) {
-        if ( s.symbols[i].power ) continue;
-        const auto error = project.change( here, here, s.symbols[i], int( i ), Field::Value, "Test 1" );
-        expect( error.empty(), ( name + ": " + error ).c_str(), __LINE__ );
-        project.change( here, here, s.symbols[i], int( i ), Field::Name, "TEST" + std::to_string( i ) );
-        ++changes;
+    for ( const auto& here : places ) {
+        Schematic s;
+        std::string text;
+        if ( !project.read( here.file, text ) || s.load( text, here.path, here.path == first.path ? nullptr : &top.uses ) ) continue;
+        const size_t step = std::max<size_t>( 1, s.symbols.size() / 6 );
+        for ( size_t i = 0; i < s.symbols.size(); i += step ) {
+            if ( s.symbols[i].power ) continue;
+            const auto error = project.change( first, here, s.symbols[i], int( i ), Field::Value, "Test 1" );
+            if ( !top.main ) {
+                expect( error == NOT_MAIN, ( name + ": " + error ).c_str(), __LINE__ );
+                return;
+            }
+            expect( error.empty(), ( name + " in " + here.file + ": " + error ).c_str(), __LINE__ );
+            project.change( first, here, s.symbols[i], int( i ), Field::Name, "TEST" + std::to_string( ++changes ) );
+        }
     }
     if ( !changes ) return;
 
-    Tree before, after;
-    before.parse( content );
-    after.parse( text_of( project, name ) );
     size_t different = 0;
-    bool only_new = before.size() == after.size();
+    bool only_new = true;
     const std::function<void( Node, Node )> compare = [&]( Node a, Node b ) {
         for ( ; a && b; a = a.next(), b = b.next() ) {
             if ( a.list() ) compare( a.first(), b.first() );
@@ -428,11 +477,18 @@ void change_and_restore( const std::string& name, const std::string& content ) {
         }
         only_new = only_new && !a && !b;
     };
-    compare( before.root(), after.root() );
-    expect( only_new && different >= changes, ( name + ": other texts changed" ).c_str(), __LINE__ );
+    for ( const auto& changed : project.unsaved() ) {
+        Tree old_tree, new_tree;
+        std::string old;
+        read_project_file( changed.name, old );
+        old_tree.parse( old );
+        new_tree.parse( changed.content );
+        compare( old_tree.root(), new_tree.root() );
+    }
+    expect( only_new && different, ( name + ": other texts changed" ).c_str(), __LINE__ );
 
     while ( !project.undo().empty() ) {}
-    expect( text_of( project, name ) == content, ( name + ": undo" ).c_str(), __LINE__ );
+    expect( project.unsaved().empty(), ( name + ": undo" ).c_str(), __LINE__ );
 }
 
 
@@ -496,7 +552,7 @@ int open_all( const char* folder ) {
         }
         press( 4 );
         press( 2 );
-        change_and_restore( name, content );
+        change_and_restore( entry.path(), content );
         ++files;
     }
     return files;
@@ -586,6 +642,11 @@ void test_app_change() {
     EXPECT( says( "Undone: R12 is called R1 again" ) && unsaved() );
     tap( UNDO, HEADER_ROW );
     EXPECT( says( "Undone: R1 is 10k again" ) );
+
+    // One tap too many on Undo, where the button is gone, must not save.
+    EXPECT( unsaved() );
+    tap( UNDO, HEADER_ROW );
+    EXPECT( unsaved() && !koper_host::take_save( files ) && situation().find( "saving" ) == std::string::npos );
     tap( SAVE, HEADER_ROW );
     EXPECT( koper_host::take_save( files ) && files[0].content == content );
     koper_host::finish_save( true, "" );
@@ -607,6 +668,85 @@ void test_app_change() {
     press( 2 );
     run( 800 );
     EXPECT( picture() == start );
+}
+
+// What a host does at a bad moment: new files, or the end of the program.
+void test_app_interrupted() {
+    const std::string content = sheet( part( "100 100 0" ) + "(sheet_instances)" );
+    const auto open = [&]( const char* name, const std::string& text ) {
+        koper_host::clear_files();
+        koper_host::add_file( name, text );
+        koper_host::publish_files();
+        run( 400 );
+        press( 2 );
+        run( 800 );
+    };
+    const auto choose = [] {
+        tap( 528, 396 );
+        run( 800 );
+    };
+
+    // New files while the user types: the text goes, the files open.
+    for ( const bool keyboard : { true, false } ) {
+        koper_host::has_keyboard( keyboard );
+        open( "one.kicad_sch", content );
+        choose();
+        tap( 810, 650 );
+        EXPECT( says( "typing a value" ) );
+        open( "empty.kicad_sch", sheet( "" ) );
+        EXPECT( says( "empty.kicad_sch, 0 parts" ) && !koper_host::editing() && !unsaved() );
+    }
+
+    // Enter and new files at the same moment.
+    open( "one.kicad_sch", content );
+    choose();
+    tap( 810, 650 );
+    type( "9" );
+    koper_host::key( TextKeySubmit );
+    koper_host::clear_files();
+    koper_host::add_file( "empty.kicad_sch", sheet( "" ) );
+    koper_host::publish_files();
+    run( 400 );
+    EXPECT( says( "empty.kicad_sch, 0 parts" ) && !unsaved() );
+
+    // A sheet of a larger project says so before the user types.
+    open( "sub.kicad_sch", sheet( part( "100 100 0" ) ) );
+    choose();
+    tap( 810, 650 );
+    EXPECT( says( "message: Not possible from here: This sheet is part of a project" ) && !koper_host::editing() );
+    tap( 300, 300 );
+
+    // Closing with changes asks. Stay here stays, also after a later save.
+    open( "one.kicad_sch", content );
+    choose();
+    tap( 810, 650 );
+    type( "9" );
+    koper_host::key( TextKeySubmit );
+    run( 200 );
+    EXPECT( unsaved() );
+    refuse_files();
+    run( 100 );
+    EXPECT( says( "message: Save or undo your changes first" ) );
+    tap( 300, 300 );
+    ask_to_close();
+    run( 100 );
+    EXPECT( says( "question: Save your changes?" ) && !may_close() );
+    tap( 640, 503 );
+    EXPECT( says( "not saved" ) && !may_close() );
+    ask_to_close();
+    run( 100 );
+    tap( 640, 335 );
+    std::vector<ProjectFile> files;
+    EXPECT( koper_host::take_save( files ) );
+    koper_host::finish_save( true, "" );
+    run( 200 );
+    EXPECT( says( "Saved: one.kicad_sch" ) && !may_close() );
+    tap( 1080, 30 );
+    EXPECT( unsaved() );
+    ask_to_close();
+    run( 100 );
+    tap( 640, 419 );
+    EXPECT( may_close() );
 }
 
 void test_app( const char* folder ) {
@@ -723,6 +863,7 @@ void test_app( const char* folder ) {
     EXPECT( picture() == main );
 
     test_app_change();
+    test_app_interrupted();
 
     if ( !folder ) return;
     const int files = open_all( folder );
