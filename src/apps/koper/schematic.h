@@ -119,6 +119,9 @@ struct Symbol {
     std::string library;
     std::string footprint;
     std::string description;
+    std::string stored_reference; // As the file has them, before any
+    std::string stored_value;     // replacement for the screen.
+    int units = 1;
     bool power = false;
     bool dnp = false;
     Box body; // Drawing without pins and texts.
@@ -141,6 +144,26 @@ struct Sheet {
 
 // Name and unit of a part for each place where its sheet is used.
 using Uses = std::map<std::string, std::pair<std::string, int>>;
+
+// The table with those names in the first sheet of a KiCad 6 project.
+Uses read_uses( Node root );
+std::string use_key( const std::string& path, Node symbol );
+
+// Name and unit of a part when its sheet is used at (path).
+struct Placed {
+    std::string reference;
+    int unit = 1;
+};
+
+// The two fixed properties of a sheet. KiCad 6 translates their names, so there
+// their number decides.
+bool is_sheet_name( Node property );
+bool is_sheet_file( Node property );
+
+Placed placed( Node symbol, const std::string& path, const Uses& uses );
+
+// Text with the letters that the system font has. Counts the others.
+std::string printable( std::string_view source, int& lost );
 
 struct Schematic {
     std::vector<Area> areas;

@@ -4,7 +4,6 @@
 
 // Includes
 #include "host.h"
-#include "../apps/koper/files.h"
 #include "../apps/koper/koper.h"
 #include "example.h"
 #include "pocketos/pocket_os.h"
@@ -48,6 +47,14 @@ uint32_t revision = 0;
 bool picker = false;
 bool requested = false;
 
+std::deque<uint16_t> keys;
+bool keyboard = false;
+bool text_focus = false;
+
+std::vector<pocketos::koper::ProjectFile> to_save;
+auto save_progress = pocketos::koper::SaveState::Idle;
+std::string save_words;
+
 
 bool platform_init( void*, PocketOSPlatformState* state ) {
     state->video_ready = true;
@@ -62,6 +69,11 @@ void platform_update( void*, PocketOSPlatformState* state ) {
         finger = fingers.front();
         fingers.pop_front();
     }
+
+    text_focus = state->field_text_focus;
+    state->hardware_keyboard = keyboard;
+    if ( !text_focus ) keys.clear();
+    while ( !keys.empty() && state->enqueue_text_key( keys.front() ) ) keys.pop_front();
 
     state->touching = finger.down;
     state->touch_x = uint16_t( finger.x );
@@ -119,6 +131,18 @@ bool request_files() {
     return picker;
 }
 
+void save_files( std::vector<ProjectFile> changed ) {
+    to_save = std::move( changed );
+    save_progress = SaveState::Busy;
+}
+
+SaveState save_state( std::string& message ) {
+    const auto result = save_progress;
+    message = save_words;
+    if ( result != SaveState::Busy ) save_progress = SaveState::Idle, save_words.clear();
+    return result;
+}
+
 std::string example_file() { return KOPER_EXAMPLE; }
 
 } // namespace pocketos::koper
@@ -155,6 +179,7 @@ bool start( int w, int h ) {
 
 void step( uint32_t now ) {
     clock_ms = now;
+    if ( text_focus ) wake(); // The cursor blinks.
     if ( !os || now >= awake_until ) return;
 
     os->invalidate();
@@ -203,5 +228,28 @@ bool take_file_request() {
 }
 
 void has_file_picker( bool available ) { picker = available; }
+
+void key( uint16_t code ) {
+    if ( !text_focus ) return;
+    keys.push_back( code );
+    keyboard = true;
+    wake();
+}
+
+void has_keyboard( bool available ) { keyboard = available; }
+bool editing() { return text_focus; }
+
+bool take_save( std::vector<pocketos::koper::ProjectFile>& changed ) {
+    if ( to_save.empty() ) return false;
+    changed = std::move( to_save );
+    to_save.clear();
+    return true;
+}
+
+void finish_save( bool saved, const std::string& message ) {
+    save_progress = saved ? pocketos::koper::SaveState::Saved : pocketos::koper::SaveState::Failed;
+    save_words = message;
+    wake();
+}
 
 } // namespace koper_host

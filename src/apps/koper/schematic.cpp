@@ -118,6 +118,8 @@ constexpr Replacement REPLACEMENTS[] = {
     { 0x2248, "~" }, { 0x2264, "<=" }, { 0x2265, ">=" }
 };
 
+} // namespace
+
 std::string printable( std::string_view source, int& lost ) {
     std::string result;
 
@@ -149,6 +151,8 @@ std::string printable( std::string_view source, int& lost ) {
 
     return result;
 }
+
+namespace {
 
 // Names such as {slash} stand for characters that KiCad cannot store as is.
 std::string unescape( std::string_view value ) {
@@ -209,6 +213,59 @@ Box Text::box() const {
     return { c.x - half_x, c.y - half_y, c.x + half_x, c.y + half_y };
 }
 
+bool is_sheet_name( Node property ) {
+    const auto id = property.find( "id" ), key = property.at( 1 );
+    return property.name() == "property" &&
+        ( id ? id.word( 1 ) == "0" : key.text() == "Sheetname" || key.text() == "Sheet name" );
+}
+
+bool is_sheet_file( Node property ) {
+    const auto id = property.find( "id" ), key = property.at( 1 );
+    return property.name() == "property" &&
+        ( id ? id.word( 1 ) == "1" : key.text() == "Sheetfile" || key.text() == "Sheet file" );
+}
+
+Uses read_uses( Node root ) {
+    Uses uses;
+    for ( Node use = root.find( "symbol_instances" ).first(); use; use = use.next() )
+        if ( use.name() == "path" )
+            uses[std::string( use.word( 1 ) )] = { std::string( use.find( "reference" ).word( 1 ) ),
+                int( use.find( "unit" ).value( 1 ) ) };
+    return uses;
+}
+
+// The table leaves out the first sheet: "/root/sheet" and part "x" give "/sheet/x".
+std::string use_key( const std::string& path, Node symbol ) {
+    const size_t below_root = path.find( '/', 1 );
+    const auto sheet_path = below_root == std::string::npos ? std::string() : path.substr( below_root );
+    return sheet_path + "/" + std::string( symbol.find( "uuid" ).word( 1 ) );
+}
+
+Placed placed( Node symbol, const std::string& path, const Uses& uses ) {
+    Placed result;
+    result.unit = int( symbol.find( "unit" ).value( 1 ) );
+    for ( Node p = symbol.first(); p; p = p.next() )
+        if ( p.name() == "property" && p.word( 1 ) == "Reference" ) result.reference = std::string( p.word( 2 ) );
+
+    // A sheet that is used more than once keeps the names for each use.
+    for ( Node project = symbol.find( "instances" ).first(); project; project = project.next() )
+        for ( Node use = project.first(); use; use = use.next() )
+            if ( use.name() == "path" && use.word( 1 ) == path ) {
+                if ( const auto r = use.find( "reference" ) ) result.reference = std::string( r.word( 1 ) );
+                if ( const auto u = use.find( "unit" ) ) result.unit = int( u.value( 1 ) );
+            }
+
+    // KiCad 6 keeps those names together in the first sheet.
+    const auto use = uses.find( use_key( path, symbol ) );
+    if ( use != uses.end() ) {
+        result.reference = use->second.first;
+        if ( use->second.second > 0 ) result.unit = use->second.second;
+    }
+
+    if ( result.unit < 1 ) result.unit = 1;
+    return result;
+}
+
 float text_width( const std::string& value ) {
     const auto& font = pocket_os_system_font();
     int width = 0;
@@ -226,8 +283,8 @@ namespace {
 // Builds one Schematic from one Tree.
 class Builder {
 public:
-    Builder( Schematic& out, std::string path, const Uses* uses )
-        : out_( out ), path_( std::move( path ) ), uses_( uses ) {}
+    Builder( Schematic& out, std::string path, const Uses& uses )
+        : out_( out ), path_( std::move( path ) ), uses_( &uses ) {}
 
     void build( Node root );
 
@@ -621,7 +678,6 @@ void Builder::symbol( Node item ) {
     const auto local = item.find( "lib_name" ).word( 1 );
     const auto found = library_.find( local.empty() ? id : local );
     const auto t = placement( item );
-    int unit = int( item.find( "unit" ).value( 1 ) );
     int body = int( item.find( "convert" ).value( 1 ) );
     if ( const auto newer = item.find( "body_style" ) ) body = int( newer.value( 1 ) );
 
@@ -629,26 +685,9 @@ void Builder::symbol( Node item ) {
     for ( Node p = item.first(); p; p = p.next() )
         if ( p.name() == "property" ) fields[std::string( p.word( 1 ) )] = std::string( p.word( 2 ) );
 
-    // A sheet that is used more than once keeps the names for each use.
-    for ( Node project = item.find( "instances" ).first(); project; project = project.next() )
-            for ( Node use = project.first(); use; use = use.next() )
-                if ( use.name() == "path" && use.word( 1 ) == path_ ) {
-                    if ( const auto r = use.find( "reference" ) ) fields["Reference"] = std::string( r.word( 1 ) );
-                    if ( const auto u = use.find( "unit" ) ) unit = int( u.value( 1 ) );
-                }
-
-    // KiCad 6 keeps those names together in the first sheet.
-    if ( uses_ ) {
-        const size_t below_root = path_.find( '/', 1 );
-        const auto sheet_path = below_root == std::string::npos ? std::string() : path_.substr( below_root );
-        const auto use = uses_->find( sheet_path + "/" + std::string( item.find( "uuid" ).word( 1 ) ) );
-        if ( use != uses_->end() ) {
-            fields["Reference"] = use->second.first;
-            if ( use->second.second > 0 ) unit = use->second.second;
-        }
-    }
-
-    if ( unit < 1 ) unit = 1;
+    const auto use = placed( item, path_, *uses_ );
+    fields["Reference"] = use.reference;
+    const int unit = use.unit;
     if ( body < 1 ) body = 1;
 
     // Library parts are named NAME_unit_body; zero means all.
@@ -701,6 +740,9 @@ void Builder::symbol( Node item ) {
     fields_ = &fields;
     auto& symbol = out_.symbols[size_t( owner_ )];
     int ignored = 0;
+    symbol.stored_reference = use.reference;
+    symbol.stored_value = fields["Value"];
+    symbol.units = units;
     symbol.reference = printable( unescape( reference ), ignored );
     symbol.value = printable( unescape( resolve( fields["Value"] ) ), ignored );
     symbol.footprint = printable( unescape( fields["Footprint"] ), ignored );
@@ -844,11 +886,10 @@ void Builder::sheet( Node item ) {
         if ( p.name() == "pin" ) label( p );
         if ( p.name() != "property" ) continue;
 
-        const auto key = p.word( 1 );
-        if ( key == "Sheetname" || key == "Sheet name" ) {
+        if ( is_sheet_name( p ) ) {
             result.name = std::string( p.word( 2 ) );
             field( p, nullptr, Role::Sheet, p.word( 2 ) );
-        } else if ( key == "Sheetfile" || key == "Sheet file" ) {
+        } else if ( is_sheet_file( p ) ) {
             result.file = std::string( p.word( 2 ) );
             field( p, nullptr, Role::Note, "File: " + result.file );
         } else {
@@ -1081,12 +1122,8 @@ const char* Schematic::load( std::string text, const std::string& path, const Us
 
     newer_format = root.find( "version" ).word( 1 ) > NEWEST_FORMAT;
 
-    for ( Node use = root.find( "symbol_instances" ).first(); use; use = use.next() )
-        if ( use.name() == "path" )
-            uses[std::string( use.word( 1 ) )] = { std::string( use.find( "reference" ).word( 1 ) ),
-                int( use.find( "unit" ).value( 1 ) ) };
-
-    Builder( *this, path, shared && !shared->empty() ? shared : &uses ).build( root );
+    uses = read_uses( root );
+    Builder( *this, path, shared && !shared->empty() ? *shared : uses ).build( root );
     return nullptr;
 }
 

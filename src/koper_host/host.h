@@ -10,6 +10,9 @@
 // Includes
 #include <cstdint>
 #include <string>
+#include <vector>
+
+#include "../apps/koper/files.h"
 
 namespace koper_host {
 
@@ -24,6 +27,12 @@ void touch( int x, int y, bool down );
 // A second finger came down: the first one was not a tap.
 void cancel_touch();
 
+// A real keyboard: a letter, or a PocketOSTextKey. Only heard while the user
+// edits a text. The first key puts the on-screen keyboard away.
+void key( uint16_t code );
+void has_keyboard( bool available );
+bool editing();
+
 // RGB565, width * height. The counter changes with each new picture.
 const uint16_t* pixels();
 uint32_t frames();
@@ -36,5 +45,9 @@ void publish_files();
 // True once after the app asked for a file picker.
 bool take_file_request();
 void has_file_picker( bool available );
+
+// True once after the app asked to store files. Answer with finish_save().
+bool take_save( std::vector<pocketos::koper::ProjectFile>& files );
+void finish_save( bool saved, const std::string& message );
 
 } // namespace koper_host

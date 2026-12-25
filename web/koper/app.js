@@ -1,9 +1,10 @@
 // PocketOS Labs - Koper - browser window, finger and files.
-// Nothing is sent anywhere: chosen files go to the memory of this page only.
+// Nothing is sent anywhere: chosen files go to the memory of this page, and
+// Save gives the changed files back as a download.
 "use strict";
 
 (async () => {
-    const VERSION = "Koper 0.1.1";
+    const VERSION = "Koper 0.2.0";
     const MAX_FILE = 16 * 1024 * 1024;
     const $ = id => document.getElementById(id);
     const canvas = $("screen"), picker = $("files");
@@ -64,10 +65,14 @@
     canvas.addEventListener("pointerdown", event => {
         if (event.button) return;
         event.preventDefault();
+        status(""); // The message was seen.
         canvas.focus({preventScroll: true});
         canvas.setPointerCapture(event.pointerId);
         const p = place(event);
         fingers.set(event.pointerId, p);
+
+        // A mouse comes with a real keyboard, a finger needs the one on the screen.
+        if (!koper._koper_editing()) koper._koper_has_keyboard(event.pointerType === "mouse" ? 1 : 0);
 
         if (fingers.size === 1 && !pinching) koper._koper_touch(p.x, p.y, 1);
         else if (fingers.size === 2 && !pinching) {
@@ -106,7 +111,26 @@
         koper._koper_pinch(Math.exp(-Math.max(-200, Math.min(200, event.deltaY * lines)) * 0.0025), p.x, p.y);
     }, {passive: false});
 
+    const type = text => { for (const sign of text) if (sign >= " " && sign <= "~") koper._koper_key(sign.charCodeAt(0)); };
+    canvas.addEventListener("paste", event => {
+        if (!koper._koper_editing()) return;
+        event.preventDefault();
+        type(event.clipboardData.getData("text"));
+    });
+
     canvas.addEventListener("keydown", event => {
+        if (koper._koper_editing()) {
+            // The numbers of PocketOSTextKey.
+            const key = {Backspace: 256, Enter: 257, Escape: 258, ArrowLeft: 259, ArrowRight: 260}[event.key];
+            // Right Alt counts as Ctrl and Alt together on many keyboards.
+            const command = event.metaKey || (event.ctrlKey && !event.altKey);
+            if (command || (!key && event.key.length !== 1)) return;
+            event.preventDefault();
+            if (key) koper._koper_key(key);
+            else type(event.key);
+            return;
+        }
+
         const step = 80, middle = [width / 2, height / 2];
         const action = {
             ArrowLeft: () => koper._koper_pan(step, 0), ArrowRight: () => koper._koper_pan(-step, 0),
@@ -123,6 +147,10 @@
     async function take(list) {
         const files = [...list];
         if (!files.length) return;
+        if (koper._koper_unsaved()) {
+            status("There are changes that are not saved. Press Save or Undo first.");
+            return;
+        }
         status("");
         try {
             const read = [];
@@ -161,6 +189,106 @@
     });
 
 
+    // Claude lets a page offer a few kinds of files, and a schematic is not one
+    // of them. There the changed files go in a zip.
+    const inClaude = Boolean(globalThis.claude && globalThis.claude.use);
+    const claudeDownloads = inClaude ? globalThis.claude.use("downloads").catch(() => null) : null;
+
+    function crc32(bytes) {
+        let crc = ~0;
+        for (const byte of bytes) {
+            crc ^= byte;
+            for (let bit = 0; bit < 8; ++bit) crc = crc >>> 1 ^ (crc & 1 ? 0xedb88320 : 0);
+        }
+        return ~crc >>> 0;
+    }
+
+    // A zip without compression: for each file a header and its bytes, then a list.
+    function zip(files) {
+        const now = new Date();
+        const time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1;
+        const day = now.getFullYear() - 1980 << 9 | now.getMonth() + 1 << 5 | now.getDate();
+        const numbers = list => {
+            const view = new DataView(new ArrayBuffer(list.reduce((sum, [size]) => sum + size, 0)));
+            let at = 0;
+            for (const [size, value] of list) {
+                if (size === 2) view.setUint16(at, value, true);
+                else view.setUint32(at, value, true);
+                at += size;
+            }
+            return new Uint8Array(view.buffer);
+        };
+
+        const body = [], index = [];
+        let offset = 0, indexSize = 0;
+        for (const file of files) {
+            const name = new TextEncoder().encode(file.name), size = file.bytes.length;
+            // Version 2.0, names in UTF-8, stored as they are.
+            const common = [[2, 20], [2, 0x800], [2, 0], [2, time], [2, day], [4, crc32(file.bytes)], [4, size], [4, size],
+                [2, name.length], [2, 0]];
+            const local = numbers([[4, 0x04034b50], ...common]);
+            const entry = numbers([[4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]]);
+            body.push(local, name, file.bytes);
+            index.push(entry, name);
+            offset += local.length + name.length + size;
+            indexSize += entry.length + name.length;
+        }
+        const end = numbers([[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, indexSize],
+            [4, offset], [2, 0]]);
+        return new Blob([...body, ...index, end], {type: "application/zip"});
+    }
+
+    // Returns where the files went. Throws with a readable reason.
+    async function store(files) {
+        const single = files.length === 1 && !inClaude;
+        const name = single ? files[0].name : files[0].name.replace(/\.kicad_sch$/i, "") + ".zip";
+        const blob = single ? new Blob([files[0].bytes]) : zip(files);
+
+        if (inClaude) {
+            const downloads = await claudeDownloads;
+            if (!downloads) throw Error("Saving does not work in this window");
+            try {
+                await downloads.save({filename: name, data: blob});
+            } catch (error) {
+                throw Error({declined: "You did not allow the download",
+                    rate_limited: "Another download is still waiting, try again soon",
+                    host_unavailable: "This app cannot save, open the page in a browser"}[error.code]
+                    || "The download did not work");
+            }
+        } else {
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = name;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        }
+        return "Look for " + name + " in your downloads";
+    }
+
+    async function save(count) {
+        const files = [];
+        for (let i = 0; i < count; ++i) {
+            const start = koper._koper_save_data(i);
+            files.push({name: koper.UTF8ToString(koper._koper_save_name(i)),
+                bytes: koper.HEAPU8.slice(start, start + koper._koper_save_size(i))});
+        }
+
+        let saved = false, words;
+        try {
+            words = await store(files);
+            saved = true;
+        } catch (error) {
+            words = error.message;
+        }
+        const size = koper.lengthBytesUTF8(words) + 1, memory = koper._malloc(size);
+        koper.stringToUTF8(words, memory, size);
+        koper._koper_finish_save(saved ? 1 : 0, memory);
+        koper._free(memory);
+    }
+
+    addEventListener("beforeunload", event => { if (koper._koper_unsaved()) event.preventDefault(); });
+
+
     let shown = 0;
     function show() {
         const start = koper._koper_pixels() >>> 1;
@@ -188,6 +316,8 @@
 
         // The app asked for a file during this tap, so the browser allows it.
         if (koper._koper_take_file_request()) picker.click();
+        const toSave = koper._koper_take_save();
+        if (toSave) save(toSave);
 
         const count = koper._koper_frames();
         if (count !== shown) {

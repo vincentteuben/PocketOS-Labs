@@ -44,6 +44,14 @@ float Node::number() const {
     return std::fabs( result ) < 1e7 ? float( result ) : 0.0f;
 }
 
+size_t Node::position() const {
+    return tree_ ? tree_->records_[index_].begin : 0;
+}
+
+bool Node::quoted() const {
+    return tree_ && tree_->records_[index_].quoted;
+}
+
 std::string_view Node::name() const {
     return list() ? first().text() : std::string_view{};
 }

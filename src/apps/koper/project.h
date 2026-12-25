@@ -1,0 +1,96 @@
+//
+//  #   #  ###  ####  ##### ####
+//  #  #  #   # #   # #     #   #
+//  ###   #   # ####  ####  ####
+//  #  #  #   # #     #     #  #
+//  #   #  ###  #     ##### #   #
+//
+//  PocketOS Labs - Koper - changes in a project
+//
+//  Changes the name or the value of a part inside the text of the file. Only
+//  the letters of that name or value are replaced: every other byte stays as
+//  KiCad wrote it, also things that Koper does not know.
+//
+//     host file -> read() -> change() -> unsaved() -> host saves -> saved()
+//                               |
+//                               +-> undo()
+//
+
+#pragma once
+
+// Includes
+#include "files.h"
+#include "schematic.h"
+
+#include <map>
+#include <string>
+#include <vector>
+
+namespace pocketos::koper {
+
+// One open sheet, and how to come back to it.
+struct Place {
+    std::string file;
+    std::string path;
+};
+
+// The name without its folders.
+std::string base_name( const std::string& path );
+
+enum class Field : uint8_t { Name, Value };
+
+class Project {
+public:
+    // Forgets every change and every file.
+    void clear() { *this = {}; }
+
+    // Adds a file that the host does not have, such as the example.
+    void offer( const std::string& name, std::string content );
+
+    // The file with its changes.
+    bool read( const std::string& name, std::string& content ) const;
+
+    // Changes part number (index) of the sheet (here), as counted in
+    // Schematic::symbols. All units of one chip change together. (first) is
+    // the sheet that the user opened, from where the others are found.
+    // Returns an empty text, or a readable reason; then nothing changed.
+    std::string change( const Place& first, const Place& here, const Symbol& part, int index, Field field,
+        const std::string& text );
+
+    // What else changed with the last change, in words, or empty.
+    const std::string& remark() const { return remark_; }
+
+    // Takes back the last change and says which. Empty when there is none.
+    std::string undo();
+    bool can_undo() const { return !steps_.empty(); }
+
+    bool changed( const std::string& name ) const;
+    std::vector<ProjectFile> unsaved() const;
+
+    // The host stored exactly these texts.
+    void saved( const std::vector<ProjectFile>& files );
+
+private:
+    struct Document {
+        std::string stored;  // As the host has it.
+        std::string current;
+    };
+
+    struct Splice {
+        std::string file;
+        size_t at = 0;
+        std::string before;
+        std::string after;
+    };
+
+    struct Step {
+        std::vector<Splice> splices;
+        std::string description;
+    };
+
+    std::map<std::string, Document> documents_;
+    std::vector<Step> steps_;
+    std::string remark_;
+};
+
+} // namespace pocketos::koper

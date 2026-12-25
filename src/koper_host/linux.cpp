@@ -5,13 +5,16 @@
 //     koper FILE                look at one schematic
 //     koper FILE --shot X.ppm   draw without a window, for tests
 //
+//  Save writes back to the same files.
+//
 //  More options: --size 1280x720, and for a shot --do "tap 100 200; drag 1 2 3 4;
-//  pinch 1.5 600 300; wait 500".
+//  pinch 1.5 600 300; wait 500; type 22k; enter".
 //
 
 // Includes
 #include "host.h"
 #include "../apps/koper/koper.h"
+#include "pocketos/platform.h"
 
 #include <SDL.h>
 
@@ -20,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -30,14 +34,79 @@ int width = 1280;
 int height = 720;
 uint32_t test_clock = 0;
 
+// Where each file came from, and what was in it.
+struct Source {
+    fs::path path;
+    std::string content;
+};
+
+std::map<std::string, Source> sources;
+fs::path folder = ".";
+
+std::string read( const fs::path& path ) {
+    std::ifstream in( path, std::ios::binary );
+    return std::string( std::istreambuf_iterator<char>( in ), {} );
+}
+
 void add( const fs::path& path ) {
     if ( path.extension() != ".kicad_sch" ) return;
-    std::ifstream in( path, std::ios::binary );
-    koper_host::add_file( path.filename().string(), std::string( std::istreambuf_iterator<char>( in ), {} ) );
+    const auto name = path.filename().string();
+    sources[name] = { path, read( path ) };
+    koper_host::add_file( name, sources[name].content );
+}
+
+// Writes all files beside the old ones first, and only then puts them in their
+// place. A full disk therefore never damages a schematic.
+void save_changes() {
+    std::vector<pocketos::koper::ProjectFile> files;
+    if ( !koper_host::take_save( files ) ) return;
+
+    struct Job {
+        std::string name;
+        fs::path target, fresh;
+    };
+    std::vector<Job> jobs;
+    std::error_code error;
+    std::string problem;
+
+    for ( const auto& file : files ) {
+        const auto known = sources.find( file.name );
+        fs::path target = known != sources.end() ? fs::canonical( known->second.path, error ) : folder / file.name;
+        if ( known != sources.end() && ( error || read( target ) != known->second.content ) )
+            problem = file.name + " was changed by another program";
+        else if ( known == sources.end() && fs::exists( target, error ) ) problem = file.name + " exists already";
+        if ( !problem.empty() ) break;
+
+        auto fresh = target;
+        fresh += ".koper-new";
+        jobs.push_back( { file.name, target, fresh } );
+        std::ofstream out( fresh, std::ios::binary | std::ios::trunc );
+        out.write( file.content.data(), std::streamsize( file.content.size() ) );
+        out.close();
+        if ( !out || read( fresh ) != file.content ) problem = "Cannot write in " + target.parent_path().string();
+        else if ( known != sources.end() ) fs::permissions( fresh, fs::status( target, error ).permissions(), error );
+        if ( !problem.empty() ) break;
+    }
+
+    for ( size_t i = 0; i < jobs.size() && problem.empty(); ++i ) {
+        fs::rename( jobs[i].fresh, jobs[i].target, error );
+        if ( error ) {
+            problem = "Cannot replace " + jobs[i].name;
+            break;
+        }
+        sources[jobs[i].name] = { jobs[i].target, files[i].content };
+        koper_host::add_file( jobs[i].name, files[i].content );
+    }
+    if ( !problem.empty() )
+        for ( const auto& job : jobs ) fs::remove( job.fresh, error );
+
+    koper_host::finish_save( problem.empty(), problem.empty() ? "In the same folder" : problem );
 }
 
 bool add_all( const fs::path& path ) {
     std::error_code error;
+    sources.clear();
+    folder = fs::is_directory( path, error ) ? path : path.parent_path();
     if ( fs::is_regular_file( path, error ) ) add( path );
     else if ( fs::is_directory( path, error ) )
         for ( const auto& entry : fs::directory_iterator( path, error ) ) {
@@ -54,6 +123,7 @@ void run( uint32_t duration ) {
         test_clock += 16;
         koper_host::wake();
         koper_host::step( test_clock );
+        save_changes();
     }
 }
 
@@ -87,6 +157,19 @@ void play( const std::string& script ) {
             float factor = 1, x = 0, y = 0;
             in >> factor >> x >> y;
             pocketos::koper::pinch( factor, x, y );
+            run( 700 );
+        } else if ( action == "type" ) {
+            std::string text;
+            std::getline( in >> std::ws, text );
+            for ( const char c : text ) koper_host::key( uint8_t( c ) );
+            run( 200 );
+        } else if ( action == "erase" ) {
+            int number = 1;
+            in >> number;
+            while ( number-- > 0 ) koper_host::key( TextKeyErase );
+            run( 200 );
+        } else if ( action == "enter" ) {
+            koper_host::key( TextKeySubmit );
             run( 700 );
         } else if ( action == "wait" ) {
             uint32_t ms = 0;
@@ -133,6 +216,8 @@ int window() {
     // The renderer also converts mouse positions to PocketOS pixels.
     SDL_RenderSetLogicalSize( renderer, width, height );
     int x = width / 2, y = height / 2;
+    koper_host::has_keyboard( true );
+    SDL_StartTextInput();
 
     for ( bool open = true; open; ) {
         for ( SDL_Event e; SDL_PollEvent( &e ); ) {
@@ -154,9 +239,27 @@ int window() {
                 pocketos::koper::pinch( e.wheel.y > 0 ? 1.2f : 1 / 1.2f, float( x ), float( y ) );
                 koper_host::wake();
                 break;
+            case SDL_TEXTINPUT:
+                for ( const char* c = e.text.text; *c; ++c )
+                    if ( *c >= 32 && *c < 127 ) koper_host::key( uint16_t( *c ) );
+                break;
+            case SDL_KEYDOWN:
+                switch ( e.key.keysym.sym ) {
+                case SDLK_RETURN:
+                case SDLK_KP_ENTER: koper_host::key( TextKeySubmit ); break;
+                case SDLK_ESCAPE: koper_host::key( TextKeyCancel ); break;
+                case SDLK_BACKSPACE: koper_host::key( TextKeyErase ); break;
+                case SDLK_LEFT: koper_host::key( TextKeyLeft ); break;
+                case SDLK_RIGHT: koper_host::key( TextKeyRight ); break;
+                default: break;
+                }
+                break;
             case SDL_DROPFILE:
-                koper_host::clear_files();
-                add_all( e.drop.file );
+                // Changes that are not saved are worth more than a dropped file.
+                if ( !pocketos::koper::unsaved() ) {
+                    koper_host::clear_files();
+                    add_all( e.drop.file );
+                }
                 SDL_free( e.drop.file );
                 break;
             default:
@@ -165,6 +268,7 @@ int window() {
         }
 
         koper_host::step( SDL_GetTicks() );
+        save_changes();
         SDL_UpdateTexture( texture, nullptr, koper_host::pixels(), width * 2 );
         SDL_RenderClear( renderer );
         SDL_RenderCopy( renderer, texture, nullptr, nullptr );

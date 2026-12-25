@@ -16,6 +16,10 @@ namespace pocketos::koper {
 // What is on the screen, in words: for screen readers and for tests.
 std::string situation();
 
+// True when new files would push out changes. A host asks this before it
+// takes files that the user did not choose with Open.
+bool unsaved();
+
 // Extra input that PocketOS events do not carry: two fingers or a wheel.
 void pinch( float factor, float x, float y );
 void pan( float dx, float dy );

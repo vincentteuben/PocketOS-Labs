@@ -4,7 +4,9 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
+const {execFileSync} = require("node:child_process");
 const {chromium} = require("playwright");
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -16,9 +18,17 @@ const shots = process.argv[2];
     const browser = await chromium.launch();
     let step = 0;
 
-    async function open(viewport, deviceScaleFactor = 2) {
-        const context = await browser.newContext({viewport, deviceScaleFactor, hasTouch: true});
+    async function open(viewport, claude) {
+        const context = await browser.newContext({viewport, deviceScaleFactor: 2, hasTouch: true});
         const page = await context.newPage();
+        // Stands in for the download window of claude.ai.
+        if (claude) await page.addInitScript(answer => {
+            globalThis.claude = {use: async () => ({save: async ({filename, data}) => {
+                globalThis.offered = {name: filename, bytes: [...new Uint8Array(await data.arrayBuffer())]};
+                if (answer !== "saved") throw Object.assign(Error(answer), {code: answer});
+                return {status: "saved"};
+            }})};
+        }, claude);
         page.problems = [];
         page.requests = [];
         page.on("pageerror", error => page.problems.push(error.message));
@@ -128,9 +138,82 @@ const shots = process.argv[2];
         await tap(page, w - 70, 34);
         seen = await check(page, shape + "-back-to-start", seen, "Start");
 
+        // Change a value and a name, save, and compare the file byte for byte.
+        await send([{name: "lights.kicad_sch", mimeType: "", buffer: schematic}]);
+        const part = wide ? [451, 247] : [229, h / 2 - 169];
+        const button = i => wide ? [w - 136 - 18 - (2 - i) * 204 + 95, h - 68] : [w * (0.28 + 0.45 * i), h - 92 - 50];
+        await tap(page, ...part);
+        seen = await check(page, shape + "-choose", seen, "chosen R1 330");
+        await tap(page, ...button(0));
+        seen = await check(page, shape + "-type-value", seen, "typing a value");
+        for (const key of ["Backspace", "Backspace", "Backspace", "4", "k", "7", "Enter"]) await page.keyboard.press(key);
+        await page.waitForTimeout(500);
+        seen = await check(page, shape + "-value", seen, "chosen R1 4k7, not saved");
+
+        // With a finger the keys are on the screen: erase, then 9, then Enter.
+        const finger = async (x, y) => {
+            const [px, py] = await at(page, x, y);
+            await page.touchscreen.tap(px, py);
+            await page.waitForTimeout(500);
+        };
+        const key = (column, row) => [w * column / 20, 56 + (h - 56) * (row + 0.5) / 6];
+        await finger(...button(1));
+        seen = await check(page, shape + "-type-name", seen, "typing a name");
+        await finger(...key(18.5, 0));
+        await finger(...key(1.5, 5));
+        await finger(...key(17, 2));
+        await finger(...key(18.5, 5));
+        seen = await check(page, shape + "-name", seen, "chosen R9 4k7, not saved");
+
+        await page.locator("#files").setInputFiles([EXAMPLE]);
+        await page.waitForTimeout(500);
+        assert(!(await page.locator("#status").isHidden()), "new files do not push out changes");
+        assert((await page.locator("canvas").getAttribute("aria-label")).includes("lights.kicad_sch"));
+
+        await tap(page, 300, h * 0.4);
+        assert(await page.locator("#status").isHidden(), "the message goes away with a tap");
+
+        const download = page.waitForEvent("download", {timeout: 5000});
+        await tap(page, w - 74, 34);
+        const file = await download;
+        assert.equal(file.suggestedFilename(), "lights.kicad_sch");
+        const expected = schematic.toString("latin1").replace('"Value" "330"', '"Value" "4k7"').replaceAll('"R1"', '"R9"');
+        assert.equal(fs.readFileSync(await file.path(), "latin1"), expected, "only the changed texts differ");
+        seen = await check(page, shape + "-saved", seen, "Saved: lights.kicad_sch");
+        await tap(page, w - 74 - 122, 34);
+        seen = await check(page, shape + "-undo", seen, "R9 is called R1 again");
+        await tap(page, 70, 34);
+        seen = await check(page, shape + "-question", seen, "question: Save your changes?");
+        await tap(page, w / 2, h / 2 - 210 + 150 + 84 + 35);
+        seen = await check(page, shape + "-leave", seen, "Start");
+
         assert.deepEqual(page.requests.filter(url => !url.startsWith("file:") && !url.startsWith("data:")), [],
             "nothing goes over the network");
         console.log("PASS", shape + "-no-network");
+        await page.context().close();
+    }
+
+    // On claude.ai the page may only offer some kinds of files: a zip there.
+    for (const answer of ["saved", "declined"]) {
+        const page = await open({width: 1280, height: 760}, answer);
+        await page.locator("#files").setInputFiles(EXAMPLE);
+        await page.waitForTimeout(1200);
+        await tap(page, 451, 247);
+        await tap(page, page.size[0] - 467, page.size[1] - 68);
+        await page.keyboard.press("0");
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(400);
+        await tap(page, page.size[0] - 74, 34);
+        await check(page, "claude-" + answer, null, answer === "saved" ? "Saved: blinking-lights.kicad_sch"
+            : "not saved, message: Not saved: You did not allow the download");
+        const {name, bytes} = await page.evaluate(() => globalThis.offered);
+        assert.equal(name, "blinking-lights.zip");
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), "koper-"));
+        fs.writeFileSync(path.join(folder, name), Buffer.from(bytes));
+        execFileSync("unzip", ["-q", name], {cwd: folder});
+        assert.equal(fs.readFileSync(path.join(folder, "blinking-lights.kicad_sch"), "latin1"),
+            fs.readFileSync(EXAMPLE, "latin1").replace('"Value" "330"', '"Value" "3300"'));
+        fs.rmSync(folder, {recursive: true});
         await page.context().close();
     }
 

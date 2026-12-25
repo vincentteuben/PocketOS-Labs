@@ -38,6 +38,11 @@ public:
     std::string_view text() const;
     float number() const;
 
+    // Where the text starts in the file, and whether it stands in quotes. The
+    // start is behind the opening quote.
+    size_t position() const;
+    bool quoted() const;
+
     // First word of a list, such as "wire".
     std::string_view name() const;
 

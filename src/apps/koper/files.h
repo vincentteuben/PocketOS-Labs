@@ -8,7 +8,7 @@
 //  PocketOS Labs - Koper - project files
 //
 //  The only door to the outside. Each host supplies these functions: the
-//  browser hands over files the user picked, Linux reads one folder. A Tab5
+//  browser hands over files the user picked, Linux uses one folder. A Tab5
 //  host can later read the SD card in the same way.
 //
 
@@ -30,6 +30,19 @@ uint32_t project_revision();
 
 // Asks the host for its file picker. False when the host has none.
 bool request_files();
+
+// Hands over changed files to store. The answer can come later.
+struct ProjectFile {
+    std::string name;
+    std::string content;
+};
+
+void save_files( std::vector<ProjectFile> files );
+
+// Saved and Failed are told once. (message) says where the files are, or why
+// they were not saved.
+enum class SaveState : uint8_t { Idle, Busy, Saved, Failed };
+SaveState save_state( std::string& message );
 
 // The schematic that comes with the app.
 std::string example_file();

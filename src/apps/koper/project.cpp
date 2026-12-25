@@ -1,0 +1,311 @@
+//
+//  PocketOS Labs - Koper - changes in a project
+//
+
+// Includes
+#include "project.h"
+
+#include <algorithm>
+#include <memory>
+#include <set>
+
+namespace pocketos::koper {
+
+namespace {
+
+constexpr size_t MAX_VISITS = 2000; // Sheets in one project, repeated ones counted each time.
+constexpr size_t MAX_DEPTH = 32;
+constexpr size_t MAX_REMARK_NAMES = 4;
+
+// One part at one place in the project.
+struct Use {
+    std::string file;
+    std::string path;
+    int index = 0;
+    Node symbol;
+    std::string reference;
+};
+
+bool letter( char c ) { return ( c >= 'a' && c <= 'z' ) || ( c >= 'A' && c <= 'Z' ); }
+bool digit( char c ) { return c >= '0' && c <= '9'; }
+
+// KiCad numbers parts itself, so a name needs letters first and a number last.
+bool good_name( const std::string& name ) {
+    if ( name.size() < 2 || !letter( name.front() ) ) return false;
+    if ( !digit( name.back() ) && name.back() != '?' ) return false;
+    return std::all_of( name.begin(), name.end() - 1,
+        []( char c ) { return letter( c ) || digit( c ) || c == '_' || c == '-' || c == '+' || c == '.'; } );
+}
+
+bool has_number( const std::string& name ) { return !name.empty() && name.back() != '?'; }
+
+std::string escaped( const std::string& text ) {
+    std::string result;
+    for ( const char c : text ) {
+        if ( c == '"' || c == '\\' ) result += '\\';
+        result += c;
+    }
+    return result;
+}
+
+Node property( Node symbol, std::string_view name ) {
+    for ( Node p = symbol.first(); p; p = p.next() )
+        if ( p.name() == "property" && p.word( 1 ) == name ) return p;
+    return {};
+}
+
+// Walks from the first sheet to all sheets below it.
+class Walk {
+public:
+    explicit Walk( const Project& project ) : project_( project ) {}
+
+    void visit( const Place& place, size_t depth = 0 ) {
+        if ( depth >= MAX_DEPTH || ++visits_ > MAX_VISITS ) {
+            complete = false;
+            return;
+        }
+
+        const Tree* tree = open( place.file );
+        if ( !tree ) {
+            complete = false;
+            return;
+        }
+        if ( !depth ) uses_ = read_uses( tree->root() );
+
+        int index = 0;
+        for ( Node item = tree->root().first(); item; item = item.next() ) {
+            if ( item.name() == "symbol" ) {
+                uses.push_back( { place.file, place.path, index++, item, placed( item, place.path, uses_ ).reference } );
+            } else if ( item.name() == "sheet" ) {
+                std::string file;
+                for ( Node p = item.first(); p; p = p.next() )
+                    if ( is_sheet_file( p ) ) file = base_name( std::string( p.word( 2 ) ) );
+                visit( { file,
+                    place.path + "/" + std::string( item.find( "uuid" ).word( 1 ) ) }, depth + 1 );
+            }
+        }
+    }
+
+    const Tree* open( const std::string& file ) {
+        const auto known = trees_.find( file );
+        if ( known != trees_.end() ) return known->second.get();
+
+        std::string content;
+        auto tree = std::make_unique<Tree>();
+        if ( !project_.read( file, content ) || tree->parse( std::move( content ) ) ) tree.reset();
+        return ( trees_[file] = std::move( tree ) ).get();
+    }
+
+    std::vector<Use> uses;
+    bool complete = true;
+
+private:
+    const Project& project_;
+    std::map<std::string, std::unique_ptr<Tree>> trees_;
+    Uses uses_;
+    size_t visits_ = 0;
+};
+
+} // namespace
+
+
+std::string base_name( const std::string& path ) {
+    const size_t slash = path.find_last_of( "/\\" );
+    return slash == std::string::npos ? path : path.substr( slash + 1 );
+}
+
+void Project::offer( const std::string& name, std::string content ) {
+    documents_[name] = { content, content };
+}
+
+bool Project::read( const std::string& name, std::string& content ) const {
+    const auto known = documents_.find( name );
+    if ( known == documents_.end() ) return read_project_file( name, content );
+    content = known->second.current;
+    return true;
+}
+
+std::string Project::change( const Place& first, const Place& here, const Symbol& part, int index, Field field,
+    const std::string& text ) {
+    remark_.clear();
+
+    if ( part.power ) return "The name of a power sign makes its connection";
+    if ( text.empty() ) return "It cannot be empty";
+    if ( field == Field::Name && !good_name( text ) )
+        return "A name starts with a letter and ends with a number, like R12";
+
+    Walk walk( *this );
+    walk.visit( first );
+
+    const auto target = std::find_if( walk.uses.begin(), walk.uses.end(), [&]( const Use& use ) {
+        return use.file == here.file && use.path == here.path && use.index == index;
+    } );
+    if ( target == walk.uses.end() ) return "The part is not in the file any more";
+
+    // The units of one chip carry one name and one value.
+    const std::string old_name = target->reference;
+    const auto library = target->symbol.find( "lib_id" ).word( 1 );
+    const bool several_units = part.units > 1 && has_number( old_name );
+    std::vector<const Use*> group;
+    for ( const auto& use : walk.uses )
+        if ( &use == &*target || ( several_units && use.reference == old_name &&
+            use.symbol.find( "lib_id" ).word( 1 ) == library ) )
+            group.push_back( &use );
+
+    const auto in_group = [&]( const Use& use ) {
+        return std::find( group.begin(), group.end(), &use ) != group.end();
+    };
+
+    if ( field == Field::Name && has_number( text ) )
+        for ( const auto& use : walk.uses )
+            if ( use.reference == text && !in_group( use ) ) return text + " is already in use";
+
+    // The places in the text, sorted, each only once.
+    std::map<std::string, std::map<size_t, Node>> spots;
+    const auto spot = [&]( const std::string& file, Node node ) {
+        if ( node ) spots[file][node.position()] = node;
+    };
+
+    const Tree* first_tree = walk.open( first.file );
+    const Node first_root = first_tree->root();
+
+    for ( const Use* use : group ) {
+        const bool name = field == Field::Name;
+        const Node stored = property( use->symbol, name ? "Reference" : "Value" ).at( 2 );
+        const std::string old( stored.text() );
+        bool found = false;
+        int elsewhere = 0;
+        Node other;
+
+        for ( Node project = use->symbol.find( "instances" ).first(); project; project = project.next() )
+            for ( Node path = project.first(); path; path = path.next() ) {
+                if ( path.name() != "path" ) continue;
+                if ( !name ) {
+                    if ( path.find( "value" ).at( 1 ).text() == old ) spot( use->file, path.find( "value" ).at( 1 ) );
+                } else if ( path.word( 1 ) == use->path ) {
+                    spot( use->file, path.find( "reference" ).at( 1 ) );
+                    found = true;
+                } else {
+                    ++elsewhere;
+                    other = path.find( "reference" ).at( 1 );
+                }
+            }
+
+        // The table of KiCad 6. A value there belongs to every use of the sheet.
+        for ( const auto& each : walk.uses ) {
+            if ( &each != use && ( name || each.file != use->file || each.index != use->index ) ) continue;
+            const auto key = use_key( each.path, each.symbol );
+            for ( Node path = first_root.find( "symbol_instances" ).first(); path; path = path.next() ) {
+                if ( path.name() != "path" || path.word( 1 ) != key ) continue;
+                const Node node = path.find( name ? "reference" : "value" ).at( 1 );
+                if ( name || node.text() == old ) spot( first.file, node );
+                found = true;
+            }
+        }
+
+        if ( name && !found ) {
+            // This sheet was opened by itself, so its names belong to a sheet above.
+            if ( elsewhere > 1 ) return "This sheet is used more than once, open the main sheet first";
+            if ( elsewhere == 1 ) spot( use->file, other );
+            else if ( !first_root.find( "sheet_instances" ) ) return "The main sheet holds this name, open that first";
+        }
+
+        // Another use of a repeated sheet can be the one that is stored here.
+        if ( !name || !found || old == old_name ) spot( use->file, stored );
+        if ( !stored ) return "This part has no such text in the file";
+    }
+
+    Step step;
+    std::map<std::string, Document> next;
+    for ( const auto& [file, nodes] : spots ) {
+        Document document;
+        const auto known = documents_.find( file );
+        if ( known != documents_.end() ) document = known->second;
+        else if ( read_project_file( file, document.stored ) ) document.current = document.stored;
+        else return file + " is not among the opened files";
+
+        // From the end to the start, so earlier places stay where they are.
+        auto& content = document.current;
+        for ( auto it = nodes.rbegin(); it != nodes.rend(); ++it ) {
+            const auto [at, node] = *it;
+            size_t end = at;
+            if ( node.quoted() ) {
+                while ( end < content.size() && content[end] != '"' ) end += content[end] == '\\' ? 2 : 1;
+            } else {
+                end += node.text().size();
+            }
+            if ( end > content.size() ) return "The file does not have the expected form";
+
+            const std::string after = node.quoted() ? escaped( text ) : '"' + escaped( text ) + '"';
+            step.splices.push_back( { file, at, content.substr( at, end - at ), after } );
+            content.replace( at, end - at, after );
+        }
+
+        // Never keep a text that we cannot read ourselves.
+        Tree tree;
+        if ( tree.parse( content ) || tree.size() != walk.open( file )->size() )
+            return "The file does not have the expected form";
+        next[file] = std::move( document );
+    }
+
+    const std::string old_text = field == Field::Name ? old_name : part.stored_value;
+    step.description = field == Field::Name ? text + " is called " + old_name + " again"
+                                            : old_name + " is " + old_text + " again";
+    for ( auto& [file, document] : next ) documents_[file] = std::move( document );
+    steps_.push_back( std::move( step ) );
+
+    // Be open about what changed outside the picture.
+    if ( field == Field::Value ) {
+        std::set<std::string> also;
+        for ( const auto& use : walk.uses )
+            for ( const Use* changed : group )
+                if ( use.file == changed->file && use.index == changed->index && use.reference != old_name )
+                    also.insert( use.reference );
+        size_t number = 0;
+        for ( const auto& name : also ) {
+            if ( number++ == MAX_REMARK_NAMES ) {
+                remark_ += " and " + std::to_string( also.size() - MAX_REMARK_NAMES ) + " more";
+                break;
+            }
+            remark_ += ( remark_.empty() ? "Same sheet, so also changed: " : ", " ) + name;
+        }
+    }
+    if ( field == Field::Name && !walk.complete ) remark_ = "Not all sheets are open, " + text + " can be in use there";
+    if ( several_units && !walk.complete ) {
+        if ( !remark_.empty() ) remark_ += ". ";
+        remark_ += "Other units can be in sheets that are not open";
+    }
+    return {};
+}
+
+std::string Project::undo() {
+    if ( steps_.empty() ) return {};
+
+    const Step step = std::move( steps_.back() );
+    steps_.pop_back();
+    remark_.clear();
+    for ( auto it = step.splices.rbegin(); it != step.splices.rend(); ++it )
+        documents_[it->file].current.replace( it->at, it->after.size(), it->before );
+    return step.description;
+}
+
+bool Project::changed( const std::string& name ) const {
+    const auto known = documents_.find( name );
+    return known != documents_.end() && known->second.current != known->second.stored;
+}
+
+std::vector<ProjectFile> Project::unsaved() const {
+    std::vector<ProjectFile> files;
+    for ( const auto& [name, document] : documents_ )
+        if ( document.current != document.stored ) files.push_back( { name, document.current } );
+    return files;
+}
+
+void Project::saved( const std::vector<ProjectFile>& files ) {
+    for ( const auto& file : files ) {
+        const auto known = documents_.find( file.name );
+        if ( known != documents_.end() ) known->second.stored = file.content;
+    }
+}
+
+} // namespace pocketos::koper
