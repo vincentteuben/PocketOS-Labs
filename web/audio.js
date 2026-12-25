@@ -98,6 +98,8 @@
             this.musicLevel = 0.6;
             this.effectsLevel = 1;
             this.muted = false;
+            this.systemVolume = 1;
+            this.shellPausedSong = false;
             this.route = "direct";
             this.effectsStarted = 0;
             this.songsRegistered = 0;
@@ -114,7 +116,7 @@
 
             this.ctx = new AudioContext();
             this.master = this.ctx.createGain();
-            this.master.gain.value = this.muted ? 0 : 0.95;
+            this.master.gain.value = this.muted ? 0 : 0.95 * this.systemVolume;
             this.sfx = this.ctx.createGain();
             this.sfx.gain.value = this.effectsLevel;
             this.sfx.connect(this.master);
@@ -234,7 +236,38 @@
 
         setMuted(muted) {
             this.muted = muted;
-            if (this.master) this.master.gain.value = muted ? 0 : 0.95;
+            if (this.master) this.master.gain.value = muted ? 0 : 0.95 * this.systemVolume;
+        }
+
+        setSystemVolume(percent) {
+            this.systemVolume = clamp(percent / 100, 0, 1);
+            this.setMuted(this.muted);
+        }
+
+        systemTone(hz, ms) {
+            if (!this.ctx || this.ctx.state !== "running" || hz <= 0 || ms <= 0) return;
+            const oscillator = this.ctx.createOscillator(), gain = this.ctx.createGain();
+            const now = this.ctx.currentTime;
+            const end = now + Math.min(ms, 1500) / 1000;
+            oscillator.frequency.value = hz;
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.linearRampToValueAtTime(0, end);
+            oscillator.connect(gain); gain.connect(this.master);
+            oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+            oscillator.start(now); oscillator.stop(end);
+        }
+
+        setGameForeground(active) {
+            if (!active) {
+                if (this.playing) {
+                    this.pauseSong();
+                    this.shellPausedSong = true;
+                }
+                for (const channel of [...this.effects.keys()]) this.stopEffect(channel);
+            } else if (this.shellPausedSong) {
+                this.shellPausedSong = false;
+                this.resumeSong();
+            }
         }
 
         measure() {

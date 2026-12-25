@@ -53,6 +53,9 @@ def main():
     # list, PocketOS platform backend, or generated game data is included.
     dirs = ["core", "drivers", "services", "resources", "graphics", "runtime", "vm", "silk"]
     cppfiles = sorted(p for directory in dirs for p in (core_src / directory).rglob("*.cpp"))
+    # Compile the original launcher and small, compatible native catalogue.
+    cppfiles.extend(core_src / "apps" / name / (name + ".cpp")
+                    for name in ("launcher", "hello_world", "fountain", "theme"))
     cppfiles.append(ROOT / "src/web/browser.cpp")
 
     def compile_source(item):
@@ -72,7 +75,7 @@ def main():
         "-sASYNCIFY=1", "-sASYNCIFY_STACK_SIZE=65536", "-sFORCE_FILESYSTEM=1",
         "-sEXPORTED_RUNTIME_METHODS=['FS','ccall']", "-o", str(output / "engine.js"))
 
-    for name in ("index.html", "style.css", "audio.js", "app.js"):
+    for name in ("index.html", "style.css", "audio.js", "app.js", "manifest.webmanifest"):
         shutil.copyfile(ROOT / "web" / name, output / name)
 
     # Distribute the complete corresponding engine and Core source alongside

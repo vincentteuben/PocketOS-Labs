@@ -4,29 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PocketOS">
+<link rel="manifest" href="manifest.webmanifest">
 <title>PocketOS Labs · DOOM</title>
-<link rel="stylesheet" href="style.css?v=audio2">
-<script defer src="audio.js?v=audio2"></script>
-<script defer src="engine.js"></script>
-<script defer src="app.js?v=audio2"></script>
+<link rel="stylesheet" href="style.css?v=silk1">
+<script defer src="audio.js?v=silk1"></script>
+<script defer src="engine.js?v=silk1"></script>
+<script defer src="app.js?v=silk1"></script>
 </head>
 <body>
 <header>
   <div class="brand"><span class="mark">P</span><div><strong>PocketOS</strong><small>Labs / DOOM</small></div></div>
-  <div class="readout"><span id="fps">— FPS</span><button id="mute" aria-label="Geluid aan of uit" aria-pressed="false">Sound on</button><button id="testAudio">Test geluid</button></div>
+  <div class="readout"><span id="fps">— FPS</span><button id="mute" aria-label="Geluid aan of uit" aria-pressed="false">Sound on</button><button id="testAudio">Test geluid</button><button id="home" hidden>HOME</button><button id="pulse" hidden>PULSE</button><button id="fullscreen" aria-pressed="false">Fullscreen</button></div>
 </header>
 <main>
 <section id="setup">
-  <h1>DOOM Lab</h1>
+  <h1>PocketOS Labs</h1>
   <p id="wadIntro">Kies je eigen DOOM- of DOOM II-WAD. Het bestand blijft op dit apparaat.</p>
   <label class="picker">Kies andere WAD<input id="wad" type="file" accept=".wad,application/octet-stream"></label>
   <p id="fileName" class="muted">Geen WAD geselecteerd</p>
-  <button id="start" disabled>Start met geluid</button>
-  <p class="muted">Draai je iPad voor een grotere spelweergave. Gebruik touch of je Magic Keyboard.</p>
+  <button id="start" disabled>Start PocketOS met geluid</button>
+  <p class="muted">Start de echte Silk Launcher. Tik op DOOM. F1: HOME · F2: PULSE · F10: fullscreen.</p>
 </section>
 <section id="game" hidden>
   <div class="display"><canvas id="screen" width="640" height="480" aria-label="PocketOS RGB565 game framebuffer"></canvas></div>
-  <div class="control-deck">
+  <div class="control-deck" hidden id="controls">
     <div class="dpad">
       <button data-key="0" aria-label="Vooruit">▲</button>
       <button data-key="2" aria-label="Links draaien">◀</button>
@@ -41,9 +46,17 @@
     </div>
   </div>
 </section>
+<div id="immersiveHud" hidden>
+  <span id="immersiveFps">— FPS</span>
+  <button id="immersiveMenu" aria-expanded="false" aria-label="PocketOS bediening">⋯</button>
+  <div id="immersiveActions" hidden>
+    <button id="immersiveHome">HOME</button><button id="immersivePulse">PULSE</button>
+    <button id="touchToggle" aria-pressed="false">Touch</button><button id="immersiveExit">Exit fullscreen</button>
+  </div>
+</div>
 <p id="status" role="status" aria-live="polite"></p>
 </main>
-<footer><span id="runtime">WASM / RGB565 · Audio v2</span><button id="audioRoute" aria-label="Wissel audio-uitgang">Audio: direct</button><button id="reset" hidden>Nieuwe WAD</button><a href="source.zip">Source & licenses</a></footer>
+<footer><span id="runtime">WASM / RGB565 · Silk</span><button id="audioRoute" aria-label="Wissel audio-uitgang">Audio: direct</button><button id="reset" hidden>Nieuwe WAD</button><a href="source.zip">Source & licenses</a></footer>
 <audio id="mediaOutput" playsinline hidden></audio>
 <div id="audioDiagnostic" hidden role="status" aria-live="polite"></div>
 </body>
