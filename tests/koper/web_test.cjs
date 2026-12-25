@@ -122,7 +122,11 @@ const shots = process.argv[2];
         await send([{name: "a.kicad_sch", mimeType: "", buffer: schematic}, {name: "b.kicad_sch", mimeType: "", buffer: schematic}]);
         seen = await check(page, shape + "-two-files", seen, "2 files");
         await tap(page, w / 2, 118);
-        await check(page, shape + "-chosen-from-list", seen, "a.kicad_sch, 11 parts");
+        seen = await check(page, shape + "-chosen-from-list", seen, "a.kicad_sch, 11 parts");
+        await tap(page, 70, 34);
+        seen = await check(page, shape + "-back-to-list", seen, "2 files");
+        await tap(page, w - 70, 34);
+        seen = await check(page, shape + "-back-to-start", seen, "Start");
 
         assert.deepEqual(page.requests.filter(url => !url.startsWith("file:") && !url.startsWith("data:")), [],
             "nothing goes over the network");

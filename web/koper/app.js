@@ -3,7 +3,7 @@
 "use strict";
 
 (async () => {
-    const VERSION = "Koper 0.1.0";
+    const VERSION = "Koper 0.1.1";
     const MAX_FILE = 16 * 1024 * 1024;
     const $ = id => document.getElementById(id);
     const canvas = $("screen"), picker = $("files");

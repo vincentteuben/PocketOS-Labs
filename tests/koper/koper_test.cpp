@@ -340,6 +340,23 @@ void test_app( const char* folder ) {
     tap( 60, 30 );
     EXPECT( picture() == main );
 
+    // On the main sheet Back goes to the list, and from there to the start.
+    tap( 60, 30 );
+    EXPECT( says( "Choose a sheet, 2 files" ) );
+    tap( 1206, 30 );
+    EXPECT( says( "Start" ) );
+    EXPECT( picture() == welcome );
+
+    // The example did not come from the list, so Back skips it.
+    tap( 640, 495 );
+    EXPECT( says( "11 parts" ) );
+    tap( 60, 30 );
+    EXPECT( says( "Start" ) );
+    koper_host::publish_files();
+    run( 400 );
+    tap( 300, 118 );
+    EXPECT( picture() == main );
+
     // Back after the main sheet went away: a message, and the sheet stays.
     tap( 572, 390 );
     EXPECT( says( "sub.kicad_sch" ) );

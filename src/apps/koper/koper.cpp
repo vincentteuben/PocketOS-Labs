@@ -74,6 +74,7 @@ struct State {
     bool information = false;
     bool dragging = false;
     bool example = false;
+    bool from_list = false; // The first sheet was chosen in the list.
     std::string message;
     uint32_t revision = 0;
     int pressed = -1;
@@ -105,6 +106,11 @@ Button tool( PocketOSAppContext& c, int index ) {
 
     const int step = ( c.width() - 2 * MARGIN + 10 ) / BUTTONS;
     return { MARGIN + index * step, c.height() - TOOLBAR + 14, step - 10, TOOLBAR - 28 };
+}
+
+// At the left above a sheet; at the right above the list, where the title is at the left.
+Button back_button( PocketOSAppContext& c ) {
+    return { state->screen == Screen::List ? c.width() - MARGIN - BACK_WIDTH : MARGIN, 8, BACK_WIDTH, HEADER - 20 };
 }
 
 Button welcome_button( PocketOSAppContext& c, int index ) {
@@ -190,7 +196,7 @@ void take_files() {
     if ( files.empty() ) {
         state->message = "Choose a file that ends in .kicad_sch";
     } else if ( files.size() == 1 ) {
-        show( { { files.front(), {} } } );
+        if ( show( { { files.front(), {} } } ) ) state->from_list = false;
     } else {
         state->files = std::move( files );
         state->list = {};
@@ -206,8 +212,14 @@ void open_files() {
     take_files();
 }
 
+// One step back: the sheet above, then the list if there was one, then the start.
 void back() {
-    if ( state->places.size() < 2 ) return;
+    if ( state->screen != Screen::Sheet || state->places.size() < 2 ) {
+        const bool list = state->screen == Screen::Sheet && state->from_list;
+        state->screen = list ? Screen::List : Screen::Welcome;
+        state->message.clear();
+        return;
+    }
 
     auto trail = state->places;
     trail.pop_back();
@@ -387,11 +399,9 @@ void draw_sheet( PocketOSAppContext& c ) {
     else c.fill_rect( 0, area.y + area.h, c.width(), TOOLBAR, 0, background );
     c.fill_rect( 0, HEADER - 2, c.width(), 2, 0, c.theme_color( Color::Surface ) );
 
-    int x = MARGIN;
-    if ( state->places.size() > 1 ) {
-        c.gui_button( MARGIN, 8, BACK_WIDTH, HEADER - 20, "Back" );
-        x += BACK_WIDTH + 16;
-    }
+    const auto button = back_button( c );
+    c.gui_button( button.x, button.y, button.w, button.h, "Back" );
+    const int x = button.x + button.w + 16;
 
     const std::string parts = incomplete() ? "Not all shown" : count( state->parts, "part", "parts" );
     const int parts_width = c.text_width( parts.c_str(), Size::Small );
@@ -435,6 +445,8 @@ void draw_list( PocketOSAppContext& c ) {
     state->list_layout = layout;
     for ( int i = layout.first; i <= layout.last; ++i ) c.gui_list_item( layout, i, state->files[size_t( i )].c_str() );
     c.gui_list_end( layout, state->list );
+    const auto button = back_button( c );
+    c.gui_button( button.x, button.y, button.w, button.h, "Back" );
     message_card( c, { 0, 0, c.width(), c.height() - 12 } );
 }
 
@@ -497,7 +509,7 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         }
 
     if ( e.y < HEADER ) {
-        if ( state->places.size() > 1 && e.x < MARGIN + BACK_WIDTH + 8 ) {
+        if ( e.x < MARGIN + BACK_WIDTH + 8 ) {
             back();
         } else {
             state->information = !state->information;
@@ -526,6 +538,11 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     if ( state->screen == Screen::Sheet ) return sheet_event( c, e );
 
     if ( state->screen == Screen::List ) {
+        if ( e.type == PocketOSEventType::Tap && back_button( c ).contains( e.x, e.y ) ) {
+            back();
+            return true;
+        }
+
         int row = -1;
 
         // The list helper only reports a change of row, so a tap finds its own.
@@ -536,7 +553,7 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 
         if ( row < 0 || size_t( row ) >= state->files.size() ) return false;
         state->list.selected = row;
-        show( { { state->files[size_t( row )], {} } } );
+        if ( show( { { state->files[size_t( row )], {} } } ) ) state->from_list = true;
         return true;
     }
 
@@ -546,7 +563,7 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         return true;
     }
     if ( welcome_button( c, 1 ).contains( e.x, e.y ) ) {
-        show( { { "Example: blinking lights", {} } }, true );
+        if ( show( { { "Example: blinking lights", {} } }, true ) ) state->from_list = false;
         return true;
     }
     return false;
