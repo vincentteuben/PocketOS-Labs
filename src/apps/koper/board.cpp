@@ -21,8 +21,13 @@ constexpr std::string_view NEWEST_FORMAT = "20260206"; // KiCad 10.0.9
 constexpr std::string_view OLDEST_FORMAT = "20171130"; // KiCad 5
 constexpr std::string_view EXACT_AREAS = "20250210";   // From here the edge of an area is in its outline.
 constexpr float PI = 3.14159265f;
-constexpr float SMOOTH = 0.004f;     // An arc is never further from the truth than this.
-constexpr int MAX_STEPS = 72;        // Lines in one circle.
+// An arc is never further from the truth than this, and has no more lines in a circle.
+struct Smooth {
+    float off;
+    int most;
+};
+constexpr Smooth DRAWN{ 0.004f, 72 };
+constexpr Smooth MEASURED{ 0.0004f, 1024 }; // For copper and the edge.
 constexpr float FAR_AWAY = 2000;     // Millimetres; KiCad itself stops at about this.
 constexpr size_t MAX_STROKES = 2000000;
 constexpr size_t MAX_POINTS = 4000000;
@@ -68,20 +73,20 @@ float away( const Stroke& s, Point p ) {
 }
 
 
-int steps( float radius, float sweep ) {
-    if ( !( radius > SMOOTH ) ) return 2;
-    const float step = 2 * std::acos( 1 - SMOOTH / radius );
-    return std::clamp( int( std::ceil( std::fabs( sweep ) / step ) ), 2, std::max( 2, int( std::ceil( MAX_STEPS * std::fabs( sweep ) / ( 2 * PI ) ) ) ) );
+int steps( float radius, float sweep, const Smooth& smooth ) {
+    if ( !( radius > smooth.off ) ) return 2;
+    const float step = 2 * std::acos( 1 - smooth.off / radius );
+    return std::clamp( int( std::ceil( std::fabs( sweep ) / step ) ), 2, std::max( 2, int( std::ceil( float( smooth.most ) * std::fabs( sweep ) / ( 2 * PI ) ) ) ) );
 }
 
-void circle( Point center, float radius, std::vector<Point>& out ) {
-    const int n = std::max( 8, steps( radius, 2 * PI ) );
+void circle( Point center, float radius, std::vector<Point>& out, const Smooth& smooth ) {
+    const int n = std::max( 8, steps( radius, 2 * PI, smooth ) );
     for ( int i = 0; i <= n; ++i ) out.push_back( { center.x + radius * std::cos( 2 * PI * float( i ) / float( n ) ), center.y + radius * std::sin( 2 * PI * float( i ) / float( n ) ) } );
 }
 
-void sweep( Point center, Point start, float angle, std::vector<Point>& out ) {
+void sweep( Point center, Point start, float angle, std::vector<Point>& out, const Smooth& smooth ) {
     const float radius = distance( center, start ), from = std::atan2( start.y - center.y, start.x - center.x );
-    const int n = steps( radius, angle );
+    const int n = steps( radius, angle, smooth );
     for ( int i = 0; i <= n; ++i ) {
         const float a = from + angle * float( i ) / float( n );
         out.push_back( { center.x + radius * std::cos( a ), center.y + radius * std::sin( a ) } );
@@ -89,7 +94,7 @@ void sweep( Point center, Point start, float angle, std::vector<Point>& out ) {
 }
 
 // An arc from (a) through (b) to (c).
-void arc( Point a, Point b, Point c, std::vector<Point>& out ) {
+void arc( Point a, Point b, Point c, std::vector<Point>& out, const Smooth& smooth ) {
     const double ax = b.x - a.x, ay = b.y - a.y, bx = c.x - a.x, by = c.y - a.y;
     const double d = 2 * ( ax * by - ay * bx );
     const double reach = std::max( std::hypot( ax, ay ), std::hypot( bx, by ) );
@@ -106,7 +111,7 @@ void arc( Point a, Point b, Point c, std::vector<Point>& out ) {
     const auto angle = [&]( Point p ) { return std::atan2( p.y - center.y, p.x - center.x ); };
     const auto positive = []( float x ) { return x < 0 ? x + 2 * PI : x; };
     const float to = positive( angle( c ) - angle( a ) ), middle = positive( angle( b ) - angle( a ) );
-    sweep( center, a, middle <= to ? to : to - 2 * PI, out );
+    sweep( center, a, middle <= to ? to : to - 2 * PI, out, smooth );
     out.back() = c;
 }
 
@@ -120,11 +125,11 @@ void curve( const std::array<Point, 4>& p, std::vector<Point>& out ) {
 }
 
 // The corners of (pts ...), which can also hold arcs.
-std::vector<Point> corners( Node pts ) {
+std::vector<Point> corners( Node pts, const Smooth& smooth = DRAWN ) {
     std::vector<Point> result;
     for ( Node n = pts.first(); n; n = n.next() ) {
         if ( n.name() == "xy" ) result.push_back( point( n ) );
-        else if ( n.name() == "arc" ) arc( point( n.find( "start" ) ), point( n.find( "mid" ) ), point( n.find( "end" ) ), result );
+        else if ( n.name() == "arc" ) arc( point( n.find( "start" ) ), point( n.find( "mid" ) ), point( n.find( "end" ) ), result, smooth );
     }
     return result;
 }
@@ -423,6 +428,7 @@ void Board::Reader::draw( std::string_view kind, Node item, const Turn& turn, Ta
     std::vector<Point> p;
     bool closed = true;
     const Point start = point( item.find( "start" ) ), end = point( item.find( "end" ) );
+    const auto& smooth = target.layer && ( target.layer == &out_.through || target.layer->kind == LayerKind::Copper || target.layer->kind == LayerKind::Edge ) ? MEASURED : DRAWN;
 
     if ( kind == "line" ) {
         p = { start, end };
@@ -431,10 +437,10 @@ void Board::Reader::draw( std::string_view kind, Node item, const Turn& turn, Ta
         const float radius = std::min( { item.find( "radius" ).value( 1 ), std::fabs( end.x - start.x ) / 2, std::fabs( end.y - start.y ) / 2 } );
         if ( radius > 0 ) {
             const Point a{ std::min( start.x, end.x ), std::min( start.y, end.y ) }, b{ std::max( start.x, end.x ), std::max( start.y, end.y ) };
-            sweep( { a.x + radius, a.y + radius }, { a.x, a.y + radius }, PI / 2, p );
-            sweep( { b.x - radius, a.y + radius }, { b.x - radius, a.y }, PI / 2, p );
-            sweep( { b.x - radius, b.y - radius }, { b.x, b.y - radius }, PI / 2, p );
-            sweep( { a.x + radius, b.y - radius }, { a.x + radius, b.y }, PI / 2, p );
+            sweep( { a.x + radius, a.y + radius }, { a.x, a.y + radius }, PI / 2, p, smooth );
+            sweep( { b.x - radius, a.y + radius }, { b.x - radius, a.y }, PI / 2, p, smooth );
+            sweep( { b.x - radius, b.y - radius }, { b.x, b.y - radius }, PI / 2, p, smooth );
+            sweep( { a.x + radius, b.y - radius }, { a.x + radius, b.y }, PI / 2, p, smooth );
             p.push_back( p.front() );
         } else p = { start, { end.x, start.y }, end, { start.x, end.y }, start };
     } else if ( kind == "circle" ) {
@@ -446,13 +452,13 @@ void Board::Reader::draw( std::string_view kind, Node item, const Turn& turn, Ta
             if ( pad && at != size_t( -1 ) ) pad->strokes.push_back( { target.number, at } );
             return;
         }
-        circle( center, radius, p );
+        circle( center, radius, p, smooth );
     } else if ( kind == "arc" ) {
         closed = false;
-        if ( item.find( "mid" ) ) arc( start, point( item.find( "mid" ) ), end, p );
-        else sweep( start, end, item.find( "angle" ).value( 1 ) * PI / 180, p ); // KiCad 5: the centre and one end.
+        if ( item.find( "mid" ) ) arc( start, point( item.find( "mid" ) ), end, p, smooth );
+        else sweep( start, end, item.find( "angle" ).value( 1 ) * PI / 180, p, smooth ); // KiCad 5: the centre and one end.
     } else if ( kind == "poly" ) {
-        p = corners( item.find( "pts" ) );
+        p = corners( item.find( "pts" ), smooth );
         if ( !p.empty() ) p.push_back( p.front() );
     } else if ( kind == "curve" ) {
         const auto c = corners( item.find( "pts" ) );
@@ -523,6 +529,15 @@ void Board::Reader::pad_shape( Node shape, Node options, Point size, Target targ
         const Node delta = shape.find( "rect_delta" );
         const float dy = delta.value( 1 ) / 2, dx = delta.value( 2 ) / 2; // Height first.
         area( { { -half.x - dx, half.y + dy }, { half.x + dx, half.y - dy }, { half.x - dx, -half.y + dy }, { -half.x + dx, -half.y - dy } } );
+    } else if ( const float ratio = std::min( 0.5f, shape.find( "roundrect_rratio" ).value( 1 ) ); kind == "roundrect" && ratio > 0 && !( shape.find( "chamfer_ratio" ).value( 1 ) > 0 ) ) {
+        // Four thick lines around an area are truly round.
+        const float radius = ratio * std::min( size.x, size.y );
+        const Point in{ half.x - radius, half.y - radius };
+        if ( in.x > 0 && in.y > 0 ) area( { { -in.x, -in.y }, { in.x, -in.y }, in, { -in.x, in.y } } );
+        dot( { -in.x, -in.y }, { in.x, -in.y }, 2 * radius );
+        dot( { in.x, -in.y }, in, 2 * radius );
+        dot( in, { -in.x, in.y }, 2 * radius );
+        dot( { -in.x, in.y }, { -in.x, -in.y }, 2 * radius );
     } else if ( kind == "roundrect" ) {
         const float least = std::min( size.x, size.y );
         const float radius = std::min( 0.5f, shape.find( "roundrect_rratio" ).value( 1 ) ) * least;
@@ -541,7 +556,7 @@ void Board::Reader::pad_shape( Node shape, Node options, Point size, Target targ
                 p.push_back( { at.x + out.x * cut, at.y + out.y * cut } );
             } else if ( radius > 0 ) {
                 const Point center{ at.x + ( in.x + out.x ) * radius, at.y + ( in.y + out.y ) * radius };
-                sweep( center, { at.x + in.x * radius, at.y + in.y * radius }, PI / 2, p );
+                sweep( center, { at.x + in.x * radius, at.y + in.y * radius }, PI / 2, p, MEASURED );
             } else p.push_back( at );
         };
         corner( { -half.x, -half.y }, { 0, 1 }, { 1, 0 }, "top_left" );
@@ -798,7 +813,8 @@ void Board::Reader::zone( Node item ) {
         const auto no = [&]( const char* what ) { return keepout.find( what ).word( 1 ) == "not_allowed"; };
         const auto outline = corners( item.find( "polygon" ).find( "pts" ) );
         const auto layers = copper_of( item.find( "layers" ) ? item.find( "layers" ) : item.find( "layer" ) );
-        if ( ( no( "tracks" ) || no( "vias" ) ) && outline.size() > 2 && !layers.empty() ) out_.barred.push_back( { outline, layers, no( "tracks" ), no( "vias" ), false, item.position() } );
+        const bool any = no( "tracks" ) || no( "vias" ) || no( "pads" ) || no( "footprints" );
+        if ( any && outline.size() > 2 && !layers.empty() ) out_.barred.push_back( { outline, layers, no( "tracks" ), no( "vias" ), no( "pads" ), no( "footprints" ), part_, false, item.position() } );
         return missing( "keep-out areas" );
     }
     ++out_.areas;
@@ -955,7 +971,7 @@ void Board::Reader::read( Node root ) {
             const auto place = target( n.find( "layer" ).word( 1 ) );
             const Track t{ point( n.find( "start" ) ), point( n.find( "end" ) ), n.find( "width" ).value( 1 ), place.number, net( n ), true, n.flag( "locked" ), source_ };
             std::vector<Point> p;
-            arc( t.a, point( n.find( "mid" ) ), t.b, p );
+            arc( t.a, point( n.find( "mid" ) ), t.b, p, MEASURED );
             path( place, p, t.width, t.net );
             if ( place.layer && !far( t.a ) && !far( t.b ) ) out_.tracks.push_back( t );
         } else if ( name == "via" ) via( n );
@@ -977,7 +993,7 @@ void Board::Reader::read( Node root ) {
         for ( const auto& t : out_.layers[i].texts ) {
             const float w = t.width / 2 + t.thickness / 2, h = t.height * 0.7f + t.thickness / 2, c = std::cos( t.angle ), s = std::sin( t.angle );
             const auto corner = [&]( float x, float y ) { return Point{ t.at.x + x * c + y * s, t.at.y - x * s + y * c }; };
-            out_.barred.push_back( { { corner( -w, -h ), corner( w, -h ), corner( w, h ), corner( -w, h ) }, { int( i ) }, true, true, true, 0 } );
+            out_.barred.push_back( { { corner( -w, -h ), corner( w, -h ), corner( w, h ), corner( -w, h ) }, { int( i ) }, true, true, false, false, NO_OWNER, true, 0 } );
         }
     }
 

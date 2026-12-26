@@ -32,6 +32,8 @@ public:
 
     // Works for about this long. False when it is done.
     bool go_on( float seconds );
+    bool busy() const { return !done_; }
+    bool first() const { return turns_ < total(); } // Everything gets its first turn.
 
     // Enough: takes the best that it had.
     void stop();

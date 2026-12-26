@@ -26,7 +26,7 @@ TEST = os.environ.get("KOPER_TEST", ROOT / "build/koper/koper-test")
 RULES = {
     "shorting_items": "copper", "clearance": "copper", "tracks_crossing": "copper", "hole_clearance": 2, "hole_to_hole": 3,
     "holes_co_located": 3, "copper_edge_clearance": 4, "track_width": 5, "via_diameter": 6, "annular_width": 7, "drill_out_of_range": 8,
-    "courtyards_overlap": 9, "invalid_outline": 10, "unconnected_items": 11, "track_dangling": 12, "items_not_allowed": 13,
+    "courtyards_overlap": 9, "invalid_outline": 10, "unconnected_items": 11, "track_dangling": 12, "items_not_allowed": 13, "pth_inside_courtyard": 16, "npth_inside_courtyard": 17,
 }
 COPPER = (0, 1)
 

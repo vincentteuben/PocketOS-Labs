@@ -138,6 +138,8 @@ struct Barred {
     std::vector<Point> outline;
     std::vector<int> layers;
     bool tracks = true, vias = true;
+    bool pads = false, parts = false;
+    int part = NO_OWNER;     // The part that brings it.
     bool text = false;       // Letters in copper, which need room around them.
     size_t source = 0;
 };

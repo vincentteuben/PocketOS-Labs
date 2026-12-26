@@ -171,6 +171,10 @@ void test_patterns() {
     }
     EXPECT( rules_with( "(a*)*(a*)*(a*)*b" ).of( std::string( 3000, 'a' ) ).clearance < 1 );
     rules_with( std::string( 300, '(' ) ).of( "GND" );
+    // A via gets enough copper around its hole, also when its class forgot that.
+    Rules ring;
+    ring.ring = 0.25f;
+    EXPECT( ring.of( "GND" ).via >= ring.of( "GND" ).drill + 0.5f );
 }
 
 // Places that are not free although no other net is there.
@@ -204,6 +208,59 @@ void test_not_there() {
     const auto desk = desk_of( board_with( part_of( "R1", 10, 10, 1, 2 ) + part_of( "R2", 80, 10, 2, 1 ) + "\n  (group \"\" locked (id 11111111-0000-4000-8000-000000000997) (members 11111111-0000-4000-8000-000000010100))" ) );
     EXPECT( std::count_if( desk->faults().faults.begin(), desk->faults().faults.end(), []( const auto& f ) { return f.rule == BoardRule::Outside && f.detail == "R2"; } ) == 1 );
     EXPECT( desk->board().parts[0].locked && !desk->board().parts[1].locked );
+}
+
+// A move that KiCad would not like is refused, whatever was wrong already.
+void test_refused_moves() {
+    const auto moved = []( const std::string& start, int part, Point by ) {
+        give( { { NAME, start } } );
+        Project project;
+        const auto desk = desk_of( start );
+        BoardEdit edit( project, NAME, desk );
+        const auto error = edit.move_part( part, by );
+        EXPECT( error.empty() == ( edit.desk() != desk ) );
+        return error;
+    };
+    // Places without pads, or without parts. The room of a part counts, not only its copper.
+    const auto keep = []( const char* pads, const char* parts ) {
+        return std::string( "\n  (zone (net 0) (net_name \"\") (layers \"F.Cu\") (tstamp 11111111-0000-4000-8000-000000000996) (hatch edge 0.5) (keepout (tracks allowed) (vias allowed) (pads " ) + pads
+            + ") (copperpour allowed) (footprints " + parts + ")) (polygon (pts (xy 1 20) (xy 59 20) (xy 59 30) (xy 1 30))))";
+    };
+    const std::string one = part_of( "R1", 15, 10, 1, 2 );
+    EXPECT( contains( moved( board_with( one + keep( "not_allowed", "allowed" ) ), 0, { 0, 15 } ), "stay free: pad " ) );
+    EXPECT( moved( board_with( one + keep( "not_allowed", "allowed" ) ), 0, { 0, 9.1f } ).empty() );
+    EXPECT( contains( moved( board_with( one + keep( "allowed", "not_allowed" ) ), 0, { 0, 9.1f } ), "stay free: R1" ) );
+    EXPECT( moved( board_with( one + keep( "allowed", "not_allowed" ) ), 0, { 0, 8.9f } ).empty() );
+    EXPECT( moved( board_with( one + keep( "allowed", "allowed" ) ), 0, { 0, 15 } ).empty() );
+
+    // A pin that comes up inside a part on the other side.
+    std::string below = "\n  (footprint \"T:P\" (layer \"B.Cu\") (tstamp 11111111-0000-4000-8000-000000000995) (at 40 30)\n    (fp_text reference \"J1\" (at 0 0) (layer \"F.Fab\"))\n"
+        "    (pad \"1\" thru_hole circle (at 0 0) (size 1.6 1.6) (drill 0.8) (layers \"*.Cu\") (net 3 \"/B\")))";
+    EXPECT( contains( moved( board_with( one + below ), 0, { 25, 20 } ), "in another part: J1 and R1" ) );
+
+    // Half beside the board.
+    EXPECT( contains( moved( board_with( one ), 0, { -10.5f, 0 } ), "R1" ) );
+
+    // More faults than the list can hold do not hide a new one.
+    std::string many;
+    for ( int i = 0; i < 2500; ++i ) many += "\n  (segment (start 30 " + std::to_string( 20 + i * 0.001 ) + ") (end 31 " + std::to_string( 20 + i * 0.001 ) + ") (width 0.05) (layer \"F.Cu\") (net 1))";
+    const auto full = board_with( one + part_of( "R2", 45, 35, 2, 1 ) + many );
+    EXPECT( desk_of( full )->faults().left_out > 0 );
+    EXPECT( moved( full, 0, { 0, -2 } ).empty() );
+    EXPECT( contains( moved( full, 0, { 30, 25 } ), "Two" ) );
+}
+
+// Round corners are as near as they really are.
+void test_round() {
+    for ( const float gap : { 0.1985f, 0.2005f } ) {
+        const float slant = std::sqrt( 0.5f ), away = 0.25f + gap + 0.125f, x = 20.5f + 0.25f + away * slant, y = 20.5f + 0.25f + away * slant;
+        char text[900];
+        std::snprintf( text, sizeof( text ), "\n  (footprint \"T:R\" (layer \"F.Cu\") (tstamp 11111111-0000-4000-8000-000000000994) (at 20 20)\n    (pad \"1\" smd roundrect (at 0.25 0.25) (size 1.5 1.5) (layers \"F.Cu\") (roundrect_rratio 0.16666667) (net 1 \"GND\")))"
+            "\n  (segment (start %.5f %.5f) (end %.5f %.5f) (width 0.25) (layer \"F.Cu\") (net 2))", double( x - slant ), double( y + slant ), double( x + slant ), double( y - slant ) );
+        const auto desk = desk_of( board_with( text ) );
+        const auto near = std::count_if( desk->faults().faults.begin(), desk->faults().faults.end(), []( const auto& f ) { return f.rule == BoardRule::Near; } );
+        EXPECT( near == ( gap < 0.2f ) );
+    }
 }
 
 // All connections at once. Nothing may be wrong afterwards but what stayed open.
@@ -327,14 +384,9 @@ int at_random( BoardEdit& edit, Project& project, unsigned seed, int steps, int&
         if ( what < 4 && !wires.empty() ) {
             const auto& w = wires[size_t( roll( wires.size() ) )];
             const auto &c = before->copper();
-            uint64_t a = 0, b = 0;
-            for ( const auto& item : c.items ) {
-                if ( item.net == w.net && item.source == w.one ) a |= item.layers;
-                if ( item.net == w.net && item.source == w.other ) b |= item.layers;
-            }
             int layer = -1;
             for ( size_t i = 0; i < board.layers.size(); ++i )
-                if ( c.bit( int( i ) ) & a & b ) layer = int( i );
+                if ( c.bit( int( i ) ) & w.from & w.to ) layer = int( i );
             if ( layer < 0 ) continue;
             std::vector<Point> way;
             error = edit.draw_track( { w.net, w.a, w.b, layer, c.classes[size_t( w.net )].track }, way );
@@ -458,6 +510,8 @@ void test_board_edit() {
     test_around();
     test_patterns();
     test_not_there();
+    test_refused_moves();
+    test_round();
     test_auto();
     test_moving();
     test_at_random();

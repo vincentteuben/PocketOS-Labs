@@ -40,13 +40,10 @@ AutoRoute::AutoRoute( DeskPointer desk, float width, float thin ) : desk_( std::
     const auto& board = desk_->board();
     layers_[0] = board.layer( "F.Cu" ), layers_[1] = board.layer( "B.Cu" );
     const uint64_t both = copper_->bit( layers_[0] ) | copper_->bit( layers_[1] );
-    std::map<size_t, uint64_t> layers;
-    for ( const auto& item : copper_->items )
-        if ( item.kind != Copper::Kind::Hole ) layers[item.source] |= item.layers;
     for ( const auto& wire : desk_->copper().airwires() ) {
         Link link;
         link.wire = wire;
-        link.from = layers[wire.one] & both, link.to = layers[wire.other] & both;
+        link.from = wire.from & both, link.to = wire.to & both;
         link.length = distance( wire.a, wire.b );
         const auto& own = copper_->classes[size_t( wire.net )];
         link.thin = std::max( thin, own.track );

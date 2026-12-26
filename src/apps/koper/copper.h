@@ -20,6 +20,7 @@
 #include "board.h"
 #include "rules.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <set>
@@ -44,7 +45,9 @@ enum class BoardRule : uint8_t {
     LooseEnd,     // A track that ends on nothing.
     Barred,       // Copper where the board wants none.
     Outside,      // A part beside the board.
-    OldArea       // A copper area was filled before something else changed.
+    OldArea,      // A copper area was filled before something else changed.
+    PinInPart,    // A pin comes through the board inside another part.
+    HoleInPart
 };
 
 const char* describe( BoardRule rule );
@@ -63,6 +66,7 @@ struct Airwire {
     Point a, b;
     int net = NO_NET;
     size_t one = 0, other = 0;
+    uint64_t from = 0, to = 0; // Copper layers of both ends, as Copper::bit().
 };
 
 class Copper {
@@ -100,6 +104,7 @@ public:
         int errors = 0;
         int warnings = 0;
         int left_out = 0;
+        std::vector<std::array<size_t, 3>> all; // The rule and both sources of each, also of those left out.
         bool complete = true;           // Everything was looked at.
     };
     Result check() const;
@@ -159,7 +164,7 @@ private:
     };
 
     void put( const Piece& piece );
-    bool bars( const Item& item, bool via ) const;
+    bool bars( const Item& item, Kind kind ) const;
     void find_contacts() const;
     std::vector<int> partners_; // The other net of a pair, of each net.
     bool excused( const Item& a, const Item& b ) const;
@@ -185,6 +190,7 @@ private:
     std::vector<std::vector<uint32_t>> squares_;
     mutable std::vector<uint32_t> seen_;
     mutable uint32_t look_ = 0;
+    mutable size_t visits_ = 0; // Pieces that around() came by.
 
     mutable bool known_ = false;
     mutable bool complete_ = true;

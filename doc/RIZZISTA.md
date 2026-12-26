@@ -168,6 +168,12 @@ About boards:
   and open connections. It does not check prints, solder mask, own rules in a
   `.kicad_dru` file, texts of copper, or the copper ring of a pad. It says "no errors"
   about what it checked, not about what a factory wants.
+- A pad of a hole that has no copper ring on some layers is measured as if it had one, or
+  the other way around, when its file leaves unused rings out. KiCad can then find a fault
+  on such a layer that is not found here.
+- With too much on a board to check, such as very many tracks on one place, nothing can be
+  changed, and Check says that not all was looked at.
+- On a phone on its side the buttons and the rows of layers are smaller than a finger.
 - Very short tracks can get the warning "ends on nothing" in KiCad and not here, or
   the other way around. On 4 of 17 demo boards the check differs in one or two places.
 - A track that is locked, and a part with a copper area, a text box or a picture of its

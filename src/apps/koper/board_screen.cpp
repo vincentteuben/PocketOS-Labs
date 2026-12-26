@@ -25,7 +25,8 @@ constexpr int NAMES = 108;         // Width of the names of the properties.
 constexpr int HINT = 60;           // Height of the line of help while drawing.
 constexpr int CHIP = 136;
 constexpr float AUTO_STEP = 0.04f;   // Seconds of drawing at once between two pictures.
-constexpr float AUTO_MOST = 45;       // Seconds in all; then it keeps what it has.
+constexpr float AUTO_LONG = 0.15f;   // The same when a picture itself takes long.
+constexpr float AUTO_MOST = 45;       // Seconds on the clock; then it keeps what it has.
 constexpr int FEW = 100;             // Connections.
 constexpr size_t MANY_WIRES = 60;    // More than this and they are thin.
 constexpr float USUAL_WIDTH = 0.5f; // Of a track, when no project file tells it.
@@ -350,7 +351,7 @@ void BoardScreen::draw_card( PocketOSAppContext& c ) {
     if ( !notice_.title.empty() ) {
         show( notice_.title, notice_.second, notice_.third, notice_.warning );
     } else if ( offer_ ) {
-        show( "Not the same as the schematic", in_words( *offer_ ), "Update brings it to the board. What is there stays in its place" );
+        show( "Schematic is different", in_words( *offer_ ), "Update brings it to the board. What is there stays in its place" );
     } else if ( finding_ >= 0 ) {
         const auto& f = found_[size_t( finding_ )];
         const bool last = finding_ + 1 == int( found_.size() );
@@ -436,8 +437,15 @@ void BoardScreen::draw_work( PocketOSAppContext& c ) {
     for ( const auto& pad : board().pads ) {
         if ( pad.part != held_ ) continue;
         const Point at{ pad.at.x + shift_.x, pad.at.y + shift_.y };
-        for ( const auto& [layer, k] : pad.fills )
-            picture_.view.draw_box( c, box_of( ( layer < 0 ? board().through : board().layers[size_t( layer )] ).fills[k].box, shift_ ), accent );
+        Box box;
+        for ( const auto& [layer, k] : pad.fills ) box.add( ( layer < 0 ? board().through : board().layers[size_t( layer )] ).fills[k].box );
+        for ( const auto& [layer, k] : pad.strokes ) {
+            const auto& s = ( layer < 0 ? board().through : board().layers[size_t( layer )] ).strokes[k];
+            Box line;
+            line.add( s.a ), line.add( s.b );
+            box.add( line.grown( s.width / 2 ) );
+        }
+        if ( !box.empty() ) picture_.view.draw_box( c, box_of( box, shift_ ), accent );
         if ( pad.net == NO_NET ) continue;
         float nearest = 1e9f;
         Point to;
@@ -590,16 +598,16 @@ void BoardScreen::offer_update() {
     auto follow = difference();
     let_loose();
     information_ = false;
-    if ( follow.needed() ) offer_ = std::move( follow );
-    else if ( !follow.lacking.empty() ) notice_ = { "Not the same as the schematic", in_words( follow ), "Choose a package with more pads in KiCad", true };
-    else if ( !follow.extra.empty() ) notice_ = { "Not the same as the schematic", in_words( follow ), "To take a part off: press Draw, tap it and press Delete", false };
+    if ( follow.needed() ) offer_ = std::move( follow ), refit_ = true;
+    else if ( !follow.lacking.empty() ) notice_ = { "Schematic is different", in_words( follow ), "Choose a package with more pads in KiCad", true };
+    else if ( !follow.extra.empty() ) notice_ = { "Schematic is different", in_words( follow ), "To take a part off: press Draw, tap it and press Delete", false };
 }
 
 void BoardScreen::check() {
     found_.clear();
     clean_ = false;
     const auto& result = desk_->faults();
-    if ( const auto follow = difference(); follow.needed() || !follow.extra.empty() || !follow.lacking.empty() ) found_.push_back( { "Not the same as the schematic", in_words( follow ), "Warning", board().size.empty() ? board().extent.center() : board().size.center(), true, false, {} } );
+    if ( const auto follow = difference(); follow.needed() || !follow.extra.empty() || !follow.lacking.empty() ) found_.push_back( { "Schematic is different", in_words( follow ), "Warning", board().size.empty() ? board().extent.center() : board().size.center(), true, false, {} } );
     const bool behind = !found_.empty();
     int open = 0;
     for ( const auto& f : result.faults ) {
@@ -718,26 +726,31 @@ void BoardScreen::start_all() {
     finding_ = -1;
     information_ = clean_ = auto_stop_ = false;
     whole_ = true;
+    auto_from_ = auto_seen_ = std::chrono::steady_clock::now();
     auto_ = std::make_unique<AutoRoute>( desk_, drawn_width(), width_ > 0 ? width_ : std::min( drawn_width(), std::max( NARROW_WIDTH, desk_->rules().track ) ) );
 }
 
 void BoardScreen::finish_all( Project& project ) {
     auto_->stop();
-    const int made = auto_->made(), left = auto_->total() + auto_->skipped() - made, vias = int( auto_->vias().size() );
+    const int before = int( open_.size() ), made = auto_->made();
+    int left = auto_->total() + auto_->skipped() - made;
+    const int vias = int( auto_->vias().size() );
     const auto tracks = auto_->tracks();
     const auto drops = auto_->vias();
-    const bool stopped = auto_stop_;
+    const bool stopped = auto_stop_, late = !stopped && left > 0 && auto_->busy();
     refit_ = true;
     auto_.reset();
     if ( !made ) {
-        notice_ = { "Nothing drawn", stopped ? "It was stopped before the first track" : "There is no way for any of them", "Give the parts more room, or make the board larger", true };
+        notice_ = { "Nothing drawn", stopped ? "It was stopped before the first track" : "There is no way for any of them", stopped ? "Press Auto to start again" : "Give the parts more room. To make the board larger, tap its name and then Size", true };
         return;
     }
     BoardEdit edit( project, file_, desk_ );
     if ( !changed( "Nothing drawn", edit, edit.draw_all( tracks, drops ) ) ) return;
     const auto more = notice_.second;
-    std::string second = left ? count( left, "stays", "stay" ) + " open. Move parts apart, or draw " + ( left == 1 ? "it" : "them" ) + " with Track" : "On both sides, with " + count( vias, "via", "vias" ) + ". Check looks everything over";
-    notice_ = { left ? std::to_string( made ) + " of " + std::to_string( made + left ) + " connections drawn" : made == 1 ? "The connection is drawn" : "All " + std::to_string( made ) + " connections drawn", second, more.empty() ? "Undo takes it all away again" : more, false };
+    left = int( open_.size() ); // As the bar above it counts them.
+    const int drawn = std::max( made, before - left );
+    std::string second = left ? count( left, "stays", "stay" ) + " open. " + ( stopped ? "It was stopped, press Auto to go on" : late ? "The time was up, press Auto to go on" : "Move parts apart, or draw " + std::string( left == 1 ? "it" : "them" ) + " with Track" ) : "On both sides, with " + count( vias, "via", "vias" ) + ". Check looks everything over";
+    notice_ = { left ? std::to_string( drawn ) + " of " + std::to_string( drawn + left ) + " connections drawn" : made == 1 ? "The connection is drawn" : "All " + std::to_string( made ) + " connections drawn", second, more.empty() ? "Undo takes it all away again" : more, false };
 }
 
 void BoardScreen::work( Project& project ) {
@@ -747,8 +760,13 @@ void BoardScreen::work( Project& project ) {
         change( project );
     }
     if ( !auto_ ) return;
-    // A few go one for each picture, so that there is something to see.
-    if ( auto_stop_ || auto_->spent() > AUTO_MOST || !auto_->go_on( auto_->total() < FEW ? 0 : AUTO_STEP ) ) finish_all( project );
+    // At first a few go one for each picture, so that there is something to see.
+    using Seconds = std::chrono::duration<float>;
+    const auto now = std::chrono::steady_clock::now();
+    const float step = std::clamp( Seconds( now - auto_seen_ ).count(), AUTO_STEP, AUTO_LONG );
+    const bool more = !auto_stop_ && Seconds( now - auto_from_ ).count() < AUTO_MOST && auto_->go_on( auto_->total() < ( auto_->first() ? FEW : FEW / 4 ) ? 0 : step );
+    auto_seen_ = std::chrono::steady_clock::now();
+    if ( !more ) finish_all( project );
 }
 
 void BoardScreen::press_card( CardAction action, Project& project ) {
@@ -766,7 +784,7 @@ void BoardScreen::press_card( CardAction action, Project& project ) {
         break;
     case CardAction::Delete: changed( "Nothing deleted", edit, via_ >= 0 ? edit.remove_via( via_ ) : track_ >= 0 ? edit.remove_run( track_ ) : edit.remove_part( part ) ); break;
     case CardAction::Size: break; // The app has the text field.
-    case CardAction::Later: offer_.reset(); break;
+    case CardAction::Later: offer_.reset(), refit_ = true; break;
     case CardAction::Update: {
         const auto follow = std::move( *offer_ );
         offer_.reset();

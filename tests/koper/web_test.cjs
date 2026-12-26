@@ -296,7 +296,7 @@ const shots = process.argv[2];
         await tap(page, ...board_tool(6));
         await page.waitForTimeout(600);
         const edge = first.match(/\(gr_rect \(start ([-\d.]+) ([-\d.]+)\) \(end ([-\d.]+) ([-\d.]+)\)/).slice(1).map(Number);
-        const room = [w - (wide ? 136 : 0), h - 132 - (wide ? 128 : 166)]; // Without the tools, and the room for a card.
+        const room = [w - (wide ? 136 : 0), h - 132 - 128 - (wide ? 0 : 166)]; // Without the tools, and the room for a card.
         const scale = Math.min(room[0] / (edge[2] - edge[0] + 4), room[1] / (edge[3] - edge[1] + 4));
         const spot = ([x, y]) => [room[0] / 2 + (x - (edge[0] + edge[2]) / 2) * scale, 132 + room[1] / 2 + (y - (edge[1] + edge[3]) / 2) * scale];
         const pull = async (a, b) => {

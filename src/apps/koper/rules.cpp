@@ -447,6 +447,7 @@ NetClass Rules::of( const std::string& net ) const {
     result.track = std::max( result.track, track );
     result.via = std::max( result.via, via );
     result.drill = std::max( result.drill, hole );
+    result.via = std::max( result.via, result.drill + 2 * ring );
     return known_[net] = result;
 }
 

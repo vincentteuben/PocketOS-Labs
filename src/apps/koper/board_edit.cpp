@@ -265,18 +265,24 @@ std::string BoardEdit::commit( std::vector<Project::Edit> edits, const std::stri
         }
         return begin + ( at - here );
     };
-    using Key = std::tuple<BoardRule, size_t, size_t>;
+    // The lists of faults have an end, these do not.
+    using Key = std::array<size_t, 3>;
     std::map<Key, int> known;
-    const auto key = []( BoardRule rule, size_t one, size_t other ) { return Key{ rule, std::min( one, other ), std::max( one, other ) }; };
-    const auto counts = []( const BoardFault& f ) { return f.rule != BoardRule::Open && f.rule != BoardRule::LooseEnd && f.rule != BoardRule::OldArea; };
+    const auto key = []( size_t rule, size_t one, size_t other ) { return Key{ rule, std::min( one, other ), std::max( one, other ) }; };
+    const auto counts = []( size_t rule ) { return rule != size_t( BoardRule::Open ) && rule != size_t( BoardRule::LooseEnd ) && rule != size_t( BoardRule::OldArea ); };
     int areas = 0;
-    for ( const auto& f : desk_->faults().faults ) {
-        if ( counts( f ) ) ++known[key( f.rule, f.one, f.other )];
-        areas -= f.rule == BoardRule::OldArea;
+    if ( strict && !next->faults().complete ) return "This board has too much to check a change, so only KiCad can do this";
+    for ( const auto& f : desk_->faults().all ) {
+        if ( counts( f[0] ) ) ++known[key( f[0], f[1], f[2] )];
+        areas -= f[0] == size_t( BoardRule::OldArea );
     }
-    for ( const auto& f : next->faults().faults ) {
-        areas += f.rule == BoardRule::OldArea;
-        if ( strict && counts( f ) && --known[key( f.rule, f.one ? old( f.one ) : 0, f.other ? old( f.other ) : 0 )] < 0 ) return std::string( describe( f.rule ) ) + ( f.detail.empty() ? "" : ": " + f.detail );
+    for ( const auto& f : next->faults().all ) {
+        areas += f[0] == size_t( BoardRule::OldArea );
+        if ( !strict || !counts( f[0] ) || --known[key( f[0], f[1] ? old( f[1] ) : 0, f[2] ? old( f[2] ) : 0 )] >= 0 ) continue;
+        std::string words = describe( BoardRule( f[0] ) );
+        for ( const auto& told : next->faults().faults )
+            if ( size_t( told.rule ) == f[0] && told.one == f[1] && told.other == f[2] && !told.detail.empty() ) return words + ": " + told.detail;
+        return words;
     }
 
     if ( const auto error = project_.change_board( file_, std::move( edits ), undone ); !error.empty() ) return error;

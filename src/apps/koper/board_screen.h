@@ -31,6 +31,7 @@
 #include "widgets.h"
 
 #include <functional>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -88,7 +89,7 @@ private:
     Canvas list( PocketOSAppContext& c ) const;  // The layers on the panel.
     Button chip( PocketOSAppContext& c ) const;  // Beside the line of help.
     std::string chip_word() const;               // The width of a new track, Auto or Stop; or empty.
-    int foot( PocketOSAppContext& c ) const { return drawing_ && wide( c ) ? CARD : 0; } // Kept free for a card.
+    int foot( PocketOSAppContext& c ) const { return offer_ ? CARD + ( wide( c ) ? 0 : CARD_BUTTONS ) : drawing_ ? CARD : 0; } // Kept free for a card.
     std::vector<Row> properties() const;
     std::vector<Row> lines( PocketOSAppContext& c ) const;
     std::string size() const;
@@ -175,6 +176,7 @@ private:
     Grip start_;
     std::unique_ptr<AutoRoute> auto_; // While it is busy.
     bool auto_stop_ = false;
+    std::chrono::steady_clock::time_point auto_from_, auto_seen_; // When it began, and the last picture.
     std::function<void( Project& )> later_; // A change that waits until the screen says so.
     int later_in_ = 0;          // Pictures.
     bool whole_ = false;        // Show the whole board, also when someone came closer.

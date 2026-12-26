@@ -105,7 +105,9 @@ int card( PocketOSAppContext& c, const Canvas& area, const std::string& title, c
     c.fill_rect( MARGIN + 14, y + 18, 6, CARD - 44 + int( above.size() + below.size() - 2 ) * ROW, 3, accent );
 
     const int x = MARGIN + 34;
-    c.text( x, y + 14, Size::Normal, c.theme_color( Color::Text ), fitted( c, title, Size::Normal, room ).c_str() );
+    // A long title is in small letters rather than cut off.
+    const bool small = c.text_width( title.c_str(), Size::Normal ) > room;
+    c.text( x, y + ( small ? 22 : 14 ), small ? Size::Small : Size::Normal, c.theme_color( Color::Text ), fitted( c, title, small ? Size::Small : Size::Normal, room ).c_str() );
     int line = y + 56;
     for ( const auto& row : above ) c.text( x, line, Size::Small, c.theme_color( Color::Text ), row.c_str() ), line += ROW;
     for ( const auto& row : below ) c.text( x, line, Size::Small, c.theme_color( Color::TextMuted ), row.c_str() ), line += ROW;
