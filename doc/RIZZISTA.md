@@ -1,8 +1,8 @@
 # RIZZISTA
 
 RIZZISTA (called Koper before) shows KiCad schematics on PocketOS, changes the
-names and values of parts, and draws. This is round 3. The electrical check and the
-printed circuit board come in round 4.
+names and values of parts, draws, checks the circuit, and shows printed circuit
+boards. This is round 4. Drawing a board comes in round 5.
 
 ## Contract of a change
 
@@ -28,6 +28,12 @@ The [contract of the core](RIZZISTA-CORE.md) has the details per action.
 | `src/apps/koper/koper` | The app: screens, buttons and touches |
 | `src/apps/koper/project` | Changes in the text of the files, with undo and redo |
 | `src/apps/koper/drawing.cpp` | The drawing actions of `project` |
+| `src/apps/koper/erc` | The electrical check, over all sheets of a project |
+| `src/apps/koper/board` | Turns a board file into layers, pads, parts and nets, in millimetres |
+| `src/apps/koper/ink` | Draws shapes and letters into a mask and lays it over a picture |
+| `src/apps/koper/board_view` | The picture of a board, from the front or from the back |
+| `src/apps/koper/board_screen` | The screen for a board: layers, properties and touches |
+| `src/apps/koper/widgets` | Buttons and cards that the sheet and the board share |
 | `src/apps/koper/files.h` | The only door to the outside; each host fills it in |
 | `src/koper_host` | Virtual PocketOS device for the browser, Linux and the tests |
 
@@ -77,7 +83,48 @@ app uses the public app interface and the public system font only.
 - **Standing text.** PocketOS draws horizontal text only. RIZZISTA turns the
   letters of the system font itself.
 
+- **The electrical check follows KiCad 10.** Every rule was found by giving KiCad
+  small drawings and comparing its answer, never by reading its code. Where KiCad
+  itself depends on the order in the file, RIZZISTA says that KiCad may read the
+  place in another way.
+- **A board is dark.** All layers keep the same colours in both themes. The print of
+  the far side and the copper inside start off, or they would hide the rest.
+- **A chosen net is shown on every layer**, also on those that are off, because its
+  way would have gaps otherwise.
+- **A layer is a mask first.** Copper is full of shapes that overlap; in a mask they
+  become one, so a half transparent layer has one colour everywhere.
+
 ## Known limits
+
+About the electrical check:
+
+- It uses the rules and the levels that KiCad gives a new project. Rules that a project
+  changed in its `.kicad_pro` file, and faults that were excluded there, are not read.
+- It does not check footprints, simulation models, libraries, or the grid.
+- A name of a sheet pin that also joins a global name in a bus, and names that only
+  meet through a sheet, are read in different ways by KiCad itself, depending on the
+  order in the file. Of 300 drawings made at random 5 differ there, and in 113 more
+  RIZZISTA said that the place is unclear.
+- Check always looks at the whole project for the circuit, and at the open sheet for
+  the drawing.
+
+About boards:
+
+- A board can be viewed, not changed or checked.
+- Not shown, but counted on the information card: keep-out areas, tables, pictures,
+  barcodes, text in frames, and drawings on the layers for solder mask and paste.
+  The openings that pads make in the solder mask are not drawn.
+- A copper area is shown as KiCad last filled it. An area that was never filled is
+  counted as not shown.
+- A board file larger than 16 MB is refused.
+- Letters are those of the system font, as wide as those of KiCad. Text in another
+  font has the outlines that KiCad stored.
+- On the layers inside, a via without a connection there can miss its ring in the
+  file; RIZZISTA then looks only at tracks that end near its middle.
+- Boards made with KiCad 5 up to 10 can be read; an older file has to be saved
+  in a newer KiCad first.
+
+About schematics:
 
 - Pictures in a schematic are not shown, only reported.
 - A text that has no free place nearby stays where it is; Check reports it.
@@ -121,7 +168,6 @@ app uses the public app interface and the public system font only.
   later. The app moves them in the picture; KiCad shows them where they are.
 - The size of the sheet is A4 for a new drawing.
 - A browser cannot tell whether a download really reached the disk.
-- Check looks at the drawing. It is not an electrical rules check.
 - Tested on Linux and in Chromium. Not tested on a Tab5, other browsers, or a
   real phone.
 
@@ -133,6 +179,9 @@ it, for example the `demos` folder of KiCad (CC BY-SA 4.0, not included here).
 It also changes and restores parts of every schematic there.
 `node tests/koper/web_test.cjs` follows the route of a person in the browser, and
 compares the saved file byte for byte.
+
+`erc_test.cpp` has one small circuit for each electrical rule. `board_test.cpp` reads,
+refuses and damages boards, and measures what is drawn.
 
 `drawing_test.cpp` draws a known circuit in the file versions of KiCad 6, 7, 8 and 9,
 tries every refusal, and draws at random. After each step it checks the
@@ -152,4 +201,18 @@ byte for byte.
 - `--draw 200`: new drawings made at random, up to 80 steps each; KiCad must find
   exactly the connections that RIZZISTA promised. 200 drawings.
 
-Files in the form of KiCad 8, 9 and 10 were only checked by RIZZISTA's own tests.
+On 26 December 2026, with KiCad 10.0.9:
+
+- `tests/koper/kicad_erc_test.py` compares the electrical check. In 72 of 73 demo
+  projects KiCad and RIZZISTA find the same faults at the same places, and the same
+  nets; KiCad 10 cannot read the other one. With `--random` it makes its own drawings.
+- `tests/koper/kicad_board_test.py` compares the picture of a board layer by layer.
+  In 45 demo boards of KiCad 6, 7 and 10 the copper, the edge and the courtyards are the
+  same but for the pixels along a side. Letters are not compared.
+- The names, values, places, angles and nets of all parts and pads of those
+  boards were compared with what KiCad reads: no differences.
+- The example board, made by `tools/draw_example_board.py`, passes the design rules
+  check of KiCad without an error and matches the example schematic.
+
+Changed schematics in the form of KiCad 8, 9 and 10 were only checked by RIZZISTA's own
+tests.

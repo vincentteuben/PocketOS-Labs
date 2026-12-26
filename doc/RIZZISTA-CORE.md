@@ -50,7 +50,8 @@ An action is a function of `Project` (`project.h`) that changes something.
 that a part on another sheet changed too, or that there was little room for a name.
 
 Two things joined on purpose, such as a line from +5V to GND, are allowed: judging
-that is for the electrical check.
+that is for the electrical check. It does not call that a fault either, just as KiCad;
+it does tell when a line has two names.
 
 ## What a screen can ask
 
@@ -67,6 +68,14 @@ that is for the electrical check.
   to one line, and `on_grid()` the nearest place on the grid of 1.27 mm.
 - **For buttons:** `can_undo()`, `can_redo()`, `unsaved()`, `changed()`.
 - **For problems in the drawing:** `check()` gives a list with places.
+- **For faults in the circuit:** `electrical_check( project, first )` gives errors and
+  warnings with their sheet and place, all nets, the sheets that are missing, and in
+  `problem` why nothing could be checked. It changes nothing. When `missing` or
+  `problem` is not empty, a screen may not say that all is good.
+- **For a board:** `Board::load()` gives layers with strokes, filled areas and texts, and the
+  holes, pads, parts, nets and edge, all in millimetres. It returns a reason when it
+  cannot read the file, and `not_shown` counts what it left out; a screen has to tell
+  that. `pad_at()`, `track_at()`, `area_at()` and `part_at()` say what a finger means.
 
 ## Example
 
