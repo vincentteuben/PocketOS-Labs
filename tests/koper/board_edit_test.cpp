@@ -5,7 +5,7 @@
 // Includes
 #include "test.h"
 
-#include "../../src/apps/koper/board_edit.h"
+#include "../../src/apps/koper/make_board.h"
 
 #include <algorithm>
 #include <cmath>
@@ -285,6 +285,24 @@ int edit_board( const char* file, const char* project_file, unsigned seed, int s
     std::ofstream( out, std::ios::binary ) << edit.desk()->text();
     std::printf( "%d steps done, %d refused\n", done, refused );
     for ( const auto& [reason, number] : reasons ) std::printf( "  %d %s\n", number, reason.c_str() );
+    return 0;
+}
+
+int make_board_of( const std::string& first, const std::filesystem::path& out ) {
+    Project project;
+    Schematic top;
+    if ( top.load( text_of( project, first ) ) ) return 1;
+    const auto netlist = netlist_of( project, { first, "/" + top.uuid } );
+    if ( !netlist.problem.empty() ) return std::printf( "problem %s\n", netlist.problem.c_str() ), 2;
+    std::string remark;
+    const auto text = make_board( netlist, remark );
+    std::ofstream( out, std::ios::binary ) << text;
+    const auto desk = desk_of( text );
+    if ( !desk ) return 1;
+    std::printf( "%zu parts, %.0f x %.0f mm, %d errors, %d warnings, %zu open. %s\n", netlist.parts.size(), double( desk->board().size.width() ), double( desk->board().size.height() ), desk->faults().errors, desk->faults().warnings,
+        desk->copper().airwires().size(), remark.c_str() );
+    const auto again = follow_schematic( *desk, netlist );
+    if ( again.needed() || !again.extra.empty() ) return std::printf( "not the same: %d parts, %d changed, %d nets, %zu extra\n", again.added, again.changed, again.nets, again.extra.size() ), 1;
     return 0;
 }
 

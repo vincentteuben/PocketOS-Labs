@@ -231,7 +231,7 @@ Project::Edit BoardEdit::without( size_t source ) const {
     return { begin, item ? item.end() - begin : 0, "" };
 }
 
-std::string BoardEdit::commit( std::vector<Project::Edit> edits, const std::string& undone ) {
+std::string BoardEdit::commit( std::vector<Project::Edit> edits, const std::string& undone, bool strict ) {
     remark_.clear();
     std::stable_sort( edits.begin(), edits.end(), []( const auto& a, const auto& b ) { return a.at < b.at; } );
     std::string text;
@@ -270,7 +270,7 @@ std::string BoardEdit::commit( std::vector<Project::Edit> edits, const std::stri
     }
     for ( const auto& f : next->faults().faults ) {
         areas += f.rule == BoardRule::OldArea;
-        if ( counts( f ) && --known[key( f.rule, f.one ? old( f.one ) : 0, f.other ? old( f.other ) : 0 )] < 0 ) return std::string( describe( f.rule ) ) + ( f.detail.empty() ? "" : ": " + f.detail );
+        if ( strict && counts( f ) && --known[key( f.rule, f.one ? old( f.one ) : 0, f.other ? old( f.other ) : 0 )] < 0 ) return std::string( describe( f.rule ) ) + ( f.detail.empty() ? "" : ": " + f.detail );
     }
 
     if ( const auto error = project_.change_board( file_, std::move( edits ), undone ); !error.empty() ) return error;

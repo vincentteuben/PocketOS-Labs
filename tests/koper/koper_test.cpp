@@ -1292,6 +1292,17 @@ int change_project( const std::filesystem::path& folder, const std::string& firs
     return 0;
 }
 
+// A board of a project, for kicad_make_test.py.
+int make_project_board( const std::filesystem::path& folder, const std::string& first, const std::filesystem::path& out ) {
+    koper_host::clear_files();
+    for ( const auto& entry : std::filesystem::recursive_directory_iterator( folder ) )
+        if ( entry.path().extension() == ".kicad_sch" ) {
+            std::ifstream in( entry.path(), std::ios::binary );
+            koper_host::add_file( entry.path().filename().string(), std::string( std::istreambuf_iterator<char>( in ), {} ) );
+        }
+    return make_board_of( first, out );
+}
+
 // The electrical check of a project, for kicad_erc_test.py.
 int check_project( const std::filesystem::path& folder, const std::string& first_name ) {
     koper_host::clear_files();
@@ -1310,6 +1321,7 @@ int check_project( const std::filesystem::path& folder, const std::string& first
         std::printf( "fault\t%d\t%s\t%s\t%s\t%s\t%.4f\t%.4f\t%s\n", int( f.rule ), describe( f.rule ), f.error ? "error" : "warning",
             f.sheet.file.c_str(), f.sheet.path.c_str(), double( f.at.x ), double( f.at.y ), f.detail.c_str() );
     for ( const auto& net : result.nets ) {
+        std::printf( "name\t%s\n", net.name.c_str() );
         std::printf( "net" );
         for ( const auto& end : net.ends ) std::printf( "\t%s\t%s", end.part.c_str(), end.pin.c_str() );
         std::printf( "\n" );
@@ -1329,6 +1341,7 @@ int main( int argc, char** argv ) {
     if ( argc == 4 && mode == "--check" ) return check_project( argv[2], argv[3] );
     if ( argc == 3 && mode == "--board-box" ) return write_board_box( argv[2] );
     if ( ( argc == 3 || argc == 4 ) && mode == "--check-board" ) return check_board( argv[2], argc == 4 ? argv[3] : nullptr );
+    if ( argc == 5 && mode == "--make-board" ) return make_project_board( argv[2], argv[3], argv[4] );
     if ( argc == 7 && mode == "--edit-board" ) return edit_board( argv[2], argv[3], unsigned( std::atoi( argv[4] ) ), std::atoi( argv[5] ), argv[6] ) || failures;
     if ( argc == 9 && mode == "--board" )
         return write_board( argv[2], float( std::atof( argv[3] ) ), float( std::atof( argv[4] ) ), float( std::atof( argv[5] ) ), std::atoi( argv[6] ), std::atoi( argv[7] ), argv[8] );

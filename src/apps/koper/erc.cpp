@@ -182,6 +182,8 @@ private:
         int near_net = 0;       // What it reaches without a bus.
     };
 
+    static std::string pin_name( const Item& item, bool alone );
+    std::string net_name( const Group& net ) const;
     void load( const Place& first, const std::vector<Place>& visits );
     bool fits( size_t more );
     bool buses_fit();
@@ -365,6 +367,73 @@ std::string Check::name_of( const Item& item ) {
     if ( !item.pin || item.type != Type::PowerIn ) return {};
     if ( item.part->power && !item.page->sheet.power_by_pin ) return unescape( item.part->stored_value );
     return item.part->power || item.pin->hidden ? unescape( item.pin->name ) : std::string();
+}
+
+// In a name of a net a slash is between two sheets, so another one is written out.
+static std::string without_slash( std::string name ) {
+    for ( size_t at = name.find( '/' ); at != name.npos; at = name.find( '/', at ) ) name.replace( at, 1, "{slash}" );
+    return name;
+}
+
+// A net without a name has that of a pin.
+std::string Check::pin_name( const Item& item, bool alone ) {
+    const auto& pins = item.part->pins;
+    const auto name = without_slash( item.pin->name );
+    const bool named = !name.empty() && name != "~" && name != item.pin->number;
+    const bool twice = std::count_if( pins.begin(), pins.end(), [&]( const Pin& p ) { return p.name == item.pin->name; } ) > 1;
+    std::string result = ( alone ? "unconnected-(" : "Net-(" ) + item.part->stored_reference;
+    if ( item.part->units > 1 ) result += item.part->reference.substr( std::min( item.part->part.size(), item.part->reference.size() ) );
+    if ( named ) result += "-" + name;
+    if ( !named || twice || alone ) result += "-Pad" + item.pin->number;
+    return result + ")";
+}
+
+// What KiCad calls this net: by a name for the whole project, by one of the highest
+// sheet, or by a pin.
+std::string Check::net_name( const Group& net ) const {
+    struct Name {
+        int rank;
+        size_t depth;
+        std::string text;
+        bool operator<( const Name& o ) const { return rank != o.rank ? rank < o.rank : depth != o.depth ? depth < o.depth : text < o.text; }
+    };
+    std::vector<Name> names;
+    const auto path = [&]( const Item& item ) {
+        // The names of the sheets on the way, from below the first one.
+        const auto& own_path = item.page->place.path;
+        std::string result = "/";
+        for ( size_t at = own_path.find( '/', 1 ); at != own_path.npos; at = own_path.find( '/', at + 1 ) ) {
+            const auto above = by_path_.find( own_path.substr( 0, at ) );
+            const auto uuid = own_path.substr( at + 1, own_path.find( '/', at + 1 ) - at - 1 );
+            if ( above == by_path_.end() ) continue;
+            for ( const auto& s : above->second->sheet.sheets )
+                if ( s.uuid == uuid ) result += s.name + "/";
+        }
+        return result;
+    };
+    const auto depth = [&]( const Item& item ) { return size_t( std::count( item.page->place.path.begin(), item.page->place.path.end(), '/' ) ); };
+    for ( const auto& p : net.pins ) {
+        if ( name_of( p ).empty() ) continue;
+        const auto name = without_slash( p.part->power && !p.page->sheet.power_by_pin ? p.part->stored_value : p.pin->name );
+        names.push_back( { global( p ) ? 0 : 1, depth( p ), global( p ) ? name : path( p ) + name } );
+    }
+    for ( const auto& l : net.labels ) {
+        const auto name = without_slash( l.label->name );
+        const bool everywhere = l.label->kind == "global_label";
+        names.push_back( { everywhere ? 0 : l.label->kind == "label" ? 2 : 3, everywhere ? 0 : depth( l ), everywhere ? name : path( l ) + name } );
+    }
+    for ( const auto& p : net.sheet_pins )
+        names.push_back( { 4, depth( p ), path( p ) + p.page->sheet.sheets[size_t( p.sheet_pin->sheet )].name + "/" + without_slash( p.sheet_pin->name ) } );
+    if ( !names.empty() ) return std::min_element( names.begin(), names.end() )->text;
+
+    // A pin with a name of its own goes before one that needs its number.
+    std::vector<std::pair<bool, std::string>> pins;
+    for ( const auto& p : net.pins )
+        if ( !p.part->power ) {
+            const auto name = pin_name( p, net.pins.size() == 1 );
+            pins.push_back( { name.find( "-Pad" ) != name.npos, name } );
+        }
+    return pins.empty() ? "" : std::min_element( pins.begin(), pins.end() )->second;
 }
 
 // Fills the pieces: what belongs together on each sheet by its lines.
@@ -1012,13 +1081,14 @@ void Check::run( const Place& first ) {
         const auto unused = []( const Item& p ) { return p.pin && p.type == Type::NotConnected; };
         for ( const auto& p : net.pins )
             // A line to such a pin ends nowhere.
-            if ( unused( p ) ) result_.nets.push_back( { { { p.part->stored_reference, p.pin->number } }, { { p.page->place, p.at() } } } );
+            if ( unused( p ) ) result_.nets.push_back( { { { p.part->stored_reference, p.pin->number } }, pin_name( p, true ), { { p.page->place, p.at() } } } );
             else if ( !p.part->stored_reference.empty() && p.part->stored_reference[0] != '#' && !p.part->power ) known.ends.push_back( { p.part->stored_reference, p.pin->number } );
         std::sort( known.ends.begin(), known.ends.end() );
         known.ends.erase( std::unique( known.ends.begin(), known.ends.end() ), known.ends.end() );
         for ( const auto* items : { &net.pins, &net.labels, &net.crosses, &net.sheet_pins } )
             for ( const auto& item : *items )
                 if ( !unused( item ) ) known.places.push_back( { item.page->place, item.at() } );
+        known.name = net_name( net );
         if ( !known.places.empty() ) result_.nets.push_back( std::move( known ) );
     }
 

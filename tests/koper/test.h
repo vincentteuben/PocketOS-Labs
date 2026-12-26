@@ -47,4 +47,6 @@ int write_board_box( const char* file ); // Where its edge begins, and its size.
 void test_board_edit();
 int edit_board( const char* file, const char* project, unsigned seed, int steps, const std::filesystem::path& out );
 
+int make_board_of( const std::string& first, const std::filesystem::path& out ); // Of the files that are given.
+
 int check_board( const char* file, const char* project ); // (project) can be null.

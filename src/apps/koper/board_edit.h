@@ -88,13 +88,16 @@ public:
     // What the user has to know about the change, or empty.
     const std::string& remark() const { return remark_; }
 
+    // Changes that the schematic asks for. These can bring faults, which the user then sees.
+    std::string catch_up( std::vector<Project::Edit> edits, const std::string& undone ) { return commit( std::move( edits ), undone, false ); }
+
     // The width and height of the edge, when it is a plain rectangle.
     static bool rectangle( const Desk& desk, Box& box );
 
 private:
     struct Lead;
     std::string shift( int part, Point by, bool turn );
-    std::string commit( std::vector<Project::Edit> edits, const std::string& undone );
+    std::string commit( std::vector<Project::Edit> edits, const std::string& undone, bool strict = true );
     std::string net_text( int net ) const;
     std::string segment( Point a, Point b, float width, int layer, int net ) const;
     Project::Edit behind( const std::vector<std::string>& items ) const;

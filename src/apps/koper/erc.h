@@ -73,6 +73,7 @@ struct Net {
         bool operator==( const End& o ) const { return part == o.part && pin == o.pin; }
     };
     std::vector<End> ends;
+    std::string name; // As a board file of KiCad has it, such as "/OUT" or "Net-(Q1-B)".
     std::vector<std::pair<Place, Point>> places; // Of all its pins, names and power signs.
 };
 
