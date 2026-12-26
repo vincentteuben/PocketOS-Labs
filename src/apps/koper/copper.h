@@ -182,6 +182,9 @@ private:
     };
 
     void put( const Piece& piece );
+    // around() without the detour of a std::function, and only pieces from number (first) on.
+    template <typename F>
+    void visit( const Piece& piece, float reach, uint32_t first, F found ) const;
     bool bars( const Item& item, Kind kind ) const;
     void find_contacts() const;
     std::vector<int> partners_; // The other net of a pair, of each net.

@@ -169,8 +169,8 @@ void test_follow() {
     EXPECT( !last.needed() && last.extra.empty() );
 
     // Both steps back give the first board again, and the sheet keeps its own steps.
-    EXPECT( project.undo( Project::Kind::Board ) == "C2 is back" && project.undo( Project::Kind::Board ) == "Back" );
-    EXPECT( text_of( project, BOARD ) == text && project.can_undo( Project::Kind::Sheets ) );
+    EXPECT( project.undo( BOARD ) == "C2 is back" && project.undo( BOARD ) == "Back" );
+    EXPECT( text_of( project, BOARD ) == text && project.can_undo() );
 
     // The board that comes with the app belongs to its sheet.
     const auto known = desk_of( example_file( BOARD ) );
@@ -263,7 +263,29 @@ void test_names() {
 } // namespace
 
 
+// A real line break between quotes makes a file that KiCad refuses.
+void test_line_breaks() {
+    std::string start = example_file( SHEET );
+    start.replace( start.find( "\"Value\" \"330\"" ), 13, "\"Value\" \"330\\n1%\\t\\\"x\\\\\"" );
+    give( { { SHEET, start } } );
+    Project project;
+    std::string remark;
+    const auto text = make_board( netlist_in( project ), remark );
+    EXPECT( text.find( "\"330\\n1%\\t\\\"x\\\\\"" ) != text.npos );
+    EXPECT( desk_of( text ) && !follow_schematic( *desk_of( text ), netlist_in( project ) ).needed() );
+
+    // The same value on a board that was there.
+    const auto known = desk_of( example_file( BOARD ) );
+    give( { { SHEET, start }, { BOARD, known->text() } } );
+    Project other;
+    BoardEdit edit( other, BOARD, known );
+    const auto follow = follow_schematic( *known, netlist_in( other ) );
+    EXPECT( follow.changed == 1 && edit.catch_up( follow.edits, "Back" ).empty() );
+    EXPECT( text_of( other, BOARD ).find( "330\\n1%\\t\\\"x\\\\\"" ) != std::string::npos );
+}
+
 void test_make_board() {
+    test_line_breaks();
     test_names();
     test_packages();
     test_new_board();

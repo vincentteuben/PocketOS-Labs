@@ -113,6 +113,13 @@ void test_errors() {
     for ( size_t size = 0; size < whole.size() - 1; ++size ) all = all && s.load( whole.substr( 0, size ) ) != nullptr;
     EXPECT( all );
 
+    // Every list is found at its own place, and nothing between them.
+    Tree tree;
+    EXPECT( tree.parse( "(a (b 1) \"(c)\" (d (e 2) f))" ) == nullptr );
+    EXPECT( tree.list_at( 3 ).name() == "b" && tree.list_at( 15 ).name() == "d" && tree.list_at( 18 ).name() == "e" );
+    for ( const size_t place : { 1, 4, 9, 10, 11, 16, 24, 26, 99 } ) EXPECT( !tree.list_at( place ) );
+    EXPECT( !Tree().list_at( 0 ) );
+
     // Damaged bytes may load or not, as long as the app survives.
     for ( size_t i = 0; i < whole.size(); ++i )
         for ( const char byte : { '(', ')', '"', '\0', '9', '\xff' } ) {
@@ -1034,6 +1041,62 @@ void test_app_board() {
     tap( 60, 30 );
     EXPECT( says( "Start" ) );
 
+    // A board that cannot be read never leaves the one before it on the screen: a change
+    // would go to the wrong file.
+    std::vector<ProjectFile> single{ { "blinking-lights.kicad_pcb", example_file( "x.kicad_pcb" ) } };
+    give( single );
+    koper_host::publish_files();
+    run( 400 );
+    EXPECT( says( "blinking-lights.kicad_pcb, board of" ) );
+    single[0].content.resize( single[0].content.size() - 3 );
+    give( single );
+    koper_host::publish_files();
+    run( 400 );
+    EXPECT( says( "Start, message: blinking-lights.kicad_pcb: File is cut off" ) );
+    tap( 300, 500 );
+
+    // The example is ours, and saving it never lands on a file of the user.
+    std::string own = example_file( "x.kicad_sch" );
+    own.replace( own.find( "\"330\"" ), 5, "\"999\"" );
+    give( { { "example-lights.kicad_sch", own }, { "other.kicad_sch", sheet( "" ) } } );
+    koper_host::look_for_files( []( const std::string& name ) { return name == "example-lights-2.kicad_pcb"; } );
+    koper_host::publish_files();
+    run( 400 );
+    tap( 1206, 30 );
+    EXPECT( says( "Start" ) );
+    tap( 640, 607 );
+    EXPECT( says( "Example: blinking lights, board of 56 x 42 mm" ) );
+    press( 6 );
+    EXPECT( says( "nothing wrong" ) );
+    tap( 60, 30 );
+    tap( 640, 523 );
+    EXPECT( says( "Example: blinking lights, 11 parts" ) );
+    tap( 451, 247 );
+    tap( 813, 652 );
+    type( "4k7", 3 );
+    koper_host::key( TextKeySubmit );
+    run( 200 );
+    tap( 1206, 30 );
+    run( 200 );
+    EXPECT( koper_host::take_save( single ) && single.size() == 1 && single[0].name == "example-lights-3.kicad_sch" );
+    koper_host::finish_save( true, "" );
+    run( 200 );
+    tap( 60, 30 );
+    koper_host::look_for_files( nullptr );
+
+    // A board that the host has, but that was not opened, is not made again.
+    koper_host::look_for_files( []( const std::string& name ) { return name == "lights.kicad_pcb"; } );
+    give( { { "lights.kicad_sch", example_file( "lights.kicad_sch" ) } } );
+    koper_host::publish_files();
+    run( 400 );
+    press( 6 );
+    EXPECT( says( "There is a board already" ) && !unsaved() );
+    koper_host::look_for_files( nullptr );
+    koper_host::clear_files();
+    koper_host::publish_files();
+    run( 400 );
+    tap( 300, 500 );
+
     // A board and a sheet together give a list; a broken board its reason.
     std::vector<ProjectFile> files{ { "a.kicad_pcb", "(kicad_pcb (version 20240108)" }, { "b.kicad_sch", sheet( "" ) }, { "c.kicad_pcb", example_file( "c.kicad_pcb" ) } };
     give( files );
@@ -1249,14 +1312,8 @@ void test_app( const char* folder ) {
     koper_host::add_file( "photo.png", "x" );
     koper_host::publish_files();
     run( 100 );
-    EXPECT( says( "message: Choose a file" ) );
+    EXPECT( says( "Start, message: Choose a file" ) ); // The files of the sheet that was open are gone.
     tap( 572, 390 );
-    tap( 60, 30 );
-    EXPECT( says( "sub.kicad_sch, 1 part, message: main.kicad_sch: is not among" ) );
-    tap( 572, 390 );
-    tap( 60, 30 );
-    tap( 572, 390 );
-    EXPECT( says( "sub.kicad_sch" ) );
 
     // A broken file in a list gives its reason and leaves the list.
     koper_host::clear_files();

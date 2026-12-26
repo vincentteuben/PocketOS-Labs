@@ -93,6 +93,18 @@ std::string signature( const Board& board ) {
     return signature( tracks, vias );
 }
 
+// A net with a name of its own on one pad only leads nowhere. KiCad finds that good.
+std::string lonely_net( const Board& board ) {
+    std::vector<int> number( board.nets.size() );
+    for ( const auto& pad : board.pads )
+        if ( pad.net != NO_NET ) ++number[size_t( pad.net )];
+    for ( size_t i = 0; i < number.size(); ++i ) {
+        const auto& name = board.nets[i];
+        if ( number[i] == 1 && name.compare( 0, 12, "unconnected-" ) && name.compare( 0, 4, "Net-" ) ) return name;
+    }
+    return {};
+}
+
 bool has_automatic( const Board& board ) {
     const auto own = []( const auto& item ) { return item.automatic && !item.locked; };
     return std::any_of( board.tracks.begin(), board.tracks.end(), own ) || std::any_of( board.vias.begin(), board.vias.end(), own );
@@ -395,8 +407,9 @@ void BoardScreen::draw_card( PocketOSAppContext& c ) {
         const bool last = finding_ + 1 == int( found_.size() );
         show( f.title, f.detail, std::string( f.kind ) + ", " + std::to_string( finding_ + 1 ) + " of " + std::to_string( found_.size() ) + ( last ? ", tap Check for the list" : ", tap Check for the next" ), true );
     } else if ( clean_ ) {
+        const auto lonely = lonely_net( b );
         show( "Nothing wrong found", "Every connection is made and nothing is too close" + std::string( desk_->rules().from_project ? "" : ", by the usual rules of KiCad" ),
-            netlist_ ? "Prints, and rules of your own in KiCad, are not checked" : "Whether it is the same as the schematic was not checked, open both files for that" );
+            !lonely.empty() ? "Only one pad has " + lonely + ". Does it need a terminal for the power?" : netlist_ ? "Prints, and rules of your own in KiCad, are not checked" : "Whether it is the same as the schematic was not checked, open both files for that" );
     } else if ( information_ ) {
         std::string second = size().empty() ? "No closed edge" : size();
         if ( b.thickness > 0 ) second += ", " + millimetres( b.thickness ) + " thick";
@@ -610,9 +623,8 @@ bool BoardScreen::changed( const char* title, const BoardEdit& edit, const std::
 }
 
 void BoardScreen::step_back( Project& project, bool again ) {
-    using Kind = Project::Kind;
-    const auto words = again ? std::string( "The change is back" ) : project.undo( Kind::Board );
-    if ( again && !project.redo( Kind::Board ) ) return;
+    const auto words = again ? std::string( "The change is back" ) : project.undo( file_ );
+    if ( again && !project.redo( file_ ) ) return;
     std::string content;
     auto next = std::make_shared<Desk>();
     if ( words.empty() || !project.read( file_, content ) || next->open( std::move( content ), desk_->rules() ) ) return;

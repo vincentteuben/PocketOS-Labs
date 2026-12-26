@@ -100,6 +100,7 @@ struct State {
     bool information = false;
     bool dragging = false;
     bool example = false;
+    std::string example_name;
     bool from_list = false; // The first sheet was chosen in the list.
     bool from_sheet = false; // The board was opened there.
     std::string message; // Why a file did not open.
@@ -242,6 +243,26 @@ void forget_findings() {
     state->checked = false;
 }
 
+std::string beside( const std::string& name, const char* end ) { return name.substr( 0, name.rfind( '.' ) ) + end; }
+
+bool taken( const std::string& name ) {
+    std::string there;
+    return read_project_file( name, there ) || host_keeps( name );
+}
+
+// The example and the files of the user never mix. Both files of it come along, under a
+// name that the user does not have: saving it may not replace anything.
+std::string begin_example( const char* end ) {
+    if ( state->example ) return state->example_name + end;
+    state->project.clear();
+    state->example = true;
+    std::string name = "example-lights";
+    for ( int i = 2; taken( name + ".kicad_sch" ) || taken( name + ".kicad_pcb" ) || taken( name + ".kicad_pro" ); ++i ) name = "example-lights-" + std::to_string( i );
+    state->example_name = name;
+    for ( const char* part : { ".kicad_sch", ".kicad_pcb" } ) state->project.offer( name + part, example_file( name + part ) );
+    return name + end;
+}
+
 // Opens the last of (trail). On failure everything stays as it was.
 bool show( std::vector<Place> trail, bool example = false ) {
     auto& place = trail.back();
@@ -249,9 +270,7 @@ bool show( std::vector<Place> trail, bool example = false ) {
     auto next = std::make_unique<Schematic>();
     const char* error = nullptr;
 
-    // The example and the files of the user never mix.
     if ( example != state->example ) state->project.clear();
-    if ( example && !state->example ) state->project.offer( place.file, example_file( place.file ) );
     state->example = example;
 
     if ( !state->project.read( place.file, content ) ) error = "is not among the opened files";
@@ -282,14 +301,11 @@ bool show( std::vector<Place> trail, bool example = false ) {
     return true;
 }
 
-std::string beside( const std::string& name, const char* end ) { return name.substr( 0, name.rfind( '.' ) ) + end; }
-
 // Opens a board. On failure everything stays as it was.
 bool show_board( const std::string& name, bool example = false, bool draw = false ) {
     std::string content, settings;
     const char* error = nullptr;
     if ( example != state->example ) state->project.clear();
-    if ( example && !state->project.read( name, content ) ) state->project.offer( name, example_file( name ) );
     state->example = example;
     Rules rules;
     if ( !example && state->project.read( beside( name, ".kicad_pro" ), settings ) ) rules.load( settings );
@@ -325,6 +341,10 @@ void go_to_board() {
     std::string content, remark;
     bool fresh = false;
     if ( !state->project.read( name, content ) && !state->example ) {
+        if ( host_keeps( name ) ) {
+            state->notice = { "There is a board already", name + " is in the same folder", "Open the folder, or both files together", true };
+            return;
+        }
         const auto netlist = netlist_of( state->project, first );
         if ( !netlist.problem.empty() ) {
             state->notice = { "No board from here", netlist.problem, {}, true };
@@ -377,8 +397,9 @@ bool has_unsaved() {
     return !state->project.unsaved().empty();
 }
 
-Changes changes_of( Project::Kind kind ) {
-    return { state->project.can_undo( kind ), state->project.can_redo( kind ), has_unsaved(), !state->saving.empty() };
+// Of the sheets, or of the board with this name.
+Changes changes_of( const std::string& board = {} ) {
+    return { state->project.can_undo( board ), state->project.can_redo( board ), has_unsaved(), !state->saving.empty() };
 }
 
 void tell( Notice notice ) {
@@ -474,8 +495,7 @@ void new_drawing( std::string name ) {
         return;
     }
     name += END;
-    std::string there;
-    if ( read_project_file( name, there ) ) {
+    if ( taken( name ) ) {
         state->message = name + ": exists already, choose another name";
         return;
     }
@@ -497,6 +517,10 @@ void finish_edit( std::string text ) {
     const size_t begin = text.find_first_not_of( ' ' );
     text = begin == std::string::npos ? "" : text.substr( begin, text.find_last_not_of( ' ' ) - begin + 1 );
     if ( state->typing == Typing::NewDrawing ) return new_drawing( text );
+    if ( state->typing == Typing::NewLabel && text.empty() ) {
+        state->notice = { "No name typed", "Tap the pin or line again and type its name", {}, true };
+        return;
+    }
     if ( state->typing == Typing::BoardSize ) {
         if ( !same ) state->board.resize( state->project, text );
         return;
@@ -537,14 +561,18 @@ void take_files() {
     for ( const auto& name : project_files() )
         if ( is_schematic( name ) || is_board( name ) ) files.push_back( name );
 
-    if ( files.empty() ) {
-        state->message = "Choose a file that ends in .kicad_sch or .kicad_pcb";
-    } else if ( files.size() == 1 ) {
-        if ( show_file( files.front() ) ) state->from_list = false;
+    if ( files.size() < 2 ) {
+        state->from_list = false;
+        if ( files.empty() ) state->message = "Choose a file that ends in .kicad_sch or .kicad_pcb";
+        else if ( show_file( files.front() ) ) return;
+        // What was open belongs to files that are gone.
+        state->screen = Screen::Welcome;
+        state->board = {};
     } else {
         state->files = std::move( files );
         state->list = {};
         state->screen = Screen::List;
+        state->board = {};
         state->message.clear();
     }
 }
@@ -597,6 +625,7 @@ void back() {
         }
         if ( !list ) state->project.clear(), state->example = false;
         state->screen = list ? Screen::List : Screen::Welcome;
+        state->board = {}; // A board can take many megabytes.
         state->message.clear();
         return;
     }
@@ -1099,7 +1128,7 @@ void draw_sheet( PocketOSAppContext& c ) {
     const int x = button.x + button.w + 16;
 
     // After a change Undo and Save take the place of the number of parts.
-    const auto changes = changes_of( Project::Kind::Sheets );
+    const auto changes = changes_of();
     const std::string parts = incomplete() ? "Not all shown" : count( state->parts, "part", "parts" );
     const int parts_width = changes.any() ? changes.width() : c.text_width( parts.c_str(), Size::Small );
     const std::string title = fitted( c, title_of( state->places.back() ), Size::Normal, c.width() - x - parts_width - 2 * MARGIN );
@@ -1224,7 +1253,7 @@ void update( PocketOSAppContext& c ) {
     case Screen::Sheet: draw_sheet( c ); break;
     case Screen::Board:
         state->board.work( state->project );
-        state->board.draw( c, changes_of( Project::Kind::Board ) );
+        state->board.draw( c, changes_of( state->board.file() ) );
         message_card( c, { 0, 0, c.width(), c.height() } );
         break;
     }
@@ -1317,7 +1346,7 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     if ( e.y < HEADER ) {
         if ( e.x < MARGIN + BACK_WIDTH + 8 ) {
             back();
-        } else if ( const auto press = changes_at( c, changes_of( Project::Kind::Sheets ), e.x ); press != Press::None ) {
+        } else if ( const auto press = changes_at( c, changes_of(), e.x ); press != Press::None ) {
             if ( press == Press::Save ) save();
             if ( press == Press::Undo ) undo();
             if ( press == Press::Redo ) redo();
@@ -1380,7 +1409,7 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 
     if ( state->screen == Screen::Sheet ) return sheet_event( c, e );
     if ( state->screen == Screen::Board ) {
-        switch ( state->board.event( c, e, state->project, changes_of( Project::Kind::Board ) ) ) {
+        switch ( state->board.event( c, e, state->project, changes_of( state->board.file() ) ) ) {
         case BoardScreen::Wish::Open: open_files(); break;
         case BoardScreen::Wish::Back: back(); break;
         case BoardScreen::Wish::Save: save(); break;
@@ -1432,11 +1461,11 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         return true;
     }
     if ( welcome_button( c, 2 ).contains( e.x, e.y ) ) {
-        if ( show( { { "blinking-lights.kicad_sch", {} } }, true ) ) state->from_list = false;
+        if ( show( { { begin_example( ".kicad_sch" ), {} } }, true ) ) state->from_list = false;
         return true;
     }
     if ( welcome_button( c, 3 ).contains( e.x, e.y ) ) {
-        if ( show_board( "blinking-lights.kicad_pcb", true ) ) state->from_list = state->from_sheet = false;
+        if ( show_board( begin_example( ".kicad_pcb" ), true ) ) state->from_list = state->from_sheet = false;
         return true;
     }
     return false;

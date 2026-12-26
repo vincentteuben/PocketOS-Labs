@@ -239,13 +239,21 @@ void Copper::put( const Piece& piece ) {
     squares( piece, 0, corner_, square_, columns_, rows_, [&]( size_t s ) { squares_[s].push_back( index ); } );
 }
 
-void Copper::around( const Piece& piece, float reach, const std::function<void( int )>& found ) const {
+template <typename F>
+void Copper::visit( const Piece& piece, float reach, uint32_t first, F found ) const {
     ++look_;
     squares( piece, reach, corner_, square_, columns_, rows_, [&]( size_t s ) {
-        visits_ += squares_[s].size();
-        for ( const uint32_t i : squares_[s] )
-            if ( seen_[i] != look_ ) seen_[i] = look_, found( int( i ) );
+        // The numbers in a square go up.
+        const auto& all = squares_[s];
+        const auto begin = first ? std::lower_bound( all.begin(), all.end(), first ) : all.begin();
+        visits_ += size_t( all.end() - begin );
+        for ( auto i = begin; i != all.end(); ++i )
+            if ( seen_[*i] != look_ ) seen_[*i] = look_, found( int( *i ) );
     } );
+}
+
+void Copper::around( const Piece& piece, float reach, const std::function<void( int )>& found ) const {
+    visit( piece, reach, 0, found );
 }
 
 float Copper::distance( const Piece& p, const Piece& q, Point* where ) {
@@ -433,10 +441,10 @@ void Copper::find_contacts() const {
     for ( size_t i = 0; i < pieces.size() && complete_; ++i ) {
         const auto& p = pieces[i];
         const auto& a = items[size_t( p.item )];
-        around( p, widest, [&]( int k ) {
+        visit( p, widest, uint32_t( i + 1 ), [&]( int k ) {
             ++looks;
             const auto& q = pieces[size_t( k )];
-            if ( size_t( k ) <= i || q.item == p.item || !( p.layers & q.layers ) ) return;
+            if ( q.item == p.item || !( p.layers & q.layers ) ) return;
             const auto& b = items[size_t( q.item )];
             if ( a.source == b.source ) return;
             const float room = needed( a, b );
@@ -743,8 +751,10 @@ void Copper::courtyards( const std::function<void( BoardFault )>& add ) const {
                 }
                 // Round ones cross where their sides hardly turn; then look at the corners.
                 for ( const auto& [in, around] : { std::pair( &one->second, &other->second ), std::pair( &other->second, &one->second ) } )
-                    for ( size_t i = 0; i < in->sides.size() && !hit; ++i ) {
-                        const Point p = in->sides[i].a;
+                    for ( size_t i = 0; i < 2 * in->sides.size() && !hit; ++i ) {
+                        // Parts in one row overlap with their corners on a side, so the middles count too.
+                        const auto& side = in->sides[i / 2];
+                        const Point p = i % 2 ? Point{ ( side.a.x + side.b.x ) / 2, ( side.a.y + side.b.y ) / 2 } : side.a;
                         if ( !inside( *around, p ) ) continue;
                         float deep = 1e9f;
                         for ( const auto& s : around->sides ) deep = std::min( deep, far( nearest( s.a, s.b, p ), p ) );
@@ -789,8 +799,9 @@ void Copper::courtyards( const std::function<void( BoardFault )>& add ) const {
                     for ( const auto& q : place.sides ) hit = hit || crosses( p, q );
                 // A corner has to be in it, not only on its side.
                 for ( const auto& [in, around] : { std::pair( &own, &other ), std::pair( &other, &own ) } )
-                    for ( size_t k = 0; k < in->sides.size() && !hit; ++k ) {
-                        const Point p = in->sides[k].a;
+                    for ( size_t k = 0; k < 2 * in->sides.size() && !hit; ++k ) {
+                        const auto& side = in->sides[k / 2];
+                        const Point p = k % 2 ? Point{ ( side.a.x + side.b.x ) / 2, ( side.a.y + side.b.y ) / 2 } : side.a;
                         hit = inside( *around, p ) && std::none_of( around->sides.begin(), around->sides.end(), [&]( const Piece& s ) { return far( nearest( s.a, s.b, p ), p ) < 0.01f; } );
                     }
                 const auto& b = board_.parts[size_t( part )];

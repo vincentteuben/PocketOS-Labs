@@ -25,6 +25,10 @@ namespace pocketos::koper {
 std::vector<std::string> project_files();
 bool read_project_file( const std::string& name, std::string& content );
 
+// True when the host has a file with this name that it did not hand over, so a new
+// one with that name could not be stored.
+bool host_keeps( const std::string& name );
+
 // Changes each time the user supplies new files.
 uint32_t project_revision();
 

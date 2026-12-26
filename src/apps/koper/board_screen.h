@@ -47,6 +47,7 @@ public:
     // Null, or a readable reason why this is no board.
     // (file) is its name in the project, (draw) begins with the tools for drawing.
     const char* open( std::string content, std::string file, std::string title, const Rules& rules, bool draw );
+    const std::string& file() const { return file_; }
 
     // The schematic of this board. offer_update() tells at once when they differ,
     // otherwise Check does.

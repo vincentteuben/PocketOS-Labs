@@ -2,7 +2,9 @@
 
 RIZZISTA (called Koper before) shows KiCad schematics on PocketOS, changes the
 names and values of parts, draws, checks the circuit, and makes and draws printed
-circuit boards. This is round 5.
+circuit boards. This is release candidate 1 (1.0 RC1).
+
+The [manual](RIZZISTA-MANUAL.md) shows how to use it.
 
 ## Contract of a change
 
@@ -23,7 +25,7 @@ The [contract of the core](RIZZISTA-CORE.md) has the details per action.
 | `src/apps/koper/schematic` | Turns a sheet into lines, areas, dots, texts and parts, in millimetres |
 | `src/apps/koper/layout` | Moves colliding names and values in the picture, and finds untidy places |
 | `src/apps/koper/circuit` | Lines, pins and labels as a network; leads lines around parts |
-| `src/apps/koper/parts` | Our own 32 parts, drawn the European way |
+| `src/apps/koper/parts` | Our own 33 parts, drawn the European way |
 | `src/apps/koper/view` | Draws the visible part with public PocketOS calls |
 | `src/apps/koper/koper` | The app: screens, buttons and touches |
 | `src/apps/koper/project` | Changes in the text of the files, with undo and redo |
@@ -41,6 +43,7 @@ The [contract of the core](RIZZISTA-CORE.md) has the details per action.
 | `src/apps/koper/packages` | Our own packages: pads and outlines of parts, made from their measures |
 | `src/apps/koper/make_board` | A new board from a schematic, and a board that follows its schematic |
 | `src/apps/koper/widgets` | Buttons and cards that the sheet and the board share |
+| `src/apps/koper/uuid` | A new identity for each thing that is drawn |
 | `src/apps/koper/files.h` | The only door to the outside; each host fills it in |
 | `src/koper_host` | Virtual PocketOS device for the browser, Linux and the tests |
 
@@ -123,6 +126,14 @@ app uses the public app interface and the public system font only.
   A drawing that leaves more open than the present one is not shown. When there is
   nothing new the earlier ones come round again. Tracks by hand and locked ones stay.
   The version before 0.5.2 made no marks, so its tracks count as those of the user.
+- **Auto gives way.** Tracks from Auto never hold a part. When they are in the way of a
+  part that moves, all tracks from Auto of that net go, and the app says so; Auto draws
+  them again. Tracks by hand stay, and then the part stays too.
+- **Power has to come in somewhere.** The check wants a supply output on every supply. The
+  part "Power flag" says that power comes in there, as PWR_FLAG does in KiCad. When a
+  board is good but a net with a name has one pad only, the app mentions that.
+- **A zip opens again.** Save gives a zip on claude.ai, and in a browser when more files
+  changed. The app opens such a zip, and others, without unpacking.
 - **No via in a pad on the surface**, because the solder would run away through it.
 - **A new board is a start.** Every part stands in rows, each near what it connects to,
   with an edge around them. Moving the parts to a good place is the work of the user.
@@ -198,7 +209,14 @@ About boards:
   The openings that pads make in the solder mask are not drawn.
 - A copper area is shown as KiCad last filled it. An area that was never filled is
   counted as not shown.
-- A board file larger than 16 MB is refused.
+- A file larger than 16 MB is refused. A device with less memory can set a lower limit with
+  `KOPER_MAX_MEGABYTES`; see the Tab5 below.
+- A file can be made so that everything stands on one place. With 15 MB of that, one action
+  takes minutes.
+- A browser cannot see other files in the folder. When only the schematic is opened, Board
+  makes a new board, also when there was one. On Linux the app then says that there is one.
+- Tracks that lie back over themselves, left after another part moved, can get the warning
+  "ends on nothing" in KiCad and not here.
 - Letters are those of the system font, as wide as those of KiCad. Text in another
   font has the outlines that KiCad stored.
 - On the layers inside, a via without a connection there can miss its ring in the
@@ -273,8 +291,30 @@ About schematics:
 - The screen keeps the shape it had at the start. After turning a phone the app says
   so; reload the page to use the other shape.
 - A browser cannot tell whether a download really reached the disk.
-- Tested on Linux and in Chromium. Not tested on a Tab5, other browsers, or a
-  real phone.
+- Nothing is kept between visits. A phone that closes the page to win memory loses what was
+  not saved.
+- Places further than 50 metres from the middle cannot be drawn on.
+- Tested on Linux, in Chromium and Firefox, and in WebKitGTK, which has the engine of
+  Safari. Not tested in Safari itself, on a real phone, or on a real Tab5.
+
+## On a Tab5
+
+RIZZISTA has not run on a real Tab5. `tools/build_koper.py tab5` builds the app, PocketOS
+Core and a route from start to Auto with the compiler of the Tab5 and runs that in QEMU, at
+1280 x 720 and with a limit of 1 MB for a file. It needs `RV32_CXX`, the path of
+`riscv32-esp-elf-g++`, and `qemu-system-riscv32`.
+
+| | Measured with the example |
+| --- | --- |
+| Memory, at most | 11 MB, of which 3.7 MB for pictures. 13 MB while a file that is too large is refused |
+| Stack, at most | 8 KB. The test fails above 12 KB; the main task has 16 KB |
+| Heaviest picture | 123 million instructions, when a board is made. Most take 21 to 38 million |
+
+Other boards took, at most: pic_programmer (0.6 MB) 13 MB, complex_hierarchy (0.9 MB) 17 MB,
+kit-dev (2.7 MB) 35 MB and video (5.8 MB) 66 MB. A Tab5 has about 26 MB free, so 1 MB is
+a safe limit. Instructions are not time: how fast it feels, the touch screen and the SD card
+have to be tried on the device. That needs a host in place of `src/koper_host`, which fills
+in `files.h`.
 
 ## Tests
 
@@ -284,6 +324,10 @@ it, for example the `demos` folder of KiCad (CC BY-SA 4.0, not included here).
 It also changes and restores parts of every schematic there.
 `node tests/koper/web_test.cjs` follows the route of a person in the browser, and
 compares the saved file byte for byte.
+
+`tests/koper/browsers_test.cjs webkit` or `firefox` follows a shorter route in another
+browser through its WebDriver. On 26 December 2026 both passed; WebKit without two fingers,
+because its driver has none.
 
 `erc_test.cpp` has one small circuit for each electrical rule. `board_test.cpp` reads,
 refuses and damages boards, and measures what is drawn.

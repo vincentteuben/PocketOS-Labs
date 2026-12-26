@@ -4,6 +4,8 @@
     build_koper.py linux     build/koper/koper, a window (needs SDL2)
     build_koper.py test      build/koper/koper-test, without a window
     build_koper.py web       build/koper/web, one page without a server
+    build_koper.py tab5      runs it on the processor of a Tab5 in QEMU, and counts
+                             (needs riscv32-esp-elf-g++, or RV32_CXX, and qemu-system-riscv32)
 """
 import argparse
 import concurrent.futures
@@ -65,9 +67,26 @@ def compile_all(compiler, flags, sources, folder, core):
         return list(pool.map(compile_one, sources))
 
 
+def run_tab5(core, build, sources, flags):
+    # The settings of the Tab5 firmware, but for the extensions that QEMU does not know.
+    machine = ["-march=rv32imafc_zicsr_zifencei", "-mabi=ilp32f"]
+    flags = [*machine, "-ffunction-sections", "-fdata-sections", "-fno-exceptions", "-fno-rtti", "-D_GNU_SOURCE",
+             "-DKOPER_MAX_MEGABYTES=1", *["-std=gnu++2b" if f == "-std=c++17" else f for f in flags], "-I", ROOT / "src"]
+    compiler = os.environ.get("RV32_CXX", "riscv32-esp-elf-g++")
+    rv32 = core / "platform/rv32_budget"
+    objects = compile_all(compiler, flags, sources + [rv32 / "machine.cpp", ROOT / "tests/koper/tab5/budget.cpp"],
+                          build / "tab5", core)
+    program = build / "tab5.elf"
+    run(compiler, *machine, "-nostartfiles", "-T", rv32 / "machine.ld", "-Wl,--gc-sections,--no-warn-rwx-segments,--no-warnings",
+        "-Wl,--wrap=malloc,--wrap=free", *objects, "-lstdc++", "-lm", "-o", program)
+    run("qemu-system-riscv32", "-M", "virt", "-m", "256", "-icount", "shift=0", "-display", "none", "-serial", "none",
+        "-monitor", "none", "-bios", "none", "-chardev", "stdio,id=out", "-semihosting-config",
+        "enable=on,target=native,chardev=out", "-kernel", program)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("target", choices=["linux", "test", "web"])
+    parser.add_argument("target", choices=["linux", "test", "web", "tab5"])
     parser.add_argument("--core", type=Path, default=ROOT / "vendor/pocketos")
     parser.add_argument("--sanitize", action="store_true", help="linux and test: find memory faults")
     args = parser.parse_args()
@@ -81,6 +100,10 @@ def main():
     sources += sorted((ROOT / "src/apps/koper").glob("*.cpp"))
     sources += [ROOT / "src/koper_host/host.cpp"]
     flags = ["-std=c++17", "-O2", "-I", ROOT / "src/koper_host", "-I", build, "-isystem", core]
+
+    if args.target == "tab5":
+        run_tab5(core, build, sources, flags)
+        return
 
     if args.target != "web":
         window = args.target == "linux"

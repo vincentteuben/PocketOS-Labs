@@ -4,6 +4,7 @@
 
 // Includes
 #include "make_board.h"
+#include "uuid.h"
 #include "erc.h"
 #include "packages.h"
 #include "walk.h"
@@ -46,16 +47,10 @@ bool before( const std::string& a, const std::string& b ) {
 
 struct Writer {
     int version = NEW_VERSION;
-    std::mt19937 dice{ std::random_device{}() };
 
     bool newer() const { return version >= 20231120; }
 
-    std::string id() {
-        constexpr char DIGITS[] = "0123456789abcdef";
-        std::string text;
-        for ( const char c : std::string( "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx" ) ) text += c == 'x' ? DIGITS[dice() % 16] : c == 'y' ? DIGITS[8 + dice() % 4] : c;
-        return newer() ? "(uuid \"" + text + "\")" : "(tstamp " + text + ")";
-    }
+    std::string id() const { return newer() ? "(uuid \"" + new_uuid() + "\")" : "(tstamp " + new_uuid() + ")"; }
 
     // (net_of) gives the words for the net of a pin, or nothing.
     template <typename F>
@@ -286,7 +281,8 @@ std::string make_board( const Netlist& netlist, std::string& remark ) {
     double best = judge( size );
     best_places = places;
     // Two parts change places as long as that helps. The dice always fall the same.
-    std::mt19937 dice( 5 );
+    static std::mt19937 dice; // Too large for the stack of a small device.
+    dice.seed( 5 );
     const size_t tries = order.size() < 2 ? 0 : std::min<size_t>( 6000, 2000000 / ( order.size() + 1 ) );
     for ( size_t t = 0; t < tries; ++t ) {
         const size_t a = dice() % order.size(), b = dice() % order.size();

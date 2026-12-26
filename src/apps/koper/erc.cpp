@@ -674,7 +674,7 @@ void Check::pins( const Group& net ) {
             const auto& all = kinds[size_t( Type::PowerIn )];
             const auto sign = std::find_if( all.begin(), all.end(), []( const Item& p ) { return p.part->power; } );
             const Item& place = sign != all.end() ? *sign : all.front();
-            add( Rule::PowerMissing, true, *place.page, place.at(), "No supply output feeds " + ( sign != all.end() ? place.part->value : list( all ) ) );
+            add( Rule::PowerMissing, true, *place.page, place.at(), "No supply output feeds " + ( sign != all.end() ? place.part->value : list( all ) ) + ". Put the part Power flag where the power comes in" );
         }
     } else if ( has( Type::Input ) && !has( Type::Output ) && !has( Type::Bidirectional ) && !has( Type::TriState ) && !has( Type::Passive ) && !has( Type::PowerOut ) ) {
         const auto& place = kinds[size_t( Type::Input )].front();

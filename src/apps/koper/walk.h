@@ -28,11 +28,17 @@ struct Use {
     std::string reference;
 };
 
+// As it stands between quotes in a file. KiCad refuses a file with a real line break there.
 inline std::string escaped( const std::string& text ) {
     std::string result;
     for ( const char c : text ) {
-        if ( c == '"' || c == '\\' ) result += '\\';
-        result += c;
+        if ( c == '\n' ) result += "\\n";
+        else if ( c == '\r' ) result += "\\r";
+        else if ( c == '\t' ) result += "\\t";
+        else {
+            if ( c == '"' || c == '\\' ) result += '\\';
+            result += c;
+        }
     }
     return result;
 }

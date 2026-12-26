@@ -207,7 +207,7 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
     step.description = field == Field::Name ? text + " is called " + old_name + " again"
                                             : old_name + " is " + old_text + " again";
     for ( auto& [file, document] : next ) documents_[file] = std::move( document );
-    add( std::move( step ), Kind::Sheets );
+    add( std::move( step ) );
 
     // Be open about what changed outside the picture.
     if ( field == Field::Value ) {
@@ -235,17 +235,29 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
     return {};
 }
 
-void Project::add( Step step, Kind kind ) {
-    history( kind ).steps.push_back( std::move( step ) );
-    history( kind ).undone.clear();
+void Project::add( Step step, const std::string& board ) {
+    auto& history = histories_[board];
+    history.steps.push_back( std::move( step ) );
+    history.undone.clear();
 }
 
-std::string Project::change_board( const std::string& file, std::vector<Edit> edits, const std::string& undone ) {
+bool Project::can_undo( const std::string& board ) const {
+    const auto known = histories_.find( board );
+    return known != histories_.end() && !known->second.steps.empty();
+}
+
+bool Project::can_redo( const std::string& board ) const {
+    const auto known = histories_.find( board );
+    return known != histories_.end() && !known->second.undone.empty();
+}
+
+std::string Project::change_board( const std::string& file, const std::string& before, std::vector<Edit> edits, const std::string& undone ) {
     Document document;
     const auto open = documents_.find( file );
     if ( open != documents_.end() ) document = open->second;
     else if ( read_project_file( file, document.stored ) ) document.current = document.stored;
     else return file + " is not among the opened files";
+    if ( document.current != before ) return "The file is not the one on the screen any more, open it again";
 
     Step step;
     step.description = undone;
@@ -257,13 +269,13 @@ std::string Project::change_board( const std::string& file, std::vector<Edit> ed
         document.current.replace( edit.at, edit.length, edit.text );
     }
     documents_[file] = std::move( document );
-    add( std::move( step ), Kind::Board );
+    add( std::move( step ), file );
     remark_.clear();
     return {};
 }
 
-std::string Project::undo( Kind kind ) {
-    auto& [steps, undone] = history( kind );
+std::string Project::undo( const std::string& board ) {
+    auto& [steps, undone] = histories_[board];
     if ( steps.empty() ) return {};
 
     undone.push_back( std::move( steps.back() ) );
@@ -275,8 +287,8 @@ std::string Project::undo( Kind kind ) {
     return step.description;
 }
 
-bool Project::redo( Kind kind ) {
-    auto& [steps, undone] = history( kind );
+bool Project::redo( const std::string& board ) {
+    auto& [steps, undone] = histories_[board];
     if ( undone.empty() ) return false;
 
     steps.push_back( std::move( undone.back() ) );

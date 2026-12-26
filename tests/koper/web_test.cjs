@@ -434,6 +434,37 @@ const shots = process.argv[2];
         execFileSync("unzip", ["-q", name], {cwd: folder});
         assert.equal(fs.readFileSync(path.join(folder, "blinking-lights.kicad_sch"), "latin1"),
             fs.readFileSync(EXAMPLE, "latin1").replace('"Value" "330"', '"Value" "3300"'));
+
+        // What was saved opens again as it is, and so does a packed zip with other files in it.
+        if (answer === "saved") {
+            execFileSync("mkdir", ["-p", "more/__MACOSX"], {cwd: folder});
+            fs.copyFileSync(path.join(folder, "blinking-lights.kicad_sch"), path.join(folder, "more", "packed.kicad_sch"));
+            fs.writeFileSync(path.join(folder, "more", "__MACOSX", "._packed.kicad_sch"), "x");
+            fs.writeFileSync(path.join(folder, "more", "read me.txt"), "hello");
+            execFileSync("zip", ["-qr9", "packed.zip", "more"], {cwd: folder});
+            execFileSync("zip", ["-q", "text.zip", "more/read me.txt"], {cwd: folder});
+            const packed = fs.readFileSync(path.join(folder, "packed.zip"));
+            fs.writeFileSync(path.join(folder, "half.zip"), packed.subarray(0, packed.length / 2));
+            const broken = Buffer.from(packed);
+            broken.fill(0xff, broken.indexOf("packed.kicad_sch") + 40, broken.indexOf("packed.kicad_sch") + 400);
+            fs.writeFileSync(path.join(folder, "broken.zip"), broken);
+            // One letter changed in a zip that is not packed: only its checksum tells.
+            const other = fs.readFileSync(path.join(folder, name));
+            other[other.indexOf('"3300"') + 1] = 0x39;
+            fs.writeFileSync(path.join(folder, "sum.zip"), other);
+            const give = async file => {
+                await page.locator("#files").setInputFiles(path.join(folder, file));
+                await page.waitForTimeout(1200);
+            };
+            for (const [file, words] of [["text.zip", "no KiCad schematic"], ["half.zip", "damaged"], ["broken.zip", "damaged"], ["sum.zip", "damaged"]]) {
+                await give(file);
+                assert((await page.locator("#status").textContent()).includes(words), file);
+            }
+            await give("packed.zip");
+            await check(page, "claude-packed-zip", null, "packed.kicad_sch, 11 parts");
+            await give(name);
+            await check(page, "claude-zip-again", null, "blinking-lights.kicad_sch, 11 parts");
+        }
         fs.rmSync(folder, {recursive: true});
         await page.context().close();
     }

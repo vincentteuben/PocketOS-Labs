@@ -154,5 +154,9 @@ python3 tools/build_koper.py linux    # build/koper/koper FOLDER, needs SDL2
 python3 tools/build_koper.py test && build/koper/koper-test
 ```
 
-See [what works and what does not](doc/RIZZISTA.md), and the
+**Board** makes a printed circuit board of the schematic, where you place parts and draw
+tracks, or let **Auto** draw them all.
+
+Start with the [manual](doc/RIZZISTA-MANUAL.md). See
+[what works and what does not](doc/RIZZISTA.md), and the
 [contract of the core](doc/RIZZISTA-CORE.md) for another user interface on top of it.

@@ -113,9 +113,15 @@ void save_changes() {
     koper_host::finish_save( problem.empty(), problem.empty() ? "In the same folder" : problem );
 }
 
+bool keeps( const std::string& name ) {
+    std::error_code error;
+    return !sources.count( name ) && fs::exists( folder / name, error );
+}
+
 bool add_all( const fs::path& path ) {
     std::error_code error;
     sources.clear();
+    koper_host::look_for_files( keeps );
     folder = fs::is_directory( path, error ) ? path : path.parent_path();
     if ( fs::is_regular_file( path, error ) ) add( path );
     else if ( fs::is_directory( path, error ) )

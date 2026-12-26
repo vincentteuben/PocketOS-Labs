@@ -82,9 +82,9 @@ void test_tracks() {
     EXPECT( open_in( edit.desk() ) == 0 && edit.desk()->faults().faults.empty() );
 
     // Each step goes back to exactly the same text.
-    for ( int i = 0; i < 3; ++i ) EXPECT( !project.undo( Project::Kind::Board ).empty() );
-    EXPECT( text_of( project, NAME ) == start && !project.changed( NAME ) && !project.can_undo( Project::Kind::Board ) && !project.can_undo() );
-    for ( int i = 0; i < 3; ++i ) EXPECT( project.redo( Project::Kind::Board ) );
+    for ( int i = 0; i < 3; ++i ) EXPECT( !project.undo( NAME ).empty() );
+    EXPECT( text_of( project, NAME ) == start && !project.changed( NAME ) && !project.can_undo( NAME ) && !project.can_undo() );
+    for ( int i = 0; i < 3; ++i ) EXPECT( project.redo( NAME ) );
     EXPECT( text_of( project, NAME ) == edit.desk()->text() );
 
     // Refused: another net, no net, too thin, outside.
@@ -238,6 +238,11 @@ void test_refused_moves() {
         "    (pad \"1\" thru_hole circle (at 0 0) (size 1.6 1.6) (drill 0.8) (layers \"*.Cu\") (net 3 \"/B\")))";
     EXPECT( contains( moved( board_with( one + below ), 0, { 25, 20 } ), "in another part: J1 and R1" ) );
 
+    // Two in one row, with their sides on one line: 12 apart they touch, closer is too close.
+    const std::string row = part_of( "R1", 15, 10, 1, 2 ) + part_of( "R2", 45, 10, 2, 1 );
+    EXPECT( contains( moved( board_with( row ), 0, { 18.25f, 0 } ), "in each other's way: R1 and R2" ) );
+    EXPECT( moved( board_with( row ), 0, { 17.75f, 0 } ).empty() );
+
     // Half beside the board.
     EXPECT( contains( moved( board_with( one ), 0, { -10.5f, 0 } ), "R1" ) );
 
@@ -302,7 +307,6 @@ void test_castellated() {
         const std::string start = board_with( std::string( "\n  (footprint \"T:M\" (layer \"F.Cu\") (tstamp 11111111-0000-4000-8000-000000000991) (at 0 20)\n"
             "    (pad \"1\" thru_hole rect (at 0 0) (size 1.6 1) (drill 0.6) (property pad_prop_castellated) (layers \"*.Cu\") (net 2 \"/A\")))" ) + part_of( "R1", 25, 20, 2, 1 ) + way );
         give( { { NAME, start } } );
-        Project project;
         const auto desk = desk_of( start );
         const auto edges = [&]( const DeskPointer& d ) {
             const auto& all = d->faults().faults;
@@ -311,6 +315,7 @@ void test_castellated() {
         EXPECT( edges( desk ) == ( std::string( way ).find( "0.45" ) != std::string::npos ) );
         if ( *way ) continue;
         for ( const float y : { 20.0f, 32.0f } ) {
+            Project project;
             BoardEdit edit( project, NAME, desk );
             if ( y != 20 ) EXPECT( edit.move_part( 1, { 0, y - 20 } ).empty() );
             std::vector<Point> points;
@@ -396,7 +401,7 @@ void test_auto() {
         EXPECT( open_in( edit.desk() ) == before - route.made() );
         EXPECT( edit.desk()->faults().errors == errors - route.made() );
         for ( const auto& f : edit.desk()->faults().faults ) EXPECT( f.rule != BoardRule::LooseEnd );
-        project.undo( Project::Kind::Board );
+        project.undo( NAME );
         EXPECT( text_of( project, NAME ) == start );
         return edit.desk();
     };
@@ -468,9 +473,9 @@ void test_auto_again() {
         texts.insert( edit.desk()->text() );
         if ( variant < 5 ) continue;
         // One step back is the drawing before.
-        project.undo( Project::Kind::Board );
+        project.undo( NAME );
         EXPECT( text_of( project, NAME ) == before );
-        project.redo( Project::Kind::Board );
+        project.redo( NAME );
         EXPECT( text_of( project, NAME ) == edit.desk()->text() );
     }
     // A part that moves takes them along as they are: the one of the user stays its own.
@@ -486,6 +491,57 @@ void test_auto_again() {
     locked.insert( item + 9, "locked " );
     const auto fixed = BoardEdit::without_auto( *desk_of( locked ) );
     EXPECT( fixed && of_auto( fixed ) == 1 );
+}
+
+// Pressing Auto brings its tracks back, so they never hold a part. Those of the user do.
+void test_auto_gives_way() {
+    const auto start = []( const char* mark ) {
+        const std::string wall = std::string( "\n  (segment (start 5 20) (end 55 20) (width 0.5) (layer \"F.Cu\") (net 3) (tstamp 11111111-0000-" ) + mark + "-8000-000000000001))";
+        return board_with( part_of( "R1", 15, 10, 1, 2 ) + part_of( "R2", 40, 32, 3, 3 ) + wall );
+    };
+    for ( const bool automatic : { true, false } ) {
+        const std::string marked = start( automatic ? "8a07" : "4000" );
+        give( { { NAME, marked } } );
+        Project project;
+        BoardEdit edit( project, NAME, desk_of( marked ) );
+        EXPECT( edit.desk()->board().tracks[0].automatic == automatic );
+        const auto error = edit.move_part( 0, { 0, 10 } );
+        EXPECT( error.empty() == automatic && edit.desk()->board().tracks.empty() == automatic );
+        EXPECT( contains( edit.remark(), "Press Auto" ) == automatic );
+        if ( !automatic ) continue;
+        project.undo( NAME );
+        EXPECT( text_of( project, NAME ) == marked );
+    }
+
+    // A track by hand on that part comes along, also when Auto had to give way.
+    const std::string by_hand = "\n  (segment (start 20 10) (end 35 10) (width 0.5) (layer \"F.Cu\") (net 2) (tstamp 11111111-0000-4000-8000-0000000000aa))";
+    const std::string far = "\n  (segment (start 5 38) (end 25 38) (width 0.5) (layer \"F.Cu\") (net 1) (tstamp 11111111-0000-8a07-8000-000000000002))";
+    const std::string wall = "\n  (segment (start 5 20) (end 28 20) (width 0.5) (layer \"F.Cu\") (net 3) (tstamp 11111111-0000-8a07-8000-000000000001))";
+    const auto text = board_with( part_of( "R1", 15, 10, 1, 2 ) + part_of( "R3", 40, 10, 2, 3 ) + by_hand + wall + far );
+    give( { { NAME, text } } );
+    Project project;
+    BoardEdit edit( project, NAME, desk_of( text ) );
+    EXPECT( edit.move_part( 0, { 0, 10 } ).empty() && contains( edit.remark(), "Press Auto" ) );
+    int own = 0, automatic = 0;
+    for ( const auto& t : edit.desk()->board().tracks ) ++( t.automatic ? automatic : own );
+    EXPECT( own > 0 && automatic == 1 && !contains( edit.remark(), "open again" ) );
+}
+
+// Two boards in one project: each has its own steps back, and a change only goes
+// into the text that it was made for.
+void test_two_boards() {
+    const std::string one = board_with( part_of( "R1", 15, 10, 1, 2 ) ), two = board_with( part_of( "R2", 15, 10, 1, 2 ) );
+    give( { { NAME, one }, { "two.kicad_pcb", two } } );
+    Project project;
+    BoardEdit edit( project, NAME, desk_of( one ) ), other( project, "two.kicad_pcb", desk_of( two ) );
+    EXPECT( edit.move_part( 0, { 3, 3 } ).empty() && !project.can_undo( "two.kicad_pcb" ) );
+    EXPECT( project.undo( "two.kicad_pcb" ).empty() && !project.redo( "two.kicad_pcb" ) && text_of( project, NAME ) != one );
+    EXPECT( other.move_part( 0, { 1, 1 } ).empty() );
+    EXPECT( contains( project.undo( NAME ), "R1" ) && text_of( project, NAME ) == one && text_of( project, "two.kicad_pcb" ) != two );
+    EXPECT( project.can_redo( NAME ) && !project.can_redo( "two.kicad_pcb" ) );
+
+    BoardEdit stale( project, NAME, desk_of( two ) );
+    EXPECT( contains( stale.move_part( 0, { 1, 1 } ), "open it again" ) && text_of( project, NAME ) == one );
 }
 
 void test_moving() {
@@ -516,7 +572,7 @@ void test_moving() {
     // On top of another part, or over the edge.
     EXPECT( contains( edit.move_part( 0, { 0, 14 } ), "R1 and R3" ) );
     EXPECT( contains( edit.move_part( 0, { -13, 0 } ), "edge" ) );
-    while ( project.can_undo( Project::Kind::Board ) ) project.undo( Project::Kind::Board );
+    while ( project.can_undo( NAME ) ) project.undo( NAME );
     EXPECT( text_of( project, NAME ) == start );
 
     // What KiCad locked stays.
@@ -586,9 +642,9 @@ int at_random( BoardEdit& edit, Project& project, unsigned seed, int steps, int&
         if ( connects ) EXPECT( edit.desk()->copper().airwires().size() < wires.size() );
         EXPECT( text_of( project, NAME ) == edit.desk()->text() );
         const auto after = edit.desk()->text();
-        project.undo( Project::Kind::Board );
+        project.undo( NAME );
         EXPECT( text_of( project, NAME ) == before->text() );
-        project.redo( Project::Kind::Board );
+        project.redo( NAME );
         EXPECT( text_of( project, NAME ) == after );
     }
     return done;
@@ -606,7 +662,7 @@ void test_at_random() {
         Project project;
         BoardEdit edit( project, NAME, desk_of( start ) );
         done += at_random( edit, project, seed, 40, refused, reasons );
-        while ( project.can_undo( Project::Kind::Board ) ) project.undo( Project::Kind::Board );
+        while ( project.can_undo( NAME ) ) project.undo( NAME );
         EXPECT( text_of( project, NAME ) == start );
     }
     EXPECT( done > 100 );
@@ -706,6 +762,8 @@ void test_board_edit() {
     test_round();
     test_auto();
     test_auto_again();
+    test_auto_gives_way();
+    test_two_boards();
     test_moving();
     test_at_random();
 }

@@ -45,6 +45,9 @@ void clear_files();
 void add_file( const std::string& name, std::string content );
 void publish_files();
 
+// Says whether a file is there that the app did not get. Without it there is none.
+void look_for_files( bool ( *look )( const std::string& name ) );
+
 // True once after the app asked for a file picker.
 bool take_file_request();
 void has_file_picker( bool available );

@@ -21,6 +21,11 @@
 #include <string_view>
 #include <vector>
 
+// The largest file. A device with less memory than a computer sets a lower number.
+#ifndef KOPER_MAX_MEGABYTES
+#define KOPER_MAX_MEGABYTES 16
+#endif
+
 namespace pocketos::koper {
 
 class Tree;
@@ -74,13 +79,16 @@ private:
 
 class Tree {
 public:
-    static constexpr size_t MAX_BYTES = 16u * 1024u * 1024u;
+    static constexpr size_t MAX_BYTES = size_t( KOPER_MAX_MEGABYTES ) * 1024u * 1024u;
     static constexpr size_t MAX_DEPTH = 128;
 
     // Takes ownership of the text. Returns null, or a readable reason.
     const char* parse( std::string text );
 
     Node root() const { return records_.empty() ? Node{} : Node{ this, 0 }; }
+
+    // The list whose bracket stands at (position) in the file, or a missing node.
+    Node list_at( size_t position ) const;
     size_t size() const { return records_.size(); }
     size_t memory() const { return text_.capacity() + records_.capacity() * sizeof( Record ); }
 

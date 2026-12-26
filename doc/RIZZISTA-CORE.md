@@ -1,9 +1,10 @@
 # RIZZISTA: contract of the core
 
 For everyone who puts a screen on top of it. The core is the folder
-`src/apps/koper` without `koper.*` and `view.*`. It knows files, circuits and
-millimetres. It knows nothing about screens, fingers, colours or PocketOS, except
-the widths of the letters in the PocketOS system font.
+`src/apps/koper` without the screens: `koper.*`, `view.*`, `board_screen.*`,
+`board_view.*`, `ink.*` and `widgets.*`. It knows files, circuits and millimetres. It
+knows nothing about screens, fingers, colours or PocketOS, except the widths of the
+letters in the PocketOS system font.
 
 ```
  host files -> files.h -> Project -> text -> Schematic -> what a screen draws
@@ -58,9 +59,10 @@ it does tell when a line has two names.
 An action is a function of `BoardEdit` (`board_edit.h`). It works on a `Desk`: one state
 of a board with its text, its copper and its faults, which never changes.
 
-- **Before:** the desk has the text that `Project::read()` gives for that file.
+- **Before:** the desk has the text that `Project::read()` gives for that file. For any
+  other text the action is refused.
 - **After, done:** an empty text. `desk()` is the new state, the project has the same
-  text, and there is one step more for `undo( Kind::Board )`. `remark()` can tell what else
+  text, and there is one step more for `undo( file )`. `remark()` can tell what else
   the user has to know.
 - **After, refused:** a sentence for the user. Nothing changed.
 - **Always:** no fault in the new state that was not in the old one, except open
@@ -72,11 +74,15 @@ of a board with its text, its copper and its faults, which never changes.
 | `draw_track` | Tracks from one place to another on one layer, around everything of another net |
 | `draw_all` | All tracks and vias that `AutoRoute` found, in one step |
 | `place_via` | A hole through the board, on copper of its own net |
-| `move_part`, `turn_part` | A part, with the tracks that hang on it |
+| `move_part`, `turn_part` | A part, with the tracks that hang on it. Tracks from Auto that are in the way go |
 | `remove_run` | A track up to the next pad, via or junction |
 | `remove_via`, `remove_part` | That one; tracks stay |
 | `resize` | A board whose edge is a plain rectangle; the corner at the left top stays |
 | `catch_up` | What `follow_schematic()` says is needed |
+
+Each board has its own steps back, and the sheets have theirs together: `undo()` without a
+name is for the sheets. After `undo( file )` or `redo( file )` the old desk and its
+`BoardEdit` are of no use; open a new desk with the text of `read()`.
 
 `AutoRoute` (`auto_route.h`) looks for a way for every open connection of a desk and changes
 nothing itself. A screen calls `go_on( seconds )` until it returns false, can show
@@ -139,4 +145,9 @@ if ( !problem.empty() ) tell_the_user( problem );
 One user and one thread. A sheet up to the limits in `walk.h` and `sexpr.h`. Every
 action reads the sheet again. In KiCad's demo project "video" (189 parts, 8 files)
 moving and turning took 19 ms on average, reading back and checking included, on
-a cloud computer. It was not measured on a Tab5.
+a cloud computer. The numbers for a Tab5 are in [RIZZISTA](RIZZISTA.md), measured
+without the device.
+
+A host with little memory builds with `-DKOPER_MAX_MEGABYTES=1`, and lets go of the desk
+of a board when its screen closes. `host_keeps()` in `files.h` tells the app that a file
+exists which it was not given.

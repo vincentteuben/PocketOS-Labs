@@ -203,6 +203,33 @@ void test_own_parts() {
 }
 
 
+// Far off any sheet the places do not fit in whole numbers.
+void test_far_away() {
+    for ( const char* x : { "40000", "300000", "-300000" } ) {
+        Board b( replaced( sheet( "(symbol (lib_id \"T:R\") (at 100 100 0) (unit 1) (uuid 22222222-0000-0000-0000-000000000000) (property \"Reference\" \"R1\" (at 104 100 0)) (property \"Value\" \"1k\" (at 104 103 0))) (sheet_instances (path \"/\" (page \"1\")))" ), "(at 100 100 0)", std::string( "(at " ) + x + " 100 0)" ) );
+        const auto before = b.text();
+        const auto error = b.project.move_part( b.here, b.here, 0, { GRID, 0 } );
+        expect( error.empty() == ( std::string( x ) == "40000" ), ( x + ( ": " + error ) ).c_str(), __LINE__ );
+        EXPECT( error.empty() || b.text() == before );
+    }
+}
+
+// The flag tells the check that power comes in from outside.
+void test_power_flag() {
+    for ( const int version : VERSIONS ) {
+        Board b( empty_of( version ) );
+        EXPECT( b.place( "RIZZISTA:GND", { 40 * GRID, 40 * GRID } ).empty() );
+        const auto missing = [&] {
+            const auto result = electrical_check( b.project, b.here );
+            return std::count_if( result.faults.begin(), result.faults.end(), []( const auto& f ) { return f.rule == Rule::PowerMissing; } );
+        };
+        EXPECT( missing() == 1 );
+        EXPECT( b.place( "RIZZISTA:PWR_FLAG", { 50 * GRID, 40 * GRID } ).empty() );
+        EXPECT( b.line( knot( b.sheet.symbols[0].pins[0].end ), knot( b.sheet.symbols[1].pins[0].end ) ).empty() );
+        EXPECT( missing() == 0 && b.faults() == 0 );
+    }
+}
+
 // A lamp that blinks, from nothing.
 void draw_blinker( Board& b ) {
     EXPECT( b.own( "Timer_555", 60, 60 ).empty() );
@@ -669,6 +696,8 @@ void test_example() {
 
 
 void test_drawing() {
+    test_far_away();
+    test_power_flag();
     test_example();
     test_own_parts();
     test_circuit();

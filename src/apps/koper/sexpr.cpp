@@ -5,8 +5,12 @@
 // Includes
 #include "sexpr.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
+
+#define LETTERS( value ) #value
+#define WORDS( value ) LETTERS( value )
 
 namespace pocketos::koper {
 
@@ -97,10 +101,18 @@ bool Node::flag( std::string_view name ) const {
 }
 
 
+Node Tree::list_at( size_t position ) const {
+    // The records are in the order of the file.
+    const auto found = std::lower_bound( records_.begin(), records_.end(), position,
+        []( const Record& record, size_t place ) { return record.begin < place; } );
+    if ( found == records_.end() || found->begin != position || !found->list ) return {};
+    return { this, uint32_t( found - records_.begin() ) };
+}
+
 const char* Tree::parse( std::string text ) {
     records_.clear();
     text_ = std::move( text );
-    if ( text_.size() > MAX_BYTES ) return "File is larger than 16 MB";
+    if ( text_.size() > MAX_BYTES ) return "File is larger than " WORDS( KOPER_MAX_MEGABYTES ) " MB";
 
     // last[d] is the newest child at depth d, to link the next one to.
     uint32_t parent[MAX_DEPTH];

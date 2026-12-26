@@ -10,10 +10,10 @@
 // Includes
 #include "parts.h"
 #include "project.h"
+#include "uuid.h"
 #include "walk.h"
 
 #include <cmath>
-#include <random>
 
 namespace pocketos::koper {
 
@@ -23,6 +23,7 @@ constexpr const char* FORM = "The file does not have the expected form";
 constexpr const char* UNSAFE = "That would change other connections";
 constexpr const char* TOUCHES = "It would touch another line there";
 constexpr float TEXT_PITCH = 2.54f;
+constexpr float FAR = 50000; // Millimetres.
 
 // Everything that KiCad writes behind the drawing itself.
 bool is_tail( Node item ) {
@@ -37,14 +38,8 @@ int version_of( Node root ) {
 // KiCad 6 keeps the names of all parts in the first sheet.
 bool names_in_table( int version ) { return version < 20221110; }
 
-std::string new_uuid( int version ) {
-    static std::mt19937 dice( std::random_device{}() );
-    constexpr char DIGITS[] = "0123456789abcdef";
-    std::string result;
-    for ( const char c : std::string( "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx" ) )
-        result += c == 'x' ? DIGITS[dice() % 16] : c == 'y' ? DIGITS[8 + dice() % 4] : c;
-    return version >= 20231120 ? '"' + result + '"' : result;
-}
+// As this version writes it, with or without quotes.
+std::string written_uuid( int version ) { return version >= 20231120 ? '"' + new_uuid() + '"' : new_uuid(); }
 
 std::string plain( const std::string& uuid ) {
     return uuid.front() == '"' ? uuid.substr( 1, uuid.size() - 2 ) : uuid;
@@ -204,6 +199,10 @@ public:
             uses = read_uses( tree.root() );
         }
         if ( const char* error = sheet.load( text( here_.file ), here_.path, uses.empty() ? nullptr : &uses ) ) reason = error;
+        // Places are whole numbers of 0.0001 mm, and those have an end.
+        const Box room{ -FAR, -FAR, FAR, FAR };
+        for ( const auto& s : sheet.symbols )
+            if ( !s.pins.empty() && !room.contains( s.pins[0].end ) ) reason = "Something on this sheet stands too far away to draw here";
         if ( !sheet.labels.empty() ) {
             const Circuit circuit( sheet );
             for ( const auto& l : sheet.labels )
@@ -224,7 +223,7 @@ public:
 
         for ( const auto& j : circuit.joints ) {
             if ( j.source == Circuit::FRESH && !j.gone )
-                fresh.push_back( "(junction (at " + at_text( j.at ) + ") (diameter 0) (color 0 0 0 0) (uuid " + new_uuid( version ) + "))" );
+                fresh.push_back( "(junction (at " + at_text( j.at ) + ") (diameter 0) (color 0 0 0 0) (uuid " + written_uuid( version ) + "))" );
             else if ( j.source != Circuit::FRESH && j.gone ) edits.push_back( without( here_.file, item_at( root, j.source ) ) );
         }
 
@@ -232,7 +231,7 @@ public:
             if ( l.source == Circuit::FRESH ) {
                 if ( !l.gone && l.a != l.b )
                     fresh.push_back( "(wire (pts (xy " + at_text( l.a ) + ") (xy " + at_text( l.b ) + ")) (stroke (width 0) (type default)" + color +
-                        ") (uuid " + new_uuid( version ) + "))" );
+                        ") (uuid " + written_uuid( version ) + "))" );
                 continue;
             }
             if ( !l.gone && !l.changed ) continue;
@@ -424,7 +423,7 @@ public:
 
         step_.description = undone;
         for ( auto& [file, document] : files_ ) project_.documents_[file] = std::move( document );
-        project_.add( std::move( step_ ), Project::Kind::Sheets );
+        project_.add( std::move( step_ ) );
         project_.remark_.clear();
         return {};
     }
@@ -439,7 +438,7 @@ private:
 
 
 std::string Project::empty_sheet() {
-    return "(kicad_sch (version 20230121) (generator rizzista)\n\n  (uuid " + new_uuid( 0 ) +
+    return "(kicad_sch (version 20230121) (generator rizzista)\n\n  (uuid " + written_uuid( 0 ) +
         ")\n\n  (paper \"A4\")\n\n  (lib_symbols\n  )\n\n  (sheet_instances\n    (path \"/\" (page \"1\"))\n  )\n)\n";
 }
 
@@ -532,7 +531,7 @@ std::string Project::place_part( const Place& first, const Place& here, const st
     }
 
     // The part itself, as KiCad of this version writes it.
-    const std::string uuid = new_uuid( version ), hide = version >= 20231120 ? " (hide yes)" : " hide";
+    const std::string uuid = written_uuid( version ), hide = version >= 20231120 ? " (hide yes)" : " hide";
     const std::string place = at_text( at );
     std::string part = "(symbol" + ( local.empty() ? "" : " (lib_name \"" + escaped( local ) + "\")" ) + " (lib_id \"" + escaped( id ) + "\") (at " + place +
         " 0) (unit " + std::to_string( unit ) + ")" + ( version >= 20231120 ? " (exclude_from_sim no)" : "" ) + " (in_bom yes) (on_board yes)" +
@@ -559,7 +558,7 @@ std::string Project::place_part( const Place& first, const Place& here, const st
         if ( drawing.name() == "symbol" && ( !unit_of( drawing ) || unit_of( drawing ) == unit ) )
             for ( Node pin = drawing.first(); pin; pin = pin.next() )
                 if ( pin.name() == "pin" && pins.insert( std::string( pin.find( "number" ).word( 1 ) ) ).second )
-                    part += "\n    (pin \"" + escaped( std::string( pin.find( "number" ).word( 1 ) ) ) + "\" (uuid " + new_uuid( version ) + "))";
+                    part += "\n    (pin \"" + escaped( std::string( pin.find( "number" ).word( 1 ) ) ) + "\" (uuid " + written_uuid( version ) + "))";
 
     if ( !names_in_table( version ) ) {
         // The project has the name that its other parts already use.
@@ -855,7 +854,7 @@ std::string Project::put_label( const Place& first, const Place& here, Knot at, 
     const bool crowded = touches || trouble( sheet, at, letters, angle ) > 0;
 
     draft.apply( here.file, { Draft::behind( tree.root(), { "(label \"" + label_text( name ) + "\" (at " + at_text( at ) + " " + std::to_string( angle ) +
-        ") (effects (font (size 1.27 1.27)) (justify " + ( angle >= 180 ? "right" : "left" ) + " bottom)) (uuid " + new_uuid( version_of( tree.root() ) ) + "))" } ) } );
+        ") (effects (font (size 1.27 1.27)) (justify " + ( angle >= 180 ? "right" : "left" ) + " bottom)) (uuid " + written_uuid( version_of( tree.root() ) ) + "))" } ) } );
     const auto result = draft.commit( {}, 0, 0, "The name " + name + " is gone again" );
     if ( result.empty() && crowded ) remark_ = "There is little room, so " + name + " touches something";
     return result;

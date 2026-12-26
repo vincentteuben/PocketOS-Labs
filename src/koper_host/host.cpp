@@ -44,6 +44,7 @@ uint32_t finger_since = 0;
 
 std::map<std::string, std::string> files;
 uint32_t revision = 0;
+bool ( *look )( const std::string& name ) = nullptr;
 bool picker = false;
 bool requested = false;
 
@@ -123,6 +124,8 @@ bool read_project_file( const std::string& name, std::string& content ) {
     content = file->second;
     return true;
 }
+
+bool host_keeps( const std::string& name ) { return look && look( name ); }
 
 uint32_t project_revision() { return revision; }
 
@@ -219,6 +222,8 @@ void clear_files() { files.clear(); }
 void add_file( const std::string& name, std::string content ) {
     files[name] = std::move( content );
 }
+
+void look_for_files( bool ( *function )( const std::string& name ) ) { look = function; }
 
 void publish_files() {
     cancel_edit();

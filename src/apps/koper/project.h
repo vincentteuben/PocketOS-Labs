@@ -97,17 +97,16 @@ public:
     // What else changed with the last change, in words, or empty.
     const std::string& remark() const { return remark_; }
 
-    // A board and the schematic are different files, so each has its own steps
-    // back: undoing a line on the sheet leaves the board alone.
-    enum class Kind : uint8_t { Sheets, Board };
-
+    // The sheets have their steps back together, and each board has its own:
+    // undoing a line on the sheet leaves the board alone. (board) is the name of
+    // its file, or empty for the sheets.
     // Takes back the last change and says which. Empty when there is none.
-    std::string undo( Kind kind = Kind::Sheets );
-    bool can_undo( Kind kind = Kind::Sheets ) const { return !history( kind ).steps.empty(); }
+    std::string undo( const std::string& board = {} );
+    bool can_undo( const std::string& board = {} ) const;
 
     // Does again what undo() took back, until something new changes.
-    bool redo( Kind kind = Kind::Sheets );
-    bool can_redo( Kind kind = Kind::Sheets ) const { return !history( kind ).undone.empty(); }
+    bool redo( const std::string& board = {} );
+    bool can_redo( const std::string& board = {} ) const;
 
     bool changed( const std::string& name ) const;
     std::vector<ProjectFile> unsaved() const;
@@ -124,7 +123,8 @@ public:
 
     // Changes a board as one step. All places count in the text as it is now.
     // (undone) says what undo() did. The caller has checked the result.
-    std::string change_board( const std::string& file, std::vector<Edit> edits, const std::string& undone );
+    // (before) is the text that they were made for; for any other text nothing changes.
+    std::string change_board( const std::string& file, const std::string& before, std::vector<Edit> edits, const std::string& undone );
 
 private:
     friend class Draft; // Collects one change, in drawing.cpp.
@@ -150,14 +150,12 @@ private:
         std::vector<Step> steps;
         std::vector<Step> undone;
     };
-    History& history( Kind kind ) { return histories_[size_t( kind )]; }
-    const History& history( Kind kind ) const { return histories_[size_t( kind )]; }
-    void add( Step step, Kind kind );
+    void add( Step step, const std::string& board = {} );
 
     std::string shift_part( const Place& first, const Place& here, int index, Knot by, const Turn* turn );
 
     std::map<std::string, Document> documents_;
-    History histories_[2];
+    std::map<std::string, History> histories_; // By board; the sheets have the empty name.
     std::string remark_;
 };
 

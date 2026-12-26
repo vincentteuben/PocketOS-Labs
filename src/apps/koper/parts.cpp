@@ -113,6 +113,8 @@ const std::vector<PartDrawing>& part_drawings() {
             "1 +12V power_in 0 0 90 0;" },
         { "+24V", "Supply +24V", "#PWR", "+24V", true, false, "P -0.762 1.27 0 2.54 0.762 1.27; P 0 0 0 2.54;",
             "1 +24V power_in 0 0 90 0;" },
+        { "PWR_FLAG", "Power flag, where the power comes in", "#FLG", "PWR_FLAG", true, false, "P 0 0 0 3.81; F 0 3.81 2.032 3.175 0 2.54;",
+            "1 pwr power_out 0 0 90 0;" },
     };
     return PARTS;
 }
