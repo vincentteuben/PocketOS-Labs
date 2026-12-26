@@ -1532,7 +1532,16 @@ int check_project( const std::filesystem::path& folder, const std::string& first
 static int test_studio() {
     enable_studio( true );
     EXPECT( koper_host::start( 1280, 720 ) );
-    run( 5000 );
+    // The browser may receive a touch before the welcome screen is visible.
+    // Do not call wake() on every frame here: the actual host must finish boot.
+    for ( ; now < 1000; now += 16 ) koper_host::step( now );
+    koper_host::touch( 640, 523, true );
+    const auto down = now + 96;
+    for ( ; now < down; now += 16 ) koper_host::step( now );
+    koper_host::touch( 640, 523, false );
+    for ( ; now < 6000; now += 16 ) koper_host::step( now );
+    EXPECT( koper_host::frames() > 200 );
+    EXPECT( says( "Start" ) );
     auto snapshot = []( const char* name ) {
         if ( !std::getenv( "RIZZISTA_SCREENSHOTS" ) ) return;
         std::ofstream out( std::string( std::getenv( "RIZZISTA_SCREENSHOTS" ) ) + "/" + name + ".ppm", std::ios::binary );

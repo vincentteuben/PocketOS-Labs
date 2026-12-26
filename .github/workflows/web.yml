@@ -39,6 +39,11 @@ jobs:
           cp build/koper/web/studio.html build/web/rizzista/index.html
           cp build/koper/web/index.html build/web/rizzista/classic.html
           cp build/koper/web/LICENSE build/koper/web/NOTICE.md build/web/rizzista/
+      - name: Upload compiled WASM for diagnostic reproduction
+        uses: actions/upload-artifact@v4
+        with:
+          name: RIZZISTA-compiled-WASM
+          path: build/web/rizzista/
       - name: WebKit WASM smoke test
         run: |
           npm install --no-save --no-package-lock playwright@1.49.1

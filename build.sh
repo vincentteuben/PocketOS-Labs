@@ -30,7 +30,7 @@ case "${1:-fast}" in
         node tests/fortress_test.mjs
         ;;
     rizzista-fast)
-        python3 tools/build_koper.py test
+        CXX="${CXX:-c++}" python3 tools/build_koper.py test
         build/koper/koper-test
         build/koper/koper-test --studio
         ;;

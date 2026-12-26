@@ -197,7 +197,8 @@ void step( uint32_t now ) {
 }
 
 void wake() {
-    awake_until = clock_ms + AWAKE_MS;
+    // A touch during the boot transition must not shorten its existing deadline.
+    awake_until = std::max( awake_until, clock_ms + AWAKE_MS );
 }
 
 void touch( int x, int y, bool down ) {
