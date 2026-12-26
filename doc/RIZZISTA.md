@@ -109,6 +109,8 @@ About the electrical check:
   reports the double name as an error, but not what follows from it.
 - Two folders with a sheet of the same name cannot be read together, because a browser
   gives files without their folder. The app then checks nothing and changes nothing.
+- A ground pin that reaches GND only through another sheet can get a warning here
+  that KiCad does not give.
 - A line to a bus without a name is always reported, by KiCad only now and then.
 - The list holds 2,000 errors and 2,000 warnings, and says how many are left out.
 - A name of a sheet pin that also joins a global name in a bus, and names that only

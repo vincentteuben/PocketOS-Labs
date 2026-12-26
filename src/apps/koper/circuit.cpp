@@ -58,6 +58,7 @@ Box around( Knot a, Knot b ) {
 // KiCad's own numbers are multiples of 0.0254 mm. A float of a large sheet can
 // be off by one step, so such a number goes back to the exact multiple.
 int units( float value ) {
+    value = std::clamp( value, -100000.0f, 100000.0f ); // Far off any sheet, and still a whole number.
     const double mils = std::round( double( value ) / 0.0254 );
     if ( std::fabs( double( value ) - mils * 0.0254 ) < 6e-5 * ( 1 + std::fabs( double( value ) ) / 512 ) ) return int( mils ) * 254;
     return int( std::lround( double( value ) * 10000 ) );

@@ -57,8 +57,8 @@ void panel_button( PocketOSAppContext& c, const Button& b, const char* label, bo
 // The minus or plus on a button; those of the font are too small to aim at.
 void draw_sign( PocketOSAppContext& c, const Button& b, bool plus );
 
-// Three texts at the foot of (area). (taken) is the room for buttons. Without buttons a
-// long text gets more lines, and the card is then higher. Returns its height.
+// Three texts at the foot of (area). (taken) is the room for buttons. A long
+// text gets more lines, and the card is then higher. Returns its height.
 int card( PocketOSAppContext& c, const Canvas& area, const std::string& title, const std::string& second, const std::string& third,
     uint16_t accent, int height = CARD, int taken = 0 );
 

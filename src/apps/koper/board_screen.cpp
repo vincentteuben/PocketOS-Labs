@@ -17,7 +17,7 @@ namespace {
 constexpr int PANEL = 300;
 constexpr int PANEL_FROM = 1000; // Pixels; on a narrower screen the panel starts closed.
 constexpr int LAYER_ROW = 50;
-constexpr int PROPERTY_ROW = 34;
+constexpr int PROPERTY_ROW = 30;
 constexpr int PANEL_TITLE = 48;
 constexpr int SWATCH = 26;
 constexpr int NAMES = 108;         // Width of the names of the properties.
@@ -133,20 +133,26 @@ std::vector<BoardScreen::Row> BoardScreen::properties() const {
 }
 
 
-// The same for the panel. A long value goes on in the next line.
+// The same for the panel. A long value goes on in the next lines, below its name.
 std::vector<BoardScreen::Row> BoardScreen::lines( PocketOSAppContext& c ) const {
-    constexpr int ROOM = PANEL - 2 * MARGIN - NAMES;
+    constexpr size_t MOST = 4;
     std::vector<Row> result;
-    for ( auto& row : properties() ) {
+    for ( const auto& row : properties() ) {
+        constexpr int WHOLE = PANEL - 2 * MARGIN;
+        if ( c.text_width( row.value.c_str(), Size::Small ) <= WHOLE - NAMES ) {
+            result.push_back( { row.name, row.value } );
+            continue;
+        }
+        result.push_back( { row.name, "" } );
         std::string rest = row.value;
-        for ( int line = 0; line == 0 || !rest.empty(); ++line ) {
+        for ( size_t line = 1; !rest.empty(); ++line ) {
             size_t length = rest.size();
-            while ( length > 1 && c.text_width( rest.substr( 0, length ).c_str(), Size::Small ) > ROOM ) --length;
+            while ( length > 1 && c.text_width( rest.substr( 0, length ).c_str(), Size::Small ) > WHOLE ) --length;
             // Rather between two words than inside one.
             if ( length < rest.size() )
                 if ( const auto end = rest.find_last_of( " _-", length - 1 ); end != std::string::npos && end >= length / 2 ) length = end + 1;
-            if ( line == 1 ) length = rest.size(); // The last line gets the dots.
-            result.push_back( { line ? "" : row.name, fitted( c, rest.substr( 0, length ), Size::Small, ROOM ) } );
+            if ( line == MOST ) length = rest.size(); // The last line gets the dots.
+            result.push_back( { "", fitted( c, rest.substr( 0, length ), Size::Small, WHOLE ), true } );
             rest.erase( 0, length );
         }
     }
@@ -169,7 +175,8 @@ void BoardScreen::draw_panel( PocketOSAppContext& c ) {
         const uint16_t color = BoardView::color_of( *board_, listed_[i] );
         const int left = all.x + MARGIN, middle = y + ( LAYER_ROW - SWATCH ) / 2;
         // A full square is on, an empty one is off.
-        c.fill_rect( left - 2, middle - 2, SWATCH + 4, SWATCH + 4, 8, faint );
+        const int edge = on ? 3 : 1;
+        c.fill_rect( left - edge, middle - edge, SWATCH + 2 * edge, SWATCH + 2 * edge, 8, on ? ink : faint );
         c.fill_rect( left, middle, SWATCH, SWATCH, 6, on ? color : ground );
         c.text( left + SWATCH + 14, y + text_down, Size::Small, on ? ink : faint,
             fitted( c, layer_name( board_->layers[size_t( listed_[i] )] ), Size::Small, all.w - 2 * MARGIN - SWATCH - 14 - 50 ).c_str() );
@@ -197,7 +204,7 @@ void BoardScreen::draw_panel( PocketOSAppContext& c ) {
     for ( const auto& row : lines( c ) ) {
         if ( y + PROPERTY_ROW > all.y + all.h ) break;
         c.text( all.x + MARGIN, y, Size::Small, faint, row.name.c_str() );
-        c.text( all.x + MARGIN + NAMES, y, Size::Small, ink, row.value.c_str() );
+        c.text( all.x + MARGIN + ( row.whole ? 0 : NAMES ), y, Size::Small, ink, row.value.c_str() );
         y += PROPERTY_ROW;
     }
 }

@@ -312,8 +312,11 @@ void View::draw( PocketOSAppContext& c, const Schematic& schematic, int selected
     for ( const auto& t : schematic.texts ) text( c, t, color_of( c, t.role ), surface );
 
     if ( selected >= 0 && size_t( selected ) < schematic.symbols.size() ) {
-        const Box b = schematic.symbols[size_t( selected )].box.grown( 1.0f );
-        draw_box( c, b, c.theme_color( PocketOSThemeColor::AccentBright ) );
+        // Around the part with its own texts, or the frame would run through them.
+        Box b = schematic.symbols[size_t( selected )].box;
+        for ( const auto& t : schematic.texts )
+            if ( t.symbol == selected && !t.value.empty() ) b.add( t.box() );
+        draw_box( c, b.grown( 1.0f ), c.theme_color( PocketOSThemeColor::AccentBright ) );
     }
 }
 

@@ -52,6 +52,7 @@ private:
     struct Row {
         std::string name;
         std::string value;
+        bool whole = false; // Over the whole width of the panel.
     };
 
     Canvas area( PocketOSAppContext& c ) const;  // Of the picture.

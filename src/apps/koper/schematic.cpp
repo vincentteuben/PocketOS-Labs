@@ -722,6 +722,13 @@ void Builder::symbol( Node item ) {
         const auto offset = names.find( "offset" );
         const float name_offset = offset ? offset.value( 1 ) : 0.508f;
         out_.symbols.back().power = bool( library.find( "power" ) );
+        out_.symbols.back().same_number_joined = library.find( "duplicate_pin_numbers_are_jumpers" ).word( 1 ) == "yes";
+        const Node groups = library.find( "jumper_pin_groups" );
+        for ( Node group = groups.first(); group; group = group.next() ) {
+            if ( !group.list() ) continue;
+            auto& numbers = out_.symbols.back().jumpers.emplace_back();
+            for ( Node n = group.at( 0 ); n; n = n.next() ) numbers.emplace_back( n.text() );
+        }
         out_.symbols.back().local_power = library.find( "power" ).word( 1 ) == "local";
 
         for ( Node part = library.first(); part; part = part.next() ) {

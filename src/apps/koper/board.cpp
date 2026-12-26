@@ -31,7 +31,7 @@ constexpr size_t MAX_TEXT = 400;
 constexpr size_t MAX_LETTERS = 400000;  // On the whole board.
 constexpr size_t MAX_LAYERS = 200;      // KiCad itself has about 100.
 constexpr float SQUARE = 4;             // Millimetres, for finding tracks near a hole.
-constexpr size_t MAX_SQUARES = 4000000; // Of all tracks together.
+constexpr size_t MAX_SQUARES = 1000000; // Of all tracks together.
 constexpr size_t MAX_LOOKS = 200000000; // Work for one file that is made to be difficult.
 
 // Turns to the left as seen on the screen, where y goes down.

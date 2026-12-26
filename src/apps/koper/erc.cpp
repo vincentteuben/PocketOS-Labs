@@ -193,6 +193,7 @@ private:
     void pins( const Group& net );
     void piece( const Group& here, const Group& net );
     void far( const Group& net );
+    void join_jumpers( const Page& page, const Circuit& circuit );
     void bus_names( const Group& here );
     void bus_entries( const Page& page );
     void pins_twice();
@@ -262,6 +263,8 @@ void Check::load( const Place& first, const std::vector<Place>& visits ) {
         for ( size_t i = first_entry; i + 1 < nets.size() && circuit.terminals[i].kind == Kind::BusEntry; i += 2 )
             if ( !page->on_bus[i] && !page->on_bus[i + 1] ) groups_.join( page->nets[i], page->nets[i + 1] );
 
+        join_jumpers( *page, circuit );
+
         for ( const auto& j : circuit.joints )
             if ( circuit.differs( j.at, true ) ) add( Rule::Unclear, false, *page, point( j.at ), "A dot halfway a line: KiCad 10 connects there, KiCad 7 does not" );
         for ( const auto& t : circuit.terminals )
@@ -269,7 +272,7 @@ void Check::load( const Place& first, const std::vector<Place>& visits ) {
 
         for ( const auto& t : circuit.terminals ) {
             if ( t.kind != Kind::Flag ) continue;
-            const auto holds = [&]( const auto& o ) { return o.kind != Kind::Flag && o.kind != Kind::Label && o.kind != Kind::NoConnect && o.at == t.at; };
+            const auto holds = [&]( const auto& o ) { return o.kind != Kind::Flag && o.kind != Kind::NoConnect && o.at == t.at; };
             const Point p = point( t.at );
             const auto edge = [&]( const auto& e ) {
                 const auto far = []( Point a, Point b ) { return std::hypot( a.x - b.x, a.y - b.y ); };
@@ -284,14 +287,37 @@ void Check::load( const Place& first, const std::vector<Place>& visits ) {
             if ( t.kind == Kind::Label && below( t.at, true ) && below( t.at, false ) ) add( Rule::BusMix, true, *page, point( t.at ), "A name where a line meets a bus" );
         for ( const auto& j : circuit.joints )
             if ( below( j.at, true ) && below( j.at, false ) ) add( Rule::BusMix, true, *page, point( j.at ), "A dot where a line meets a bus; use an entry instead" );
-        for ( const auto& l : page->sheet.labels )
-            if ( l.name.find( "${" ) != l.name.npos ) add( Rule::Unclear, false, *page, l, l.name + " holds a variable, which KiCad fills in; it can then meet another name" );
+        const auto variable = [&]( const std::string& name, Point at ) {
+            if ( name.find( "${" ) != name.npos ) add( Rule::Unclear, false, *page, at, name + " holds a variable, which KiCad fills in; it can then meet another name" );
+        };
+        for ( const auto& l : page->sheet.labels ) variable( l.name, l );
+        for ( const auto& p : page->sheet.sheet_pins ) variable( p.name, p );
+        for ( const auto& s : page->sheet.symbols )
+            if ( s.power && !s.pins.empty() ) variable( page->sheet.power_by_pin ? s.pins[0].name : s.stored_value, s.pins[0].end );
 
         page->terminals = std::move( circuit.terminals );
         page->lines = std::move( circuit.lines );
         aliases_.insert( page->sheet.aliases.begin(), page->sheet.aliases.end() );
         by_path_[visit.path] = page.get();
         pages_.push_back( std::move( page ) );
+    }
+}
+
+// A jumper is one connection inside its part.
+void Check::join_jumpers( const Page& page, const Circuit& circuit ) {
+    for ( size_t i = 0; i < circuit.terminals.size() && circuit.terminals[i].kind == Kind::Pin; ) {
+        const auto& part = page.sheet.symbols[size_t( circuit.terminals[i].symbol )];
+        std::map<std::string, int> known;
+        for ( size_t pin = 0; pin < part.pins.size() && i < circuit.terminals.size(); ++pin, ++i ) {
+            const auto& number = part.pins[pin].number;
+            std::vector<std::string> keys;
+            if ( part.same_number_joined ) keys.push_back( "n" + number );
+            for ( size_t g = 0; g < part.jumpers.size(); ++g )
+                if ( std::find( part.jumpers[g].begin(), part.jumpers[g].end(), number ) != part.jumpers[g].end() ) keys.push_back( "g" + std::to_string( g ) );
+            for ( const auto& key : keys )
+                if ( const auto [found, fresh] = known.insert( { key, page.nets[i] } ); !fresh ) groups_.join( page.nets[i], found->second );
+        }
+        if ( part.pins.empty() ) ++i;
     }
 }
 
@@ -397,6 +423,9 @@ void Check::bus( Page& page ) {
 
     // D[0..7] and A[0..7] on one bus connect in order; groups by the names inside.
     for ( const auto& [net, list] : buses ) {
+        std::map<std::string, int> known; // The names inside a group so far.
+        if ( !list[0].vector )
+            for ( size_t m = 0; m < list[0].numbers.size(); ++m ) known.insert( { list[0].plain[m], list[0].numbers[m] } );
         // Without a label the sheet pin gives the bus its names.
         if ( page.on_bus[list[0].terminal] && std::all_of( list.begin(), list.end(), []( const Named& n ) { return !n.own.empty(); } ) )
             for ( size_t k = 0; k < list[0].own.size(); ++k ) groups_.join( list[0].own[k], list[0].numbers[k] );
@@ -411,14 +440,9 @@ void Check::bus( Page& page ) {
                     if ( k < list[0].numbers.size() ) groups_.join( list[i].numbers[k], list[0].numbers[k] );
                     continue;
                 }
-                bool found = false;
-                for ( size_t before = 0; before < i; ++before )
-                    for ( size_t m = 0; m < list[before].numbers.size(); ++m )
-                        if ( list[before].plain[m] == list[i].plain[k] ) {
-                            groups_.join( list[i].numbers[k], list[before].numbers[m] );
-                            found = true;
-                        }
-                if ( !found ) unclear( list[i], list[i].plain[k] + " is not in every name of this bus" );
+                const auto [found, fresh] = known.insert( { list[i].plain[k], list[i].numbers[k] } );
+                if ( !fresh ) groups_.join( list[i].numbers[k], found->second );
+                else unclear( list[i], list[i].plain[k] + " is not in every name of this bus" );
             }
     }
 }
@@ -595,7 +619,7 @@ void Check::piece( const Group& here, const Group& net ) {
     if ( !here.crosses.empty() ) {
         const auto& cross = here.crosses.back();
         const auto all = connecting( net.pins );
-        if ( real.empty() && !named ) add( Rule::CrossLoose, false, *cross.page, cross.at(), "" );
+        if ( real.empty() && !named && ( here.pins.empty() || !here.lines.empty() ) ) add( Rule::CrossLoose, false, *cross.page, cross.at(), "" );
         else if ( real.size() > 1 ) add( Rule::CrossUsed, false, *cross.page, cross.at(), list( real ) );
         else if ( all.size() > 1 && here.sheet_pins.empty() ) add( Rule::CrossUsed, false, *cross.page, cross.at(), "By its name also " + list( all ) );
     }

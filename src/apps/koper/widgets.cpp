@@ -53,9 +53,17 @@ static std::vector<std::string> wrapped( PocketOSAppContext& c, std::string text
     while ( rows.size() + 1 < most && c.text_width( text.c_str(), Size::Small ) > width ) {
         size_t end = 0;
         for ( size_t at = text.find( ' ' ); at != text.npos && c.text_width( text.substr( 0, at ).c_str(), Size::Small ) <= width; at = text.find( ' ', at + 1 ) ) end = at;
-        if ( !end ) break;
+        if ( end ) {
+            rows.push_back( text.substr( 0, end ) );
+            text.erase( 0, end + 1 );
+            continue;
+        }
+        // One long word, such as the name of a file.
+        end = 1;
+        while ( end < text.size() && c.text_width( text.substr( 0, end + 1 ).c_str(), Size::Small ) <= width ) ++end;
+        if ( const auto part = text.find_last_of( "_-:/", end - 1 ); part != text.npos && part >= end / 2 ) end = part + 1;
         rows.push_back( text.substr( 0, end ) );
-        text.erase( 0, end + 1 );
+        text.erase( 0, end );
     }
     rows.push_back( fitted( c, text, Size::Small, width ) );
     return rows;
@@ -65,7 +73,7 @@ int card( PocketOSAppContext& c, const Canvas& area, const std::string& title, c
     uint16_t accent, int height, int taken ) {
     constexpr int ROW = 26;
     const int w = area.w - 2 * MARGIN, room = w - 52 - taken;
-    const size_t most = height == CARD && !taken ? 4 : 1;
+    const size_t most = height == CARD && !taken ? 4 : 3;
     const auto above = wrapped( c, second, room, most ), below = wrapped( c, third, room, most );
     height += int( above.size() + below.size() - 2 ) * ROW;
     const int y = area.y + area.h - height;

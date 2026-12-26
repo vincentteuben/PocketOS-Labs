@@ -133,6 +133,8 @@ struct Symbol {
     Box body; // Drawing without pins and texts.
     Box box;  // Drawing with pins.
     std::vector<Pin> pins;
+    std::vector<std::vector<std::string>> jumpers; // Numbers of pins that are one connection.
+    bool same_number_joined = false;               // Also all pins with one number.
     size_t source = 0; // Where the part begins in the file.
 };
 

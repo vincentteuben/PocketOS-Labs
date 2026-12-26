@@ -28,6 +28,12 @@ std::string library() {
             "(symbol \"chip_1_1\" (pin passive line (at 0 0 180) (length 2.54) (name \"C\") (number \"9\")))"
             "(symbol \"chip_2_1\" (pin passive line (at 0 0 180) (length 2.54) (name \"C\") (number \"9\")))"
             "(symbol \"chip_3_1\" (pin power_in line (at 0 0 180) (length 2.54) (name \"GND\") (number \"4\")) (pin power_in line (at 0 -5.08 180) (length 2.54) (name \"VDD\") (number \"8\"))))";
+    const auto two = [&]( const std::string& name, const std::string& how, const std::string& second ) {
+        text += "(symbol \"T:" + name + "\" " + how + " (property \"Reference\" \"JP\" (at 0 0 0)) (property \"Value\" \"X\" (at 0 0 0)) (symbol \"" + name +
+            "_1_1\" (pin passive line (at 0 0 180) (length 2.54) (name \"A\") (number \"1\")) (pin passive line (at 0 -10.16 180) (length 2.54) (name \"B\") (number \"" + second + "\"))))";
+    };
+    two( "jumper", "(jumper_pin_groups (\"1\" \"2\"))", "2" );
+    two( "twins", "(duplicate_pin_numbers_are_jumpers yes)", "1" );
     return text + ")";
 }
 
@@ -160,6 +166,15 @@ void test_electrical() {
     };
     EXPECT( only( judged( entry( "Q1" ) ), {} ) );
     EXPECT( only( judged( entry( "Z" ) ), { { Rule::NotInBus, 1 } } ) );
+
+    // A jumper joins its pins inside the part, by a list or by their number.
+    const auto jumper = [&]( const std::string& kind ) {
+        return pin( kind, 10, 10, "JP1" ) + pin( "output", 20, 10 ) + line( 10, 10, 20, 10 ) + pin( "output", 20, 14 ) + line( 10, 14, 20, 14 );
+    };
+    EXPECT( only( judged( jumper( "jumper" ) ), { { Rule::PinsFight, 1 } } ) );
+    EXPECT( only( judged( jumper( "twins" ) ), { { Rule::PinsFight, 1 } } ) );
+    // A cross on a pin that has no connection inside is what people do.
+    EXPECT( only( judged( pin( "no_connect", 10, 10 ) + cross( 10, 10 ) ), {} ) );
 
     // What cannot be judged is told.
     EXPECT( only( judged( pair + label( "label", "${NAME}", 14, 10 ) ), { { Rule::Unclear, 1 } } ) );

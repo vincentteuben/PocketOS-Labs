@@ -111,7 +111,7 @@ struct State {
     bool from_list = false; // The first sheet was chosen in the list.
     std::string message; // Why a file did not open.
     Notice notice;
-    int notice_height = CARD;
+    int card_height = 0; // As it was drawn last, 0 without a card.
     Next next = Next::None;
     bool let_go = false; // The user chose to lose the changes.
     bool editing = false;
@@ -183,7 +183,7 @@ std::vector<CardAction> card_actions() {
     return {};
 }
 
-int card_button_width() { return state->drawing ? DRAW_WIDTH : EDIT_WIDTH; }
+int card_button_width() { return card_actions().size() > 2 ? DRAW_WIDTH : EDIT_WIDTH; }
 
 int part_card_height( PocketOSAppContext& c ) {
     return CARD + ( !card_actions().empty() && !wide( c ) ? CARD_BUTTONS : 0 );
@@ -616,7 +616,7 @@ void check_all() {
     state->problem = circuit.problem;
     if ( circuit.left_out ) state->problem = "There is more than this list can hold: " + std::to_string( circuit.left_out ) + " left out";
     if ( !circuit.missing.empty() )
-        state->problem = count( int( circuit.missing.size() ), "sheet is", "sheets are" ) + " not among the opened files: " + circuit.missing.front() + ( circuit.missing.size() > 1 ? " and others" : "" );
+        state->problem = count( int( circuit.missing.size() ), "sheet is", "sheets are" ) + " not among the opened files: " + circuit.missing.front() + ( circuit.missing.size() > 1 ? " and others" : "" ) + ". Faults can come from that; choose all files of the project at once";
     if ( const Tree* tree = walk.open( state->places.front().file ); tree && state->problem.empty() )
         for ( Node item = tree->root().first(); item && state->problem.empty(); item = item.next() )
             if ( item.name() == "hierarchical_label" ) state->problem = "This is one sheet of a larger project. Open its main sheet too, or choose all its files at once";
@@ -714,7 +714,7 @@ void press_tool( PocketOSAppContext& c, Action action ) {
 void uncover_part( PocketOSAppContext& c ) {
     const auto area = canvas( c );
     const auto& box = state->sheet->symbols[size_t( state->selected )].box;
-    const float limit = float( area.y + area.h - part_card_height( c ) - MARGIN );
+    const float limit = float( area.y + area.h - part_card_height( c ) - 2 * 26 - MARGIN ); // It can get two more lines.
     const float hidden = state->view.screen_y( box.y1 ) - limit;
     const float room = state->view.screen_y( box.y0 ) - float( area.y );
     if ( hidden <= 0 || room <= 0 ) return;
@@ -893,7 +893,7 @@ void message_card( PocketOSAppContext& c, const Canvas& area ) {
 // The card of what is chosen, with its buttons.
 void choice_card( PocketOSAppContext& c, const Canvas& area, const std::string& title, const std::string& second, const std::string& third ) {
     const auto buttons = card_actions();
-    card( c, area, title, second, third, c.theme_color( Color::AccentBright ), part_card_height( c ),
+    state->card_height = card( c, area, title, second, third, c.theme_color( Color::AccentBright ), part_card_height( c ),
         wide( c ) ? int( buttons.size() ) * ( card_button_width() + 14 ) : 0 );
     for ( size_t i = 0; i < buttons.size(); ++i ) {
         const char* label = "";
@@ -914,22 +914,23 @@ void draw_cards( PocketOSAppContext& c ) {
     const uint16_t accent = c.theme_color( Color::AccentBright );
 
     const auto area = canvas( c );
+    state->card_height = 0;
 
     if ( !state->message.empty() ) {
         message_card( c, area );
     } else if ( !state->notice.title.empty() ) {
         const auto& n = state->notice;
-        state->notice_height = card( c, area, n.title, n.second, n.third, n.warning ? WARNING : accent );
+        state->card_height = card( c, area, n.title, n.second, n.third, n.warning ? WARNING : accent );
     } else if ( state->finding >= 0 ) {
         const auto& found = state->findings[size_t( state->finding )];
         const bool last = state->finding + 1 == int( state->findings.size() );
-        card( c, area, found.title, found.detail,
+        state->card_height = card( c, area, found.title, found.detail,
             std::string( found.kind ) + ", " + std::to_string( state->finding + 1 ) + " of " + std::to_string( state->findings.size() ) +
                 ( last ? ", tap Check for the list" : ", tap Check for the next" ),
             WARNING );
     } else if ( state->checked && state->findings.empty() ) {
         const bool all = state->complete && state->problem.empty();
-        card( c, area, all ? "Nothing wrong found" : "Nothing found, but not all is checked",
+        state->card_height = card( c, area, all ? "Nothing wrong found" : "Nothing found, but not all is checked",
             !state->problem.empty() ? state->problem
                 : state->complete ? "The connections of the whole project and the drawing of this sheet are good. Footprints and libraries are not checked" : "This drawing has too much to check in full",
             "It cannot tell whether the circuit does what you want", all ? accent : WARNING );
@@ -950,12 +951,12 @@ void draw_cards( PocketOSAppContext& c ) {
         if ( sheet.lost_letters ) add( count( sheet.lost_letters, "letter", "letters" ) + " shown as a question mark" );
         if ( sheet.outside ) add( count( sheet.outside, "item", "items" ) + " far outside the page" );
         if ( third.empty() ) add( "Everything in the file is shown" );
-        card( c, area, sheet.title.empty() ? state->places.back().file : sheet.title, second, third, accent );
+        state->card_height = card( c, area, sheet.title.empty() ? state->places.back().file : sheet.title, second, third, accent );
     } else if ( state->selected != NO_OWNER ) {
         const auto& part = sheet.symbols[size_t( state->selected )];
         std::string second = part.description.empty() ? part.library : part.description;
         std::string third = count( int( part.pins.size() ), "pin", "pins" );
-        if ( !part.footprint.empty() ) third += ", footprint " + part.footprint;
+        if ( !part.footprint.empty() && !state->drawing ) third += ", footprint " + part.footprint;
         if ( part.dnp ) third = "Not placed on the board, " + third;
         if ( part.power ) third = "This name makes a connection, so it stays as it is";
         choice_card( c, area, part.power ? part.value : part.reference + "  " + part.value, second, third );
@@ -1103,7 +1104,7 @@ void draw_welcome( PocketOSAppContext& c ) {
         c.gui_button( b.x, b.y, b.w, b.h, LABELS[i], false, i == 0 );
     }
 
-    message_card( c, { 0, 0, c.width(), c.height() - 12 } );
+    message_card( c, { 0, 0, c.width(), c.height() } );
 }
 
 void draw_list( PocketOSAppContext& c ) {
@@ -1117,7 +1118,7 @@ void draw_list( PocketOSAppContext& c ) {
     c.gui_list_end( layout, state->list );
     const auto button = back_button( c );
     c.gui_button( button.x, button.y, button.w, button.h, "Back" );
-    message_card( c, { 0, 0, c.width(), c.height() - 12 } );
+    message_card( c, { 0, 0, c.width(), c.height() } );
 }
 
 void draw_faults( PocketOSAppContext& c ) {
@@ -1290,16 +1291,21 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
             state->finding = -1;
             state->checked = false;
         }
-    } else if ( on_canvas && noticed && ( !state->drawing || e.y >= area.y + area.h - state->notice_height ) ) {
+    } else if ( on_canvas && noticed && ( !state->drawing || e.y >= area.y + area.h - state->card_height ) ) {
         // This tap only puts the message away.
     } else if ( on_canvas && ( state->selected != NO_OWNER || state->line != NOTHING || state->label != NOTHING ) &&
-        e.y >= area.y + area.h - part_card_height( c ) ) {
+        e.y >= area.y + area.h - std::max( part_card_height( c ), state->card_height ) ) {
         const auto buttons = card_actions();
         for ( size_t i = 0; i < buttons.size(); ++i )
             if ( card_button( c, int( i ) ).contains( e.x, e.y ) ) {
                 press_card( c, buttons[i] );
                 break;
             }
+    } else if ( on_canvas && state->card_height && e.y >= area.y + area.h - state->card_height ) {
+        // A tap on a card puts it away, and does not reach what is behind it.
+        state->information = false;
+        state->checked = false;
+        state->finding = -1;
     } else if ( on_canvas && state->drawing && e.y < HEADER + HINT ) {
         // The line of help is no part of the sheet.
     } else if ( on_canvas ) {
