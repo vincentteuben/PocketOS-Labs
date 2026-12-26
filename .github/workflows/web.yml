@@ -20,7 +20,7 @@ jobs:
       - name: Native adapter FAST
         run: sh build.sh fast
       - name: RIZZISTA FAST (Dushi regression and Studio)
-        run: sh build.sh rizzista-fast
+        run: CXX=g++ sh build.sh rizzista-fast
       - name: Web audio and input checks
         run: |
           node --check web/audio.js
