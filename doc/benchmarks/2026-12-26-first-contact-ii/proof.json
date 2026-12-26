@@ -1,0 +1,64 @@
+{
+  "status": "FIRST_VIRTUAL_CONTACT_II",
+  "transport": "WSS binary Radio frames over one live connection (no GitHub artifact relay)",
+  "local": {
+    "runtime": "Node.js v24.24.0",
+    "euid": "1C:2A:53:68:F8:E3:3A:D5",
+    "booted_at": "2026-12-26T03:35:31.695Z",
+    "boot_ms": 7.347983999999997,
+    "core_boot_ms": 3.122165999999993,
+    "wasm_sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48"
+  },
+  "remote": {
+    "provider": "cloudflare-worker",
+    "colo": null,
+    "worker_instance": "73da89dea5547c3a76b843110e78b371",
+    "wasm_sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+    "core_commit": "fac3bce1d87224370fe5f2c042545f73f8de8db7",
+    "neith_commit": "96804988a99f1d42095b894b96d19485ffdf7cf1",
+    "remote_euid": "14:8A:B9:69:B5:45:68:BB",
+    "booted_at": "2026-12-26T03:35:34.873Z",
+    "boot_ms": 0,
+    "core_boot_ms": 0,
+    "local_euid": "1C:2A:53:68:F8:E3:3A:D5",
+    "nonce": "a0e84101c78645e089e103d27b31e3ec1baa4c69545a6c7e69fc7de17569ffbd",
+    "responded_at": "2026-12-26T03:35:34.905Z",
+    "wire": {
+      "hello": {
+        "bytes": 56,
+        "sha256": "2fe93a45db72f1e4451f68d2433a3099d8c98339ee27e1c1abbba5d8e5d5e8a4"
+      },
+      "challenge": {
+        "bytes": 197,
+        "sha256": "92166a395e2fcec3ada24f85a6af9daf9b97c24fc82576cac1d72dea90319ef1"
+      },
+      "response": {
+        "bytes": 141,
+        "sha256": "fcecb7691e9ec932b08618cd1d3307b942ecf035b434fb5586da46c8b0239ada"
+      }
+    },
+    "status": "responded"
+  },
+  "wire": {
+    "hello": {
+      "bytes": 56,
+      "sha256": "2fe93a45db72f1e4451f68d2433a3099d8c98339ee27e1c1abbba5d8e5d5e8a4"
+    },
+    "challenge": {
+      "bytes": 197,
+      "sha256": "92166a395e2fcec3ada24f85a6af9daf9b97c24fc82576cac1d72dea90319ef1"
+    },
+    "response": {
+      "bytes": 141,
+      "sha256": "fcecb7691e9ec932b08618cd1d3307b942ecf035b434fb5586da46c8b0239ada"
+    }
+  },
+  "challenge_response_ms": 34.39373800000021,
+  "verified_at": "2026-12-26T03:35:34.949Z",
+  "measurements": {
+    "connect_boot_beacon_ms": 3370.6887640000787,
+    "wss_challenge_response_ms": 29.919462998805102
+  },
+  "private_origin_omitted": true,
+  "original_proof_sha256": "306a3c22e6d4ad2b62e6dbe93fddfd05574b3407c4a45c151e75a1718a504f56"
+}

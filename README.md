@@ -202,3 +202,10 @@ EUID over native NEITH, the other replies with a random challenge and verifies
 the response. The bounded artifact transport moves only opaque Radio bytes;
 the local runner publishes the proof and both measured identities.
 [Protocol and evidence](doc/FIRST_CONTACT.md).
+
+### FIRST CONTACT II — external server
+
+A private Cloudflare Worker and an independent Linux runner verified the same
+PocketOS WASM over a live WSS connection, with a 29.919 ms challenge-response
+RTT and no GitHub artifact relay. [Source](tools/first-contact-ii/) and
+[permanent proof](doc/benchmarks/2026-12-26-first-contact-ii/).
