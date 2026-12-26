@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>RIZZISTA on PocketOS</title>
+<meta name="claude:search" content="RIZZISTA, a PocketOS app that shows, changes, draws and checks KiCad schematics (.kicad_sch files) and KiCad printed circuit boards (.kicad_pcb files) in the browser. Start a new drawing, place parts from a list, draw lines that find their way, and press Board: it makes a printed circuit board with every part. Drag parts to their place, draw tracks on the front and the back with vias, and press Check for the distances and the connections that are still open. Open a file or the example, drag to move, pinch or scroll to zoom, tap a part for its details, save the changed file. White screen with large buttons. A small editor for electronics; files stay on the device.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="studio-controls" hidden aria-label="RIZZISTA views"><strong>RIZZISTA</strong><button id="theme" type="button">Light / Dark</button><button id="model" type="button" disabled>FENIX 3D</button><button id="board" type="button" disabled>PCB</button><button id="fullscreen" type="button">Fullscreen</button></nav>
+<main><canvas id="screen" tabindex="0" aria-label="PocketOS screen with the RIZZISTA app"></canvas></main>
+<footer><span>PocketOS Labs, RIZZISTA. For KiCad files; not made by the KiCad team. Files stay on this device.</span><span id="version"></span></footer>
+<p id="status" role="status" hidden></p>
+<input id="files" type="file" multiple hidden>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

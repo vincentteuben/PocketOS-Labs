@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Native adapter FAST
         run: sh build.sh fast
+      - name: RIZZISTA FAST (Dushi regression and Studio)
+        run: sh build.sh rizzista-fast
       - name: Web audio and input checks
         run: |
           node --check web/audio.js
@@ -30,10 +32,18 @@ jobs:
           actions-cache-folder: emsdk-cache
       - name: Build pinned Core and external engine for WASM
         run: python3 tools/build_web.py
+      - name: Build RIZZISTA with pinned Core and FENIX
+        run: |
+          sh build.sh rizzista-web
+          mkdir -p build/web/rizzista
+          cp build/koper/web/studio.html build/web/rizzista/index.html
+          cp build/koper/web/index.html build/web/rizzista/classic.html
+          cp build/koper/web/LICENSE build/koper/web/NOTICE.md build/web/rizzista/
       - name: WebKit WASM smoke test
         run: |
           npm install --no-save --no-package-lock playwright@1.49.1
           npx playwright install --with-deps webkit
+          node tests/koper/studio_web_test.cjs
           # Independent BSD Miniwad fixture; only the pinned test blob is downloaded.
           # Never package it or the operator's IWADs.
           curl -fsSL 'https://api.github.com/repos/NilFoundation/zkllvm-doom/git/blobs/58a8847775cc6ec2c81e5a3dfc4df86871e2b255' -o /tmp/labs-miniwad.json
@@ -45,7 +55,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PocketOS-Labs-WebKit
-          path: build/web-*.png
+          path: |
+            build/web-*.png
+            build/rizzista-shots/*.png
           if-no-files-found: ignore
       - name: Check distribution has no game data
         run: |
@@ -59,12 +71,12 @@ jobs:
           name: PocketOS-Labs-WASM
           path: build/web/
       - name: Package Pages artifact
-        if: github.ref == 'refs/heads/main' && vars.ENABLE_GITHUB_PAGES == 'true'
+        if: github.ref == 'refs/heads/main' && github.event.repository.private == false
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web/
   deploy:
-    if: github.ref == 'refs/heads/main' && vars.ENABLE_GITHUB_PAGES == 'true'
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
     needs: build
     runs-on: ubuntu-latest
     permissions:

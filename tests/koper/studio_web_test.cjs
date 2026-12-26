@@ -1,0 +1,69 @@
+// The shipped WASM, not a second implementation. Run with Safari-like WebKit.
+"use strict";
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+const {webkit} = require("playwright");
+
+(async () => {
+    const browser = await webkit.launch();
+    try {
+        const page = await browser.newPage({viewport: {width: 1366, height: 900}, hasTouch: true});
+        const errors = [];
+        page.on("pageerror", e => errors.push(e.message));
+        const source = process.env.RIZZISTA_URL || "file://" + path.resolve("build/koper/web/studio.html");
+        await page.goto(source);
+        const canvas = page.locator("canvas");
+        const words = () => canvas.getAttribute("aria-label");
+        const image = () => canvas.evaluate(c => c.toDataURL());
+        const wait = async str => page.waitForFunction(s => document.querySelector("canvas").getAttribute("aria-label").includes(s), str, {timeout: 30000});
+        const tap = async (x,y) => {
+            const box = await canvas.boundingBox();
+            const [w,h] = await canvas.evaluate(c => [c.width,c.height]);
+            await page.mouse.click(box.x+x*box.width/w, box.y+y*box.height/h, {delay:80});
+            await page.waitForTimeout(500);
+        };
+        fs.mkdirSync("build/rizzista-shots", {recursive:true});
+        const shot = name => page.screenshot({path:"build/rizzista-shots/"+name+".png"});
+        await wait("Start");
+        const [w,h] = await canvas.evaluate(c => [c.width,c.height]);
+        await tap(w/2,h/2+128);
+        await wait("555 Blinker");
+        let before = await image();
+        await shot("schema-light");
+        await page.locator("#theme").click();
+        await page.waitForTimeout(600);
+        assert.notEqual(await image(),before);
+        await shot("schema-dark");
+        await page.locator("#theme").click();
+        const step = Math.floor((w-230)/7);
+        await tap(8+6*step+step/2,100);
+        await wait(", board");
+        await shot("pcb-light");
+        before = await image();
+        await page.locator("#theme").click();
+        await page.waitForTimeout(600);
+        assert.notEqual(await image(),before);
+        await shot("pcb-dark");
+        await page.locator("#theme").click();
+        await page.locator("#model").click();
+        await wait("FENIX 3D");
+        await shot("fenix-light");
+        before = await image();
+        const b = await canvas.boundingBox();
+        await page.mouse.move(b.x+b.width*.4,b.y+b.height*.5);
+        await page.mouse.down();
+        await page.mouse.move(b.x+b.width*.52,b.y+b.height*.6,{steps:10});
+        await page.mouse.up();
+        await page.waitForTimeout(500);
+        assert.notEqual(await image(),before);
+        await page.locator("#theme").click();
+        await page.waitForTimeout(500);
+        await shot("fenix-dark");
+        await page.locator("#board").click();
+        await page.waitForTimeout(600);
+        assert(!(await words()).includes("FENIX 3D"));
+        assert.deepEqual(errors,[]);
+        console.log("PASS: RIZZISTA WASM schema/PCB/FENIX, light/dark, orbit and return");
+    } finally { await browser.close(); }
+})().catch(err => { console.error(err); process.exitCode = 1; });

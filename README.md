@@ -243,3 +243,20 @@ ECDH, AES-GCM sealed native Radio messages, offline signed A/B firmware
 packages, replay rejection across fresh guest sessions, signed receipt chains,
 and bounded ingress. No RC1 or Contracts changes, no database, no deployment
 or paid service. [Threat model, provisioning and FAST](doc/FORTRESS.md).
+
+## RIZZISTA Studio
+
+Team Dushi's 1.0 RC1 engine is the baseline. Studio adds a PocketGUI presentation
+for schematic and PCB work plus a read-only FENIX view of the current board.
+The built-in Studio demo is a 555 blinker; classic preserves Dushi's original
+demo and layout. User files stay in browser memory and Save downloads them.
+
+- `sh build.sh rizzista-fast`: original engine/host regression suite plus Studio FAST.
+- `sh build.sh rizzista-web`: pinned PocketOS Core, real C++ engine and FENIX compiled to WASM.
+- Open `build/koper/web/studio.html` offline, or use the Labs Pages
+  [RIZZISTA Studio](https://vincentteuben.github.io/PocketOS-Labs/rizzista/) after a successful deployment.
+- `classic.html` on Pages (local `index.html`) keeps the classic RC1 interface.
+- The 3D preview uses the board outline, tracks, pads, vias and footprint-derived
+  approximate component bodies. Not a manufacturing/mechanical verification;
+  complex outlines, drill cutouts and copper zones may be simplified or omitted.
+  No external 3D library/models are downloaded.

@@ -29,6 +29,14 @@ case "${1:-fast}" in
         node tests/radio_admin_test.mjs
         node tests/fortress_test.mjs
         ;;
+    rizzista-fast)
+        python3 tools/build_koper.py test
+        build/koper/koper-test
+        build/koper/koper-test --studio
+        ;;
+    rizzista-web)
+        python3 tools/build_koper.py web
+        ;;
     runtime)
         shift
         python3 tools/build_runtime.py "$@"
@@ -82,7 +90,7 @@ case "${1:-fast}" in
         exec pio run -e raith_linux -t pocketos_run
         ;;
     *)
-        echo "Usage: sh build.sh {fast|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
+        echo "Usage: sh build.sh {fast|rizzista-fast|rizzista-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
         exit 2
         ;;
 esac
