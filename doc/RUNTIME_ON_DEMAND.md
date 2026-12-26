@@ -327,3 +327,10 @@ NEITH's actual flood can reach fewer. Virtual ticks do not represent
 physical RF latency or throughput; total boot time excludes loading the
 WASM bytes and GitHub provisioning. No RF, public forwarding or external
 traffic occurs.
+
+### Frozen 1,000-node acceptance evidence
+
+See [the 26 December 2026 benchmark archive](benchmarks/2026-12-26-neith-1000/README.md)
+for the verified GitHub results at tested revision `0a4a60b`, original JSONL
+records, SHA-256 and offline verifier. Reading or verifying the archive does
+not rerun the benchmark. Further large stress runs require maintainer approval.
