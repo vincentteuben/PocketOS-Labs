@@ -524,6 +524,8 @@ void BoardScreen::draw( PocketOSAppContext& c, const Changes& changes ) {
         const char* label = what == Action::Side ? side_word() : LABELS[size_t( what )];
         const bool active = ( what == Action::Layers && layers_open_ == 1 ) || ( what == Action::Flip && picture_.back() ) || ( what == Action::Track && tracking_ ) || ( what == Action::Check && finding_ >= 0 );
         c.gui_button( b.x, b.y, b.w, b.h, label, lit && pressed_ == i, active );
+        // The colour of the tracks that come there.
+        if ( what == Action::Side ) c.fill_rect( b.x + 14, b.y + b.h - 11, b.w - 28, 5, 2, BoardView::color_of( board(), layer_ ) );
         if ( what == Action::Minus || what == Action::Plus ) draw_sign( c, b, what == Action::Plus );
     }
 }
@@ -655,6 +657,11 @@ void BoardScreen::press_side( Project& project ) {
         go_on( name, start.at, desk_->copper().all_layers() );
     }
     layer_ = other;
+    if ( tracking_ ) return; // The line above the board says it.
+    let_loose();
+    information_ = false;
+    const bool back = board().layers[size_t( layer_ )].name == "B.Cu";
+    notice_ = { back ? "You draw on the back now" : "You draw on the front now", std::string( "New tracks come " ) + ( back ? "on the back, in blue. The front is faint" : "on the front, in red. The back is faint" ), "To turn the board over: press Done, then Flip", false };
 }
 
 // The track goes on from (at) after a change, in which nets can get other numbers.

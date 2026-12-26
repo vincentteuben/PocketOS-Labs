@@ -28,6 +28,7 @@ constexpr uint16_t BODY_DARK = rgb( 78, 22, 32 );
 
 constexpr int AREA = 105;   // How strong a copper area is, of 255; the tracks in it stay visible.
 constexpr int TRACK = 235;
+constexpr int FAR = 95;     // The tracks on the other side than the one that is drawn on.
 constexpr int DIMMED = 165; // How much the rest fades beside a chosen net.
 constexpr float MARGIN_MM = 2;
 constexpr float LARGEST = 60;  // Pixels for a millimetre when a board fits.
@@ -190,13 +191,13 @@ void BoardView::render( PocketOSAppContext& c, const Board& board, const Spotlig
         for ( const auto& f : layer.fills )
             if ( !f.zone && !part_of_pad( f ) ) put( board, f );
         texts( layer );
-        ink_.lay( picture_, color, TRACK );
+        ink_.lay( picture_, color, upper >= 0 && !near ? FAR : TRACK );
         ink_.clear();
         for ( const auto& s : layer.strokes )
             if ( part_of_pad( s ) ) put( s );
         for ( const auto& f : layer.fills )
             if ( !f.zone && part_of_pad( f ) ) put( board, f );
-        ink_.lay( picture_, near ? GOLD : color, near ? 255 : TRACK );
+        ink_.lay( picture_, near ? GOLD : color, near ? 255 : upper >= 0 ? FAR : TRACK );
     }
     if ( !copper.empty() ) {
         ink_.clear();

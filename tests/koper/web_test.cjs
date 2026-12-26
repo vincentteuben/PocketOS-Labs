@@ -352,6 +352,12 @@ const shots = process.argv[2];
         const third = await save_board();
         if (shots) fs.writeFileSync(path.join(shots, shape + "-auto.kicad_pcb"), third);
 
+        // The other side is told, and seen: its tracks come forward.
+        const unswapped = await picture(page);
+        await tap(page, ...board_tool(1));
+        seen = await check(page, shape + "-side", unswapped, "You draw on the ");
+        await tap(page, ...board_tool(1));
+
         // The settings of a project come along, and tell how wide a track has to be.
         await send([{name: "lights.kicad_pcb", mimeType: "", buffer: Buffer.from(second)}, {name: "lights.kicad_pro", mimeType: "",
             buffer: Buffer.from('{"board":{"design_settings":{"rules":{"min_track_width":0.7}}}}')}]);
