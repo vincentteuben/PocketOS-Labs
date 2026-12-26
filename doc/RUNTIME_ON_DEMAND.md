@@ -275,3 +275,55 @@ allocated linear memory and process RSS, unique application deliveries/s and
 payload goodput (not RF throughput), virtual time, actual wall time and radio
 counters. Each case boots a fresh network; timing and crypto-generated EUIDs
 vary. Virtual ticks are deterministic scheduling steps, not physical latency.
+
+## 1,000-node scale and overload benchmark
+
+The dedicated [1000-node workflow](../.github/workflows/mesh-scale.yml)
+uses **one GitHub execution job**, six cases using the unmodified default
+small profile and three cases using opt-in experimental source profiles.
+Each case boots a fresh network of 1,000 actual headless pinned PocketOS
+WASM guests; every guest is serviced each virtual tick. No host routing,
+mock guest or enlarged public request schema is involved. Both identity
+registry values and headless framebuffer status are checked for every node.
+
+- A 25×40 grid (1,935 undirected Radio links): 10,000 unicasts from 1,000
+  concurrently offering senders, 100 single-source broadcasts, 200
+  6–14 hop multicase unicasts, a 20,000-maximum-size-packet burst without
+  RX service, a post-overload 1,000-packet wave using the same guests
+  (no reboot), and 1,000 concurrent broadcast sources.
+- A 999-leaf star: three packets per distinct leaf, all targeting the
+  same hub, batches of 16 frames below FIFO capacity. This separates
+  source-window pressure from queue saturation. Compare 8, 128 and
+  1,024 sources; discovery is measured separately.
+- Repeat the broadcast storm with 1,024 source windows. Both the
+  128 and 1,024 variants are **benchmark-only separate binaries**;
+  the default small runtime, upstream NEITH, RC1 and 8-node remote
+  request boundary are unchanged. Increasing source slots does not
+  add guaranteed delivery, RF capacity, authentication, inbox depth,
+  retransmission or shortest-path routing.
+
+```sh
+sh build.sh runtime
+sh build.sh fast
+node tests/mesh_scale.cjs burst
+node tests/mesh_scale.cjs saturation
+node tests/mesh_scale.cjs storm
+node tests/mesh_scale.cjs fan_in
+sh build.sh runtime --neith-profile stress1024
+PROFILE=experimental-1024-sources WASM=build/runtime/experimental1024/PocketOS.wasm \
+  node tests/mesh_scale.cjs fan_in
+```
+
+All cases produce JSONL boot, phase and complete reports, including verified
+EUID/memory/registry counts, process peak RSS and allocated guest memory,
+offered and verified deliveries, TX acceptance/refusal, duplicates and invalid
+payloads, wall-time delivery rates, per-packet latency, actual radio byte
+counts and remaining queue length. Each phase is bounded at 2,048 drain
+ticks; the workflow also imposes a per-case wall timeout. Integrity
+and empty queues are hard gates; delivery loss is measured and reported,
+not classified as a duplicate or integrity failure. Broadcast expected
+deliveries include only recipients within the 16-hop *shortest-path* budget;
+NEITH's actual flood can reach fewer. Virtual ticks do not represent
+physical RF latency or throughput; total boot time excludes loading the
+WASM bytes and GitHub provisioning. No RF, public forwarding or external
+traffic occurs.

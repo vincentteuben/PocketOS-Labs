@@ -36,14 +36,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--core", type=Path, default=ROOT / "vendor/pocketos")
     parser.add_argument("--neith", type=Path, default=ROOT / "vendor/neith")
-    parser.add_argument("--neith-profile", choices=("small", "stress128"), default="small",
-                        help="Separate benchmark-only 128-source profile; default runtime remains small")
+    parser.add_argument("--neith-profile", choices=("small", "stress128", "stress1024"), default="small",
+                        help="Separate benchmark-only source profile; default runtime remains small")
     args = parser.parse_args()
     core = checkout(args.core.resolve(), "PocketOS", CORE_PIN)
     neith = checkout(args.neith.resolve(), "NEITH", NEITH_PIN)
     out = ROOT / "build/runtime"
-    if args.neith_profile == "stress128":
-        out = out / "experimental128"
+    if args.neith_profile != "small":
+        out = out / ("experimental128" if args.neith_profile == "stress128" else "experimental1024")
     out.mkdir(parents=True, exist_ok=True)
     binary = out / "PocketOS.wasm"
     compiler = os.environ.get("CLANGXX", "clang++")
@@ -53,8 +53,8 @@ def main():
     flags = ["--target=wasm32", "-std=c++17", "-O2", "-ffreestanding", "-fno-exceptions", "-fno-rtti",
              "-fno-threadsafe-statics", "-fno-use-cxa-atexit", "-nostdlib", "-ffunction-sections", "-fdata-sections",
              "-DPOCKET_OS_FREESTANDING=1", "-I", str(ROOT / "src/runtime"), "-I", str(web), "-I", str(core / "src"), "-I", str(neith / "src")]
-    if args.neith_profile == "stress128":
-        flags.append("-DNEITH_SOURCES=128")
+    if args.neith_profile != "small":
+        flags.append("-DNEITH_SOURCES=" + ("128" if args.neith_profile == "stress128" else "1024"))
     link = ["--target=wasm32", "-nostdlib", "-Wl,--no-entry", "-Wl,-z,stack-size=262144", "-Wl,--export-memory",
             "-Wl,--strip-all", "-Wl,--compress-relocations", "-Wl,--max-memory=2097152", *[f"-Wl,--export={name}" for name in EXPORTS]]
     key = hashlib.sha256((CORE_PIN + NEITH_PIN + version + repr(flags) + repr(link)).encode())

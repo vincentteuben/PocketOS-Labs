@@ -1,0 +1,50 @@
+name: NEITH 1000-node stress
+on:
+  push:
+    branches: [main]
+    paths: ['tests/mesh_scale.cjs', '.github/workflows/mesh-scale.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scale:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install standalone Clang and LLD
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18
+      - name: Build default frozen runtime and run FAST
+        run: |
+          CLANGXX=clang++-18 sh build.sh runtime
+          sh build.sh fast
+      - name: Six cases with 1000 real independent WASM guests
+        run: |
+          set -o pipefail
+          mkdir -p build/scale
+          for scenario in burst broadcast multihop saturation storm fan_in; do
+            timeout 240s node tests/mesh_scale.cjs "$scenario" | tee "build/scale/small-$scenario.jsonl"
+          done
+      - name: Compare the existing 128-source experiment
+        run: |
+          set -o pipefail
+          CLANGXX=clang++-18 sh build.sh runtime --neith-profile stress128
+          PROFILE=experimental-128-sources WASM=build/runtime/experimental128/PocketOS.wasm \
+            timeout 240s node tests/mesh_scale.cjs fan_in | tee build/scale/128-fan_in.jsonl
+      - name: Compare a separate 1024-source experiment
+        run: |
+          set -o pipefail
+          CLANGXX=clang++-18 sh build.sh runtime --neith-profile stress1024
+          for scenario in fan_in storm; do
+            PROFILE=experimental-1024-sources WASM=build/runtime/experimental1024/PocketOS.wasm \
+              timeout 240s node tests/mesh_scale.cjs "$scenario" | tee "build/scale/1024-$scenario.jsonl"
+          done
+      - name: Full machine-readable measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketOS-NEITH-1000-node-results
+          path: build/scale/*.jsonl
+          if-no-files-found: warn
