@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "commands": [
+    {"op": "version"},
+    {"op": "core_status"},
+    {"op": "registry_get", "path": "/version"},
+    {"op": "vm_call", "id": 80},
+    {"op": "vm_call", "id": 83},
+    {"op": "vm_call", "id": 84},
+    {"op": "vm_status"}
+  ]
+}

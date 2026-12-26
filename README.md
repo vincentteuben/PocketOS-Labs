@@ -140,3 +140,28 @@ app context. Core sources are never patched.
 - [2026-12-26 — Does it run DOOM?](journal/2026-12-26_sprint_crown.md) —
   owner-accepted iPad DOOM and genuine Silk navigation; sprint crown and
   engineering closeout.
+
+## Experiment 004 — PocketOS Runtime on Demand
+
+A **freestanding wasm32** build of the exact RC1 Core, for ephemeral command
+batches rather than a permanent server. No browser, SDL, Emscripten, WASI,
+network, host filesystem or always-on hardware. Clang and LLD link PocketOS's
+existing freestanding runtime and PVM1 sources without a system C++ library.
+The small Node host is only transport, module instantiation and clock input.
+
+```sh
+# Linux: standalone clang++ + wasm-ld, Git, Python 3 and Node.js 20+
+sh build.sh runtime
+sh build.sh fast
+node tools/runtime_job.cjs --request examples/runtime/smoke.json build/runtime/result.json
+cat build/runtime/result.json
+```
+
+Remote: open a Labs GitHub issue titled `[PocketOS Run] <description>` with a
+plain version-1 JSON request as its body. Only Vincent's immutable GitHub user
+ID can trigger execution. Results are returned to the original issue and as a
+workflow artifact. **Labs is public: never use this transport for secrets or
+private data.** Manual workflow dispatch on main is also available to Vincent.
+No device is required; the job starts a fresh PocketOS instance and discards
+its RAM after returning the response. See [Runtime on Demand](doc/RUNTIME_ON_DEMAND.md)
+for the complete API, policy and acceptance gates.

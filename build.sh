@@ -10,6 +10,19 @@ case "${1:-fast}" in
         "${CXX:-c++}" -std=c++17 -O2 -Wall -Wextra -Werror -pthread \
             tests/bridge_test.cpp src/apps/doomlab/bridge.cpp -o build/bridge-test
         "$ROOT/build/bridge-test"
+        if [ -f build/runtime/PocketOS.wasm ]; then
+            node tests/runtime_test.cjs
+        else
+            node tests/runtime_test.cjs --schema-only
+        fi
+        ;;
+    runtime)
+        shift
+        python3 tools/build_runtime.py "$@"
+        ;;
+    runtime-test)
+        test -f build/runtime/PocketOS.wasm || sh build.sh runtime
+        node tests/runtime_test.cjs
         ;;
     engine)
         shift
@@ -52,7 +65,7 @@ case "${1:-fast}" in
         exec pio run -e raith_linux -t pocketos_run
         ;;
     *)
-        echo "Usage: sh build.sh {fast|engine|test-engine|run <wad> [checkout]}" >&2
+        echo "Usage: sh build.sh {fast|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
         exit 2
         ;;
 esac
