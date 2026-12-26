@@ -69,6 +69,19 @@ struct Grip {
 // Only copper of these layers (bits of Copper), and not farther than (reach).
 Grip grip_at( const Desk& desk, Point p, float reach, uint64_t layers );
 
+// Copper that has no place in the file yet.
+struct NewTrack {
+    Point a, b;
+    int layer = 0;    // In Board::layers.
+    int net = NO_NET;
+    float width = 0;
+};
+struct NewVia {
+    Point at;
+    int net = NO_NET;
+    float size = 0, drill = 0;
+};
+
 class BoardEdit {
 public:
     BoardEdit( Project& project, std::string file, DeskPointer desk );
@@ -79,6 +92,7 @@ public:
     std::string turn_part( int part );                // A quarter to the left.
     std::string draw_track( const Trip& trip, std::vector<Point>& way );
     std::string place_via( int net, Point at );
+    std::string draw_all( const std::vector<NewTrack>& tracks, const std::vector<NewVia>& vias );
     std::string remove_run( int track );
     std::string remove_via( int via );
     std::string remove_part( int part );             // Its tracks stay.
@@ -101,6 +115,7 @@ private:
     std::string commit( std::vector<Project::Edit> edits, const std::string& undone, bool strict = true );
     std::string net_text( int net ) const;
     std::string segment( Point a, Point b, float width, int layer, int net ) const;
+    std::string via( const NewVia& via ) const;
     Project::Edit behind( const std::vector<std::string>& items ) const;
     Project::Edit without( size_t source ) const;
 

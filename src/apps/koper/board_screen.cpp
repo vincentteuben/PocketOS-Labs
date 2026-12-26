@@ -481,7 +481,7 @@ void BoardScreen::scroll( PocketOSAppContext& c, float by ) {
 // The widths go round, each a step wider.
 void BoardScreen::choose_width() {
     const float least = desk_->rules().track, now = new_width( started_ ? start_.net : NO_NET );
-    std::vector<float> widths{ 0.2f, 0.25f, 0.3f, 0.4f, 0.5f, 0.8f, 1, 1.5f, 2, desk_->rules().of( started_ ? board().nets[size_t( start_.net )] : "" ).track };
+    std::vector<float> widths{ 0.2f, 0.25f, 0.3f, 0.4f, 0.5f, 0.8f, 1, 1.5f, 2, desk_->rules().of( started_ ? board().net_names[size_t( start_.net )] : "" ).track };
     std::sort( widths.begin(), widths.end() );
     width_ = 0;
     for ( const float w : widths )
@@ -499,7 +499,7 @@ void BoardScreen::choose_width() {
 float BoardScreen::new_width( int net ) const {
     if ( width_ > 0 ) return width_;
     const auto& rules = desk_->rules();
-    return std::max( rules.track, rules.from_project ? rules.of( net == NO_NET ? "" : board().nets[size_t( net )] ).track : USUAL_WIDTH );
+    return std::max( rules.track, rules.from_project ? rules.of( net == NO_NET ? "" : board().net_names[size_t( net )] ).track : USUAL_WIDTH );
 }
 
 bool BoardScreen::changed( const char* title, const BoardEdit& edit, const std::string& error ) {

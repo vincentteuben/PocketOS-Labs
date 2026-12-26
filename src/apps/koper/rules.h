@@ -51,7 +51,11 @@ struct Rules {
     bool load( const std::string& text );
 
     // The class of a net, by its full name such as "/amplifier/IN".
+    // As the file has it, so with {slash} and letters of any kind.
     NetClass of( const std::string& net ) const;
+
+    // A pattern for nets that cannot be followed here, or empty.
+    const std::string& strange() const { return strange_; }
 
     // The other net of a pair, such as USB_N for USB_P, or empty.
     static std::string partner( const std::string& net );
@@ -69,6 +73,9 @@ private:
     std::vector<std::pair<std::string, std::string>> patterns_; // Pattern and class.
     std::map<std::string, std::vector<std::string>> assigned_; // By net.
     std::map<std::string, Level> levels_;
+    mutable std::map<std::string, NetClass> known_; // What of() found before.
+    mutable size_t steps_ = 0;                      // Of comparing names with patterns.
+    mutable std::string strange_;
 };
 
 } // namespace pocketos::koper

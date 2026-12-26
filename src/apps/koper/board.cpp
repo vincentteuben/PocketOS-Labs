@@ -175,6 +175,7 @@ private:
     std::vector<int> copper_of( Node layers, bool through = false ) const;
     std::vector<int> without_unused( Node item, std::vector<int> layers, Point at, float radius );
     void find_tracks();
+    void lock_groups();
     int net( Node item );
     std::string resolve( std::string_view value ) const;
     void missing( const std::string& what ) { ++out_.not_shown[what]; }
@@ -337,6 +338,7 @@ int Board::Reader::net( Node item ) {
         const auto found = net_names_.find( name );
         if ( found != net_names_.end() ) return found->second;
         out_.nets.push_back( printable( unescape( name ), out_.lost_letters ) );
+        out_.net_names.emplace_back( name );
         return net_names_[std::string( name )] = int( out_.nets.size() ) - 1;
     };
     if ( first.next() ) return known( first.next().text() );
@@ -792,7 +794,13 @@ void Board::Reader::footprint( Node item ) {
 }
 
 void Board::Reader::zone( Node item ) {
-    if ( item.find( "keepout" ) ) return missing( "keep-out areas" );
+    if ( const Node keepout = item.find( "keepout" ) ) {
+        const auto no = [&]( const char* what ) { return keepout.find( what ).word( 1 ) == "not_allowed"; };
+        const auto outline = corners( item.find( "polygon" ).find( "pts" ) );
+        const auto layers = copper_of( item.find( "layers" ) ? item.find( "layers" ) : item.find( "layer" ) );
+        if ( ( no( "tracks" ) || no( "vias" ) ) && outline.size() > 2 && !layers.empty() ) out_.barred.push_back( { outline, layers, no( "tracks" ), no( "vias" ), false, item.position() } );
+        return missing( "keep-out areas" );
+    }
     ++out_.areas;
     clearance_ = std::max( 0.0f, item.find( "connect_pads" ).find( "clearance" ).value( 1 ) );
     const int owner = part_;
@@ -893,10 +901,30 @@ void Board::Reader::find_outline() {
     }
 }
 
+// What is in a locked group is locked, also in a group inside that one.
+void Board::Reader::lock_groups() {
+    std::set<std::string_view> locked;
+    const auto name = []( Node n ) { return ( n.find( "uuid" ) ? n.find( "uuid" ) : n.find( "tstamp" ) ? n.find( "tstamp" ) : n.find( "id" ) ).word( 1 ); };
+    for ( size_t before = 1, depth = 0; before != locked.size() && depth < 20; ++depth ) {
+        before = locked.size();
+        for ( Node n = root_.first(); n; n = n.next() )
+            if ( n.name() == "group" && ( n.flag( "locked" ) || locked.count( name( n ) ) ) )
+                for ( Node member = n.find( "members" ).at( 1 ); member; member = member.next() ) locked.insert( member.text() );
+    }
+    if ( locked.empty() ) return;
+    std::set<size_t> sources;
+    for ( Node n = root_.first(); n; n = n.next() )
+        if ( n.list() && locked.count( name( n ) ) ) sources.insert( n.position() );
+    for ( auto& p : out_.parts ) p.locked = p.locked || sources.count( p.source );
+    for ( auto& t : out_.tracks ) t.locked = t.locked || sources.count( t.source );
+    for ( auto& v : out_.vias ) v.locked = v.locked || sources.count( v.source );
+}
+
 void Board::Reader::read( Node root ) {
     root_ = root;
     old_areas_ = root.find( "version" ).word( 1 ) < EXACT_AREAS;
     out_.nets.push_back( "" );
+    out_.net_names.push_back( "" );
     out_.thickness = root.find( "general" ).find( "thickness" ).value( 1 );
     const Node title = root.find( "title_block" );
     const auto word = [&]( const char* name ) { return printable( unescape( title.find( name ).word( 1 ) ), out_.lost_letters ); };
@@ -916,6 +944,7 @@ void Board::Reader::read( Node root ) {
             // (net 5 "GND") at the top gives the number its name.
             if ( n.word( 2 ).empty() ) continue;
             out_.nets.push_back( printable( unescape( n.word( 2 ) ), out_.lost_letters ) );
+            out_.net_names.emplace_back( n.word( 2 ) );
             net_names_[std::string( n.word( 2 ) )] = net_numbers_[std::string( n.word( 1 ) )] = int( out_.nets.size() ) - 1;
         } else if ( name == "footprint" || name == "module" ) footprint( n );
         else if ( name == "segment" ) {
@@ -940,6 +969,17 @@ void Board::Reader::read( Node root ) {
         else if ( starts( name, "gr_" ) && !graphic( n, name, Turn() ) ) missing( std::string( name ) );
     }
     find_outline();
+    lock_groups();
+
+    // Letters in copper: the room of each line.
+    for ( size_t i = 0; i < out_.layers.size(); ++i ) {
+        if ( out_.layers[i].kind != LayerKind::Copper ) continue;
+        for ( const auto& t : out_.layers[i].texts ) {
+            const float w = t.width / 2 + t.thickness / 2, h = t.height * 0.7f + t.thickness / 2, c = std::cos( t.angle ), s = std::sin( t.angle );
+            const auto corner = [&]( float x, float y ) { return Point{ t.at.x + x * c + y * s, t.at.y - x * s + y * c }; };
+            out_.barred.push_back( { { corner( -w, -h ), corner( w, -h ), corner( w, h ), corner( -w, h ) }, { int( i ) }, true, true, true, 0 } );
+        }
+    }
 
     std::set<int> connecting;
     for ( const auto& p : out_.pads )

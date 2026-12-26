@@ -15,7 +15,9 @@ namespace pocketos::koper {
 
 namespace {
 
-constexpr float SAME = 0.0008f;   // Millimetres; less than this is rounding.
+constexpr float SAME = 0.0008f;   // Millimetres; things this close touch.
+constexpr float LESS = 0.0006f;   // Short of a distance by less than this is rounding; KiCad forgives 0.0005.
+constexpr float LEAST = 0.0001f;  // The same for new copper, which has no reason to be close.
 constexpr float ROUND = 0.005f;   // The same for a curve, which is made of short lines here.
 constexpr size_t MAX_SQUARES = 400000;
 constexpr size_t MAX_LOOKS = 300000000;
@@ -35,10 +37,23 @@ Point nearest( Point a, Point b, Point p ) {
 
 float far( Point a, Point b ) { return std::hypot( a.x - b.x, a.y - b.y ); }
 
-std::string number( float value ) {
-    char text[32];
-    std::snprintf( text, sizeof( text ), "%.2f", double( std::max( value, 0.0f ) ) );
-    return text;
+// Two lengths of which the first is too small. More digits when they look the same.
+std::string against( float value, float least ) {
+    char text[2][32];
+    for ( int digits = 2; digits <= 4; ++digits ) {
+        for ( const int i : { 0, 1 } ) std::snprintf( text[i], sizeof( text[i] ), "%.*f", digits, double( std::max( i ? least : value, 0.0f ) ) );
+        if ( std::string( text[0] ) != text[1] ) break;
+    }
+    return std::string( text[0] ) + ", at least " + text[1] + " mm";
+}
+
+bool inside( const std::vector<Point>& outline, Point p ) {
+    bool in = false;
+    for ( size_t i = 0, k = outline.size() - 1; i < outline.size(); k = i++ ) {
+        const Point a = outline[k], b = outline[i];
+        if ( ( a.y > p.y ) != ( b.y > p.y ) && p.x < a.x + ( p.y - a.y ) * ( b.x - a.x ) / ( b.y - a.y ) ) in = !in;
+    }
+    return in;
 }
 
 int root( std::vector<int>& of, int i ) {
@@ -64,6 +79,8 @@ const char* describe( BoardRule rule ) {
     case BoardRule::NoEdge: return "The board has no closed edge";
     case BoardRule::Open: return "Not connected yet";
     case BoardRule::LooseEnd: return "This track ends on nothing";
+    case BoardRule::Barred: return "The board wants no copper here";
+    case BoardRule::Outside: return "A part is beside the board";
     case BoardRule::OldArea: return "A copper area must be filled again";
     }
     return "";
@@ -76,10 +93,10 @@ Copper::Copper( const Board& board, const Rules& rules ) : board_( board ), rule
         bits_.push_back( layer.kind == LayerKind::Copper && copper < 64 ? copper++ : -1 );
         if ( bits_.back() >= 0 ) all_ |= uint64_t( 1 ) << bits_.back();
     }
-    for ( const auto& name : board.nets ) classes.push_back( rules.of( name ) );
+    for ( const auto& name : board.net_names ) classes.push_back( rules.of( name ) );
     std::map<std::string, int> numbers;
-    for ( size_t i = 0; i < board.nets.size(); ++i ) numbers.insert( { board.nets[i], int( i ) } );
-    for ( const auto& name : board.nets ) {
+    for ( size_t i = 0; i < board.net_names.size(); ++i ) numbers.insert( { board.net_names[i], int( i ) } );
+    for ( const auto& name : board.net_names ) {
         const auto other = numbers.find( Rules::partner( name ) );
         partners_.push_back( other == numbers.end() || other->first.empty() ? NO_NET : other->second );
     }
@@ -156,11 +173,20 @@ Copper::Copper( const Board& board, const Rules& rules ) : board_( board ), rule
         const auto owner = known.find( h.source );
         const uint64_t layers = h.via && owner != known.end() ? items[size_t( owner->second )].layers : all_;
         const int item = add( Kind::Hole, i, h.drill.net, h.drill.part, layers, h.source, { ( h.drill.a.x + h.drill.b.x ) / 2, ( h.drill.a.y + h.drill.b.y ) / 2 } );
+        if ( !h.plated && owner != known.end() && items[size_t( owner->second )].own_clearance ) items[size_t( item )].clearance = items[size_t( owner->second )].clearance, items[size_t( item )].own_clearance = true;
         put( { h.drill.a, h.drill.b, h.drill.width / 2, item, layers } );
     }
     for ( const auto& layer : board.layers )
         if ( layer.kind == LayerKind::Edge )
             for ( const auto& s : layer.strokes ) put( { s.a, s.b, 0, add( Kind::Edge, 0, NO_NET, s.part, all_, s.source, s.a ), all_ } );
+    first_barred_ = items.size();
+    for ( size_t i = 0; i < board.barred.size(); ++i ) {
+        const auto& b = board.barred[i];
+        uint64_t layers = 0;
+        for ( const int l : b.layers ) layers |= bit( l );
+        const int item = add( Kind::Barred, i, NO_NET, NO_OWNER, layers, b.source, b.outline[0] );
+        for ( size_t k = 0; k < b.outline.size(); ++k ) put( { b.outline[k], b.outline[( k + 1 ) % b.outline.size()], 0, item, layers } );
+    }
     seen_.assign( pieces.size(), 0 );
     widest_ = rules.clearance;
     for ( const auto& item : items ) widest_ = std::max( widest_, item.clearance );
@@ -234,8 +260,21 @@ float Copper::between( const Item& a, const Item& b ) const {
     if ( a.own_clearance || b.own_clearance ) return std::max( a.own_clearance ? a.clearance : 0, b.own_clearance ? b.clearance : 0 );
     const float usual = std::max( a.clearance, b.clearance );
     // The two nets of a pair can be closer together.
-    const bool pair = a.net != NO_NET && partners_[size_t( a.net )] == b.net && a.kind != Kind::Area && b.kind != Kind::Area;
+    const bool pair = a.net != NO_NET && b.net != NO_NET && partners_[size_t( a.net )] == b.net && a.kind != Kind::Area && b.kind != Kind::Area;
     return std::max( pair ? std::min( usual, classes[size_t( a.net )].gap ) : usual, rules_.clearance );
+}
+
+float Copper::hole_room( const Item& a, const Item& b ) const {
+    float room = rules_.hole_to_copper;
+    for ( const auto* i : { &a, &b } )
+        if ( i->kind == Kind::Hole && i->own_clearance ) room = std::max( room, i->clearance );
+    return room;
+}
+
+// Whether a track or a via may not be there.
+bool Copper::bars( const Item& item, bool via ) const {
+    const auto& b = board_.barred[size_t( item.index )];
+    return via ? b.vias : b.tracks;
 }
 
 // Pads that are one connection on purpose.
@@ -263,8 +302,10 @@ std::string Copper::name( int index ) const {
     case Kind::Track: return "a track" + net();
     case Kind::Via: return "a via" + net();
     case Kind::Area: return "a copper area" + net();
-    case Kind::Hole: return board_.holes[size_t( item.index )].via ? "the hole of a via" + net() : "a hole" + part();
+    case Kind::Hole: if ( item.index < 0 ) return "a via" + net();
+        return board_.holes[size_t( item.index )].via ? "the hole of a via" + net() : "a hole" + part();
     case Kind::Edge: return "the edge";
+    case Kind::Barred: return board_.barred[size_t( item.index )].text ? "letters in copper" : "a place where the board wants none";
     case Kind::Figure: break;
     }
     return "copper" + part();
@@ -294,11 +335,12 @@ void Copper::find_contacts() const {
     // Below zero: these two never matter to each other.
     const auto one_net = []( const Item& a, const Item& b ) { return a.net != NO_NET && a.net == b.net && a.kind != Kind::Edge && b.kind != Kind::Edge; };
     const auto needed = [&]( const Item& a, const Item& b ) {
+        if ( a.kind == Kind::Barred || b.kind == Kind::Barred ) return -1.0f; // Has a look of its own.
         const bool holes = a.kind == Kind::Hole || b.kind == Kind::Hole, edge = a.kind == Kind::Edge || b.kind == Kind::Edge;
         if ( holes && edge ) return -1.0f;
         if ( edge ) return a.kind == b.kind ? -1.0f : rules_.edge;
         if ( a.kind == Kind::Hole && b.kind == Kind::Hole ) return rules_.hole_to_hole;
-        if ( holes ) return a.net != NO_NET && a.net == b.net ? -1.0f : rules_.hole_to_copper;
+        if ( holes ) return a.net != NO_NET && a.net == b.net ? -1.0f : hole_room( a, b );
         // Drawings without a net can touch each other, together they are one figure.
         if ( a.kind == Kind::Figure && b.kind == Kind::Figure && a.net == b.net && a.net == NO_NET ) return -1.0f;
         return a.net != NO_NET && a.net == b.net ? 0.0f : between( a, b );
@@ -321,7 +363,7 @@ void Copper::find_contacts() const {
             const float d = distance( p, q, &at );
             if ( one_net( a, b ) && !( a.kind == Kind::Hole && b.kind == Kind::Hole ) ) {
                 if ( d <= SAME ) note( p.item, q.item, d, at, true );
-            } else if ( d < room - ( curved( a ) || curved( b ) ? ROUND : SAME ) || d < -SAME ) note( p.item, q.item, d, at, false );
+            } else if ( d < room - ( curved( a ) || curved( b ) ? ROUND : LESS ) || d < -SAME ) note( p.item, q.item, d, at, false );
         } );
         if ( looks > MAX_LOOKS ) complete_ = false;
     }
@@ -337,7 +379,7 @@ void Copper::find_contacts() const {
     if ( !areas_.empty() ) {
         for ( const auto& p : pieces ) {
             const auto kind = items[size_t( p.item )].kind;
-            if ( kind == Kind::Hole || kind == Kind::Edge ) continue;
+            if ( kind == Kind::Hole || kind == Kind::Edge || kind == Kind::Barred ) continue;
             for ( const Point at : { p.a, p.b } ) spots.push_back( { at, p.item, p.layers, p.radius } );
         }
     }
@@ -392,7 +434,7 @@ std::vector<Airwire> Copper::airwires() const {
     std::map<int, std::vector<End>> nets;
     for ( size_t i = 0; i < items.size(); ++i ) {
         const auto& item = items[i];
-        if ( item.net == NO_NET || item.kind == Kind::Hole || item.kind == Kind::Edge || !item.layers ) continue;
+        if ( item.net == NO_NET || item.kind == Kind::Hole || item.kind == Kind::Edge || item.kind == Kind::Barred || !item.layers ) continue;
         auto& ends = nets[item.net];
         if ( item.kind == Kind::Track ) {
             const auto& t = board_.tracks[size_t( item.index )];
@@ -446,6 +488,17 @@ std::vector<Airwire> Copper::airwires() const {
 
 
 int Copper::obstacle( const Fresh& fresh, const std::set<size_t>& ignored ) const {
+    int worst = -1;
+    float least = 0;
+    obstacles( fresh, ignored, [&]( int item, float missing ) {
+        // The copper around a hole says more than the hole itself.
+        const bool hole = items[size_t( item )].kind == Kind::Hole, before = worst >= 0 && items[size_t( worst )].kind == Kind::Hole;
+        if ( worst < 0 || ( hole == before ? missing > least : before ) ) least = missing, worst = item;
+    } );
+    return worst;
+}
+
+void Copper::obstacles( const Fresh& fresh, const std::set<size_t>& ignored, const std::function<void( int, float )>& found ) const {
     const auto& p = fresh.piece;
     const float own = fresh.clearance >= 0 ? fresh.clearance : classes[size_t( fresh.net )].clearance;
     const float widest = std::max( { own, widest_, rules_.edge, rules_.hole_to_copper, rules_.hole_to_hole } );
@@ -455,57 +508,77 @@ int Copper::obstacle( const Fresh& fresh, const std::set<size_t>& ignored ) cons
     a.clearance = std::max( own, rules_.clearance );
     a.own_clearance = fresh.clearance >= 0;
 
-    int worst = -1;
-    float least = 0;
     around( p, widest, [&]( int k ) {
         const auto& q = pieces[size_t( k )];
         const auto& b = items[size_t( q.item )];
         if ( b.kind == Kind::Area || !( p.layers & q.layers ) || ignored.count( b.source ) ) return;
+        if ( b.kind == Kind::Barred && !bars( b, fresh.drill > 0 ) ) return;
         const bool same = a.net != NO_NET && a.net == b.net;
         const float d = distance( p, q );
-        float room = b.kind == Kind::Edge ? rules_.edge : b.kind == Kind::Hole ? rules_.hole_to_copper : between( a, b );
+        float room = b.kind == Kind::Edge ? rules_.edge : b.kind == Kind::Hole ? hole_room( a, b ) : b.kind == Kind::Barred && !board_.barred[size_t( b.index )].text ? 0 : between( a, b );
+        // The short lines of a curve are a little inside the real one.
+        if ( b.kind == Kind::Track && b.index >= 0 && board_.tracks[size_t( b.index )].curved ) room += ROUND;
         if ( same && b.kind != Kind::Edge ) room = -1e9f;
         float missing = room - d;
         if ( fresh.drill > 0 ) {
             const float bare = d + p.radius - fresh.drill / 2; // From the hole itself.
             if ( b.kind == Kind::Hole ) missing = std::max( missing, rules_.hole_to_hole - bare );
-            else if ( !same && b.kind != Kind::Edge ) missing = std::max( missing, rules_.hole_to_copper - bare );
+            else if ( !same && b.kind != Kind::Edge && b.kind != Kind::Barred ) missing = std::max( missing, rules_.hole_to_copper - bare );
         }
-        if ( missing <= SAME ) return;
-        // The copper around a hole says more than the hole itself.
-        const bool hole = b.kind == Kind::Hole, before = worst >= 0 && items[size_t( worst )].kind == Kind::Hole;
-        if ( worst < 0 || ( hole == before ? missing > least : before ) ) least = missing, worst = q.item;
+        if ( missing <= LEAST ) return;
+        found( q.item, missing );
     } );
-    return worst;
 }
 
-void Copper::lay( const Fresh& fresh ) {
-    Item item;
-    item.kind = Kind::Track;
-    item.net = fresh.net;
-    item.layers = fresh.piece.layers;
-    item.clearance = fresh.clearance >= 0 ? fresh.clearance : classes[size_t( fresh.net )].clearance;
-    item.source = size_t( -1 );
-    item.at = fresh.piece.a;
-    items.push_back( item );
-    Piece piece = fresh.piece;
-    piece.item = int( items.size() ) - 1;
-    widest_ = std::max( widest_, item.clearance );
-    put( piece );
-    seen_.push_back( 0 );
+void Copper::lay( const Fresh& fresh, int number ) {
+    const auto place = [&]( Kind kind, float radius ) {
+        Item item;
+        item.kind = kind;
+        item.net = fresh.net;
+        item.layers = fresh.piece.layers;
+        item.clearance = fresh.clearance >= 0 ? fresh.clearance : classes[size_t( fresh.net )].clearance;
+        item.source = size_t( -1 ) - size_t( number );
+        item.at = fresh.piece.a;
+        items.push_back( item );
+        Piece piece = fresh.piece;
+        piece.radius = radius;
+        piece.item = int( items.size() ) - 1;
+        widest_ = std::max( widest_, item.clearance );
+        laid_.push_back( pieces.size() );
+        put( piece );
+        seen_.push_back( 0 );
+    };
+    place( fresh.drill > 0 ? Kind::Via : Kind::Track, fresh.piece.radius );
+    if ( fresh.drill > 0 ) place( Kind::Hole, fresh.drill / 2 );
+}
+
+void Copper::lift( int number ) {
+    for ( const size_t i : laid_ )
+        if ( laid( items[size_t( pieces[i].item )] ) == number ) pieces[i].layers = 0;
+    laid_.erase( std::remove_if( laid_.begin(), laid_.end(), [&]( size_t i ) { return !pieces[i].layers; } ), laid_.end() );
 }
 
 std::string Copper::blocked( const Fresh& fresh, const std::set<size_t>& ignored ) const {
-    if ( const int item = obstacle( fresh, ignored ); item >= 0 ) return name( item );
-    const auto& p = fresh.piece;
+    int item = obstacle( fresh, ignored );
+    if ( item < 0 ) item = covering( fresh, ignored );
+    return item < 0 ? std::string() : name( item );
+}
 
-    // In the middle of a figure there is no side nearby.
+// In the middle of a figure there is no side nearby.
+int Copper::covering( const Fresh& fresh, const std::set<size_t>& ignored ) const {
+    const auto& p = fresh.piece;
     for ( const auto& area : areas_ ) {
         const auto& b = items[size_t( area.item )];
         if ( b.kind == Kind::Area || !( b.layers & p.layers ) || ( fresh.net != NO_NET && fresh.net == b.net ) || ignored.count( b.source ) ) continue;
-        if ( board_.inside( *area.fill, p.a ) || board_.inside( *area.fill, p.b ) ) return name( area.item );
+        if ( board_.inside( *area.fill, p.a ) || board_.inside( *area.fill, p.b ) ) return area.item;
     }
-    return {};
+    for ( size_t i = first_barred_; i < first_barred_ + board_.barred.size(); ++i ) {
+        const auto& b = items[i];
+        if ( !( b.layers & p.layers ) || !bars( b, fresh.drill > 0 ) ) continue;
+        const auto& outline = board_.barred[size_t( b.index )].outline;
+        if ( inside( outline, p.a ) || inside( outline, p.b ) ) return int( i );
+    }
+    return -1;
 }
 
 
@@ -540,11 +613,23 @@ void Copper::courtyards( const std::function<void( BoardFault )>& add ) const {
                 if ( ( s.a.y > p.y ) != ( s.b.y > p.y ) && p.x < s.a.x + ( p.y - s.a.y ) * ( s.b.x - s.a.x ) / ( s.b.y - s.a.y ) ) in = !in;
             return in;
         };
-        for ( auto one = yards.begin(); one != yards.end(); ++one )
-            for ( auto other = std::next( one ); other != yards.end(); ++other ) {
+        // From left to right, so that only those beside each other are compared.
+        std::vector<std::map<int, Yard>::const_iterator> order;
+        for ( auto it = yards.cbegin(); it != yards.cend(); ++it ) order.push_back( it );
+        std::stable_sort( order.begin(), order.end(), []( const auto& a, const auto& b ) { return a->second.box.x0 < b->second.box.x0; } );
+        for ( size_t i = 0; i < order.size(); ++i )
+            for ( size_t k = i + 1; k < order.size() && order[k]->second.box.x0 < order[i]->second.box.x1; ++k ) {
+                const auto one = order[i]->first < order[k]->first ? order[i] : order[k], other = one == order[i] ? order[k] : order[i];
                 const Box room = one->second.box.grown( -0.01f ); // Side by side is no overlap.
+                if ( ( looks += 16 ) > MAX_LOOKS ) {
+                    complete_ = false;
+                    return;
+                }
                 if ( room.empty() || !room.overlaps( other->second.box ) ) continue;
-                if ( ( looks += one->second.sides.size() * other->second.sides.size() ) > MAX_LOOKS ) return;
+                if ( ( looks += one->second.sides.size() * other->second.sides.size() ) > MAX_LOOKS ) {
+                    complete_ = false;
+                    return;
+                }
                 Point at;
                 bool hit = false;
                 for ( const auto& p : one->second.sides ) {
@@ -593,6 +678,8 @@ static const char* key( const BoardFault& fault ) {
     case BoardRule::NoEdge: return "invalid_outline";
     case BoardRule::Open: return "unconnected_items";
     case BoardRule::LooseEnd: return "track_dangling";
+    case BoardRule::Barred: return "items_not_allowed";
+    case BoardRule::Outside:
     case BoardRule::OldArea: break;
     }
     return "";
@@ -601,7 +688,6 @@ static const char* key( const BoardFault& fault ) {
 Copper::Result Copper::check() const {
     find_contacts();
     Result result;
-    result.complete = complete_;
     int counts[2] = {};
     const auto add = [&]( BoardFault fault ) {
         const auto level = rules_.level( key( fault ) );
@@ -627,22 +713,63 @@ Copper::Result Copper::check() const {
         if ( !edge && excused( a, b ) ) continue;
         const BoardRule rule = a.kind == Kind::Hole && b.kind == Kind::Hole ? BoardRule::HolesNear : holes ? BoardRule::HoleNear : edge ? BoardRule::EdgeNear
             : c.distance <= 0 ? BoardRule::Short : BoardRule::Near;
-        const float room = rule == BoardRule::HolesNear ? rules_.hole_to_hole : holes ? rules_.hole_to_copper : edge ? rules_.edge : between( a, b );
+        const float room = rule == BoardRule::HolesNear ? rules_.hole_to_hole : holes ? hole_room( a, b ) : edge ? rules_.edge : between( a, b );
         std::string detail = name( a.kind == Kind::Edge ? c.other : c.one );
         if ( !edge ) detail += " and " + name( c.other );
-        if ( rule != BoardRule::Short ) detail += ": " + number( c.distance ) + ", at least " + number( room ) + " mm";
+        if ( rule != BoardRule::Short ) detail += ": " + against( c.distance, room );
         add( { rule, true, c.at, detail, a.source, b.source } );
     }
 
     const auto of_net = [&]( int net ) { return net == NO_NET ? std::string() : "Net " + board_.nets[size_t( net )] + ": "; };
     for ( const auto& t : board_.tracks )
-        if ( t.width < rules_.track - SAME ) add( { BoardRule::Thin, true, { ( t.a.x + t.b.x ) / 2, ( t.a.y + t.b.y ) / 2 }, of_net( t.net ) + number( t.width ) + ", at least " + number( rules_.track ) + " mm", t.source, 0 } );
+        if ( t.width < rules_.track - LESS ) add( { BoardRule::Thin, true, { ( t.a.x + t.b.x ) / 2, ( t.a.y + t.b.y ) / 2 }, of_net( t.net ) + against( t.width, rules_.track ), t.source, 0 } );
     for ( const auto& v : board_.vias ) {
-        if ( v.size < rules_.via - SAME ) add( { BoardRule::ViaSmall, true, v.at, of_net( v.net ) + number( v.size ) + ", at least " + number( rules_.via ) + " mm", v.source, 0 } );
-        if ( ( v.size - v.drill ) / 2 < rules_.ring - SAME ) add( { BoardRule::RingThin, true, v.at, of_net( v.net ) + number( ( v.size - v.drill ) / 2 ) + ", at least " + number( rules_.ring ) + " mm", v.source, 0 } );
+        if ( v.size < rules_.via - LESS ) add( { BoardRule::ViaSmall, true, v.at, of_net( v.net ) + against( v.size, rules_.via ), v.source, 0 } );
+        if ( ( v.size - v.drill ) / 2 < rules_.ring - LESS ) add( { BoardRule::RingThin, true, v.at, of_net( v.net ) + against( ( v.size - v.drill ) / 2, rules_.ring ), v.source, 0 } );
     }
     for ( const auto& h : board_.holes )
-        if ( h.drill.width < rules_.hole - SAME ) add( { BoardRule::HoleSmall, true, h.drill.a, number( h.drill.width ) + ", at least " + number( rules_.hole ) + " mm", h.source, 0 } );
+        if ( h.drill.width < rules_.hole - LESS ) add( { BoardRule::HoleSmall, true, h.drill.a, against( h.drill.width, rules_.hole ), h.source, 0 } );
+
+    // Copper where the board wants none.
+    std::vector<bool> barred( items.size() );
+    size_t looks = 0;
+    const auto bar = [&]( int item, Point at, size_t by ) {
+        if ( barred[size_t( item )] ) return;
+        barred[size_t( item )] = true;
+        add( { BoardRule::Barred, true, at, name( item ), items[size_t( item )].source, by } );
+    };
+    for ( const auto& p : pieces ) {
+        const auto& a = items[size_t( p.item )];
+        if ( board_.barred.empty() ) break;
+        if ( looks > MAX_LOOKS ) {
+            complete_ = false;
+            break;
+        }
+        if ( a.kind != Kind::Track && a.kind != Kind::Via ) continue;
+        for ( size_t i = first_barred_; i < first_barred_ + board_.barred.size(); ++i ) {
+            const auto& b = items[i];
+            const auto& area = board_.barred[size_t( b.index )];
+            looks += 1 + area.outline.size();
+            if ( area.text || !( p.layers & b.layers ) || !bars( b, a.kind == Kind::Via ) ) continue;
+            if ( inside( area.outline, p.a ) || inside( area.outline, p.b ) ) bar( p.item, p.a, b.source );
+        }
+        around( p, 0, [&]( int k ) {
+            const auto& q = pieces[size_t( k )];
+            const auto& b = items[size_t( q.item )];
+            if ( b.kind != Kind::Barred || !( p.layers & q.layers ) || board_.barred[size_t( b.index )].text || !bars( b, a.kind == Kind::Via ) ) return;
+            Point at;
+            if ( distance( p, q, &at ) < -LESS ) bar( p.item, at, b.source );
+        } );
+    }
+
+    // A part that nobody put on the board yet.
+    if ( !board_.outline.empty() ) {
+        std::vector<Box> room( board_.parts.size() );
+        for ( const auto& p : board_.pads )
+            if ( p.part != NO_OWNER ) room[size_t( p.part )].add( p.at );
+        for ( size_t i = 0; i < room.size(); ++i )
+            if ( !room[i].empty() && !room[i].overlaps( board_.size ) ) add( { BoardRule::Outside, false, room[i].center(), board_.parts[i].reference, board_.parts[i].source, 0 } );
+    }
 
     courtyards( add );
     if ( board_.outline.empty() ) add( { BoardRule::NoEdge, true, board_.extent.empty() ? Point{} : board_.extent.center(), "Its lines on Edge.Cuts do not close", 0, 0 } );
@@ -668,7 +795,7 @@ Copper::Result Copper::check() const {
             around( { end, end, t.width / 2, int( i ), items[i].layers }, 0, [&]( int k ) {
                 const auto& q = pieces[size_t( k )];
                 const auto& b = items[size_t( q.item )];
-                if ( held || q.item == int( i ) || b.net != t.net || b.kind == Kind::Hole || b.kind == Kind::Edge || !( q.layers & items[i].layers ) ) return;
+                if ( held || q.item == int( i ) || b.net != t.net || b.kind == Kind::Hole || b.kind == Kind::Edge || b.kind == Kind::Barred || !( q.layers & items[i].layers ) ) return;
                 held = distance( { end, end, t.width / 2, 0, 0 }, q ) <= SAME;
             } );
             for ( size_t k = 0; k < areas_.size() && !held; ++k ) {
@@ -680,6 +807,7 @@ Copper::Result Copper::check() const {
             break;
         }
     }
+    result.complete = complete_;
     std::stable_sort( result.faults.begin(), result.faults.end(), []( const BoardFault& a, const BoardFault& b ) { return a.error > b.error; } );
     return result;
 }

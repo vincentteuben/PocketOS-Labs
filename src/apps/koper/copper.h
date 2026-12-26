@@ -42,6 +42,8 @@ enum class BoardRule : uint8_t {
     NoEdge,       // The board has no closed edge.
     Open,         // A connection is missing.
     LooseEnd,     // A track that ends on nothing.
+    Barred,       // Copper where the board wants none.
+    Outside,      // A part beside the board.
     OldArea       // A copper area was filled before something else changed.
 };
 
@@ -67,7 +69,7 @@ class Copper {
 public:
     Copper( const Board& board, const Rules& rules );
 
-    enum class Kind : uint8_t { Pad, Track, Via, Figure, Area, Hole, Edge };
+    enum class Kind : uint8_t { Pad, Track, Via, Figure, Area, Hole, Edge, Barred };
 
     struct Item {
         Kind kind = Kind::Figure;
@@ -120,13 +122,23 @@ public:
     // path that began in a free place.
     int obstacle( const Fresh& fresh, const std::set<size_t>& ignored = {} ) const;
 
-    // Puts a new track down, for what comes after it. Only for obstacle() and blocked().
-    void lay( const Fresh& fresh );
+    // The filled figure with an end of it inside, or -1.
+    int covering( const Fresh& fresh, const std::set<size_t>& ignored = {} ) const;
+
+    // As obstacle(), but tells every item that is in the way, with how much room is missing.
+    void obstacles( const Fresh& fresh, const std::set<size_t>& ignored, const std::function<void( int, float )>& found ) const;
+
+    // Puts new copper down, for what comes after it. Only for obstacle() and blocked().
+    // lift() takes everything away that was laid with this number.
+    void lay( const Fresh& fresh, int number = 0 );
+    void lift( int number );
+    static int laid( const Item& item ) { return item.source > size_t( -1 ) / 2 ? int( size_t( -1 ) - item.source ) : -1; } // The number, or -1.
 
     // Everything within (reach) of a line.
     void around( const Piece& piece, float reach, const std::function<void( int )>& found ) const;
 
     float between( const Item& a, const Item& b ) const;
+    float hole_room( const Item& a, const Item& b ) const; // From a hole to copper.
 
     const Board& board() const { return board_; }
     uint64_t bit( int layer ) const;    // Of a layer in Board::layers; zero when it is no copper.
@@ -147,6 +159,7 @@ private:
     };
 
     void put( const Piece& piece );
+    bool bars( const Item& item, bool via ) const;
     void find_contacts() const;
     std::vector<int> partners_; // The other net of a pair, of each net.
     bool excused( const Item& a, const Item& b ) const;
@@ -162,6 +175,8 @@ private:
         const Fill* fill;
     };
     std::vector<Area> areas_;
+    size_t first_barred_ = 0; // Of the items.
+    std::vector<size_t> laid_; // Pieces that lay() put down.
 
     // Squares with the pieces in them.
     Point corner_;

@@ -133,6 +133,15 @@ struct Part {
     size_t source = 0;
 };
 
+// Where the board does not want new copper.
+struct Barred {
+    std::vector<Point> outline;
+    std::vector<int> layers;
+    bool tracks = true, vias = true;
+    bool text = false;       // Letters in copper, which need room around them.
+    size_t source = 0;
+};
+
 class Board {
 public:
     // Takes ownership of the text. Returns null, or a readable reason.
@@ -146,6 +155,8 @@ public:
     std::vector<Pad> pads;
     std::vector<Part> parts;
     std::vector<std::string> nets;  // By number of this program; 0 is no net.
+    std::vector<std::string> net_names; // The same as the file has them, to compare.
+    std::vector<Barred> barred;
     std::vector<Point> points;      // Of all fills.
     std::vector<std::vector<Point>> outline; // The edge of the board, closed.
 

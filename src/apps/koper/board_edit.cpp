@@ -17,6 +17,7 @@ namespace pocketos::koper {
 
 namespace {
 
+constexpr int MAX_PADS = 5000; // Of a part that moves with its tracks.
 constexpr const char* FORM = "The file does not have the expected form";
 constexpr float NEAR = 0.01f;      // Two ends at one place.
 constexpr size_t LOST = size_t( -1 );
@@ -75,7 +76,7 @@ Around look( const Desk& desk, int own, Point at ) {
         const auto& q = copper.pieces[size_t( k )];
         const auto& item = copper.items[size_t( q.item )];
         if ( item.net != t.net || !( q.layers & copper.bit( t.layer ) ) ) return;
-        if ( item.kind == Copper::Kind::Hole || item.kind == Copper::Kind::Edge || item.kind == Copper::Kind::Area ) return;
+        if ( item.kind == Copper::Kind::Hole || item.kind == Copper::Kind::Edge || item.kind == Copper::Kind::Area || item.kind == Copper::Kind::Barred ) return;
         if ( item.kind == Copper::Kind::Track && item.index == own ) return;
         if ( Copper::distance( { at, at, 0, 0, 0 }, q ) > NEAR ) return;
         if ( item.kind != Copper::Kind::Track ) {
@@ -207,6 +208,11 @@ std::string BoardEdit::segment( Point a, Point b, float width, int layer, int ne
         net_text( net ) + " " + identity( version_of( tree_.root() ) ) + ")";
 }
 
+std::string BoardEdit::via( const NewVia& v ) const {
+    return "(via (at " + place( v.at ) + ") (size " + number( std::round( double( v.size ) * 1e4 ) / 1e4 ) + ") (drill " + number( std::round( double( v.drill ) * 1e4 ) / 1e4 ) + ") (layers \"F.Cu\" \"B.Cu\") " + net_text( v.net ) + " " +
+        identity( version_of( tree_.root() ) ) + ")";
+}
+
 // New copper comes behind the last track, or else behind the drawings.
 Project::Edit BoardEdit::behind( const std::vector<std::string>& items ) const {
     Node track, last;
@@ -302,9 +308,15 @@ std::string BoardEdit::place_via( int net, Point at ) {
     const auto& c = desk_->copper().classes[size_t( net )];
     const Copper::Fresh fresh{ { at, at, c.via / 2, 0, desk_->copper().all_layers() }, net, c.drill, -1 };
     if ( const auto name = desk_->copper().blocked( fresh ); !name.empty() ) return "No room for a via, too close to " + name;
-    const std::string item = "(via (at " + place( at ) + ") (size " + number( std::round( double( c.via ) * 1e4 ) / 1e4 ) + ") (drill " + number( std::round( double( c.drill ) * 1e4 ) / 1e4 ) + ") (layers \"F.Cu\" \"B.Cu\") " + net_text( net ) + " " +
-        identity( version_of( tree_.root() ) ) + ")";
-    return commit( { behind( { item } ) }, "The new via of " + desk_->board().nets[size_t( net )] + " is gone" );
+    return commit( { behind( { via( { at, net, c.via, c.drill } ) } ) }, "The new via of " + desk_->board().nets[size_t( net )] + " is gone" );
+}
+
+std::string BoardEdit::draw_all( const std::vector<NewTrack>& tracks, const std::vector<NewVia>& vias ) {
+    std::vector<std::string> items;
+    for ( const auto& t : tracks ) items.push_back( segment( t.a, t.b, t.width, t.layer, t.net ) );
+    for ( const auto& v : vias ) items.push_back( via( v ) );
+    if ( items.empty() ) return "There is no way for any of them";
+    return commit( { behind( items ) }, "The tracks that were drawn at once are gone" );
 }
 
 std::string BoardEdit::remove_run( int track ) {
@@ -348,6 +360,7 @@ std::string BoardEdit::shift( int index, Point by, bool turn ) {
     const auto& board = before->board();
     const auto& part = board.parts[size_t( index )];
     if ( part.locked ) return part.reference + " is locked in KiCad";
+    if ( part.pads > MAX_PADS ) return part.reference + " has too many pads to move it here";
     if ( part.own_areas ) return part.reference + " has a copper area of its own, so only KiCad can move it";
     const Node item = list_at( tree_.root(), part.source ), at = item.find( "at" );
     if ( !at.at( 2 ) ) return FORM;

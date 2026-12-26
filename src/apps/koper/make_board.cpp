@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <random>
 #include <set>
 
@@ -135,6 +136,12 @@ Point pack( const std::vector<Box>& cells, const std::vector<size_t>& order, flo
     return { wide, y + high };
 }
 
+// Where a text in quotes ends that begins at (at).
+size_t quote_after( const std::string& text, size_t at ) {
+    while ( at < text.size() && text[at] != '"' ) at += text[at] == '\\' ? 2 : 1;
+    return at;
+}
+
 } // namespace
 
 
@@ -165,6 +172,7 @@ Netlist netlist_of( const Project& project, const Place& first ) {
         int unit;
     };
     std::map<std::string, Found> parts;
+    std::map<std::string, std::vector<std::string>> paths; // Of all units.
     for ( const auto& use : walk.uses ) {
         const Node symbol = use.symbol;
         if ( use.reference.empty() || use.reference[0] == '#' || symbol.find( "on_board" ).word( 1 ) == "no" ) continue;
@@ -181,11 +189,13 @@ Netlist netlist_of( const Project& project, const Place& first ) {
                 result.problem = "Two parts are called " + use.reference + "; give each its own name first";
                 return result;
             }
-            if ( known->second.unit < unit ) continue;
         }
-        Found found;
         const size_t below = use.path.find( '/', 1 );
-        found.part.path = ( below == use.path.npos ? "" : use.path.substr( below ) ) + "/" + std::string( symbol.find( "uuid" ).word( 1 ) );
+        const std::string path = ( below == use.path.npos ? "" : use.path.substr( below ) ) + "/" + std::string( symbol.find( "uuid" ).word( 1 ) );
+        paths[use.reference].push_back( path );
+        if ( known != parts.end() && known->second.unit < unit ) continue;
+        Found found;
+        found.part.path = path;
         found.part.reference = use.reference;
         found.part.value = property( symbol, "Value" ).word( 2 );
         if ( found.part.value.find( "${" ) != std::string::npos ) found.part.value = name; // Meant for a simulation.
@@ -207,13 +217,15 @@ Netlist netlist_of( const Project& project, const Place& first ) {
 
     std::vector<Found> all;
     for ( auto& [name, found] : parts ) {
+        for ( const auto& path : paths[name] )
+            if ( path != found.part.path ) found.part.others.push_back( path );
         for ( const auto& [pin, net] : found.part.nets ) found.part.pins.push_back( pin );
         std::sort( found.part.pins.begin(), found.part.pins.end(), before );
         std::string kind = found.part.symbol;
         std::transform( kind.begin(), kind.end(), kind.begin(), []( unsigned char c ) { return char( std::tolower( c ) ); } );
         const bool hole = kind.find( "mountinghole" ) != kind.npos || kind.find( "mounting_hole" ) != kind.npos;
         if ( !found.part.pins.empty() || hole ) all.push_back( std::move( found ) );
-        else result.left_out.push_back( name );
+        else result.left_out.push_back( name ), result.left_paths.push_back( found.part.path );
     }
     if ( std::all_of( all.begin(), all.end(), []( const Found& f ) { return f.part.pins.empty(); } ) ) result.problem = "No part has pins, so there is nothing to connect";
     constexpr float BAND = 40; // Parts this close in height stand in one row.
@@ -329,9 +341,14 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
     std::map<size_t, Node> footprints;
     Node last_net, last_footprint, last_drawing;
     int highest = 0;
+    std::map<std::string, std::string> numbers; // Of nets by name, in files that number them.
     for ( Node item = root.first(); item; item = item.next() ) {
         if ( item.name() == "footprint" || item.name() == "module" ) footprints[item.position()] = last_footprint = item;
-        if ( item.name() == "net" ) last_net = item, highest = std::max( highest, std::atoi( std::string( item.word( 1 ) ).c_str() ) );
+        if ( item.name() == "net" ) {
+            last_net = item;
+            highest = std::max( highest, std::atoi( std::string( item.word( 1 ) ).c_str() ) );
+            numbers.insert( { std::string( item.word( 2 ) ), std::string( item.word( 1 ) ) } );
+        }
         if ( item.list() && item.name() != "embedded_fonts" && item.name() != "embedded_files" && item.name() != "group" ) last_drawing = item;
     }
 
@@ -351,7 +368,9 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
         for ( size_t i = 0; i < netlist.parts.size(); ++i ) {
             if ( on_board[i] != NO_OWNER ) continue;
             const auto& known = path ? by_path : by_name;
-            const auto found = known.find( path ? netlist.parts[i].path : shown( netlist.parts[i].reference ) );
+            auto found = known.find( path ? netlist.parts[i].path : shown( netlist.parts[i].reference ) );
+            // Another unit can have given its name to the part of the board.
+            for ( size_t k = 0; path && k < netlist.parts[i].others.size() && found == known.end(); ++k ) found = known.find( netlist.parts[i].others[k] );
             if ( found == known.end() || taken.count( found->second ) ) continue;
             on_board[i] = found->second;
             taken.insert( found->second );
@@ -367,12 +386,14 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
     }
     std::map<std::string, std::vector<int>> wanted; // Pads by net of the schematic.
     std::map<std::string, size_t> pins;
+    std::vector<std::pair<size_t, std::string>> lacking;
     for ( size_t i = 0; i < netlist.parts.size(); ++i )
         for ( const auto& [pin, net] : netlist.parts[i].nets ) {
             ++pins[net];
             auto& list = wanted[net];
             if ( on_board[i] == NO_OWNER ) continue;
             if ( const auto found = pads.find( { on_board[i], shown( pin ) } ); found != pads.end() ) list.insert( list.end(), found->second.begin(), found->second.end() );
+            else lacking.push_back( { i, pin } );
         }
 
     struct Claim {
@@ -393,6 +414,25 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
     for ( const auto& c : claims )
         if ( !kept.count( c.net ) && !used.count( c.here ) ) kept[c.net] = c.here, used.insert( c.here );
 
+    for ( const auto& [part, pin] : lacking )
+        if ( pins[netlist.parts[part].nets.at( pin )] > 1 ) result.lacking.push_back( "pin " + shown( pin ) + " of " + shown( netlist.parts[part].reference ) );
+
+    // Two nets cannot have one name. A net that kept an older name of the board
+    // gets its own when another one now needs that name.
+    std::set<std::string> asked;
+    for ( const auto& [net, count] : pins )
+        if ( !kept.count( net ) ) asked.insert( net );
+    std::map<std::string, std::string> renamed; // From the older to its own name.
+    for ( bool again = true; again; ) {
+        again = false;
+        for ( const auto& [net, here] : kept ) {
+            const auto& old = board.net_names[size_t( here )];
+            if ( net.empty() || old == net || !asked.count( old ) || !renamed.insert( { old, net } ).second ) continue;
+            asked.insert( net );
+            again = true;
+        }
+    }
+
     const auto pad_node = [&]( int pad ) {
         const auto& p = board.pads[size_t( pad )];
         const auto owner = footprints.find( board.parts[size_t( p.part )].source );
@@ -406,13 +446,17 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
         if ( net.empty() ) return {};
         const auto known = words.find( net );
         if ( known != words.end() ) return known->second;
-        if ( const auto here = kept.find( net ); here != kept.end() )
-            for ( const int p : of_net[here->second] )
-                if ( const Node n = pad_node( p ).find( "net" ) ) return words[net] = desk.text().substr( n.position(), n.end() - n.position() );
-        if ( !last_net ) return words[net] = "(net \"" + escaped( net ) + "\")";
-        fresh += "\n  (net " + std::to_string( ++highest ) + " \"" + escaped( net ) + "\")";
-        return words[net] = "(net " + std::to_string( highest ) + " \"" + escaped( net ) + "\")";
+        const auto here = kept.find( net );
+        const std::string old = here == kept.end() ? net : board.net_names[size_t( here->second )];
+        const std::string name = "\"" + escaped( here == kept.end() || renamed.count( old ) ? net : old ) + "\")";
+        if ( !last_net ) return words[net] = "(net " + name;
+        // A number goes with its net, also when that gets another name.
+        const auto number = numbers.find( old );
+        if ( number != numbers.end() && ( here != kept.end() || !renamed.count( old ) ) ) return words[net] = "(net " + number->second + " " + name;
+        fresh += "\n  (net " + std::to_string( ++highest ) + " " + name;
+        return words[net] = "(net " + std::to_string( highest ) + " " + name;
     };
+    std::set<size_t> replaced;
     for ( const auto& [net, list] : wanted ) {
         const auto here = kept.find( net );
         for ( const int p : list ) {
@@ -421,11 +465,27 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
             const Node pad = pad_node( p ), old = pad.find( "net" );
             const auto text = net_words( net );
             if ( !pad || text.empty() ) continue;
-            if ( old ) result.edits.push_back( { old.position(), old.end() - old.position(), text } );
+            if ( old ) result.edits.push_back( { old.position(), old.end() - old.position(), text } ), replaced.insert( old.position() );
             else result.edits.push_back( { pad.end() - 1, 0, " " + text } );
             ++result.nets;
         }
     }
+
+    // The other places with a name that changes: tracks, vias, areas, pads and the list.
+    const std::function<void( Node )> rename = [&]( Node list ) {
+        for ( Node n = list.first(); n; n = n.next() ) {
+            if ( !n.list() ) continue;
+            if ( n.name() != "net" && n.name() != "net_name" ) {
+                rename( n );
+                continue;
+            }
+            const Node name = n.at( 2 ) ? n.at( 2 ) : n.at( 1 );
+            if ( replaced.count( n.position() ) || !name.quoted() ) continue;
+            const auto found = renamed.find( std::string( name.text() ) );
+            if ( found != renamed.end() ) result.edits.push_back( { name.position(), quote_after( desk.text(), name.position() ) - name.position(), escaped( found->second ) } );
+        }
+    };
+    if ( !renamed.empty() ) rename( root );
 
     // Names and values.
     for ( size_t i = 0; i < netlist.parts.size(); ++i ) {
@@ -442,11 +502,8 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
                 const auto kind = n.word( 1 );
                 const bool field = n.name() == "property" && kind == ( name ? "Reference" : "Value" ), old = n.name() == "fp_text" && kind == ( name ? "reference" : "value" );
                 if ( !field && !old ) continue;
-                // The end of a text in quotes is not known, so it is looked for.
                 const Node value = n.at( 2 );
-                size_t end = value.position();
-                if ( value.quoted() ) while ( end < desk.text().size() && desk.text()[end] != '"' ) end += desk.text()[end] == '\\' ? 2 : 1;
-                else end += value.text().size();
+                const size_t end = value.quoted() ? quote_after( desk.text(), value.position() ) : value.position() + value.text().size();
                 result.edits.push_back( { value.position(), end - value.position(), value.quoted() ? escaped( text ) : "\"" + escaped( text ) + "\"" } );
                 changed = true;
                 break;
@@ -488,9 +545,14 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
     }
     if ( !fresh.empty() ) result.edits.push_back( { last_net.end(), 0, fresh } );
 
+    // A logo has nothing to connect, so it is neither missing nor too much.
+    const std::set<std::string> left( netlist.left_paths.begin(), netlist.left_paths.end() );
+    std::set<std::string> left_names;
+    for ( const auto& name : netlist.left_out ) left_names.insert( shown( name ) );
     for ( size_t i = 0; i < board.parts.size(); ++i )
-        if ( !taken.count( int( i ) ) && !board.parts[i].path.empty() ) result.extra.push_back( board.parts[i].reference );
+        if ( !taken.count( int( i ) ) && !board.parts[i].path.empty() && !left.count( board.parts[i].path ) && !left_names.count( board.parts[i].reference ) ) result.extra.push_back( board.parts[i].reference );
     if ( !result.extra.empty() ) result.remark = named( result.extra ) + ( result.extra.size() == 1 ? " is" : " are" ) + " not in the schematic any more";
+    if ( !result.lacking.empty() ) result.remark += ( result.remark.empty() ? "" : ". " ) + ( "There is no pad for " + named( result.lacking ) ) + "; give the part another package in KiCad";
     if ( const auto guess = guess_remark( guessed ); !guess.empty() ) result.remark += ( result.remark.empty() ? "" : ". " ) + guess;
     return result;
 }
