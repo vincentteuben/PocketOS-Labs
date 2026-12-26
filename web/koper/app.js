@@ -4,7 +4,7 @@
 "use strict";
 
 (async () => {
-    const VERSION = "RIZZISTA 0.3.0";
+    const VERSION = "RIZZISTA 0.4.0";
     const MAX_FILE = 16 * 1024 * 1024;
     const $ = id => document.getElementById(id);
     const canvas = $("screen"), picker = $("files");
@@ -154,9 +154,15 @@
         status("");
         try {
             const read = [];
+            let skipped = "";
             for (const file of files) {
-                if (files.length > 1 && !file.name.toLowerCase().endsWith(".kicad_sch")) continue;
-                if (file.size > MAX_FILE) throw Error(file.name + " is larger than 16 MB.");
+                if (files.length > 1 && !/\.kicad_(sch|pcb)$/i.test(file.name)) continue;
+                if (file.size > MAX_FILE) {
+                    // One board that is too large must not stop the rest of its project.
+                    if (files.length === 1) throw Error(file.name + " is larger than 16 MB.");
+                    skipped = skipped || file.name + " is larger than 16 MB and was left out.";
+                    continue;
+                }
                 read.push([file.name, new Uint8Array(await file.arrayBuffer())]);
             }
 
@@ -171,6 +177,7 @@
                 koper._free(memory);
             }
             koper._koper_publish_files();
+            if (skipped) status(skipped);
         } catch (error) {
             status("Cannot read the file: " + (error.message || error));
         }

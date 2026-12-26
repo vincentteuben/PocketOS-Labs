@@ -13,7 +13,6 @@ namespace pocketos::koper {
 
 namespace {
 
-constexpr float FIT_MARGIN = 4.0f;   // Millimetres around a fitted drawing.
 constexpr int READABLE = 8;          // Smallest text cell in pixels.
 constexpr int LARGEST = 4000;
 constexpr uint16_t WARNING = 0xD9A6; // Red that reads on light and dark.
@@ -97,10 +96,10 @@ void standing_text( PocketOSAppContext& c, const std::string& value, int left, i
 
 
 void View::fit( const Box& box, bool at_once ) {
-    const Box room = box.grown( FIT_MARGIN );
+    const Box room = box.grown( margin_ );
     const float s = std::min( float( canvas_.w ) / room.width(), float( canvas_.h ) / room.height() );
     goal_ = room.center();
-    goal_scale_ = std::clamp( s, MIN_SCALE, 16.0f );
+    goal_scale_ = std::clamp( s, MIN_SCALE, fitted_ );
     if ( at_once ) step( false );
 }
 
@@ -113,7 +112,7 @@ void View::pan( float dx, float dy ) {
 }
 
 void View::zoom( float factor, float x, float y ) {
-    const float next = std::clamp( goal_scale_ * factor, MIN_SCALE, MAX_SCALE );
+    const float next = std::clamp( goal_scale_ * factor, MIN_SCALE, max_scale_ );
 
     // Keep the place under the finger where it is.
     const float from_x = x - float( canvas_.x ) - float( canvas_.w ) / 2;
@@ -125,7 +124,7 @@ void View::zoom( float factor, float x, float y ) {
 
 void View::look_at( Point place, float scale ) {
     goal_ = place;
-    goal_scale_ = std::clamp( scale, MIN_SCALE, MAX_SCALE );
+    goal_scale_ = std::clamp( scale, MIN_SCALE, max_scale_ );
 }
 
 bool View::step( bool animated ) {

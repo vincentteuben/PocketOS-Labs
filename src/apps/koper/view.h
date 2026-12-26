@@ -32,6 +32,10 @@ public:
     static constexpr float MIN_SCALE = 0.2f; // Pixels for one millimetre.
     static constexpr float MAX_SCALE = 60.0f;
 
+    // How far the picture may grow, by hand and to fit, and the edge around it.
+    void limit( float deepest, float fitted, float margin ) { max_scale_ = deepest, fitted_ = fitted, margin_ = margin; }
+    void mirror() { goal_.x = -goal_.x, center_.x = -center_.x; } // Left becomes right.
+
     void resize( Canvas canvas ) { canvas_ = canvas; }
     const Canvas& canvas() const { return canvas_; }
 
@@ -68,6 +72,9 @@ private:
     Point goal_;
     float scale_ = 1;
     float goal_scale_ = 1;
+    float max_scale_ = MAX_SCALE;
+    float fitted_ = 16;
+    float margin_ = 4;
 };
 
 } // namespace pocketos::koper

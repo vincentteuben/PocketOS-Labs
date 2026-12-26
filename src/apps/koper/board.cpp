@@ -917,20 +917,27 @@ int Board::pad_at( Point p, const std::vector<bool>& visible, float reach ) cons
     return best;
 }
 
-int Board::net_at( Point p, const std::vector<bool>& visible, float reach ) const {
-    int best = NO_NET, area = NO_NET;
+int Board::track_at( Point p, const std::vector<bool>& visible, float reach ) const {
+    int best = NO_NET;
     float nearest = reach;
     const auto look = [&]( const BoardLayer& layer ) {
         for ( const auto& s : layer.strokes )
             if ( s.net != NO_NET )
                 if ( const float d = away( s, p ); d < nearest ) nearest = d, best = s.net;
-        for ( const auto& f : layer.fills )
-            if ( f.net != NO_NET && area == NO_NET && inside( f, p ) ) area = f.net;
     };
     look( through );
     for ( size_t i = 0; i < layers.size(); ++i )
         if ( visible[i] && layers[i].kind == LayerKind::Copper ) look( layers[i] );
-    return best != NO_NET ? best : area;
+    return best;
+}
+
+int Board::area_at( Point p, const std::vector<bool>& visible ) const {
+    for ( size_t i = 0; i < layers.size(); ++i ) {
+        if ( !visible[i] || layers[i].kind != LayerKind::Copper ) continue;
+        for ( const auto& f : layers[i].fills )
+            if ( f.net != NO_NET && inside( f, p ) ) return f.net;
+    }
+    return NO_NET;
 }
 
 // The smallest part, first of the side that is in front.

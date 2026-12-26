@@ -134,7 +134,8 @@ public:
 
     // What a finger means. (visible) has one entry for each layer.
     int pad_at( Point p, const std::vector<bool>& visible, float reach ) const;
-    int net_at( Point p, const std::vector<bool>& visible, float reach ) const;
+    int track_at( Point p, const std::vector<bool>& visible, float reach ) const; // A net.
+    int area_at( Point p, const std::vector<bool>& visible ) const;               // The same, of a copper area.
     int part_at( Point p, bool back ) const;
 
     bool inside( const Fill& fill, Point p ) const;

@@ -26,10 +26,12 @@
 // Includes
 #include "koper.h"
 #include "erc.h"
+#include "board_screen.h"
 #include "files.h"
 #include "project.h"
 #include "view.h"
 #include "walk.h"
+#include "widgets.h"
 
 #include <algorithm>
 #include <cmath>
@@ -41,28 +43,14 @@ namespace pocketos::koper {
 
 namespace {
 
-using Color = PocketOSThemeColor;
-using Size = PocketOSTextSize;
-
-constexpr int HEADER = 72;
-constexpr int TOOLBAR = 92;     // Height below a tall screen.
-constexpr int SIDEBAR = 136;    // Width beside a wide screen.
-constexpr int CARD = 128;
 constexpr int CARD_BUTTONS = 76; // Extra height for the buttons on a tall screen.
-constexpr int MARGIN = 18;
-constexpr int BUTTONS = 6;
-constexpr int BACK_WIDTH = 112;
 constexpr int EDIT_WIDTH = 190;
 constexpr int DRAW_WIDTH = 124; // The same while drawing, for more buttons.
 constexpr int HINT = 40;        // Height of the line of help while drawing.
-constexpr float TOUCH = 22;     // Pixels between a finger and what it means.
 constexpr int EDIT_CAPACITY = 128; // Of the PocketOS text field, with its end.
-constexpr float ZOOM_STEP = 1.6f;
-constexpr uint16_t WARNING = 0xD9A6;
-constexpr uint32_t PRESS_MS = 160;
 constexpr const char* SAVE_FIRST = "Save or undo your changes first";
 
-enum class Screen : uint8_t { Welcome, List, Sheet, Parts, Faults };
+enum class Screen : uint8_t { Welcome, List, Sheet, Parts, Faults, Board };
 
 enum class Action : uint8_t { Open, Minus, Fit, Plus, Check, Draw, Part, Line, Label, Done };
 constexpr Action VIEW_ACTIONS[BUTTONS] = { Action::Open, Action::Minus, Action::Fit, Action::Plus, Action::Check, Action::Draw };
@@ -99,6 +87,7 @@ struct Found {
 struct State {
     Screen screen = Screen::Welcome;
     std::unique_ptr<Schematic> sheet;
+    BoardScreen board;
     std::vector<Place> places;
     Project project;
     std::vector<std::string> files;
@@ -155,28 +144,10 @@ std::unique_ptr<State> state;
 bool close_now = false; // The host may close the program.
 
 
-bool wide( PocketOSAppContext& c ) {
-    return c.width() > c.height();
-}
-
 Canvas canvas( PocketOSAppContext& c ) {
     return { 0, HEADER, c.width() - ( wide( c ) ? SIDEBAR : 0 ), c.height() - HEADER - ( wide( c ) ? 0 : TOOLBAR ) };
 }
 
-struct Button {
-    int x, y, w, h;
-    bool contains( int px, int py ) const { return px >= x && px < x + w && py >= y && py < y + h; }
-};
-
-Button tool( PocketOSAppContext& c, int index ) {
-    if ( wide( c ) ) {
-        const int step = ( c.height() - HEADER - MARGIN ) / BUTTONS;
-        return { c.width() - SIDEBAR + 8, HEADER + 8 + index * step, SIDEBAR - 16, step - 10 };
-    }
-
-    const int step = ( c.width() - 2 * MARGIN + 10 ) / BUTTONS;
-    return { MARGIN + index * step, c.height() - TOOLBAR + 14, step - 10, TOOLBAR - 28 };
-}
 
 // At the left above a sheet; at the right above the list, where the title is at the left.
 Button back_button( PocketOSAppContext& c ) {
@@ -242,19 +213,15 @@ Button edit_field( PocketOSAppContext& c ) {
     return { ( c.width() - w ) / 2, 190, w, 64 };
 }
 
-// Shortens a text with dots until it fits.
-std::string fitted( PocketOSAppContext& c, std::string value, Size size, int width ) {
-    if ( c.text_width( value.c_str(), size ) <= width ) return value;
-    while ( !value.empty() && c.text_width( ( value + "..." ).c_str(), size ) > width ) value.pop_back();
-    return value + "...";
-}
 
-bool is_schematic( const std::string& name ) {
-    constexpr std::string_view END = ".kicad_sch";
-    return name.size() > END.size() &&
-        std::equal( END.begin(), END.end(), name.end() - END.size(),
+bool ends_with( const std::string& name, std::string_view end ) {
+    return name.size() > end.size() &&
+        std::equal( end.begin(), end.end(), name.end() - end.size(),
             []( char a, char b ) { return a == std::tolower( uint8_t( b ) ); } );
 }
+
+bool is_schematic( const std::string& name ) { return ends_with( name, ".kicad_sch" ); }
+bool is_board( const std::string& name ) { return ends_with( name, ".kicad_pcb" ); }
 
 
 // The gates of one chip are one part. Power signs are no parts.
@@ -327,6 +294,26 @@ bool show( std::vector<Place> trail, bool example = false ) {
     forget_findings();
     state->view.fit( state->sheet->extent, true );
     return true;
+}
+
+// Opens a board. On failure everything stays as it was.
+bool show_board( const std::string& name ) {
+    std::string content;
+    const char* error = nullptr;
+    if ( !state->project.read( name, content ) ) error = "is not among the opened files";
+    if ( !error ) error = state->board.open( std::move( content ), name );
+    if ( error ) {
+        state->message = name + ": " + error;
+        return false;
+    }
+    state->screen = Screen::Board;
+    state->message.clear();
+    state->notice = {};
+    return true;
+}
+
+bool show_file( const std::string& name ) {
+    return is_board( name ) ? show_board( name ) : show( { { name, {} } } );
 }
 
 // Reads the open sheet again after a change. The view stays where it is.
@@ -507,12 +494,12 @@ void take_files() {
     state->let_go = false;
     state->next = Next::None;
     for ( const auto& name : project_files() )
-        if ( is_schematic( name ) ) files.push_back( name );
+        if ( is_schematic( name ) || is_board( name ) ) files.push_back( name );
 
     if ( files.empty() ) {
-        state->message = "Choose a file that ends in .kicad_sch";
+        state->message = "Choose a file that ends in .kicad_sch or .kicad_pcb";
     } else if ( files.size() == 1 ) {
-        if ( show( { { files.front(), {} } } ) ) state->from_list = false;
+        if ( show_file( files.front() ) ) state->from_list = false;
     } else {
         state->files = std::move( files );
         state->list = {};
@@ -556,7 +543,7 @@ void back() {
     }
 
     if ( state->screen != Screen::Sheet || state->places.size() < 2 ) {
-        const bool list = state->screen == Screen::Sheet && state->from_list;
+        const bool list = ( state->screen == Screen::Sheet || state->screen == Screen::Board ) && state->from_list;
         if ( !list && has_unsaved() && !state->let_go ) {
             state->next = Next::Leave;
             return;
@@ -581,9 +568,6 @@ std::vector<Place> trail_to( const std::vector<Place>& sheets, const std::string
     return trail;
 }
 
-std::string count( int number, const char* one, const char* many ) {
-    return std::to_string( number ) + " " + ( number == 1 ? one : many );
-}
 
 // Checks the circuit of the whole project and the drawing of this sheet.
 void check_all() {
@@ -864,26 +848,6 @@ Knot dragged( const PocketOSEvent& e ) {
 }
 
 
-// A button on a panel has the colour of that panel, so it gets an edge.
-void panel_button( PocketOSAppContext& c, const Button& b, const char* label, bool selected = false ) {
-    constexpr int EDGE = 3;
-    c.fill_rect( b.x, b.y, b.w, b.h, 16, c.theme_color( Color::Background ) );
-    c.gui_button( b.x + EDGE, b.y + EDGE, b.w - 2 * EDGE, b.h - 2 * EDGE, label, false, selected );
-}
-
-void card( PocketOSAppContext& c, const Canvas& area, const std::string& title, const std::string& second, const std::string& third,
-    uint16_t accent, int height = CARD, int taken = 0 ) {
-    const int y = area.y + area.h - height, w = area.w - 2 * MARGIN;
-    c.fill_rect( MARGIN - 4, y - 4, w + 8, height + 4, 24, c.theme_color( Color::Background ) );
-    c.gui_panel( MARGIN, y, w, height - 8, 20, true );
-    c.fill_rect( MARGIN + 14, y + 18, 6, CARD - 44, 3, accent );
-
-    const int x = MARGIN + 34, room = w - 52 - taken;
-    c.text( x, y + 14, Size::Normal, c.theme_color( Color::Text ), fitted( c, title, Size::Normal, room ).c_str() );
-    c.text( x, y + 56, Size::Small, c.theme_color( Color::Text ), fitted( c, second, Size::Small, room ).c_str() );
-    c.text( x, y + 82, Size::Small, c.theme_color( Color::TextMuted ), fitted( c, third, Size::Small, room ).c_str() );
-}
-
 // Something in the file that the picture does not show.
 bool incomplete() {
     const auto& sheet = *state->sheet;
@@ -1090,19 +1054,14 @@ void draw_sheet( PocketOSAppContext& c ) {
             ( action == Action::Line && state->tool == Tool::Line ) || ( action == Action::Label && state->tool == Tool::Label );
         c.gui_button( b.x, b.y, b.w, b.h, LABELS[size_t( action )], lit && state->pressed == i, active );
 
-        // The minus and plus of the font are too small for a finger to aim at.
-        constexpr int SIGN = 26, STROKE = 4;
-        const int x = b.x + b.w / 2, y = b.y + b.h / 2;
-        const uint16_t ink = c.theme_color( Color::Text );
-        if ( action == Action::Minus || action == Action::Plus ) c.fill_rect( x - SIGN / 2, y - STROKE / 2, SIGN, STROKE, 0, ink );
-        if ( action == Action::Plus ) c.fill_rect( x - STROKE / 2, y - SIGN / 2, STROKE, SIGN, 0, ink );
+        if ( action == Action::Minus || action == Action::Plus ) draw_sign( c, b, action == Action::Plus );
     }
 }
 
 void draw_welcome( PocketOSAppContext& c ) {
     c.clear( c.theme_color( Color::Background ) );
     c.center_text( "RIZZISTA", c.height() / 2 - 190, Size::Big, c.theme_color( Color::Text ) );
-    c.center_text( "Read, change and draw KiCad schematics", c.height() / 2 - 96, Size::Normal, c.theme_color( Color::TextMuted ) );
+    c.center_text( "KiCad schematics and boards", c.height() / 2 - 96, Size::Normal, c.theme_color( Color::TextMuted ) );
 
     constexpr const char* LABELS[] = { "Open a file", "New drawing", "Show the example" };
     for ( int i = 0; i < 3; ++i ) {
@@ -1115,11 +1074,11 @@ void draw_welcome( PocketOSAppContext& c ) {
 
 void draw_list( PocketOSAppContext& c ) {
     const int total = int( state->files.size() );
-    const auto layout = c.gui_list_begin( state->list, "Choose a sheet", "RIZZISTA", total );
+    const auto layout = c.gui_list_begin( state->list, "Choose a sheet or board", "RIZZISTA", total );
     state->list_layout = layout;
     for ( int i = layout.first; i <= layout.last; ++i ) {
         const auto& name = state->files[size_t( i )];
-        c.gui_list_item( layout, i, ( state->project.changed( name ) ? name + " (not saved)" : name ).c_str() );
+        c.gui_list_item( layout, i, ( state->project.changed( name ) ? name + " (not saved)" : name ).c_str(), nullptr, is_board( name ) ? "Board" : nullptr );
     }
     c.gui_list_end( layout, state->list );
     const auto button = back_button( c );
@@ -1183,6 +1142,10 @@ void update( PocketOSAppContext& c ) {
     case Screen::Parts: draw_parts( c ); break;
     case Screen::Faults: draw_faults( c ); break;
     case Screen::Sheet: draw_sheet( c ); break;
+    case Screen::Board:
+        state->board.draw( c );
+        message_card( c, canvas( c ) );
+        break;
     }
     if ( state->next != Next::None ) draw_question( c );
 }
@@ -1333,6 +1296,14 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     }
 
     if ( state->screen == Screen::Sheet ) return sheet_event( c, e );
+    if ( state->screen == Screen::Board ) {
+        switch ( state->board.event( c, e ) ) {
+        case BoardScreen::Wish::Open: open_files(); break;
+        case BoardScreen::Wish::Back: back(); break;
+        case BoardScreen::Wish::None: return state->board.used();
+        }
+        return true;
+    }
 
     if ( state->screen == Screen::List || state->screen == Screen::Parts || state->screen == Screen::Faults ) {
         const bool parts = state->screen == Screen::Parts, faults = state->screen == Screen::Faults;
@@ -1362,7 +1333,7 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
             state->screen = Screen::Sheet;
             return true;
         }
-        if ( show( { { state->files[size_t( row )], {} } } ) ) state->from_list = true;
+        if ( show_file( state->files[size_t( row )] ) ) state->from_list = true;
         return true;
     }
 
@@ -1391,8 +1362,9 @@ std::string situation() {
     std::string result;
     switch ( state->screen ) {
     case Screen::Welcome: result = "Start"; break;
-    case Screen::List: result = "Choose a sheet, " + count( int( state->files.size() ), "file", "files" ); break;
+    case Screen::List: result = "Choose a sheet or board, " + count( int( state->files.size() ), "file", "files" ); break;
     case Screen::Parts: break;
+    case Screen::Board: result = state->board.situation(); break;
     case Screen::Faults: result = "Check found: " + state->summary; break;
     case Screen::Sheet:
         result = title_of( state->places.back() ) + ", " + count( state->parts, "part", "parts" );
@@ -1437,11 +1409,15 @@ void refuse_files() {
 }
 
 void pinch( float factor, float x, float y ) {
-    if ( state && state->screen == Screen::Sheet && !state->editing && state->next == Next::None && factor > 0.1f && factor < 10.0f ) state->held = NO_OWNER, state->view.zoom( factor, x, y );
+    if ( !state || state->editing || state->next != Next::None || !( factor > 0.1f && factor < 10.0f ) ) return;
+    if ( state->screen == Screen::Sheet ) state->held = NO_OWNER, state->view.zoom( factor, x, y );
+    if ( state->screen == Screen::Board ) state->board.zoom( factor, x, y );
 }
 
 void pan( float dx, float dy ) {
-    if ( state && state->screen == Screen::Sheet && !state->editing && state->next == Next::None ) state->view.pan( dx, dy );
+    if ( !state || state->editing || state->next != Next::None ) return;
+    if ( state->screen == Screen::Sheet ) state->view.pan( dx, dy );
+    if ( state->screen == Screen::Board ) state->board.pan( dx, dy );
 }
 
 void ignore_touch() {
@@ -1454,7 +1430,7 @@ void ignore_touch() {
 PocketOSApp pocket_os_koper_app() {
     PocketOSApp app{};
     std::memcpy( app.id, "RIZZISTA", 9 );
-    app.description = "Draw and change KiCad schematics";
+    app.description = "Draw KiCad schematics and look at boards";
     app.icon = pocket_os_icon( PocketOSIcon::Registry );
     app.init = pocketos::koper::init;
     app.update = pocketos::koper::update;

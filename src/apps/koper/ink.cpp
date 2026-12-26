@@ -150,9 +150,13 @@ void Ink::edge( Point a, Point b ) {
     }
 }
 
-void Ink::end_area() {
+void Ink::close_loop() {
     if ( open_ ) edge( last_, first_ );
     open_ = false;
+}
+
+void Ink::end_area( bool holes ) {
+    close_loop();
     const int right = width_;
     for ( int y = area_y0_; y < area_y1_; ++y ) {
         float* row = &sums_[size_t( y ) * size_t( width_ + 2 )];
@@ -161,7 +165,9 @@ void Ink::end_area() {
         for ( int x = area_x0_; x < std::min( area_x1_ + 1, right ); ++x ) {
             sum += row[x];
             row[x] = 0;
-            const float amount = std::min( std::fabs( sum ), 1.0f );
+            // Every outline adds 1 or takes 1 away. An even number is outside.
+            const float all = std::fabs( sum );
+            const float amount = holes ? std::fabs( all - 2 * std::round( all / 2 ) ) : std::min( all, 1.0f );
             if ( amount > 0.002f ) out[x] = std::max( out[x], uint8_t( amount * 255 + 0.5f ) );
         }
         for ( int x = right; x < std::min( area_x1_ + 2, width_ + 2 ); ++x ) row[x] = 0;
@@ -234,6 +240,8 @@ uint16_t mixed( uint16_t under, uint16_t over, int part ) {
 }
 
 } // namespace
+
+uint16_t mix( uint16_t under, uint16_t over, int part ) { return mixed( under, over, ( part * 33 ) >> 8 ); }
 
 void Ink::lay( std::vector<uint16_t>& picture, uint16_t color, int strength ) const {
     for ( int y = used_y0_; y < used_y1_; ++y ) {

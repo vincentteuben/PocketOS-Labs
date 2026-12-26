@@ -25,6 +25,9 @@
 
 namespace pocketos::koper {
 
+// The colour between two others; (part) is 0 to 255.
+uint16_t mix( uint16_t under, uint16_t over, int part );
+
 // All places are in pixels.
 class Ink {
 public:
@@ -36,7 +39,8 @@ public:
     void stroke( Point a, Point b, float width );
     void begin_area();
     void corner( Point p );
-    void end_area();
+    void close_loop(); // The next corner begins another outline of the same area.
+    void end_area( bool holes = false ); // With (holes) an outline inside another takes away.
 
     // One line in the system font. (at) is its middle, (angle) goes to the left.
     void text( const std::string& value, Point at, float height, float width, float angle, bool mirrored, float weight );
