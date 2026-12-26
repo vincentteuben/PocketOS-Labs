@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+<title>PocketOS FIRST CONTACT II sprint crown — 26 December 2026</title>
+<desc>Red and green PocketOS nodes exchanging NEITH Radio bytes through a golden symbolic globe. Independent Linux and Cloudflare Worker environments, 29.92 ms WSS challenge-response round trip.</desc>
+<defs>
+ <radialGradient id="background" cx=".5" cy=".35" r=".75"><stop stop-color="#21383b"/><stop offset=".7" stop-color="#101923"/><stop offset="1" stop-color="#080d15"/></radialGradient>
+ <linearGradient id="spectrum" x1="0" x2="1" y1="0" y2="0"><stop stop-color="#f17a71"/><stop offset=".5" stop-color="#f8d682"/><stop offset="1" stop-color="#6fd9ac"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe4a3"/><stop offset=".45" stop-color="#d5aa55"/><stop offset="1" stop-color="#8f6931"/></linearGradient>
+ <radialGradient id="orb"><stop stop-color="#3b513e"/><stop offset=".78" stop-color="#243938"/><stop offset="1" stop-color="#101e27"/></radialGradient>
+ <radialGradient id="glow"><stop stop-color="#ffdc8a" stop-opacity=".55"/><stop offset="1" stop-color="#ffdc8a" stop-opacity="0"/></radialGradient>
+ <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#adbfba" stroke-opacity=".045"/></pattern>
+ <clipPath id="globeclip"><circle cx="600" cy="470" r="205"/></clipPath>
+</defs>
+<rect width="1200" height="1200" fill="url(#background)"/>
+<rect width="1200" height="1200" fill="url(#grid)"/>
+<rect x="34" y="34" width="1132" height="1132" rx="22" fill="none" stroke="#bd9e64" stroke-width="2"/>
+<rect x="46" y="46" width="1108" height="1108" rx="16" fill="none" stroke="#746449"/>
+<g fill="#e1c887"><path d="M60 100V60H100V64H64V100Z"/><path d="M1100 60H1140V100H1136V64H1100Z"/><path d="M60 1100V1140H100V1136H64V1100Z"/><path d="M1100 1140H1140V1100H1136V1136H1100Z"/></g>
+<g text-anchor="middle" font-family="DejaVu Sans">
+ <text x="600" y="105" fill="#eddaa0" font-weight="bold" letter-spacing="9" font-size="29">POCKETOS LABS</text>
+ <text x="600" y="140" fill="#b3c4ba" letter-spacing="4" font-size="16">26 DECEMBER 2026  /  04:35:34 CET</text>
+</g>
+<circle cx="600" cy="465" r="325" fill="url(#glow)" opacity=".37"/>
+<!-- Crown silhouette: two independent nodes and an internet bridge. -->
+<path d="M155 328H217V388H279V448H341V508H390V426H450V344H510V262H559V203H641V262H690V344H750V426H810V508H859V448H921V388H983V328H1045V688H155Z" fill="#101b24" stroke="url(#spectrum)" stroke-width="5"/>
+<path d="M169 349H203V405H265V465H327V523H169Z" fill="#f1746e" opacity=".14"/>
+<path d="M1031 349H997V405H935V465H873V523H1031Z" fill="#69d3aa" opacity=".14"/>
+<path d="M402 510V437H462V355H522V273H573V217H627V273H678V355H738V437H798V510Z" fill="#d8b260" opacity=".08"/>
+<!-- The globe is symbolic; no physical location is asserted. -->
+<circle cx="600" cy="470" r="205" fill="url(#orb)" stroke="#d4b674" stroke-width="2.5"/>
+<g clip-path="url(#globeclip)" fill="none" stroke="#a9be99" stroke-opacity=".48" stroke-width="1.8">
+ <ellipse cx="600" cy="470" rx="143" ry="205"/>
+ <ellipse cx="600" cy="470" rx="72" ry="205"/>
+ <path d="M600 265V675M395 470H805M405 410Q600 470 795 410M405 530Q600 470 795 530M433 347Q600 429 767 347M433 593Q600 511 767 593"/>
+ <path d="M455 417H490V393H525V368H565V390H589V432H565V453H544V484H505V464H478V440H455Z" fill="#84bca1" stroke="none" opacity=".18"/>
+ <path d="M607 434H634V412H669V430H702V452H740V480H710V507H683V551H652V575H627V548H608V512H580V473H607Z" fill="#d6b765" stroke="none" opacity=".20"/>
+</g>
+<circle cx="600" cy="470" r="225" stroke="#d4b674" stroke-opacity=".32" stroke-width="1.5" stroke-dasharray="3 11" fill="none"/>
+<!-- end nodes: two boot identities -->
+<g transform="translate(220 516)">
+ <rect width="158" height="116" rx="12" fill="#251e26" stroke="#f17b73" stroke-width="3"/>
+ <rect x="15" y="15" width="128" height="86" rx="7" fill="#101922" stroke="#a95052"/>
+ <path d="M38 40H49V51H62V30H79V51H92V40H103V74H38Z" fill="#f17b73" transform="translate(8 0)"/>
+ <rect x="46" y="81" width="65" height="5" fill="#fcc5b6"/>
+</g>
+<g transform="translate(822 516)">
+ <rect width="158" height="116" rx="12" fill="#19332d" stroke="#76dbb2" stroke-width="3"/>
+ <rect x="15" y="15" width="128" height="86" rx="7" fill="#101922" stroke="#449b7b"/>
+ <path d="M38 40H49V51H62V30H79V51H92V40H103V74H38Z" fill="#68cda4" transform="translate(8 0)"/>
+ <rect x="46" y="81" width="65" height="5" fill="#c6efcb"/>
+</g>
+<!-- Two arrows on one live link. -->
+<path d="M371 557C454 385 746 385 829 557" stroke="#0e1a20" stroke-width="12" fill="none" stroke-linecap="round"/>
+<path d="M371 557C454 385 746 385 829 557" stroke="url(#spectrum)" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path d="M809 542L829 557L826 532" fill="none" stroke="#7ee1b6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M829 581C735 636 465 636 371 581" stroke="#111a24" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M829 581C735 636 465 636 371 581" stroke="#eac777" stroke-width="3" stroke-dasharray="9 10" fill="none" stroke-linecap="round"/>
+<path d="M396 580L371 581L384 603" fill="none" stroke="#ef9b8a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="600" cy="427" r="64" fill="url(#glow)"/>
+<path d="M600 397L610 417L630 427L610 437L600 457L590 437L570 427L590 417Z" fill="#ffe5a0" stroke="#fff1c7" stroke-width="2"/>
+<g text-anchor="middle" font-family="DejaVu Sans">
+ <text x="600" y="508" font-size="21" font-weight="bold" letter-spacing="4" fill="#f1d69b">LIVE WSS</text>
+ <text x="600" y="534" font-size="14" letter-spacing="3" fill="#bbd0c0">NEITH RADIO</text>
+</g>
+<g font-family="DejaVu Sans Mono" text-anchor="middle" font-size="17">
+ <text x="299" y="660" fill="#ffb5a7">LINUX WASM</text><text x="901" y="660" fill="#a3e6c6">CLOUDFLARE WASM</text>
+</g>
+<rect x="143" y="682" width="914" height="66" rx="13" fill="url(#gold)" stroke="#ffe0a2" stroke-width="2"/>
+<rect x="158" y="694" width="884" height="42" rx="7" fill="#121e24"/>
+<g font-family="DejaVu Sans Mono" font-size="16" text-anchor="middle">
+ <text x="351" y="721" fill="#f3a89a">1C:2A:…:3A:D5</text>
+ <text x="600" y="721" fill="#f2d594">394 BYTES</text>
+ <text x="849" y="721" fill="#8ad9b4">14:8A:…:68:BB</text>
+</g>
+<g font-family="DejaVu Sans" text-anchor="middle">
+ <text x="600" y="791" font-size="16" letter-spacing="3" fill="#dcc995">TWO ENVIRONMENTS  •  ONE WASM  •  ZERO HUMAN ACTION</text>
+ <text x="600" y="870" font-size="69" font-weight="bold" letter-spacing="1" fill="#f3edda">FIRST CONTACT II</text>
+ <text x="600" y="951" font-size="62" font-weight="bold" letter-spacing="2" fill="#f3c76e">29.92 ms</text>
+ <text x="600" y="982" font-size="15" letter-spacing="3" fill="#9ad6b8">LIVE WEBSOCKET CHALLENGE–RESPONSE</text>
+ <path d="M455 1010H745" stroke="#8f8157" stroke-width="1"/>
+ <text x="600" y="1040" font-size="18" letter-spacing="4.3" fill="#c1c9bd">ELINE × SID</text>
+ <circle cx="566" cy="1083" r="7" fill="#f16b67"/><circle cx="600" cy="1083" r="7" fill="#f0c767"/><circle cx="634" cy="1083" r="7" fill="#55c094"/>
+ <text x="600" y="1125" font-size="14" letter-spacing="2.3" fill="#ddd9c3">ONE OS — ONE STYLE — EVERY DEVICE</text>
+</g>
+</svg>

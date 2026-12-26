@@ -48,3 +48,23 @@ paid subscription or custom domain. Hosting is free through 2027-01-31 under
 the documented Sites terms as of the test; no recurring traffic is configured.
 The experiment endpoint rejects traffic after that date. No cost assertion
 about later traffic or other account usage is made.
+
+## Permanent preservation — sprint closeout
+
+The original, unredacted evidence ZIP remains saved privately by the owner
+as `PocketOS-FIRST-CONTACT-II-evidence.zip`. Its complete SHA-256 is:
+
+`9e8da31245725cb734ac75313383cab07a072a37299c42a8e14f4c0b65b69b40`
+
+The closeout verified its ZIP integrity, exact original proof hash, exact byte
+agreement for all three Radio streams, and the lossless public redaction
+(removal of the private origin only, plus provenance metadata). The original
+private ZIP was not republished. For an authorized holder of that ZIP:
+
+```sh
+python3 verify.py --private-zip /path/to/PocketOS-FIRST-CONTACT-II-evidence.zip
+```
+
+[Acceptance card](../../../journal/2026-12-26_first-contact-ii_acceptance.md) ·
+[Sprint crown and office journal](../../../journal/2026-12-26_first-contact-ii_journal.md).
+No additional network or CI run was needed for this preservation check.
