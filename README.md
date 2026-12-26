@@ -189,3 +189,12 @@ node tools/runtime_job.cjs --request examples/runtime/mesh.json build/runtime/me
 See [the v2 protocol](doc/RUNTIME_ON_DEMAND.md#request-protocol-v2--isolated-virtual-radio-mesh)
 and [ready-to-run JSON](examples/runtime/mesh.json). This is an isolated
 experimental NEITH profile, not a managed authenticated production network.
+
+### Operation FIRST CONTACT — cross-host automatic acceptance
+
+A relevant push to Labs main triggers Runtime FAST and then two independent
+hosted runners boot the exact same tested runtime. One broadcasts its boot
+EUID over native NEITH, the other replies with a random challenge and verifies
+the response. The bounded artifact transport moves only opaque Radio bytes;
+the local runner publishes the proof and both measured identities.
+[Protocol and evidence](doc/FIRST_CONTACT.md).

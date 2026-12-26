@@ -15,9 +15,11 @@ case "${1:-fast}" in
         if [ -f build/runtime/PocketOS.wasm ]; then
             node tests/runtime_test.cjs
             node tests/mesh_test.cjs
+            node tests/first_contact_test.cjs
         else
             node tests/runtime_test.cjs --schema-only
             node tests/mesh_test.cjs --schema-only
+            node tests/first_contact_test.cjs --schema-only
         fi
         ;;
     runtime)
@@ -28,6 +30,7 @@ case "${1:-fast}" in
         test -f build/runtime/PocketOS.wasm || sh build.sh runtime
         node tests/runtime_test.cjs
         node tests/mesh_test.cjs
+        node tests/first_contact_test.cjs
         ;;
     engine)
         shift

@@ -2,9 +2,9 @@ name: Runtime on Demand FAST
 on:
   push:
     branches: [main]
-    paths: ['src/runtime/**', 'tools/build_runtime.py', 'tools/runtime_job.cjs', 'tools/euid.cjs', 'tools/virtual_radio.cjs', 'tests/mesh_test.cjs', 'examples/runtime/**', 'tools/runtime_report.cjs', 'tests/runtime_test.cjs', 'build.sh', '.github/workflows/runtime*.yml']
+    paths: ['src/runtime/**', 'tools/build_runtime.py', 'tools/runtime_job.cjs', 'tools/euid.cjs', 'tools/virtual_radio.cjs', 'tools/first_contact.cjs', 'tools/contact_relay.sh', 'tests/first_contact_test.cjs', 'tests/mesh_test.cjs', 'examples/runtime/**', 'tools/runtime_report.cjs', 'tests/runtime_test.cjs', 'build.sh', '.github/workflows/runtime*.yml']
   pull_request:
-    paths: ['src/runtime/**', 'tools/build_runtime.py', 'tools/runtime_job.cjs', 'tools/euid.cjs', 'tools/virtual_radio.cjs', 'tests/mesh_test.cjs', 'examples/runtime/**', 'tools/runtime_report.cjs', 'tests/runtime_test.cjs', 'build.sh', '.github/workflows/runtime*.yml']
+    paths: ['src/runtime/**', 'tools/build_runtime.py', 'tools/runtime_job.cjs', 'tools/euid.cjs', 'tools/virtual_radio.cjs', 'tools/first_contact.cjs', 'tools/contact_relay.sh', 'tests/first_contact_test.cjs', 'tests/mesh_test.cjs', 'examples/runtime/**', 'tools/runtime_report.cjs', 'tests/runtime_test.cjs', 'build.sh', '.github/workflows/runtime*.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,3 +35,106 @@ jobs:
           name: PocketOS-Runtime-WASM
           path: build/runtime/PocketOS.wasm
           if-no-files-found: error
+
+  first-contact:
+    # Main push launches the entire exchange without a human, a dispatch,
+    # an issue, a public endpoint, or a separately compiled kernel.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: runtime
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        role: [remote, local]
+    name: First virtual contact (${{ matrix.role }})
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Download the identical FAST-tested runtime
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: PocketOS-Runtime-WASM
+          path: build/runtime
+      - name: Boot one persistent PocketOS guest
+        env:
+          ROLE: ${{ matrix.role }}
+        run: bash tools/contact_relay.sh start "$ROLE"
+
+      - name: Remote broadcasts its real NEITH EUID
+        if: matrix.role == 'remote'
+        run: bash tools/contact_relay.sh await hello.bin
+      - name: Transfer raw Radio beacon
+        if: matrix.role == 'remote'
+        uses: actions/upload-artifact@v4
+        with:
+          name: contact-${{ github.run_attempt }}-hello
+          path: build/contact/out/hello.bin
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Local receives beacon bytes and issues challenge
+        if: matrix.role == 'local'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash tools/contact_relay.sh receive hello
+          bash tools/contact_relay.sh await challenge.bin
+      - name: Transfer raw Radio challenge
+        if: matrix.role == 'local'
+        uses: actions/upload-artifact@v4
+        with:
+          name: contact-${{ github.run_attempt }}-challenge
+          path: build/contact/out/challenge.bin
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Remote receives challenge and unicasts response
+        if: matrix.role == 'remote'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash tools/contact_relay.sh receive challenge
+          bash tools/contact_relay.sh await response.bin
+      - name: Transfer raw Radio response and independent remote evidence
+        if: matrix.role == 'remote'
+        uses: actions/upload-artifact@v4
+        with:
+          name: contact-${{ github.run_attempt }}-response
+          path: |
+            build/contact/out/response.bin
+            build/contact/out/evidence.json
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Local verifies response, EUID, nonce, binary and separate host
+        if: matrix.role == 'local'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash tools/contact_relay.sh receive response
+          bash tools/contact_relay.sh await proof.json
+          set -o pipefail
+          node -e 'const p=require("./build/contact/out/proof.json"); console.log("FIRST VIRTUAL CONTACT: "+p.remote.euid+" -> "+p.local.euid+"; round-trip "+p.local.roundtrip_ms.toFixed(2)+" ms"); if(p.status!=="FIRST_VIRTUAL_CONTACT") process.exit(1)' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Immutable first-contact proof and exact Radio streams
+        if: matrix.role == 'local'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketOS-FIRST-VIRTUAL-CONTACT-${{ github.run_attempt }}
+          path: |
+            build/contact/out/proof.json
+            build/contact/in/hello.bin
+            build/contact/out/challenge.bin
+            build/contact/in/response.bin
+            build/contact/in/remote-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Stop guest and report diagnostics
+        if: always()
+        run: bash tools/contact_relay.sh stop
