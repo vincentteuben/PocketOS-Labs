@@ -33,15 +33,52 @@ export function parse(text) {
     check(typeof text==='string'&&enc.encode(text).length<=4096,'Request too large');
     const r=JSON.parse(text);
     check(r&&Number.isSafeInteger(r.id)&&r.id>0&&r.id<=MAX_OPS+1&&typeof r.op==='string','Invalid envelope');
-    const fields={HELLO:['resume'],REGISTRY:['path'],VM_LOAD:['hex'],UPDATE:['slot']};
-    const none=['PING','INFO','UPTIME','LOG','VM_STATUS','VM_START','VM_TICK','VM_STOP','VM_OUTPUT','RESTART','REBOOT','ROLLBACK','RADIO'];
+    const fields={TODO_ADD:['title'],TODO_SET:['task','state'],TODO_REMOVE:['task'],HELLO:['resume'],REGISTRY:['path'],VM_LOAD:['hex'],UPDATE:['slot']};
+    const none=['TODO_LIST','PING','INFO','UPTIME','LOG','VM_STATUS','VM_START','VM_TICK','VM_STOP','VM_OUTPUT','RESTART','REBOOT','ROLLBACK','RADIO'];
     check(none.includes(r.op)||Object.hasOwn(fields,r.op),'Unsupported operation');
     check(exact(r,['id','op',...(fields[r.op]??[])]),'Unexpected or missing field');
     if(r.op==='HELLO') {if(r.resume!==null) resumeState(r.resume);}
     if(r.op==='REGISTRY') check(typeof r.path==='string'&&/^\/[A-Za-z0-9_./-]{0,58}$/.test(r.path),'Invalid registry path');
     if(r.op==='VM_LOAD') check(typeof r.hex==='string'&&/^(?:[0-9a-f]{2}){16,768}$/i.test(r.hex),'Invalid PVM payload');
     if(r.op==='UPDATE') check(slot(r.slot),'Unknown firmware slot');
+    if(r.op==='TODO_ADD') check(typeof r.title==='string'&&r.title.length>=1&&r.title.length<=24&&
+        !/[^\x20-\x7e]/.test(r.title)&&r.title.trim().length,'Invalid TODO title');
+    if(r.op==='TODO_SET'||r.op==='TODO_REMOVE') check(Number.isSafeInteger(r.task)&&r.task>=1&&r.task<=0xffffffff,'Invalid TODO ID');
+    if(r.op==='TODO_SET') check(['PENDING','RUNNING','DONE','FAILED'].includes(r.state),'Invalid TODO state');
     return r;
+}
+
+// RADIO ADMIN has already authenticated and correlated this request before
+// dispatch. The managed guest owns the list; the supervisor stores no tasks.
+function todoCall(g,r) {
+    const action={TODO_ADD:1,TODO_LIST:2,TODO_SET:3,TODO_REMOVE:4}[r.op];
+    const states=['PENDING','RUNNING','DONE','FAILED'];
+    let data=empty;
+    if(action===1) data=enc.encode(r.title);
+    if(action===3||action===4) {
+        data=new Uint8Array(action===3?5:4);
+        new DataView(data.buffer).setUint32(0,r.task,true);
+        if(action===3)data[4]=states.indexOf(r.state);
+    }
+    const raw=g.call(21,data,[action]);
+    if(!raw.ok)return {ok:false,text:'TODO unsupported by this firmware or registry unavailable'};
+    const b=bytes(raw.hex),v=new DataView(b.buffer),status=['OK','INVALID','FULL','MISSING','EXHAUSTED'][b[0]];
+    check(status,'Malformed native TODO status');
+    const todo={status};
+    if(status!=='OK')check(b.length===1,'Malformed TODO error');
+    else if(action===1) {
+        check(b.length===5,'Malformed TODO ID');todo.id=v.getUint32(1,true);
+    } else if(action===2) {
+        todo.items=[];
+        for(let i=1;i<b.length;) {
+            check(i+6<=b.length,'Incomplete TODO item');
+            const length=b[i+5],state=states[b[i+4]];
+            check(length>=1&&length<=24&&i+6+length<=b.length&&state&&todo.items.length<6,'Malformed TODO item');
+            todo.items.push({id:v.getUint32(i,true),state,title:dec.decode(b.subarray(i+6,i+6+length))});
+            i+=6+length;
+        }
+    } else check(b.length===1,'Malformed TODO result');
+    return {ok:status==='OK',text:'TODO '+status,todo};
 }
 
 export class Guest {
@@ -153,6 +190,7 @@ export class Supervisor {
         let result;
         const g=this.guest;
         switch(r.op) {
+        case 'TODO_ADD':case 'TODO_LIST':case 'TODO_SET':case 'TODO_REMOVE':result=todoCall(g,r);break;
         case 'PING':result=g.call(1);break;
         case 'INFO':result=g.call(0);break;
         case 'UPTIME':result={ok:true,text:'Actual guest uptime '+Math.max(0,Date.now()-g.bootTime)+' ms'};break;

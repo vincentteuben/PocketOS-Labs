@@ -2,6 +2,7 @@
 'use strict';
 // Trusted host transport only. PocketOS itself contains no Node, WASI or libc.
 const fs = require('node:fs');
+const {randomBytes} = require('node:crypto');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const {VirtualRadio, CAPACITY} = require('./virtual_radio.cjs');
@@ -35,6 +36,52 @@ function registryPath(v) {
   return Buffer.from(v);
 }
 
+const TODO_ACTIONS = {todo_add:1, todo_list:2, todo_set:3, todo_remove:4};
+const TODO_STATES = ['PENDING', 'RUNNING', 'DONE', 'FAILED'];
+const TODO_STATUS = ['OK', 'INVALID', 'FULL', 'MISSING', 'EXHAUSTED'];
+
+function todoCommand(c) {
+  const name = c.op;
+  check(Object.hasOwn(TODO_ACTIONS, name), 'Invalid TODO operation');
+  const action = TODO_ACTIONS[name];
+  let data = Buffer.alloc(0);
+  if (name === 'todo_add') {
+    object(c, ['op', 'title']);
+    check(typeof c.title === 'string' && c.title.length >= 1 && c.title.length <= 24 && !/[^\x20-\x7e]/.test(c.title) && c.title.trim().length, 'TODO title must be 1..24 printable ASCII bytes');
+    data = Buffer.from(c.title);
+  } else if (name === 'todo_list') object(c, ['op']);
+  else {
+    object(c, name === 'todo_set' ? ['op','id','state'] : ['op','id']);
+    data = Buffer.alloc(name === 'todo_set' ? 5 : 4);
+    data.writeUInt32LE(integer(c.id, 1, 0xffffffff, 'TODO ID'));
+    if (name === 'todo_set') {
+      check(TODO_STATES.includes(c.state), 'Invalid TODO state');
+      data[4] = TODO_STATES.indexOf(c.state);
+    }
+  }
+  return native(name, 21, [action], data);
+}
+
+function todoResult(action, data) {
+  check(data.length >= 1 && data[0] < TODO_STATUS.length, 'Invalid TODO result');
+  const result = {status:TODO_STATUS[data[0]]};
+  if (data[0] !== 0) { check(data.length === 1, 'Invalid TODO error'); return result; }
+  if (action === 1) {
+    check(data.length === 5, 'Invalid TODO ADD result');
+    result.id = data.readUInt32LE(1);
+  } else if (action === 2) {
+    result.items = [];
+    for (let at=1; at<data.length;) {
+      check(at+6 <= data.length, 'Incomplete TODO record');
+      const len = data[at+5], state = TODO_STATES[data[at+4]];
+      check(len >= 1 && len <= 24 && at+6+len <= data.length && state && result.items.length < 6, 'Invalid TODO record');
+      result.items.push({id:data.readUInt32LE(at), state, title:data.subarray(at+6,at+6+len).toString('ascii')});
+      at += 6+len;
+    }
+  } else check(data.length === 1 && (action === 3 || action === 4), 'Invalid TODO result action');
+  return result;
+}
+
 // Translate strict typed requests into a fixed native ABI; never evaluate or
 // execute request strings, load user-selected paths, or accept permissions.
 function request(text) {
@@ -43,6 +90,7 @@ function request(text) {
   object(value, ['version', 'commands']);
   check(value.version === 1 && Array.isArray(value.commands) && value.commands.length >= 1 && value.commands.length <= 32, 'Expected version 1 and 1..32 commands');
   return value.commands.map((command) => {
+    if (command && Object.hasOwn(TODO_ACTIONS, command.op)) return todoCommand(command);
     object(command, ['op'], ['path', 'prefix', 'id', 'hex', 'offset', 'count', 'type', 'x', 'y', 'dx', 'dy', 'duration_ms']);
     const name = command.op;
     switch (name) {
@@ -133,6 +181,12 @@ function invoke(w, command) {
   const data = Buffer.from(w.memory.buffer, w.rod_data(), w.rod_data_size()).toString('hex');
   const row = {op: command.name, ok, elapsed_ms: performance.now() - at, text, hex: data};
   if (command.name === 'vm_call') row.abi_status = w.rod_abi();
+  if (ok && command.code === 21) row.todo = todoResult(command.args[0], Buffer.from(data, 'hex'));
+  if (ok && command.code === 24) {
+    const reply = Buffer.from(data, 'hex');
+    row.todo = reply.length ? {from:format(reply.readBigUInt64LE(0)), action:reply[8],
+      ...todoResult(reply[8], reply.subarray(9))} : null;
+  }
   return row;
 }
 
@@ -144,12 +198,20 @@ function native(name, code, args = [], data = Buffer.alloc(0)) {
 function meshRequest(text) {
   check(typeof text === 'string' && Buffer.byteLength(text) <= MAX_REQUEST, 'Request exceeds 32 KiB');
   const value = JSON.parse(text);
-  object(value, ['version', 'nodes', 'commands'], ['links']);
+  object(value, ['version', 'nodes', 'commands'], ['links','todo_admin']);
   check(value.version === 2, 'Expected version 2');
   check(Array.isArray(value.nodes) && value.nodes.length >= 1 && value.nodes.length <= 8, 'Expected 1..8 nodes');
   const nodes = value.nodes.map(id => integer(id, 1, 0xffffffff, 'node label'));
   const known = new Set(nodes);
   check(known.size === nodes.length, 'Duplicate node label');
+  const todoAdmin = Object.hasOwn(value, 'todo_admin') ? value.todo_admin : [];
+  check(Array.isArray(todoAdmin) && todoAdmin.length <= 28, 'Invalid TODO admin pairs');
+  const peers = new Set();
+  for (const pair of todoAdmin) {
+    check(Array.isArray(pair) && pair.length === 2 && known.has(pair[0]) && known.has(pair[1]) && pair[0] !== pair[1], 'Invalid TODO admin pair');
+    const key = [...pair].sort((a,b)=>a-b).join(':');
+    check(!peers.has(key), 'Duplicate TODO pair'); peers.add(key);
+  }
   const complete = nodes.flatMap((a, i) => nodes.slice(i + 1).map(b => [a,b]));
   const links = Object.hasOwn(value, 'links') ? value.links : complete;
   check(Array.isArray(links) && links.length <= 28, 'Expected at most 28 links');
@@ -176,6 +238,16 @@ function meshRequest(text) {
       return {name: c.op};
     }
     check(known.has(c.node), 'Unknown node');
+    if (c.op === 'todo_remote') {
+      object(c, ['op','node','to','command']);
+      check(known.has(c.to) && todoAdmin.some(([controller,target]) => controller === c.node && target === c.to), 'Unprovisioned TODO controller');
+      const command = todoCommand(c.command);
+      return {...native(c.op, 23, [c.to, command.args[0]], command.data), node:c.node};
+    }
+    if (c.op === 'todo_reply' || c.op === 'todo_cancel') {
+      object(c, ['op','node']);
+      return {...native(c.op, c.op === 'todo_reply' ? 24 : 25), node:c.node};
+    }
     if (c.op === 'neith_unicast') {
       object(c, ['op', 'node', 'to', 'hex']);
       check(known.has(c.to), 'Unknown destination');
@@ -197,10 +269,10 @@ function meshRequest(text) {
     const {node, ...existing} = c;
     return {...request(JSON.stringify({version: 1, commands: [existing]}))[0], node};
   });
-  return {nodes, links, commands};
+  return {nodes, links, commands, todoAdmin};
 }
 
-function executeMesh({nodes, links, commands}, bytes) {
+function executeMesh({nodes, links, commands, todoAdmin = []}, bytes) {
   const start = performance.now();
   bytes ??= fs.readFileSync(binary);
   const bus = new VirtualRadio(nodes, links);
@@ -212,6 +284,17 @@ function executeMesh({nodes, links, commands}, bytes) {
     addresses.set(id, euid);
     labels.set(euid, id);
     boots.push({node: id, euid: format(euid), cold_boot_ms, core_boot_ms});
+  }
+  // Keys are generated only within the trusted isolated host, never in requests or reports.
+  for (const [controller,target] of todoAdmin) {
+    const key = randomBytes(16);
+    try {
+      for (const [node,peer,role] of [[controller,target,1],[target,controller,0]]) {
+        const w = instances.get(node);
+        new Uint8Array(w.memory.buffer).set(key,w.rod_input());
+        check(w.rod_exec(22,16,...words(addresses.get(peer)),role,0,0,0) === 1,'TODO pairing failed');
+      }
+    } finally { key.fill(0); }
   }
   const cold_boot_ms = performance.now() - start;
   const results = [];
@@ -230,8 +313,8 @@ function executeMesh({nodes, links, commands}, bytes) {
     } else {
       // Request node IDs remain local topology labels. The actual native
       // destination consists of both 32-bit words of its allocated boot EUID.
-      const nativeCommand = [15, 19].includes(command.code) ?
-        {...command, args: words(addresses.get(command.args[0]))} : command;
+      const nativeCommand = [15, 19, 23].includes(command.code) ?
+        {...command, args: [...words(addresses.get(command.args[0])), ...command.args.slice(1)]} : command;
       row = {...invoke(instances.get(command.node), nativeCommand), node: command.node};
       if (['neith_receive', 'neith_receive_vm_input'].includes(command.name) && row.ok) {
         const data = Buffer.from(row.hex, 'hex');

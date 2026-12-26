@@ -19,6 +19,7 @@
 #include "ram_filesystem.h"
 #include "neith.h"
 #include "boot_identity.h"
+#include "todo_radio.h"
 
 extern "C" {
 __attribute__( ( import_module( "rod_host" ), import_name( "monotonic_us" ) ) ) uint64_t host_micros();
@@ -51,6 +52,47 @@ uint64_t started = 0;
 PocketOSVmInstance vm;
 alignas( PocketOS ) unsigned char core_storage[sizeof( PocketOS )];
 PocketOS* os = nullptr;
+rod::Todo todo;
+rod::TodoRadio todo_radio;
+uint64_t local_euid = 0;
+NeithPacket held_packet{};
+bool held = false;
+static_assert( rod::TodoFrame <= NEITH_MAX_PAYLOAD, "TODO must fit one NEITH packet" );
+
+bool publish_todo() {
+    auto& registry = os->state_->service_registry;
+    const auto now = os->clock_millis();
+    return registry.set( "/TODO/count", PocketOSValue::integer( int( todo.count() ) ), now ) &&
+        registry.set( "/TODO/pending", PocketOSValue::integer( int( todo.pending() ) ), now );
+}
+
+bool send_todo( uint64_t destination, const uint8_t* bytes, unsigned n ) {
+    return neith_unicast( destination, bytes, n );
+}
+
+void service_todo() {
+    if ( !todo_radio.active() || held ) return;
+    NeithPacket packet{};
+    if ( !neith_receive( packet ) ) return;
+    if ( !rod::TodoRadio::reserved( packet.payload, packet.length ) ) {
+        // Preserve ordinary application traffic, including zero-length packets.
+        held_packet = packet; held = true;
+        return;
+    }
+    if ( todo_radio.receive( todo, local_euid, packet.source, packet.destination,
+                             packet.payload, packet.length, send_todo ) ) publish_todo();
+}
+
+bool receive_application( NeithPacket& packet ) {
+    if ( held ) { packet = held_packet; held = false; return true; }
+    if ( !neith_receive( packet ) ) return false;
+    if ( todo_radio.active() && rod::TodoRadio::reserved( packet.payload, packet.length ) ) {
+        if ( todo_radio.receive( todo, local_euid, packet.source, packet.destination,
+                                 packet.payload, packet.length, send_todo ) ) publish_todo();
+        return false;
+    }
+    return true;
+}
 
 void append( const char* line ) {
     const size_t n = strlen( line );
@@ -158,6 +200,7 @@ bool equal( const char* span, size_t size, const char* literal ) {
 bool service( void*, bool write, const char* name, size_t sn, const char* key, size_t kn ) {
     if ( equal( name, sn, "IDENTITY" ) ) return !write && equal( key, kn, "euid" );
     if ( equal( name, sn, "NEITH" ) ) return !write && equal( key, kn, "address" );
+    if ( equal( name, sn, "TODO" ) ) return !write && ( equal( key, kn, "count" ) || equal( key, kn, "pending" ) );
     if ( !equal( name, sn, "SYSINFO" ) ) return false;
     if ( equal( key, kn, "target_fps" ) || equal( key, kn, "animations" ) ) return true;
     return !write && ( equal( key, kn, "version" ) || equal( key, kn, "uptime_ms" ) );
@@ -298,7 +341,8 @@ extern "C" int rod_init( uint64_t euid ) {
     };
     os = new ( core_storage ) PocketOS( p );
     if ( !os->init() || os->state_->graphics.ready() ) return 0;
-    if ( !neith_init( euid ) || !rod::publish_boot_identity( *os, euid, true ) ) return 0;
+    if ( !neith_init( euid ) || !rod::publish_boot_identity( *os, euid, true ) || !publish_todo() ) return 0;
+    local_euid = euid;
 
     boot_ready = true;
     os->loop();
@@ -353,14 +397,14 @@ extern "C" int rod_exec( unsigned op, unsigned n, int a, int b, int c, int d, in
         neith_unicast( rod::euid_from_words( uint32_t( a ), uint32_t( b ) ), input, n ); break;
     case 16: ok = n <= NEITH_MAX_PAYLOAD && neith_broadcast( input, n ); break;
     case 17:
-        if ( n == 0 ) { neith_update( uint32_t( a ) ); ok = true; }
+        if ( n == 0 ) { neith_update( uint32_t( a ) ); service_todo(); ok = true; }
         break;
     case 19: ok = n == 0 && guest.send_neith( rod::euid_from_words( uint32_t( a ), uint32_t( b ) ) ); break;
     case 18:
     case 20: {
         if ( n != 0 || ( op == 20 && !guest.can_receive_neith() ) ) break;
         NeithPacket packet{};
-        if ( neith_receive( packet ) ) {
+        if ( receive_application( packet ) ) {
             if ( op == 20 && !guest.feed( packet.payload, packet.length ) ) break;
             put64( result, packet.source );
             put64( result + 8, packet.destination );
@@ -370,6 +414,29 @@ extern "C" int rod_exec( unsigned op, unsigned n, int a, int b, int c, int d, in
         ok = true; // Empty inbox is a normal result, including after a tick.
         break;
     }
+    // Labs native ABI, deliberately outside the frozen PVM1 Contract table.
+    case 21:
+        result_size = todo.apply( unsigned( a ), input, n, result );
+        ok = publish_todo();
+        break;
+    case 22: {
+        // Trusted host provisioning only; never exposed in request schemas.
+        const auto peer = rod::euid_from_words( uint32_t( a ), uint32_t( b ) );
+        if ( n == 16 && peer != local_euid && ( c == 0 || c == 1 ) )
+            ok = todo_radio.pair( peer, input, c == 1 );
+        memset( input, 0, sizeof( input ) );
+        break;
+    }
+    case 23:
+        ok = todo_radio.request( local_euid, rod::euid_from_words( uint32_t( a ), uint32_t( b ) ),
+                                 unsigned( c ), input, n, send_todo );
+        break;
+    case 24:
+        if ( !n ) { result_size = todo_radio.reply( result ); ok = true; }
+        break;
+    case 25:
+        if ( !n ) { todo_radio.cancel(); ok = true; }
+        break;
     default: break;
     }
     return ok && !text_overflow;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {channel,Inbox,REQUEST,RESPONSE,hex,random,newId,tx,rx,unhex} from '../tools/radio-admin/protocol.mjs';
 import {Endpoint,bootstrap,controller} from '../tools/radio-admin/endpoint.mjs';
-import {Guest,DEMO} from '../tools/permanent-contact/supervisor.mjs';
+import {Guest,DEMO,parse} from '../tools/permanent-contact/supervisor.mjs';
 import {service} from '../tools/permanent-contact/service.mjs';
 import {upgrade,sha} from '../tools/permanent-contact/releases.mjs';
 const wallClock=Date.now;
@@ -33,6 +33,10 @@ assert.deepEqual(result.value,large);
 await assert.rejects(auth.seal(1,{text:'x'.repeat(9000)}));
 assert.throws(()=>bootstrap(JSON.stringify({type:'RADIO_HELLO',controller:src,resume:null,key:'chosen by client'})));
 assert.throws(()=>bootstrap(JSON.stringify({type:'RADIO_HELLO',controller:'bad',resume:null})));
+for(const r of [{id:1,op:'TODO_ADD',title:'x'.repeat(25)},{id:1,op:'TODO_ADD',title:'x\n'},
+    {id:1,op:'TODO_SET',task:1,state:'INVALID'},{id:1,op:'TODO_REMOVE',task:0},
+    {id:1,op:'TODO_LIST',shell:'whoami'}])assert.throws(()=>parse(JSON.stringify(r)));
+assert.equal(parse(JSON.stringify({id:1,op:'TODO_ADD',title:'Check power'})).title,'Check power');
 const router=service({}, {},'page');
 assert.equal((await router.fetch(new Request('https://private.example/radio-admin',{headers:{upgrade:'websocket',origin:'https://evil.example'}}))).status,403);
 assert.equal((await router.fetch(new Request('https://private.example/radio-admin',{method:'POST'}))).status,404);
@@ -73,7 +77,16 @@ assert.ok((await execute(session,'VM_START')).ok);
 assert.ok((await execute(session,'VM_TICK')).ok);
 const restart=await execute(session,'RESTART');assert.ok(restart.ok);assert.equal(restart.boot_id,first.boot_id);
 const memory=endpoint.target.guest.w.memory,mailboxMemory=endpoint.mailbox.w.memory,controllerMemory=client.guest.w.memory;
+const added=await execute(session,'TODO_ADD',{title:'Check radio'});
+assert.equal(added.todo.id,1);
+assert.deepEqual((await execute(session,'TODO_LIST')).todo.items,[{id:1,state:'PENDING',title:'Check radio'}]);
+assert.ok((await execute(session,'TODO_SET',{task:1,state:'DONE'})).ok);
+assert.deepEqual((await execute(session,'TODO_LIST')).todo.items,[{id:1,state:'DONE',title:'Check radio'}]);
+assert.ok((await execute(session,'TODO_REMOVE',{task:1})).ok);
+assert.deepEqual((await execute(session,'TODO_LIST')).todo.items,[]);
+assert.ok((await execute(session,'TODO_ADD',{title:'Volatile task'})).ok);
 const reboot=await execute(session,'REBOOT');assert.ok(reboot.ok&&reboot.boot_id!==first.boot_id);assert.notEqual(endpoint.target.guest.w.memory,memory);
+assert.deepEqual((await execute(session,'TODO_LIST')).todo.items,[]);
 assert.ok((await execute(session,'PING')).ok);
 const updated=await execute(session,'UPDATE',{slot:'B'});assert.ok(updated.ok&&updated.revision===2&&updated.sha256===manifest.B.sha256);
 assert.equal(endpoint.target.guest.w.pc_revision(),2);assert.notEqual(updated.boot_id,reboot.boot_id);
@@ -111,6 +124,15 @@ const sig=await channel({key:spoof.ready.key,session:spoof.ready.session,source:
 const [wrongSender]=await sig.seal(1,{id:1,op:'REBOOT'});
 await assert.rejects(spoof.endpoint.transfer(tx(foreign,spoof.ready.mailbox,wrongSender)),/source/);
 assert.equal(spoof.endpoint.target.count,0);
+
+const todoAttack=await open();
+const todoAuth=await channel({key:todoAttack.ready.key,session:todoAttack.ready.session,
+    source:todoAttack.ready.controller,destination:todoAttack.ready.mailbox,direction:REQUEST});
+const [goodTodo]=await todoAuth.seal(1,{id:1,op:'TODO_ADD',title:'Do not execute'});
+const badTodo=goodTodo.slice();badTodo[28]^=1;
+await assert.rejects(todoAttack.endpoint.transfer(tx(todoAttack.client.guest,todoAttack.ready.mailbox,badTodo)),/HMAC/);
+assert.equal(todoAttack.endpoint.target.count,0);
+assert.equal((await execute(todoAttack,'TODO_LIST')).todo.items.length,0);
 
 const fault=await Endpoint.open({A:mods.A,B:mods.A},manifest,bootstrap(JSON.stringify({type:'RADIO_HELLO',controller:newId(),resume:null})));
 const faultClient=await controller(mods.A,manifest.A,fault.ready.controller,fault.ready);
