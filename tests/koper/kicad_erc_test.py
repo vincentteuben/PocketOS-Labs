@@ -42,6 +42,30 @@ RULES = {
     "same_local_global_label": ("One name, used in two ways", "some"),
     "similar_labels": ("Names that differ in capitals only", "some"),
     "hier_label_mismatch": ("Sheet and label do not match", "place"),
+    "missing_unit": ("Not all of this chip is placed", "number"),
+    "missing_power_pin": ("Not all of this chip is placed", "errors"),
+    "different_unit_net": ("One pin on two connections", "some"),
+    "duplicate_pins": ("One pin on two connections", "some"),
+    "different_unit_footprint": ("One chip with two footprints", "number"),
+    "duplicate_sheet_names": ("Two sheets have this name", "some"),
+    "bus_to_net_conflict": ("A bus and a line are mixed up", "some"),
+    "net_not_bus_member": ("This line is not in the bus", "number"),
+    "ground_pin_not_ground": ("A ground pin that is not on ground", "place"),
+    "unit_value_mismatch": ("One chip with two values", "number"),
+}
+
+# What RIZZISTA leaves to KiCad, as doc/RIZZISTA.md says.
+LEFT_OUT = {
+    "footprint_link_issues", "footprint_filter", "lib_symbol_issues", "lib_symbol_mismatch", "endpoint_off_grid", "simulation_model_issue",
+    "undefined_netclass", "conflicting_netclasses", "unresolved_variable", "field_name_whitespace", "stacked_pin_name", "four_way_junction", "single_global_label",
+}
+
+# The same thing below another heading.
+PART_OF = {
+    "missing_input_pin": "Not all of this chip is placed", "missing_bidi_pin": "Not all of this chip is placed",
+    "same_local_global_power": "One name, used in two ways", "similar_power": "Names that differ in capitals only",
+    "similar_label_and_power": "Names that differ in capitals only", "label_multiple_wires": "Not every KiCad reads this the same",
+    "duplicate_reference": "Two parts have this name", "unannotated": "This part has no number yet",
 }
 
 
@@ -156,6 +180,10 @@ def judge(first):
         if kind in ORDER:
             here = [f for f in here if net_of.get(f[0]) not in apart and not (how == "point" and f[0][1:] in away)]
             there = [f for f in there if not any(net_of.get(p) in apart or (how == "point" and p[1:] in away) for p in f[0])]
+        if kind == "net_not_bus_member":
+            # A bus without any name KiCad only reports now and then.
+            here = [f for f in here if not f[2].endswith("neither has the bus")]
+            there = [f for f in there if "<NO NET>" not in f[1]]
         if kind == "pin_not_connected":
             # Whether a pin with a power flag counts as open also depends on the order.
             # Of power signs that only meet each other it picks any one.
@@ -182,10 +210,17 @@ def judge(first):
         elif how == "number":
             # KiCad reports these on the main sheet, at the beginning of the line.
             a, b = {len(here)}, {len(there)}
+        elif how == "errors":
+            a, b = {sum(f[1] == "error" for f in here)}, {len(there)}
         else:
             a, b = bool(here), bool(there)
         if a != b:
             wrong.append(f"{kind}: " + (f"KiCad {b}, here {a}" if how == "some" else f"only KiCad {sorted(b - a, key=str)[:3]}, only here {sorted(a - b, key=str)[:3]}"))
+    for kind in set(found) - set(RULES) - LEFT_OUT:
+        if kind not in PART_OF:
+            wrong.append(f"{kind}: RIZZISTA does not know this rule")
+        elif not ours.get(PART_OF[kind]):
+            wrong.append(f"{kind}: only KiCad")
     counts = ", ".join(f"{len(v)} {k}" for k, v in sorted(found.items()) if k in RULES)
     return (f"FAIL {len(nets)} nets\n      " + "\n      ".join(wrong)) if wrong else f"PASS {len(theirs)} nets, {counts or 'no faults'}"
 

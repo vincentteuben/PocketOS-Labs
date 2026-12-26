@@ -962,6 +962,21 @@ void test_app_check() {
     press( 4 );
     tap( 300, 118 );
     EXPECT( says( "Note: Not everything was checked" ) );
+
+    // With its main sheet among the files the check begins there by itself.
+    koper_host::clear_files();
+    koper_host::add_file( "a_sub.kicad_sch", sheet( part( "100 100 0" ) + "(hierarchical_label \"A\" (at 100 96.19 0) (uuid 9))" ) );
+    koper_host::add_file( "main.kicad_sch", sheet( "(sheet (at 50 50) (size 20 20) (uuid 77) (property \"Sheetname\" \"S\" (at 0 0 0)) (property \"Sheetfile\" \"a_sub.kicad_sch\" (at 0 0 0)))(sheet_instances)" ) );
+    koper_host::publish_files();
+    run( 400 );
+    tap( 300, 118 );
+    EXPECT( says( "a_sub.kicad_sch" ) );
+    press( 4 );
+    EXPECT( says( "Check found: " ) );
+    tap( 300, 118 );
+    EXPECT( silent( "Not everything was checked" ) );
+    for ( int i = 0; i < 5 && silent( "main.kicad_sch, " ); ++i ) tap( silent( "Check found" ) ? 60 : 1206, 30 );
+    EXPECT( says( "main.kicad_sch, " ) );
 }
 
 // The example board on a wide screen: layers, both sides, and choices.
@@ -970,7 +985,7 @@ void test_app_board() {
     koper_host::publish_files();
     run( 400 );
     tap( 640, 400 ); // Puts the message about the empty choice away.
-    for ( int i = 0; i < 5 && silent( "Start" ); ++i ) tap( silent( "Check found" ) ? 60 : 1206, 30 );
+    for ( int i = 0; i < 5 && silent( "Start" ); ++i ) tap( silent( "Check found" ) && silent( "Choose a" ) ? 60 : 1206, 30 );
     tap( 640, 607 );
     EXPECT( says( "Example: blinking lights, board of 56 x 42 mm, 11 parts, from the front, 4 of 7 layers on" ) );
     const uint32_t start = picture();

@@ -76,6 +76,7 @@ private:
     Spotlight choice_;
     int layers_open_ = -1;    // -1 until the first picture knows the screen.
     float scrolled_ = 0;
+    int card_height_ = 0;
     bool information_ = false;
     bool fresh_ = true;       // The board still has to be fitted.
     bool used_ = false;

@@ -264,7 +264,10 @@ void View::text( PocketOSAppContext& c, const Text& text, uint16_t color, uint16
     // At small sizes the font loses its point, and 3.3V would read as 33V.
     if ( cell < 18 )
         for ( size_t at = text.value.find( '.' ); at != std::string::npos; at = text.value.find( '.', at + 1 ) ) {
-            const float middle = ( text_width( text.value.substr( 0, at ) ) + text_width( "." ) / 2 ) * text.height * scale_;
+            if ( at + 1 == text.value.size() || !std::isdigit( uint8_t( text.value[at + 1] ) ) ) continue;
+            const auto before = text.value.substr( 0, at );
+            const float middle = text.vertical ? ( text_width( before ) + text_width( "." ) / 2 ) * text.height * scale_
+                : float( c.text_width_at_height( before.c_str(), PocketOSTextSize::Normal, cell ) ) + text_width( "." ) / 2 * text.height * scale_;
             const int size = cell < 12 ? 1 : 2;
             const int px = text.vertical ? whole( y1 - middle ) : whole( x0 + middle );
             if ( text.vertical ) c.fill_rect( whole( x1 ) - size, px - size / 2, size, size + 1, 0, color );

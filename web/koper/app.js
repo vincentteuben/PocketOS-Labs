@@ -45,7 +45,13 @@
         canvas.style.height = Math.floor(height * scale) + "px";
     }
     fit();
-    addEventListener("resize", fit);
+    addEventListener("resize", () => {
+        fit();
+        const room = document.querySelector("main").getBoundingClientRect();
+        if (Math.max(room.width / room.height, room.height / room.width) > 1.2 && (room.width > room.height) !== (width > height))
+            status("RIZZISTA keeps the shape it started with. Turn back, or save and reload the page.");
+        else if ($("status").textContent.startsWith("RIZZISTA keeps")) status("");
+    });
 
     function place(event) {
         const box = canvas.getBoundingClientRect();

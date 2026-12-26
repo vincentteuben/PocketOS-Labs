@@ -100,19 +100,32 @@ About the electrical check:
 
 - It uses the rules and the levels that KiCad gives a new project. Rules that a project
   changed in its `.kicad_pro` file, and faults that were excluded there, are not read.
-- It does not check footprints, simulation models, libraries, or the grid.
+- It leaves these rules to KiCad: footprints, simulation models, libraries, the grid,
+  net classes, variables in a text, names of stacked pins, spaces around the name of a
+  field, four lines on one dot, and a global name that is used once.
+- A name with a variable in it, such as `${REVISION}`, is taken as it is written, and
+  Check says that KiCad can read it in another way.
+- Of two sheets with one name the names inside stay apart here; KiCad joins them. Check
+  reports the double name as an error, but not what follows from it.
+- Two folders with a sheet of the same name cannot be read together, because a browser
+  gives files without their folder. The app then checks nothing and changes nothing.
+- A line to a bus without a name is always reported, by KiCad only now and then.
+- The list holds 2,000 errors and 2,000 warnings, and says how many are left out.
 - A name of a sheet pin that also joins a global name in a bus, and names that only
   meet through a sheet, are read in different ways by KiCad itself, depending on the
-  order in the file. Of 300 drawings made at random 5 differ there, and in 113 more
-  RIZZISTA said that the place is unclear.
-- Check always looks at the whole project for the circuit, and at the open sheet for
-  the drawing.
+  order in the file. Of 600 drawings made at random, full of such places, 17 differ,
+  and in 225 more RIZZISTA said that the place is unclear.
+- Check looks at the whole project for the circuit, and at the open sheet for the
+  drawing. From a sheet that was opened by itself it goes to the main sheet when that
+  is among the opened files; otherwise it says that not all was checked.
 
 About boards:
 
 - A board can be viewed, not changed or checked.
 - Not shown, but counted on the information card: keep-out areas, tables, pictures,
   barcodes, text in frames, and drawings on the layers for solder mask and paste.
+- Drawn in a simpler way, and counted there too: hatched areas have only their edge,
+  dashed lines have no gaps, and cut-out letters stand there without their block.
   The openings that pads make in the solder mask are not drawn.
 - A copper area is shown as KiCad last filled it. An area that was never filled is
   counted as not shown.
@@ -120,7 +133,8 @@ About boards:
 - Letters are those of the system font, as wide as those of KiCad. Text in another
   font has the outlines that KiCad stored.
 - On the layers inside, a via without a connection there can miss its ring in the
-  file; RIZZISTA then looks only at tracks that end near its middle.
+  file; RIZZISTA then looks only at tracks that end near its middle. The same goes for
+  a pad with that setting.
 - Boards made with KiCad 5 up to 10 can be read; an older file has to be saved
   in a newer KiCad first.
 
@@ -167,6 +181,8 @@ About schematics:
 - The names and values of our own parts can stand close to a line that is drawn
   later. The app moves them in the picture; KiCad shows them where they are.
 - The size of the sheet is A4 for a new drawing.
+- The screen keeps the shape it had at the start. After turning a phone the app says
+  so; reload the page to use the other shape.
 - A browser cannot tell whether a download really reached the disk.
 - Tested on Linux and in Chromium. Not tested on a Tab5, other browsers, or a
   real phone.

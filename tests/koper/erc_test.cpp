@@ -23,6 +23,11 @@ std::string library() {
             "_1_1\" (pin " + kind + " line (at 0 0 180) (length 2.54) (name \"P\") (number \"1\"))))";
     // A supply sign, such as GND.
     text += "(symbol \"T:GND\" (power) (property \"Reference\" \"#PWR\" (at 0 0 0)) (property \"Value\" \"GND\" (at 0 0 0)) (symbol \"GND_1_1\" (pin power_in line (at 0 0 270) (length 0) (name \"GND\") (number \"1\"))))";
+    // A chip with two switches and a third unit for its supply; both switches share pin 9.
+    text += "(symbol \"T:chip\" (property \"Reference\" \"U\" (at 0 0 0)) (property \"Value\" \"X\" (at 0 0 0))"
+            "(symbol \"chip_1_1\" (pin passive line (at 0 0 180) (length 2.54) (name \"C\") (number \"9\")))"
+            "(symbol \"chip_2_1\" (pin passive line (at 0 0 180) (length 2.54) (name \"C\") (number \"9\")))"
+            "(symbol \"chip_3_1\" (pin power_in line (at 0 0 180) (length 2.54) (name \"GND\") (number \"4\")) (pin power_in line (at 0 -5.08 180) (length 2.54) (name \"VDD\") (number \"8\"))))";
     return text + ")";
 }
 
@@ -37,6 +42,12 @@ std::string pin( const std::string& kind, int x, int y, std::string name = "" ) 
         "\" (at 0 0 0)) (property \"Value\" \"" + ( kind == "GND" ? "GND" : "X" ) + "\" (at 0 0 0)))\n";
 }
 
+std::string unit( int number, int x, int y, const std::string& footprint = "" ) {
+    return "(symbol (lib_id \"T:chip\") (at " + at( x, y ) + " 0) (unit " + std::to_string( number ) + ") (uuid 5555-" + std::to_string( number ) +
+        ") (property \"Reference\" \"U9\" (at 0 0 0)) (property \"Value\" \"X\" (at 0 0 0)) (property \"Footprint\" \"" + footprint + "\" (at 0 0 0)))\n";
+}
+
+std::string bus( int x0, int y0, int x1, int y1 ) { return "(bus (pts (xy " + at( x0, y0 ) + ") (xy " + at( x1, y1 ) + ")) (stroke (width 0)) (uuid 6))\n"; }
 std::string line( int x0, int y0, int x1, int y1 ) { return "(wire (pts (xy " + at( x0, y0 ) + ") (xy " + at( x1, y1 ) + ")) (stroke (width 0)) (uuid 3))\n"; }
 std::string label( const std::string& kind, const std::string& name, int x, int y ) { return "(" + kind + " \"" + name + "\" (at " + at( x, y ) + " 0) (uuid 4))\n"; }
 std::string cross( int x, int y ) { return "(no_connect (at " + at( x, y ) + ") (uuid 5))\n"; }
@@ -118,4 +129,54 @@ void test_electrical() {
     // A sheet that is not there is told, not guessed.
     const auto alone = judged( outside + sub( "IN" ) );
     EXPECT( alone.missing.size() == 1 && alone.missing[0] == "sub.kicad_sch" );
+
+    // Two sheets with one name, for KiCad also with other capitals.
+    auto twin = sub( "IN" );
+    twin.replace( twin.find( "\"Sub\"" ), 5, "\"SUB\"" );
+    twin.replace( twin.find( "7777" ), 4, "7778" );
+    const auto twins = judged( outside + sub( "IN" ) + twin, inside + label( "hierarchical_label", "IN", 20, 10 ) );
+    EXPECT( std::count_if( twins.faults.begin(), twins.faults.end(), []( const Fault& f ) { return f.rule == Rule::SheetTwice; } ) == 1 );
+
+    // Units of a chip. Without its supply unit it is an error, without another one a warning.
+    const auto to = [&]( const std::string& name, int y ) { return pin( "passive", 20, y ) + line( 10, y, 20, y ) + label( "label", name, 14, y ); };
+    const auto supply = unit( 3, 10, 30 ) + pin( "power_out", 20, 30 ) + line( 10, 30, 20, 30 ) + pin( "power_out", 20, 32 ) + line( 10, 32, 20, 32 );
+    const std::string good = label( "label", "GND", 14, 30 );
+    EXPECT( only( judged( unit( 1, 10, 10 ) + to( "A", 10 ) + unit( 2, 10, 20 ) + to( "A", 20 ) + supply + good ), {} ) );
+    const auto powerless = judged( unit( 1, 10, 10 ) + to( "A", 10 ) + unit( 2, 10, 20 ) + to( "A", 20 ) );
+    EXPECT( only( powerless, { { Rule::UnitMissing, 1 } } ) && powerless.errors == 1 );
+    const auto half = judged( unit( 1, 10, 10 ) + to( "A", 10 ) + supply + good );
+    EXPECT( only( half, { { Rule::UnitMissing, 1 } } ) && half.errors == 0 && half.warnings == 1 );
+    EXPECT( only( judged( unit( 1, 10, 10 ) + to( "A", 10 ) + unit( 2, 10, 20 ) + to( "B", 20 ) + supply + good ), { { Rule::PinTwice, 1 } } ) );
+    EXPECT( only( judged( unit( 1, 10, 10, "F:A" ) + to( "A", 10 ) + unit( 2, 10, 20, "F:B" ) + to( "A", 20 ) + supply + good ), { { Rule::UnitFootprints, 1 } } ) );
+    // The names of the supply lines are changed over.
+    EXPECT( only( judged( unit( 1, 10, 10 ) + to( "A", 10 ) + unit( 2, 10, 20 ) + to( "A", 20 ) + supply + label( "label", "GND", 14, 32 ) ), { { Rule::GroundPin, 1 } } ) );
+
+    // Buses and lines.
+    EXPECT( only( judged( pair + label( "label", "Q[0..3]", 14, 10 ) ), { { Rule::BusMix, 1 } } ) );
+    EXPECT( only( judged( bus( 10, 10, 10, 20 ) + label( "label", "Q[0..3]", 10, 12 ) ), {} ) );
+    EXPECT( only( judged( bus( 10, 10, 10, 20 ) + label( "label", "PLAIN", 10, 12 ) ), { { Rule::BusMix, 1 } } ) );
+    const auto entry = [&]( const std::string& name ) {
+        return bus( 10, 10, 10, 20 ) + label( "label", "Q[0..3]", 10, 12 ) + "(bus_entry (at " + at( 10, 15 ) + ") (size 2.54 2.54) (stroke (width 0)) (uuid 8))\n" + pin( "output", 20, 16 ) + pin( "input", 26, 16 ) + line( 11, 16, 20, 16 ) + line( 20, 16, 26, 16 ) + label( "label", name, 14, 16 );
+    };
+    EXPECT( only( judged( entry( "Q1" ) ), {} ) );
+    EXPECT( only( judged( entry( "Z" ) ), { { Rule::NotInBus, 1 } } ) );
+
+    // What cannot be judged is told.
+    EXPECT( only( judged( pair + label( "label", "${NAME}", 14, 10 ) ), { { Rule::Unclear, 1 } } ) );
+    EXPECT( only( judged( pin( "nothing", 10, 10 ) ), { { Rule::NoDrawing, 1 } } ) );
+
+    // An error stays in the list, however many warnings come before it.
+    std::string much;
+    for ( int i = 0; i < 1100; ++i ) much += line( 10, 40 + 2 * i, 12, 40 + 2 * i ) + label( "global_label", "N" + std::to_string( i ), 10, 40 + 2 * i );
+    const auto full = judged( much + pin( "output", 10, 10 ) + pin( "output", 20, 10 ) + line( 10, 10, 20, 10 ) );
+    EXPECT( std::any_of( full.faults.begin(), full.faults.end(), []( const Fault& f ) { return f.rule == Rule::PinsFight; } ) );
+    EXPECT( full.errors + full.warnings == int( full.faults.size() ) + full.left_out );
+
+    // Two folders with one name for a sheet.
+    auto other = sub( "IN" );
+    other.replace( other.find( "\"sub." ), 5, "\"b/sub." );
+    other.replace( other.find( "7777" ), 4, "7779" );
+    auto deep = sub( "IN" );
+    deep.replace( deep.find( "\"sub." ), 5, "\"a/sub." );
+    EXPECT( !judged( deep + other, inside ).problem.empty() );
 }

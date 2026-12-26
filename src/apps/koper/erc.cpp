@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <memory>
 #include <numeric>
 #include <set>
@@ -16,9 +17,10 @@ namespace pocketos::koper {
 
 namespace {
 
-constexpr size_t MAX_FAULTS = 2000;
+constexpr int MAX_FAULTS = 2000;     // Errors, and as many warnings.
 constexpr size_t MAX_MEMBERS = 1024; // Lines in one bus.
 constexpr size_t MAX_NAMES = 4;      // Pins or names in one sentence.
+constexpr size_t MAX_DETAIL = 240;   // Letters in one sentence.
 
 // Kinds of pins, in the order of the table below.
 enum class Type : uint8_t { Input, Output, Bidirectional, TriState, Passive, Free, Unspecified, PowerIn, PowerOut, OpenCollector, OpenEmitter, NotConnected };
@@ -191,6 +193,11 @@ private:
     void pins( const Group& net );
     void piece( const Group& here, const Group& net );
     void far( const Group& net );
+    void bus_names( const Group& here );
+    void bus_entries( const Page& page );
+    void pins_twice();
+    void grounds();
+    void units();
     void names();
     void line_ends( const Page& page );
     void sheets( const Page& page );
@@ -259,6 +266,26 @@ void Check::load( const Place& first, const std::vector<Place>& visits ) {
             if ( circuit.differs( j.at, true ) ) add( Rule::Unclear, false, *page, point( j.at ), "A dot halfway a line: KiCad 10 connects there, KiCad 7 does not" );
         for ( const auto& t : circuit.terminals )
             if ( t.kind == Kind::Label && circuit.differs( t.at, false ) ) add( Rule::Unclear, false, *page, point( t.at ), "A name where lines cross: KiCad 10 connects them, KiCad 7 does not" );
+
+        for ( const auto& t : circuit.terminals ) {
+            if ( t.kind != Kind::Flag ) continue;
+            const auto holds = [&]( const auto& o ) { return o.kind != Kind::Flag && o.kind != Kind::Label && o.kind != Kind::NoConnect && o.at == t.at; };
+            const Point p = point( t.at );
+            const auto edge = [&]( const auto& e ) {
+                const auto far = []( Point a, Point b ) { return std::hypot( a.x - b.x, a.y - b.y ); };
+                return far( e.first, p ) + far( p, e.second ) - far( e.first, e.second ) < 0.001f;
+            };
+            if ( std::any_of( page->sheet.rule_edges.begin(), page->sheet.rule_edges.end(), edge ) ) continue;
+            if ( std::none_of( circuit.lines.begin(), circuit.lines.end(), [&]( const auto& l ) { return Circuit::on_line( l, t.at ); } ) && std::none_of( circuit.terminals.begin(), circuit.terminals.end(), holds ) )
+                add( Rule::NameLoose, true, *page, point( t.at ), "A sign with rules for a line" );
+        }
+        const auto below = [&]( Knot at, bool bus ) { return std::any_of( circuit.lines.begin(), circuit.lines.end(), [&]( const auto& l ) { return l.bus == bus && Circuit::on_line( l, at ); } ); };
+        for ( const auto& t : circuit.terminals )
+            if ( t.kind == Kind::Label && below( t.at, true ) && below( t.at, false ) ) add( Rule::BusMix, true, *page, point( t.at ), "A name where a line meets a bus" );
+        for ( const auto& j : circuit.joints )
+            if ( below( j.at, true ) && below( j.at, false ) ) add( Rule::BusMix, true, *page, point( j.at ), "A dot where a line meets a bus; use an entry instead" );
+        for ( const auto& l : page->sheet.labels )
+            if ( l.name.find( "${" ) != l.name.npos ) add( Rule::Unclear, false, *page, l, l.name + " holds a variable, which KiCad fills in; it can then meet another name" );
 
         page->terminals = std::move( circuit.terminals );
         page->lines = std::move( circuit.lines );
@@ -455,7 +482,18 @@ void Check::add( Rule rule, bool error, const Page& page, Point at, std::string 
     const Knot k = knot( at );
     const auto key = std::to_string( int( rule ) ) + " " + std::to_string( k.x ) + " " + std::to_string( k.y ) + " " + page.place.file +
         ( rule == Rule::TwoNames || rule == Rule::SameName ? detail : "" );
-    if ( result_.faults.size() >= MAX_FAULTS || !known_.insert( key ).second ) return;
+    if ( !known_.insert( key ).second ) return;
+    if ( ++( error ? result_.errors : result_.warnings ) > MAX_FAULTS ) {
+        ++result_.left_out;
+        return;
+    }
+    if ( detail.size() > MAX_DETAIL ) detail = detail.substr( 0, MAX_DETAIL ) + "...";
+    // A line above a name is written as ~{NAME}.
+    for ( size_t at = detail.find( "~{" ); at != detail.npos; at = detail.find( "~{", at ) ) {
+        const size_t end = detail.find( '}', at );
+        if ( end != detail.npos ) detail.erase( end, 1 );
+        detail.erase( at, 2 );
+    }
     int ignored = 0;
     result_.faults.push_back( { rule, error, page.place, at, printable( detail, ignored ) } );
 }
@@ -528,6 +566,7 @@ void Check::pins( const Group& net ) {
 // What hangs together on one sheet, (here), as part of the whole (net).
 void Check::piece( const Group& here, const Group& net ) {
     const bool bus = std::any_of( here.lines.begin(), here.lines.end(), []( const auto& l ) { return l.first->lines[l.second].bus; } );
+    bus_names( here );
     if ( bus ) return;
 
     const auto real = connecting( here.pins );
@@ -676,6 +715,83 @@ void Check::line_ends( const Page& page ) {
             if ( !l.bus && !( l.a == l.b ) && ends[k] == 1 && !held.count( k ) ) add( Rule::LineEnd, false, page, point( k ), "" );
 }
 
+// The short slanted lines between a bus and a line.
+void Check::bus_entries( const Page& page ) {
+    std::set<int> lines;
+    for ( size_t i = 0; i < page.lines.size(); ++i )
+        if ( !page.lines[i].bus ) lines.insert( groups_.root( page.line_nets[i] ) );
+    size_t i = 0;
+    while ( i < page.terminals.size() && page.terminals[i].kind != Kind::BusEntry ) ++i;
+    const Members members( aliases_ );
+    for ( ; i + 1 < page.terminals.size() && page.terminals[i].kind == Kind::BusEntry; i += 2 ) {
+        const bool first = page.on_bus[i], second = page.on_bus[i + 1];
+        const size_t free = first ? i + 1 : i, bus = first ? i : i + 1;
+        const auto& at = page.terminals[free].at;
+        const auto net = nets_.find( groups_.root( page.nets[free] ) );
+        const bool pin = net != nets_.end() && !net->second.pins.empty();
+        const bool line = std::any_of( page.lines.begin(), page.lines.end(), [&]( const auto& l ) { return !l.bus && Circuit::on_line( l, at ); } );
+        if ( !line && ( first || second ) ) {
+            add( Rule::LineEnd, false, page, point( at ), "The other end is on a bus" );
+            if ( !pin ) add( Rule::LineLoose, true, page, point( at ), "It only touches a bus" );
+        }
+        if ( first == second || !pin ) continue;
+
+        // Of two names KiCad takes the first in the alphabet. A name for the whole
+        // project may leave the bus.
+        std::set<std::string> inside, names;
+        std::string title;
+        bool whole = false, elsewhere = false;
+        const int bus_piece = groups_.root( page.nets[bus] );
+        for ( size_t k = 0, label = 0, sheet_pin = 0; k < page.terminals.size(); ++k ) {
+            const Kind kind = page.terminals[k].kind;
+            if ( kind != Kind::Label && kind != Kind::SheetPin ) continue;
+            const auto text = unescape( kind == Kind::Label ? page.sheet.labels[label++].name : page.sheet.sheet_pins[sheet_pin++].name );
+            if ( groups_.root( page.nets[k] ) != bus_piece ) continue;
+            for ( const auto& member : members.of( text ) ) inside.insert( member );
+            title = text;
+        }
+        for ( const auto* items : { &net->second.pins, &net->second.labels } )
+            for ( const auto& item : *items )
+                if ( const auto text = name_of( item ); !text.empty() ) {
+                    if ( global( item ) || item.page == &page ) names.insert( text ), whole |= global( item );
+                    else elsewhere |= inside.count( text ) > 0;
+                }
+        for ( const auto& p : net->second.sheet_pins ) elsewhere |= inside.count( unescape( p.sheet_pin->name ) ) > 0;
+        if ( whole || elsewhere || ( !names.empty() && inside.count( *names.begin() ) ) ) continue;
+        add( Rule::NotInBus, false, page, point( at ), ( names.empty() ? "It has no name" : *names.begin() + " is not one of its names" ) + ( title.empty() ? ", and neither has the bus" : ", the bus is " + title ) );
+    }
+}
+
+// A bus has a name such as D[0..7], a line has not.
+void Check::bus_names( const Group& here ) {
+    if ( here.lines.empty() ) return;
+    const bool bus = std::any_of( here.lines.begin(), here.lines.end(), []( const auto& l ) { return l.first->lines[l.second].bus; } );
+    const Members members( aliases_ );
+    std::set<std::string> names;
+    const Item* last = nullptr;
+    for ( const auto* items : { &here.labels, &here.sheet_pins } )
+        for ( const auto& item : *items ) {
+            const auto text = unescape( item.label ? item.label->name : item.sheet_pin->name );
+            const bool of_bus = !members.of( text ).empty() || text == "{}";
+            if ( of_bus != bus ) add( Rule::BusMix, true, *item.page, item.at(), text + ( bus ? " is the name of one line, but it is on a bus" : " is the name of a bus, but it is on one line" ) );
+            if ( bus && item.label && names.insert( text ).second ) last = &item;
+        }
+    if ( names.size() < 2 ) return;
+    std::string all;
+    for ( const auto& n : names ) all += ( all.empty() ? "" : " and " ) + n;
+    add( Rule::TwoNames, false, *last->page, last->at(), all );
+}
+
+// Two names that KiCad takes for one.
+static bool alike( std::string a, std::string b ) {
+    for ( auto* s : { &a, &b } ) {
+        std::transform( s->begin(), s->end(), s->begin(), []( unsigned char c ) { return char( std::tolower( c ) ); } );
+        s->erase( 0, s->find_first_not_of( ' ' ) );
+        s->erase( s->find_last_not_of( ' ' ) + 1 );
+    }
+    return a == b;
+}
+
 // Signs on the edge of a sheet against the labels inside.
 void Check::sheets( const Page& page ) {
     for ( size_t i = 0; i < page.sheet.sheets.size(); ++i ) {
@@ -683,6 +799,11 @@ void Check::sheets( const Page& page ) {
         const auto inside = by_path_.find( page.place.path + "/" + sheet.uuid );
         if ( inside == by_path_.end() ) continue;
         const Page& child = *inside->second;
+        for ( size_t k = 0; k < i; ++k )
+            if ( alike( page.sheet.sheets[k].name, sheet.name ) ) {
+                add( Rule::SheetTwice, true, page, sheet.box.center(), sheet.name + "; KiCad mixes up the names inside them" );
+                break;
+            }
         for ( const auto& p : page.sheet.sheet_pins )
             if ( p.sheet == int( i ) && std::none_of( child.sheet.labels.begin(), child.sheet.labels.end(), [&]( const Label& l ) { return l.kind == "hierarchical_label" && unescape( l.name ) == unescape( p.name ); } ) )
                 add( Rule::SheetPin, true, page, p, p.name + " has no label inside " + sheet.name );
@@ -702,6 +823,7 @@ void Check::parts() {
         for ( const auto& s : page->sheet.symbols ) {
             if ( s.power || s.stored_reference.empty() || s.stored_reference[0] == '#' ) continue;
             const Point at = s.box.empty() ? Point{} : s.box.center();
+            if ( !s.drawn ) add( Rule::NoDrawing, false, *page, at, s.reference + " has no drawing in this file, so its connections are not checked" );
             if ( s.stored_reference.back() == '?' || s.stored_reference.find_first_of( "0123456789" ) == std::string::npos ) {
                 add( Rule::NoNumber, true, *page, at, s.stored_reference + " " + s.value );
                 continue;
@@ -715,9 +837,87 @@ void Check::parts() {
             const bool units = a.part->units > 1 && b.part->units > 1;
             const bool twice = !units || std::any_of( uses.begin(), uses.begin() + long( i ), [&]( const Seen& s ) { return s.part->reference == b.part->reference; } );
             if ( twice ) add( Rule::SameName, true, *b.page, at, b.part->reference + " is used for more than one part" );
-            else if ( a.part->stored_value != b.part->stored_value )
-                add( Rule::UnitValues, true, *b.page, at, a.part->reference + " is " + a.part->value + ", " + b.part->reference + " is " + b.part->value );
+            else {
+                if ( a.part->stored_value != b.part->stored_value )
+                    add( Rule::UnitValues, true, *b.page, at, a.part->reference + " is " + a.part->value + ", " + b.part->reference + " is " + b.part->value );
+                if ( !a.part->footprint.empty() && !b.part->footprint.empty() && a.part->footprint != b.part->footprint )
+                    add( Rule::UnitFootprints, true, *b.page, at, a.part->reference + " has " + a.part->footprint + ", " + b.part->reference + " has " + b.part->footprint );
+            }
         }
+}
+
+// Units that nobody placed. Their supply pins stay without a supply.
+void Check::units() {
+    struct Chip {
+        const Page* page = nullptr;
+        const Symbol* part = nullptr;
+        std::set<int> placed;
+    };
+    std::map<std::string, Chip> chips;
+    for ( const auto& page : pages_ )
+        for ( const auto& s : page->sheet.symbols ) {
+            if ( s.units < 2 || s.stored_reference.empty() || s.stored_reference.back() == '?' ) continue;
+            auto& chip = chips[s.stored_reference];
+            if ( !chip.part ) chip.page = page.get(), chip.part = &s;
+            chip.placed.insert( s.unit );
+        }
+    for ( const auto& [name, chip] : chips ) {
+        std::string missing, power, input;
+        int number = 0;
+        const auto& needs = chip.part->needs;
+        for ( int unit = 1; unit <= chip.part->units; ++unit ) {
+            if ( chip.placed.count( unit ) || unit >= int( needs.size() ) ) continue;
+            std::string letters;
+            for ( int n = unit; n > 0; n = ( n - 1 ) / 26 ) letters.insert( letters.begin(), char( 'A' + ( n - 1 ) % 26 ) );
+            const int need = needs[size_t( unit )] | needs[0];
+            for ( auto* list : { &missing, need & Symbol::NeedsPower ? &power : nullptr, need & ( Symbol::NeedsInput | Symbol::NeedsTwoWay ) ? &input : nullptr } )
+                if ( list ) *list += ( list->empty() ? "" : ", " ) + letters;
+            ++number;
+        }
+        if ( missing.empty() ) continue;
+        std::string detail = chip.part->part + ( number == 1 ? " misses unit " : " misses units " ) + missing;
+        if ( !power.empty() ) detail += "; the supply pins are in " + power;
+        else if ( !input.empty() ) detail += "; there are inputs in " + input;
+        add( Rule::UnitMissing, !power.empty(), *chip.page, chip.part->box.empty() ? Point{} : chip.part->box.center(), detail );
+    }
+}
+
+// Two units can share a pin, and then it has to be one connection.
+void Check::pins_twice() {
+    std::map<std::pair<std::string, std::string>, std::vector<std::pair<int, const Item*>>> seen;
+    for ( const auto& [number, net] : nets_ )
+        for ( const auto& p : net.pins )
+            if ( !p.part->stored_reference.empty() && p.part->stored_reference.back() != '?' ) seen[{ p.part->stored_reference, p.pin->number }].push_back( { p.type == Type::NotConnected ? -1 : number, &p } );
+    for ( const auto& [name, uses] : seen )
+        for ( size_t i = 1; i < uses.size(); ++i ) {
+            const Item &a = *uses[0].second, &b = *uses[i].second;
+            const bool same_part = a.part == b.part, units = a.part->units > 1 && b.part->units > 1 && a.part->unit != b.part->unit;
+            // The same unit twice is a fault of its own.
+            if ( ( uses[i].first == uses[0].first && uses[0].first >= 0 ) || !( same_part || units ) ) continue;
+            add( Rule::PinTwice, true, *b.page, b.at(), "Pin " + name.second + " of " + a.part->part + " is drawn more than once, on connections that differ" );
+        }
+}
+
+// A ground pin beside others that do go to ground. The names are those of KiCad.
+void Check::grounds() {
+    const auto ground = []( std::string name ) {
+        std::transform( name.begin(), name.end(), name.begin(), []( unsigned char c ) { return char( std::toupper( c ) ); } );
+        return name.find( "GND" ) != name.npos || name.find( "VSS" ) != name.npos || name.find( "EARTH" ) != name.npos;
+    };
+    std::map<const Symbol*, std::pair<bool, std::vector<const Item*>>> parts;
+    for ( const auto& [number, net] : nets_ ) {
+        const auto named = [&]( const Item& i ) { return ground( name_of( i ) ); };
+        const bool good = std::any_of( net.pins.begin(), net.pins.end(), named ) || std::any_of( net.labels.begin(), net.labels.end(), named );
+        for ( const auto& p : net.pins ) {
+            if ( p.part->power || p.type != Type::PowerIn ) continue;
+            auto& part = parts[p.part];
+            part.first |= good;
+            if ( !good && ground( p.pin->name ) && ( net.pins.size() > 1 || !net.labels.empty() ) ) part.second.push_back( &p );
+        }
+    }
+    for ( const auto& [part, found] : parts )
+        if ( found.first )
+            for ( const Item* p : found.second ) add( Rule::GroundPin, false, *p->page, p->at(), words( *p ) + " is on another connection than ground" );
 }
 
 void Check::run( const Place& first ) {
@@ -737,9 +937,13 @@ void Check::run( const Place& first ) {
     for ( const auto& [number, net] : nets_ ) far( net );
     names();
     parts();
+    units();
+    pins_twice();
+    grounds();
     std::set<std::string> missing;
     for ( const auto& page : pages_ ) {
         line_ends( *page );
+        bus_entries( *page );
         sheets( *page );
         for ( const auto& s : page->sheet.sheets )
             if ( !by_path_.count( page->place.path + "/" + s.uuid ) ) missing.insert( base_name( s.file ) );
@@ -762,7 +966,6 @@ void Check::run( const Place& first ) {
     }
 
     std::stable_sort( result_.faults.begin(), result_.faults.end(), []( const Fault& a, const Fault& b ) { return a.error > b.error; } );
-    for ( const auto& f : result_.faults ) ++( f.error ? result_.errors : result_.warnings );
 }
 
 } // namespace
@@ -787,6 +990,14 @@ const char* describe( Rule rule ) {
     case Rule::SameName: return "Two parts have this name";
     case Rule::NoNumber: return "This part has no number yet";
     case Rule::UnitValues: return "One chip with two values";
+    case Rule::UnitFootprints: return "One chip with two footprints";
+    case Rule::UnitMissing: return "Not all of this chip is placed";
+    case Rule::PinTwice: return "One pin on two connections";
+    case Rule::SheetTwice: return "Two sheets have this name";
+    case Rule::BusMix: return "A bus and a line are mixed up";
+    case Rule::NotInBus: return "This line is not in the bus";
+    case Rule::GroundPin: return "A ground pin that is not on ground";
+    case Rule::NoDrawing: return "The pins of this part are unknown";
     case Rule::Unclear: return "Not every KiCad reads this the same";
     }
     return "";

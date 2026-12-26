@@ -43,6 +43,14 @@ enum class Rule : uint8_t {
     SameName,       // Two parts with one name.
     NoNumber,       // A part without a number.
     UnitValues,     // Units of one chip with different values.
+    UnitFootprints, // Units of one chip with different footprints.
+    UnitMissing,    // A chip of which not every unit is placed.
+    PinTwice,       // One pin of a chip on two connections.
+    SheetTwice,     // Two sheets with one name.
+    BusMix,         // The name of a bus on a line, or the other way round.
+    NotInBus,       // A line from a bus that has no place in it.
+    GroundPin,      // A ground pin that is not on ground.
+    NoDrawing,      // A part without pins in the file, so nothing to check.
     Unclear         // A place that not every KiCad reads the same way.
 };
 
@@ -73,6 +81,7 @@ struct Electrical {
     std::vector<Net> nets;
     int errors = 0;
     int warnings = 0;
+    int left_out = 0; // Faults beyond the limit; they do count above.
     std::vector<std::string> missing; // Sheets that are not among the opened files.
     std::string problem; // Why nothing could be checked, or empty.
 };

@@ -111,6 +111,7 @@ struct State {
     bool from_list = false; // The first sheet was chosen in the list.
     std::string message; // Why a file did not open.
     Notice notice;
+    int notice_height = CARD;
     Next next = Next::None;
     bool let_go = false; // The user chose to lose the changes.
     bool editing = false;
@@ -572,8 +573,32 @@ std::vector<Place> trail_to( const std::vector<Place>& sheets, const std::string
 }
 
 
+// A sheet that was opened by itself is checked from its main sheet, when that is among
+// the opened files. Otherwise everything that comes from elsewhere would look open.
+void go_below_main() {
+    if ( state->places.size() > 1 || state->example ) return;
+    const auto here = state->places.back().file;
+    std::vector<Place> best;
+    size_t most = 1;
+    for ( const auto& name : state->files ) {
+        if ( name == here || !is_schematic( name ) ) continue;
+        Walk walk( state->project );
+        const Tree* tree = walk.open( name );
+        if ( !tree || !is_main_sheet( tree->root() ) ) continue;
+        walk.visit( { name, "/" + std::string( tree->root().find( "uuid" ).word( 1 ) ) } );
+        const auto found = std::find_if( walk.visits.begin(), walk.visits.end(), [&]( const Place& p ) { return p.file == here; } );
+        if ( !walk.problem.empty() || found == walk.visits.end() || walk.visits.size() <= most ) continue;
+        most = walk.visits.size();
+        best = trail_to( walk.visits, found->path );
+    }
+    if ( best.empty() ) return;
+    const auto alone = state->places;
+    if ( !show( { best.front() } ) || !show( best ) ) show( alone );
+}
+
 // Checks the circuit of the whole project and the drawing of this sheet.
 void check_all() {
+    go_below_main();
     forget_findings();
     const auto circuit = electrical_check( state->project, state->places.front() );
     Walk walk( state->project );
@@ -584,13 +609,17 @@ void check_all() {
     auto drawing = check( *state->sheet );
     state->complete = drawing.complete;
     for ( const auto& f : drawing.findings ) state->findings.push_back( { describe( f.problem ), f.detail, "Look", state->places, f.place } );
+    // Many lines can end on nothing; the place tells them apart.
+    for ( auto& f : state->findings )
+        if ( f.detail.empty() ) f.detail = "At " + millimetres( int( std::lround( f.at.x * 100 ) ) * 100 ) + " by " + millimetres( int( std::lround( f.at.y * 100 ) ) * 100 ) + " mm";
 
     state->problem = circuit.problem;
+    if ( circuit.left_out ) state->problem = "There is more than this list can hold: " + std::to_string( circuit.left_out ) + " left out";
     if ( !circuit.missing.empty() )
         state->problem = count( int( circuit.missing.size() ), "sheet is", "sheets are" ) + " not among the opened files: " + circuit.missing.front() + ( circuit.missing.size() > 1 ? " and others" : "" );
     if ( const Tree* tree = walk.open( state->places.front().file ); tree && state->problem.empty() )
         for ( Node item = tree->root().first(); item && state->problem.empty(); item = item.next() )
-            if ( item.name() == "hierarchical_label" ) state->problem = "This is one sheet of a larger project, open its main sheet to check it all";
+            if ( item.name() == "hierarchical_label" ) state->problem = "This is one sheet of a larger project. Open its main sheet too, or choose all its files at once";
     if ( !state->problem.empty() && !state->findings.empty() )
         state->findings.insert( state->findings.begin(), { "Not everything was checked", state->problem, "Note", state->places, state->sheet->page.center() } );
     state->summary = count( circuit.errors, "error", "errors" ) + ", " + count( circuit.warnings, "warning", "warnings" ) + ", " +
@@ -890,11 +919,11 @@ void draw_cards( PocketOSAppContext& c ) {
         message_card( c, area );
     } else if ( !state->notice.title.empty() ) {
         const auto& n = state->notice;
-        card( c, area, n.title, n.second, n.third, n.warning ? WARNING : accent );
+        state->notice_height = card( c, area, n.title, n.second, n.third, n.warning ? WARNING : accent );
     } else if ( state->finding >= 0 ) {
         const auto& found = state->findings[size_t( state->finding )];
         const bool last = state->finding + 1 == int( state->findings.size() );
-        card( c, area, found.title, found.detail.empty() ? "In the drawing itself" : found.detail,
+        card( c, area, found.title, found.detail,
             std::string( found.kind ) + ", " + std::to_string( state->finding + 1 ) + " of " + std::to_string( state->findings.size() ) +
                 ( last ? ", tap Check for the list" : ", tap Check for the next" ),
             WARNING );
@@ -902,7 +931,7 @@ void draw_cards( PocketOSAppContext& c ) {
         const bool all = state->complete && state->problem.empty();
         card( c, area, all ? "Nothing wrong found" : "Nothing found, but not all is checked",
             !state->problem.empty() ? state->problem
-                : state->complete ? "The connections of the whole project and the drawing of this sheet are good" : "This drawing has too much to check in full",
+                : state->complete ? "The connections of the whole project and the drawing of this sheet are good. Footprints and libraries are not checked" : "This drawing has too much to check in full",
             "It cannot tell whether the circuit does what you want", all ? accent : WARNING );
     } else if ( state->information ) {
         std::string second = count( state->parts, "part", "parts" ) + ", " +
@@ -914,7 +943,9 @@ void draw_cards( PocketOSAppContext& c ) {
         std::string third;
         const auto add = [&]( const std::string& value ) { third += ( third.empty() ? "" : ". " ) + value; };
         if ( sheet.newer_format ) add( "Made with a newer KiCad, something may be missing" );
-        for ( const auto& [what, number] : sheet.not_shown ) add( "Not shown: " + what + " x" + std::to_string( number ) );
+        std::string missing;
+        for ( const auto& [what, number] : sheet.not_shown ) missing += ( missing.empty() ? "Not shown: " : ", " ) + what + " (" + std::to_string( number ) + ")";
+        if ( !missing.empty() ) add( missing );
         if ( state->tidy.moved ) add( count( state->tidy.moved, "text", "texts" ) + " moved to stay readable" );
         if ( sheet.lost_letters ) add( count( sheet.lost_letters, "letter", "letters" ) + " shown as a question mark" );
         if ( sheet.outside ) add( count( sheet.outside, "item", "items" ) + " far outside the page" );
@@ -1091,12 +1122,19 @@ void draw_list( PocketOSAppContext& c ) {
 
 void draw_faults( PocketOSAppContext& c ) {
     const int total = int( state->findings.size() );
-    const auto layout = c.gui_list_begin( state->finding_list, state->summary.c_str(), nullptr, total );
+    // The part about the drawing goes when there is no room beside Back.
+    std::string title = state->summary;
+    const auto room = back_button( c ).x - 2 * MARGIN;
+    if ( c.text_width( title.c_str(), Size::Normal ) > room ) title.erase( title.rfind( ',' ) );
+    title = fitted( c, title, Size::Normal, room );
+    const auto layout = c.gui_list_begin( state->finding_list, title.c_str(), nullptr, total );
     state->list_layout = layout;
     for ( int i = layout.first; i <= layout.last; ++i ) {
         const auto& found = state->findings[size_t( i )];
-        const std::string detail = state->places.size() > 1 || ( !found.trail.empty() && found.trail.size() > 1 )
+        std::string detail = state->places.size() > 1 || ( !found.trail.empty() && found.trail.size() > 1 )
             ? found.trail.back().file + ( found.detail.empty() ? "" : ": " + found.detail ) : found.detail;
+        constexpr size_t LETTERS = 60; // PocketOS cuts a longer row without dots.
+        if ( detail.size() > LETTERS ) detail = detail.substr( 0, LETTERS ) + "...";
         c.gui_list_item( layout, i, found.title.c_str(), detail.empty() ? nullptr : detail.c_str(), found.kind, found.kind[0] == 'E' );
     }
     c.gui_list_end( layout, state->finding_list );
@@ -1252,7 +1290,7 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
             state->finding = -1;
             state->checked = false;
         }
-    } else if ( on_canvas && noticed && ( !state->drawing || e.y >= area.y + area.h - CARD ) ) {
+    } else if ( on_canvas && noticed && ( !state->drawing || e.y >= area.y + area.h - state->notice_height ) ) {
         // This tap only puts the message away.
     } else if ( on_canvas && ( state->selected != NO_OWNER || state->line != NOTHING || state->label != NOTHING ) &&
         e.y >= area.y + area.h - part_card_height( c ) ) {

@@ -30,6 +30,7 @@ constexpr size_t MAX_ITEMS = 100000;
 constexpr size_t MAX_TEXTS = 20000;
 constexpr size_t MAX_TEXT = 20000;      // Letters in one text.
 constexpr size_t MAX_WORK = 4000000;    // Library items, over all parts together.
+constexpr int MAX_UNITS = 1000;          // In one part.
 constexpr float MAX_DASHES = 400.0f;
 
 } // namespace
@@ -706,6 +707,7 @@ void Builder::symbol( Node item ) {
 
     if ( found == library_.end() ) {
         missing( "part without a drawing" );
+        out_.symbols.back().drawn = false;
         const Point c = t.origin;
         const float r = 2.54f;
         const std::vector<Point> frame{ { c.x - r, c.y - r }, { c.x + r, c.y - r }, { c.x + r, c.y + r },
@@ -727,6 +729,15 @@ void Builder::symbol( Node item ) {
             if ( part.name() != "symbol" || !split( part.word( 1 ), part_unit, part_body ) ) continue;
 
             units = std::max( units, part_unit );
+            auto& needs = out_.symbols.back().needs;
+            if ( part_unit >= 0 && part_unit < MAX_UNITS && ( !part_body || part_body == body ) ) {
+                if ( needs.size() <= size_t( part_unit ) ) needs.resize( size_t( part_unit ) + 1 );
+                for ( Node pin = part.first(); pin; pin = pin.next() ) {
+                    if ( pin.name() != "pin" ) continue;
+                    const auto type = pin.word( 1 );
+                    needs[size_t( part_unit )] |= uint8_t( type == "power_in" ? Symbol::NeedsPower : type == "input" ? Symbol::NeedsInput : type == "bidirectional" ? Symbol::NeedsTwoWay : 0 );
+                }
+            }
             if ( ( part_unit && part_unit != unit ) || ( part_body && part_body != body ) ) continue;
             symbol_part( part, t, item, hide_numbers, hide_names, name_offset );
         }
@@ -747,6 +758,7 @@ void Builder::symbol( Node item ) {
     symbol.stored_reference = use.reference;
     symbol.stored_value = fields["Value"];
     symbol.units = units;
+    symbol.unit = unit;
     symbol.reference = printable( unescape( reference ), ignored );
     symbol.value = printable( unescape( resolve( fields["Value"] ) ), ignored );
     symbol.footprint = printable( unescape( fields["Footprint"] ), ignored );
@@ -1086,6 +1098,11 @@ void Builder::element( Node item ) {
     } else if ( name == "rule_area" ) {
         for ( Node p = item.first(); p; p = p.next() )
             if ( p.list() ) shape( p, Role::Note, same );
+        const Node pts = item.find( "polyline" ).find( "pts" );
+        std::vector<Point> corners;
+        for ( Node p = pts.first(); p; p = p.next() )
+            if ( p.name() == "xy" ) corners.push_back( { p.value( 1 ), p.value( 2 ) } );
+        for ( size_t i = 0; i < corners.size(); ++i ) out_.rule_edges.push_back( { corners[i], corners[( i + 1 ) % corners.size()] } );
     } else if ( name == "bus_alias" ) {
         auto& members = out_.aliases[std::string( item.word( 1 ) )];
         for ( Node m = item.find( "members" ).at( 1 ); m; m = m.next() ) members.push_back( std::string( m.text() ) );

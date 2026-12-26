@@ -123,6 +123,10 @@ struct Symbol {
     std::string stored_reference; // As the file has them, before any
     std::string stored_value;     // replacement for the screen.
     int units = 1;
+    int unit = 1;                  // This one.
+    bool drawn = true;             // False when the file has no drawing, so no pins either.
+    enum Needs : uint8_t { NeedsPower = 1, NeedsInput = 2, NeedsTwoWay = 4 };
+    std::vector<uint8_t> needs;    // For each unit, 0 is for all of them: which pins cannot stay open.
     bool power = false;
     bool local_power = false; // Its name only counts on its own sheet.
     bool dnp = false;
@@ -207,6 +211,7 @@ struct Schematic {
     std::vector<Point> bus_entries; // Both ends of each entry.
     std::vector<Label> labels;
     std::vector<Spot> flags; // Signs that give a line its net class.
+    std::vector<std::pair<Point, Point>> rule_edges; // Around areas with rules; such a sign can stand there too.
     std::vector<SheetPin> sheet_pins;
     std::vector<Sheet> sheets;
     std::map<std::string, std::vector<std::string>> aliases; // Names for a group of lines in a bus.

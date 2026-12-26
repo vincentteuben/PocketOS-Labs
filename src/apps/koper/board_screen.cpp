@@ -213,10 +213,12 @@ void BoardScreen::draw_card( PocketOSAppContext& c ) {
         std::string third;
         const auto add = [&]( const std::string& value ) { third += ( third.empty() ? "" : ". " ) + value; };
         if ( b.newer_format ) add( "Made with a newer KiCad, something may be missing" );
-        for ( const auto& [what, amount] : b.not_shown ) add( "Not shown: " + what + " x" + std::to_string( amount ) );
+        std::string missing;
+        for ( const auto& [what, amount] : b.not_shown ) missing += ( missing.empty() ? "Not shown: " : ", " ) + what + " (" + std::to_string( amount ) + ")";
+        if ( !missing.empty() ) add( missing );
         if ( b.lost_letters ) add( count( b.lost_letters, "letter", "letters" ) + " shown as a question mark" );
         if ( third.empty() ) add( count( b.tracks, "track", "tracks" ) + " and " + count( b.vias, "via", "vias" ) + ". The solder mask is not drawn" );
-        card( c, place, b.title.empty() ? title_ : b.title, second, third, incomplete() ? WARNING : accent );
+        card_height_ = card( c, place, b.title.empty() ? title_ : b.title, second, third, incomplete() ? WARNING : accent );
     } else if ( has_choice() && !( wide( c ) && layers_open_ == 1 ) ) {
         if ( choice_.part != NO_OWNER ) {
             const auto& part = b.parts[size_t( choice_.part )];
@@ -226,13 +228,13 @@ void BoardScreen::draw_card( PocketOSAppContext& c ) {
                 const auto& pad = b.pads[size_t( choice_.pad )];
                 third = "Pad " + pad.number + ( pad.net == NO_NET ? " is not connected" : " on net " + b.nets[size_t( pad.net )] );
             }
-            card( c, place, part.reference + "  " + part.value,
+            card_height_ = card( c, place, part.reference + "  " + part.value,
                 std::string( part.dnp ? "Not placed, " : "" ) + ( part.back ? "Back, " : "Front, " ) + ( colon == std::string::npos ? part.library : part.library.substr( colon + 1 ) ), third, accent );
         } else {
             std::string second;
             for ( const auto& row : properties() )
                 if ( row.name != "Net" ) second += ( second.empty() ? "" : ", " ) + row.name + " " + row.value;
-            card( c, place, "Net " + b.nets[size_t( choice_.net )], second, "Everything that is connected to it is lit", accent );
+            card_height_ = card( c, place, "Net " + b.nets[size_t( choice_.net )], second, "Everything that is connected to it is lit", accent );
         }
     }
 }
@@ -388,7 +390,7 @@ BoardScreen::Wish BoardScreen::event( PocketOSAppContext& c, const PocketOSEvent
     if ( within( place, e.x, e.y ) ) {
         const bool card = information_ || ( has_choice() && !( wide( c ) && layers_open_ == 1 ) );
         // A tap on the card puts it away.
-        if ( card && e.y >= place.y + place.h - CARD ) choice_ = {}, information_ = false;
+        if ( card && e.y >= place.y + place.h - card_height_ ) choice_ = {}, information_ = false;
         else tap( picture_.to_board( float( e.x ), float( e.y ) ) );
     }
     return Wish::None;

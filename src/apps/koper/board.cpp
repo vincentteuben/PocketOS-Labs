@@ -28,6 +28,11 @@ constexpr size_t MAX_STROKES = 2000000;
 constexpr size_t MAX_POINTS = 4000000;
 constexpr float JOIN = 0.02f;        // Two ends of the edge this close are one corner.
 constexpr size_t MAX_TEXT = 400;
+constexpr size_t MAX_LETTERS = 400000;  // On the whole board.
+constexpr size_t MAX_LAYERS = 200;      // KiCad itself has about 100.
+constexpr float SQUARE = 4;             // Millimetres, for finding tracks near a hole.
+constexpr size_t MAX_SQUARES = 4000000; // Of all tracks together.
+constexpr size_t MAX_LOOKS = 200000000; // Work for one file that is made to be difficult.
 
 // Turns to the left as seen on the screen, where y goes down.
 struct Turn {
@@ -167,7 +172,7 @@ private:
     void find_outline();
 
     Target target( std::string_view layer );
-    std::vector<int> copper_of( Node layers ) const;
+    std::vector<int> copper_of( Node layers, bool through = false ) const;
     std::vector<int> without_unused( Node item, std::vector<int> layers, Point at, float radius );
     void find_tracks();
     int net( Node item );
@@ -183,8 +188,11 @@ private:
     bool old_areas_ = false;
     Node root_;
     bool tracks_found_ = false;
-    std::map<std::array<int, 3>, std::vector<Stroke>> tracks_; // For a layer and a square of a millimetre.
+    std::vector<Stroke> tracks_;
+    std::map<std::array<int, 3>, std::vector<size_t>> squares_; // The tracks on a layer in one square.
+    size_t looks_ = 0;
     size_t strokes_ = 0;
+    size_t letters_ = 0;
     Box courtyard_, body_;
     std::map<std::string, int, std::less<>> net_names_;
     std::map<std::string, int, std::less<>> net_numbers_;
@@ -205,6 +213,10 @@ void Board::Reader::read_layers( Node list ) {
         // (0 "F.Cu" signal "Top"): the number is the name of the list.
         const std::string name( n.word( 1 ) );
         if ( name.empty() || left_out( name ) || out_.layer( name ) >= 0 ) continue;
+        if ( out_.layers.size() >= MAX_LAYERS ) {
+            missing( "layers beyond the limit" );
+            return;
+        }
         BoardLayer layer;
         layer.name = name;
         layer.title = n.word( 3 ).empty() ? name : printable( unescape( n.word( 3 ) ), out_.lost_letters );
@@ -225,7 +237,7 @@ Board::Reader::Target Board::Reader::target( std::string_view layer ) {
     return {};
 }
 
-std::vector<int> Board::Reader::copper_of( Node layers ) const {
+std::vector<int> Board::Reader::copper_of( Node layers, bool through ) const {
     std::vector<int> result;
     for ( size_t i = 0; i < out_.layers.size(); ++i ) {
         const auto& layer = out_.layers[i];
@@ -238,6 +250,13 @@ std::vector<int> Board::Reader::copper_of( Node layers ) const {
             }
         }
     }
+    // A plated hole with copper on both sides also has it inside.
+    const auto has = [&]( const char* name ) { return std::any_of( result.begin(), result.end(), [&]( int i ) { return out_.layers[size_t( i )].name == name; } ); };
+    if ( through && has( "F.Cu" ) && has( "B.Cu" ) ) {
+        result.clear();
+        for ( size_t i = 0; i < out_.layers.size(); ++i )
+            if ( out_.layers[i].kind == LayerKind::Copper ) result.push_back( int( i ) );
+    }
     return result;
 }
 
@@ -249,6 +268,7 @@ std::vector<int> Board::Reader::without_unused( Node item, std::vector<int> laye
     };
     if ( !on( "remove_unused_layers" ) || layers.empty() ) return layers;
     if ( !tracks_found_ ) find_tracks();
+    if ( looks_ > MAX_LOOKS ) return layers;
     const bool ends = on( "keep_end_layers" );
     const Node zones = item.find( "zone_layer_connections" );
     const int first = layers.front(), last = layers.back();
@@ -256,19 +276,27 @@ std::vector<int> Board::Reader::without_unused( Node item, std::vector<int> laye
         if ( ends && ( layer == first || layer == last ) ) return false;
         for ( Node n = zones.at( 1 ); n; n = n.next() )
             if ( n.text() == out_.layers[size_t( layer )].name ) return false;
-        const auto found = tracks_.find( { layer, int( std::floor( at.x ) ), int( std::floor( at.y ) ) } );
-        if ( found == tracks_.end() ) return true;
-        // A track that only passes the side does not count.
-        for ( const auto& t : found->second )
-            if ( away( t, at ) + t.width / 2 <= radius / 2 ) return false;
+        const int x = int( std::floor( at.x / SQUARE ) ), y = int( std::floor( at.y / SQUARE ) );
+        for ( int dx = -1; dx <= 1; ++dx )
+            for ( int dy = -1; dy <= 1; ++dy ) {
+                const auto found = squares_.find( { layer, x + dx, y + dy } );
+                if ( found == squares_.end() ) continue;
+                looks_ += found->second.size();
+                if ( looks_ > MAX_LOOKS ) return false;
+                // A track that only passes the side does not count.
+                for ( const size_t t : found->second )
+                    if ( away( tracks_[t], at ) + tracks_[t].width / 2 <= radius / 2 ) return false;
+            }
         return true;
     };
     layers.erase( std::remove_if( layers.begin(), layers.end(), unused ), layers.end() );
+    if ( looks_ > MAX_LOOKS ) missing( "the check for unused rings" );
     return layers;
 }
 
 void Board::Reader::find_tracks() {
     tracks_found_ = true;
+    size_t squares = 0;
     for ( Node n = root_.first(); n; n = n.next() ) {
         if ( n.name() != "segment" && n.name() != "arc" ) continue;
         const int layer = out_.layer( n.find( "layer" ).word( 1 ) );
@@ -277,16 +305,22 @@ void Board::Reader::find_tracks() {
         for ( size_t i = 1; i < p.size(); ++i ) {
             const Stroke track{ p[i - 1], p[i], n.find( "width" ).value( 1 ), NO_NET, NO_OWNER };
             if ( far( track.a ) || far( track.b ) ) continue;
-            // Two steps for each square, and also the squares beside it.
-            const int steps = int( distance( track.a, track.b ) * 2 ) + 1;
-            std::set<std::array<int, 3>> places;
+            // The squares on its way. One that is only cut at a corner can be missed,
+            // but the search also looks in the squares around.
+            const int steps = int( distance( track.a, track.b ) / ( SQUARE / 2 ) ) + 1;
+            std::array<int, 3> before{ -1, 0, 0 };
             for ( int s = 0; s <= steps; ++s ) {
                 const float t = float( s ) / float( steps );
-                const float x = track.a.x + t * ( track.b.x - track.a.x ), y = track.a.y + t * ( track.b.y - track.a.y );
-                for ( const float dx : { -0.5f, 0.5f } )
-                    for ( const float dy : { -0.5f, 0.5f } ) places.insert( { layer, int( std::floor( x + dx ) ), int( std::floor( y + dy ) ) } );
+                const std::array<int, 3> square{ layer, int( std::floor( ( track.a.x + t * ( track.b.x - track.a.x ) ) / SQUARE ) ), int( std::floor( ( track.a.y + t * ( track.b.y - track.a.y ) ) / SQUARE ) ) };
+                if ( s && square == before ) continue;
+                before = square;
+                if ( ++squares > MAX_SQUARES ) {
+                    looks_ = MAX_LOOKS + 1;
+                    return missing( "the check for unused rings" );
+                }
+                squares_[square].push_back( tracks_.size() );
             }
-            for ( const auto& place : places ) tracks_[place].push_back( track );
+            tracks_.push_back( track );
         }
     }
 }
@@ -436,6 +470,8 @@ bool Board::Reader::graphic( Node item, std::string_view name, const Turn& turn 
     const float width = stroke ? stroke.find( "width" ).value( 1 ) : item.find( "width" ).value( 1 );
     const auto style = fill.word( 1 );
     const bool filled = fill ? style == "yes" || style == "solid" : kind == "poly";
+    if ( ends( style, "hatch" ) ) missing( "the pattern in hatched areas" );
+    if ( const auto dashes = stroke.find( "type" ).word( 1 ); starts( dashes, "dash" ) || dashes == "dot" ) missing( "the gaps in dashed lines" );
     const auto put = [&]( std::string_view layer ) { draw( kind, item, turn, target( layer ), width, filled, net( item ) ); };
     if ( const Node layer = item.find( "layer" ) ) put( layer.word( 1 ) );
     else
@@ -523,7 +559,7 @@ void Board::Reader::pad( Node item, const Turn& turn ) {
 
     // The angle in the file already has that of the part in it.
     const Turn place( pad.at, at.value( 3 ) );
-    const auto copper = without_unused( item, copper_of( item.find( "layers" ) ), pad.at, std::min( point( item.find( "size" ) ).x, point( item.find( "size" ) ).y ) / 2 );
+    const auto copper = without_unused( item, copper_of( item.find( "layers" ), type == "thru_hole" ), pad.at, std::min( point( item.find( "size" ) ).x, point( item.find( "size" ) ).y ) / 2 );
     const Node offset = drill.find( "offset" ), stack = item.find( "padstack" );
     const auto shape_turn = [&]( Node from ) {
         Turn result = place;
@@ -572,6 +608,7 @@ void Board::Reader::text( Node item, std::string_view value, const Turn& turn ) 
     if ( item.flag( "hide" ) || effects.flag( "hide" ) ) return;
     const auto place = target( layer.word( 1 ) );
     if ( !place.layer ) return;
+    if ( layer.flag( "knockout" ) ) missing( "the block around cut-out letters" );
 
     // Text in another font brings its own outlines.
     if ( const Node cache = item.find( "render_cache" ) ) {
@@ -581,7 +618,9 @@ void Board::Reader::text( Node item, std::string_view value, const Turn& turn ) 
     }
 
     std::vector<std::string> rows( 1 );
-    for ( const char c : printable( unescape( resolve( value ) ), out_.lost_letters ) ) {
+    const auto letters = printable( unescape( resolve( value ) ), out_.lost_letters );
+    if ( ( letters_ += letters.size() ) > MAX_LETTERS ) return missing( "text beyond the limit" );
+    for ( const char c : letters ) {
         if ( c == '\n' ) rows.emplace_back();
         else rows.back() += c;
     }
@@ -795,6 +834,7 @@ void Board::Reader::find_outline() {
     std::multimap<Key, size_t> ends;
     for ( size_t i = 0; i < edge.size(); ++i ) ends.insert( { key( edge[i].a ), i } ), ends.insert( { key( edge[i].b ), i } );
     std::vector<bool> used( edge.size() );
+    size_t looks = 0;
 
     for ( size_t first = 0; first < edge.size(); ++first ) {
         if ( used[first] || distance( edge[first].a, edge[first].b ) == 0 ) continue;
@@ -807,13 +847,17 @@ void Board::Reader::find_outline() {
             const Key k = key( at );
             for ( int dx = -1; dx <= 1; ++dx )
                 for ( int dy = -1; dy <= 1; ++dy ) {
-                    const auto range = ends.equal_range( { k.first + dx, k.second + dy } );
-                    for ( auto it = range.first; it != range.second; ++it ) {
+                    const Key place{ k.first + dx, k.second + dy };
+                    for ( auto it = ends.lower_bound( place ); it != ends.end() && it->first == place && ( next == edge.size() || nearest > 0 ); ) {
+                        if ( used[it->second] ) {
+                            it = ends.erase( it );
+                            continue;
+                        }
                         const auto& s = edge[it->second];
                         const float away = std::min( distance( s.a, at ), distance( s.b, at ) );
-                        if ( used[it->second] || away > nearest ) continue;
-                        nearest = away;
-                        next = it->second;
+                        if ( ++looks > MAX_LOOKS / 4 ) return missing( "the edge of the board" );
+                        if ( away <= nearest ) nearest = away, next = it->second;
+                        ++it;
                     }
                 }
             if ( next == edge.size() ) break;
@@ -899,11 +943,6 @@ bool Board::inside( const Fill& fill, Point p ) const {
     }
     return in;
 }
-
-namespace {
-
-
-} // namespace
 
 int Board::pad_at( Point p, const std::vector<bool>& visible, float reach ) const {
     int best = -1;

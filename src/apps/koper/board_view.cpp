@@ -56,6 +56,10 @@ uint16_t BoardView::color_of( const Board& board, int number ) {
 
 void BoardView::open( const Board& board ) {
     size_ = board.size.empty() ? board.extent : board.size;
+    // A plug can stick out over the edge.
+    if ( !board.size.empty() )
+        for ( const auto& part : board.parts )
+            if ( !part.box.empty() && part.box.overlaps( board.size ) ) size_.add( part.box );
     if ( size_.empty() ) size_ = { 0, 0, 100, 80 };
     back_ = false;
     drawn_.clear();
