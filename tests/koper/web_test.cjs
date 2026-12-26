@@ -358,6 +358,28 @@ const shots = process.argv[2];
         await tap(page, ...board_tool(6));
         seen = await check(page, shape + "-board-rules", null, "error");
 
+        // A longer job goes on while nobody touches the screen.
+        const pad = (n, x, y, net) => `(footprint "T:P" (layer "F.Cu") (tstamp 11111111-0000-4000-8000-${String(n).padStart(12, "0")}) (at ${x} ${y})
+            (fp_text reference "P${n}" (at 0 0) (layer "F.Fab")) (pad "1" thru_hole circle (at 0 0) (size 1.6 1.6) (drill 0.8) (layers "*.Cu") (net ${net} "N${net}")))`;
+        const count = 240, wires = count / 2, columns = 20;
+        await send([{name: "crowd.kicad_pcb", mimeType: "", buffer: Buffer.from(`(kicad_pcb (version 20221018) (generator test) (general (thickness 1.6)) (paper "A4")
+            (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user) (49 "F.Fab" user)) (net 0 "")
+            ${Array.from({length: wires}, (_, i) => `(net ${i + 1} "N${i + 1}")`).join(" ")}
+            ${Array.from({length: count}, (_, i) => pad(i, 5 + i % columns * 5, 5 + Math.floor(i / columns) * 5, (i * 37 % count >> 1) + 1)).join("\n")}
+            (gr_rect (start 0 0) (end 105 65) (stroke (width 0.1) (type solid)) (fill none) (layer "Edge.Cuts")))`)}]);
+        await tap(page, ...board_tool(7));
+        if (wide) await tap(page, ...board_tool(2)); // The panel with the layers opens by itself there.
+        await page.mouse.click(...auto, {delay: 70});
+        await page.waitForTimeout(3000);
+        const said = new Set();
+        for (let i = 0; i < 6; ++i) {
+            said.add(await page.locator("canvas").getAttribute("aria-label"));
+            await page.waitForTimeout(1000);
+        }
+        assert([...said][0].includes("Drawing, "), shape + ": " + [...said][0]);
+        assert(said.size > 1, shape + ": it stopped by itself");
+        await check(page, shape + "-auto-hands-off", null, "");
+
         assert.deepEqual(page.requests.filter(url => !url.startsWith("file:") && !url.startsWith("data:")), [], "nothing goes over the network");
         await page.context().close();
     }

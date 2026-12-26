@@ -250,6 +250,103 @@ void test_refused_moves() {
     EXPECT( contains( moved( full, 0, { 30, 25 } ), "Two" ) );
 }
 
+// A figure of copper joins two nets on purpose, and only those.
+void test_ties() {
+    const auto tie = []( const char* net ) {
+        return board_with( std::string( "\n  (footprint \"T:N\" (layer \"F.Cu\") (tstamp 11111111-0000-4000-8000-000000000993) (at 15 10)\n"
+            "    (net_tie_pad_groups \"1,2\")\n    (fp_poly (pts (xy -1 -0.3) (xy 1 -0.3) (xy 1 0.3) (xy -1 0.3)) (stroke (width 0) (type solid)) (fill solid) (layer \"F.Cu\"))\n"
+            "    (pad \"1\" smd rect (at -1 0) (size 1 1) (layers \"F.Cu\") (net 1 \"GND\"))\n    (pad \"2\" smd rect (at 1 0) (size 1 1) (layers \"F.Cu\") (net 2 \"/A\")))"
+            "\n  (segment (start 15 5) (end 15 15) (width 0.2) (layer \"F.Cu\") (net " ) + net + "))" );
+    };
+    const auto shorts = []( const std::string& text ) {
+        const auto desk = desk_of( text );
+        const auto& all = desk->faults().faults;
+        return std::count_if( all.begin(), all.end(), []( const auto& f ) { return f.rule == BoardRule::Short; } );
+    };
+    // One without nets, and a second group that this figure does not belong to.
+    auto bare = tie( "0" );
+    for ( const char* net : { " (net 1 \"GND\")", " (net 2 \"/A\")" } ) bare.erase( bare.rfind( net ), std::string( net ).size() );
+    EXPECT( shorts( bare ) == 0 );
+    auto two = tie( "3" );
+    two.replace( two.find( "\"1,2\"" ), 5, "\"1,2\" \"3,4\"" );
+    two.insert( two.find( "    (pad \"1\"" ), "    (pad \"3\" smd rect (at -1 6) (size 1 1) (layers \"F.Cu\") (net 3 \"/B\"))\n" );
+    EXPECT( shorts( two ) == 1 );
+    EXPECT( shorts( tie( "1" ) ) == 0 && shorts( tie( "2" ) ) == 0 && shorts( tie( "3" ) ) == 1 );
+}
+
+// Copper through the edge is wrong, also where the project asks for no room.
+void test_edge() {
+    Rules rules;
+    EXPECT( rules.load( "{\"board\":{\"design_settings\":{\"rules\":{\"min_copper_edge_clearance\":0,\"min_clearance\":0}}},\"net_settings\":{\"classes\":[{\"name\":\"Default\",\"clearance\":0}]}}" ) );
+    const auto edges = [&]( const char* type, const char* extra, float y ) {
+        const auto text = board_with( "\n  (footprint \"T:E\" (layer \"F.Cu\") (tstamp 11111111-0000-4000-8000-000000000992) (at 30 " + std::to_string( y ) + ")\n    (pad \"1\" " + type + " rect (at 0 0) (size 2 3) " + extra + " (layers \"F.Cu\")))" );
+        const auto near = [&]( const Rules& r ) {
+            const auto desk = desk_of( text, r );
+            const auto& all = desk->faults().faults;
+            return std::any_of( all.begin(), all.end(), []( const auto& f ) { return f.rule == BoardRule::EdgeNear; } );
+        };
+        return std::pair( near( {} ), near( rules ) );
+    };
+    EXPECT( edges( "smd", "", 0 ) == std::pair( true, true ) );
+    EXPECT( edges( "smd", "", 0.2f ) == std::pair( true, true ) );
+    EXPECT( edges( "smd", "", 1.6f ) == std::pair( true, false ) );
+    EXPECT( edges( "smd", "", 2.1f ) == std::pair( false, false ) );
+    // Made for the edge.
+    EXPECT( edges( "connect", "", 0 ) == std::pair( false, false ) );
+    EXPECT( edges( "thru_hole", "(drill 0.8) (property pad_prop_castellated)", 0 ) == std::pair( false, false ) );
+}
+
+// Half holes on the edge: a track goes through the edge in the middle of one.
+void test_castellated() {
+    for ( const char* way : { "", "\n  (segment (start 0 20) (end 20 20) (width 0.3) (layer \"F.Cu\") (net 2))", "\n  (segment (start 0.45 20) (end 20 20) (width 0.3) (layer \"F.Cu\") (net 2))" } ) {
+        const std::string start = board_with( std::string( "\n  (footprint \"T:M\" (layer \"F.Cu\") (tstamp 11111111-0000-4000-8000-000000000991) (at 0 20)\n"
+            "    (pad \"1\" thru_hole rect (at 0 0) (size 1.6 1) (drill 0.6) (property pad_prop_castellated) (layers \"*.Cu\") (net 2 \"/A\")))" ) + part_of( "R1", 25, 20, 2, 1 ) + way );
+        give( { { NAME, start } } );
+        Project project;
+        const auto desk = desk_of( start );
+        const auto edges = [&]( const DeskPointer& d ) {
+            const auto& all = d->faults().faults;
+            return std::count_if( all.begin(), all.end(), []( const auto& f ) { return f.rule == BoardRule::EdgeNear; } );
+        };
+        EXPECT( edges( desk ) == ( std::string( way ).find( "0.45" ) != std::string::npos ) );
+        if ( *way ) continue;
+        for ( const float y : { 20.0f, 32.0f } ) {
+            BoardEdit edit( project, NAME, desk );
+            if ( y != 20 ) EXPECT( edit.move_part( 1, { 0, y - 20 } ).empty() );
+            std::vector<Point> points;
+            EXPECT( edit.draw_track( { 2, { 0, 20 }, { 20, y }, 0, 0.3f }, points ).empty() && open_in( edit.desk() ) == 0 && !edges( edit.desk() ) );
+        }
+    }
+}
+
+// KiCad 5 has the user's names of the layers in the file, and the classes.
+void test_old_board() {
+    const std::string start = "(kicad_pcb (version 20171130) (host pcbnew 5.1.9)\n  (general (thickness 1.6))\n"
+        "  (layers (0 Top signal) (1 GND power) (31 Bottom signal) (44 Edge.Cuts user))\n  (setup (trace_min 0.3) (via_min_size 0.7) (via_min_drill 0.35))\n"
+        "  (net 0 \"\") (net 1 GND) (net 2 /A) (net 3 /B)\n"
+        "  (net_class Default \"\" (clearance 0.2) (trace_width 0.35) (via_dia 0.8) (via_drill 0.4) (add_net GND) (add_net /B))\n"
+        "  (net_class Wide \"\" (clearance 0.6) (trace_width 0.7) (via_dia 1) (via_drill 0.5) (add_net /A))\n"
+        "  (module T:R (layer Top) (tedit 5A1) (tstamp 5B1) (at 10 10) (fp_text reference R1 (at 0 0) (layer F.Fab)) (pad 1 smd rect (at 0 0) (size 1 1) (layers Top) (net 2 /A)))\n"
+        "  (module T:R (layer Top) (tedit 5A1) (tstamp 5B2) (at 30 10) (fp_text reference R2 (at 0 0) (layer F.Fab)) (pad 1 smd rect (at 0 0) (size 1 1) (layers Top) (net 2 /A)))\n"
+        "  (module T:R (layer Top) (tedit 5A1) (tstamp 5B3) (at 20 20) (fp_text reference R3 (at 0 0) (layer F.Fab)) (pad 1 smd rect (at 0 0) (size 1 1) (layers Top) (net 3 /B)))\n"
+        "  (gr_line (start 0 0) (end 40 0) (layer Edge.Cuts) (width 0.1)) (gr_line (start 40 0) (end 40 30) (layer Edge.Cuts) (width 0.1))\n"
+        "  (gr_line (start 40 30) (end 0 30) (layer Edge.Cuts) (width 0.1)) (gr_line (start 0 30) (end 0 0) (layer Edge.Cuts) (width 0.1)))\n";
+    give( { { NAME, start } } );
+    Project project;
+    const auto desk = desk_of( start );
+    const auto& board = desk->board();
+    EXPECT( board.copper == 3 && board.layer( "F.Cu" ) == 0 && board.layer( "Top" ) == 0 && board.layer( "In1.Cu" ) == 1 && board.layer( "B.Cu" ) == 2 && board.layers[1].title == "GND" );
+    EXPECT( desk->rules().track == 0.3f && desk->rules().of( "/A" ).clearance == 0.6f && desk->rules().of( "/B" ).track == 0.35f && desk->rules().of( "GND" ).via == 0.8f );
+    EXPECT( open_in( desk ) == 1 );
+    BoardEdit edit( project, NAME, desk );
+    std::vector<Point> way;
+    EXPECT( edit.draw_track( { 2, { 10, 10 }, { 30, 10 }, 0, 0.7f }, way ).empty() && open_in( edit.desk() ) == 0 );
+    EXPECT( edit.place_via( 2, { 20, 10 } ).empty() );
+    EXPECT( contains( edit.desk()->text(), "(layer \"Top\") (net 2)" ) && contains( edit.desk()->text(), "(layers \"Top\" \"Bottom\")" ) );
+    // Half a millimetre from /A is enough for another net, but not for this class.
+    EXPECT( !edit.move_part( 2, { 0, -8.65f } ).empty() && edit.move_part( 2, { 0, -8.4f } ).empty() );
+}
+
 // Round corners are as near as they really are.
 void test_round() {
     for ( const float gap : { 0.1985f, 0.2005f } ) {
@@ -511,6 +608,10 @@ void test_board_edit() {
     test_patterns();
     test_not_there();
     test_refused_moves();
+    test_ties();
+    test_edge();
+    test_castellated();
+    test_old_board();
     test_round();
     test_auto();
     test_moving();

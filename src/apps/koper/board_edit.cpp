@@ -118,7 +118,9 @@ Point follow( const Desk& desk, int track, Point at, std::vector<int>& found, Ar
 const char* Desk::open( std::string text, const Rules& rules ) {
     text_ = std::move( text );
     rules_ = rules;
-    return board_.load( text_ );
+    const char* error = board_.load( text_ );
+    if ( !error ) rules_.follow( board_ );
+    return error;
 }
 
 const Copper& Desk::copper() const {
@@ -204,12 +206,16 @@ std::string BoardEdit::net_text( int net ) const {
 }
 
 std::string BoardEdit::segment( Point a, Point b, float width, int layer, int net ) const {
-    return "(segment (start " + place( a ) + ") (end " + place( b ) + ") (width " + number( std::round( double( width ) * 1e4 ) / 1e4 ) + ") (layer \"" + desk_->board().layers[size_t( layer )].name + "\") " +
+    return "(segment (start " + place( a ) + ") (end " + place( b ) + ") (width " + number( std::round( double( width ) * 1e4 ) / 1e4 ) + ") (layer \"" + desk_->board().layers[size_t( layer )].written + "\") " +
         net_text( net ) + " " + identity( version_of( tree_.root() ) ) + ")";
 }
 
 std::string BoardEdit::via( const NewVia& v ) const {
-    return "(via (at " + place( v.at ) + ") (size " + number( std::round( double( v.size ) * 1e4 ) / 1e4 ) + ") (drill " + number( std::round( double( v.drill ) * 1e4 ) / 1e4 ) + ") (layers \"F.Cu\" \"B.Cu\") " + net_text( v.net ) + " " +
+    const auto written = [&]( const char* name ) {
+        const int layer = desk_->board().layer( name );
+        return layer < 0 ? std::string( name ) : desk_->board().layers[size_t( layer )].written;
+    };
+    return "(via (at " + place( v.at ) + ") (size " + number( std::round( double( v.size ) * 1e4 ) / 1e4 ) + ") (drill " + number( std::round( double( v.drill ) * 1e4 ) / 1e4 ) + ") (layers \"" + written( "F.Cu" ) + "\" \"" + written( "B.Cu" ) + "\") " + net_text( v.net ) + " " +
         identity( version_of( tree_.root() ) ) + ")";
 }
 

@@ -211,7 +211,7 @@ private:
 
 int Board::layer( std::string_view name ) const {
     for ( size_t i = 0; i < layers.size(); ++i )
-        if ( layers[i].name == name ) return int( i );
+        if ( layers[i].name == name || layers[i].written == name ) return int( i );
     return -1;
 }
 
@@ -219,7 +219,17 @@ void Board::Reader::read_layers( Node list ) {
     for ( Node n = list.first(); n; n = n.next() ) {
         if ( !n.list() ) continue;
         // (0 "F.Cu" signal "Top"): the number is the name of the list.
-        const std::string name( n.word( 1 ) );
+        const std::string written( n.word( 1 ) );
+        std::string name = written;
+        // KiCad 5 has the name of the user there instead; the number tells which
+        // copper it is.
+        const auto type = n.word( 2 );
+        if ( kind_of( name ) == LayerKind::Other && ( type == "signal" || type == "power" || type == "mixed" || type == "jumper" ) ) {
+            const float number = n.value( 0 );
+            if ( number == 0 ) name = "F.Cu";
+            else if ( number == 31 ) name = "B.Cu";
+            else if ( number > 0 && number < 31 ) name = "In" + std::to_string( int( number ) ) + ".Cu";
+        }
         if ( name.empty() || left_out( name ) || out_.layer( name ) >= 0 ) continue;
         if ( out_.layers.size() >= MAX_LAYERS ) {
             missing( "layers beyond the limit" );
@@ -227,7 +237,8 @@ void Board::Reader::read_layers( Node list ) {
         }
         BoardLayer layer;
         layer.name = name;
-        layer.title = n.word( 3 ).empty() ? name : printable( unescape( n.word( 3 ) ), out_.lost_letters );
+        layer.written = written;
+        layer.title = n.word( 3 ).empty() ? printable( unescape( written ), out_.lost_letters ) : printable( unescape( n.word( 3 ) ), out_.lost_letters );
         // These say what a layer is for better than its own name does.
         if ( name == "F.Cu" && layer.title == name ) layer.title = "F.Cu (front)";
         if ( name == "B.Cu" && layer.title == name ) layer.title = "B.Cu (back)";
@@ -252,7 +263,7 @@ std::vector<int> Board::Reader::copper_of( Node layers, bool through ) const {
         if ( layer.kind != LayerKind::Copper ) continue;
         for ( Node n = layers.at( 1 ); n; n = n.next() ) {
             const auto word = n.text();
-            if ( word == layer.name || word == "*.Cu" || ( word == "F&B.Cu" && ( layer.name == "F.Cu" || layer.name == "B.Cu" ) ) ) {
+            if ( word == layer.name || word == layer.written || word == "*.Cu" || ( word == "F&B.Cu" && ( layer.name == "F.Cu" || layer.name == "B.Cu" ) ) ) {
                 result.push_back( int( i ) );
                 break;
             }
@@ -283,7 +294,7 @@ std::vector<int> Board::Reader::without_unused( Node item, std::vector<int> laye
     const auto unused = [&]( int layer ) {
         if ( ends && ( layer == first || layer == last ) ) return false;
         for ( Node n = zones.at( 1 ); n; n = n.next() )
-            if ( n.text() == out_.layers[size_t( layer )].name ) return false;
+            if ( n.text() == out_.layers[size_t( layer )].name || n.text() == out_.layers[size_t( layer )].written ) return false;
         const int x = int( std::floor( at.x / SQUARE ) ), y = int( std::floor( at.y / SQUARE ) );
         for ( int dx = -1; dx <= 1; ++dx )
             for ( int dy = -1; dy <= 1; ++dy ) {
@@ -595,7 +606,10 @@ void Board::Reader::pad( Node item, const Turn& turn ) {
     const Point hole{ drill.value( oval ? 2 : 1 ), oval ? ( drill.at( 3 ).list() || !drill.at( 3 ) ? drill.value( 2 ) : drill.value( 3 ) ) : drill.value( 1 ) };
     const bool plated = type != "np_thru_hole";
     const Point size = point( item.find( "size" ) );
+    const bool castellated = item.find( "property" ).word( 1 ) == "pad_prop_castellated";
+    pad.at_edge = castellated || type == "connect";
     pad.through = ( type == "thru_hole" || !plated ) && hole.x > 0;
+    if ( castellated ) pad.cut = pad.through ? std::min( hole.x, hole.y ) / 2 : 0;
 
     if ( pad.through && !stack ) {
         // The copper around a hole for a screw can be no wider than the hole.
@@ -962,6 +976,15 @@ void Board::Reader::read( Node root ) {
             out_.nets.push_back( printable( unescape( n.word( 2 ) ), out_.lost_letters ) );
             out_.net_names.emplace_back( n.word( 2 ) );
             net_names_[std::string( n.word( 2 ) )] = net_numbers_[std::string( n.word( 1 ) )] = int( out_.nets.size() ) - 1;
+        } else if ( name == "net_class" ) {
+            const auto length = [&]( const char* what ) { const Node own = n.find( what ); return own ? own.value( 1 ) : -1; };
+            Board::OldClass c{ std::string( n.word( 1 ) ), {}, length( "clearance" ), length( "trace_width" ), length( "via_dia" ), length( "via_drill" ) };
+            for ( Node own = n.first(); own; own = own.next() )
+                if ( own.name() == "add_net" ) c.nets.emplace_back( own.word( 1 ) );
+            out_.classes.push_back( std::move( c ) );
+            const Node setup = root.find( "setup" );
+            const auto least = [&]( const char* what ) { const Node own = setup.find( what ); return own ? own.value( 1 ) : -1; };
+            out_.least_track = least( "trace_min" ), out_.least_via = least( "via_min_size" ), out_.least_drill = least( "via_min_drill" );
         } else if ( name == "footprint" || name == "module" ) footprint( n );
         else if ( name == "segment" ) {
             const auto place = target( n.find( "layer" ).word( 1 ) );

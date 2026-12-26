@@ -23,6 +23,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -83,6 +84,7 @@ public:
         uint64_t layers = 0;  // One bit for each copper layer.
         float clearance = 0;  // What it needs around it.
         bool own_clearance = false; // Given to this pad alone.
+        bool at_edge = false; // Needs no room to the edge.
         size_t source = 0;
         Point at;
     };
@@ -130,6 +132,10 @@ public:
     // The filled figure with an end of it inside, or -1.
     int covering( const Fresh& fresh, const std::set<size_t>& ignored = {} ) const;
 
+    // The way from a pad on the edge of the board to where there is room for a
+    // track, or the same place. (to) is where it has to go.
+    Point inward( const Fresh& fresh, Point to, const std::set<size_t>& ignored = {} ) const;
+
     // As obstacle(), but tells every item that is in the way, with how much room is missing.
     void obstacles( const Fresh& fresh, const std::set<size_t>& ignored, const std::function<void( int, float )>& found ) const;
 
@@ -156,6 +162,18 @@ public:
     static float distance( const Piece& a, const Piece& b, Point* where = nullptr );
 
 private:
+    // A figure that joins the pads of a group on purpose, and the nets it joins.
+    struct Tie {
+        const std::vector<std::string>* pads = nullptr;
+        std::set<int> nets;
+    };
+    std::map<int, Tie> tie_figures() const; // By item.
+    struct Cut {
+        Point at;
+        float reach;
+    };
+    std::vector<Cut> cuts_; // The castellated pads.
+
     struct Contact {
         int one, other;
         float distance;
@@ -167,7 +185,8 @@ private:
     bool bars( const Item& item, Kind kind ) const;
     void find_contacts() const;
     std::vector<int> partners_; // The other net of a pair, of each net.
-    bool excused( const Item& a, const Item& b ) const;
+    bool excused( int one, int other, const std::map<int, Tie>& figures ) const;
+    bool through_cut( const Piece& track, const Piece& edge ) const;
     void courtyards( const std::function<void( BoardFault )>& add ) const;
 
     const Board& board_;

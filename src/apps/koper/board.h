@@ -62,7 +62,8 @@ struct BoardText {
 };
 
 struct BoardLayer {
-    std::string name;   // As in the file, such as F.Cu.
+    std::string name;   // As KiCad knows it, such as F.Cu.
+    std::string written; // As in the file; KiCad 5 put the name of the user there.
     std::string title;  // The name that the user gave, or the same.
     LayerKind kind = LayerKind::Other;
     bool back = false;  // Seen from below.
@@ -108,6 +109,8 @@ struct Pad {
     int net = NO_NET;
     Point at;
     bool through = false;
+    bool at_edge = false;    // Made to be on the edge of the board.
+    float cut = -1;          // Castellated: how near its place a track may go through the edge.
     float clearance = -1;    // Its own, or that of its part; below zero without.
     size_t source = 0;
     std::vector<std::pair<int, size_t>> fills;   // Layer (through_ is -1) and place in it.
@@ -175,6 +178,15 @@ public:
     int lost_letters = 0;
     bool newer_format = false;
     size_t areas = 0;       // Copper areas, filled or not.
+
+    // KiCad 5 kept rules in the board itself. Below zero without.
+    struct OldClass {
+        std::string name;
+        std::vector<std::string> nets; // As in net_names.
+        float clearance = -1, track = -1, via = -1, drill = -1;
+    };
+    std::vector<OldClass> classes;
+    float least_track = -1, least_via = -1, least_drill = -1;
 
     int layer( std::string_view name ) const; // -1 when there is none.
 

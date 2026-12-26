@@ -123,7 +123,8 @@ app uses the public app interface and the public system font only.
   library of KiCad. A part whose package the app does not know gets a usual one with as
   many pins, and the app names it, so that the user looks at it before ordering.
 - **The names of the nets stay.** When a board follows its schematic, a net that has the
-  same pads keeps the name that the board gave it.
+  same pads keeps the name that the board gave it, unless the schematic has another net
+  with that name.
 
 ## Known limits
 
@@ -197,12 +198,19 @@ About boards:
   file; RIZZISTA then looks only at tracks that end near its middle. The same goes for
   a pad with that setting.
 - Boards made with KiCad 5 up to 10 can be read; an older file has to be saved
-  in a newer KiCad first.
-
+  in a newer KiCad first. Of a KiCad 5 board the names of the copper layers and the net
+  classes in the board count, as they do in KiCad.
 - Auto stops after 45 seconds and keeps what it has. Small boards are done in a second or
   two; on the large demo boards of KiCad a part of the connections stays open. It uses the
   front and the back only, and keeps the widths of the net classes, so a wide track to a
   very small pad can stay open.
+- Pads that are made for the edge of the board (edge connector, castellated) need no room
+  to it, as in KiCad.
+- A copper figure that ties nets together (net tie) may touch the nets of its tied pads and
+  no other ones.
+- A track that leaves a castellated pad from its middle may go through the edge there.
+- The rules inside a KiCad 5 board replace those of a project file beside it, as in KiCad.
+- The information card of a board can cover its lower side; tap the title again.
 - A part with more than 5,000 pads can only be moved in KiCad.
 - A pattern for net classes that the app cannot follow is named in the list of Check.
 

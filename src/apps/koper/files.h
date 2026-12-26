@@ -31,6 +31,9 @@ uint32_t project_revision();
 // Asks the host for its file picker. False when the host has none.
 bool request_files();
 
+// Work goes on although nobody touches the screen: asks for the next picture.
+void keep_awake();
+
 // Hands over changed files to store. The answer can come later.
 struct ProjectFile {
     std::string name;

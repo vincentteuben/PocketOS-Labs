@@ -33,6 +33,8 @@ struct NetClass {
     float gap = 0.25f; // Between the two tracks of a pair.
 };
 
+class Board;
+
 struct Rules {
     // Never less than this, whatever the class. Millimetres.
     float clearance = 0;
@@ -49,6 +51,9 @@ struct Rules {
     // Reads the text of a .kicad_pro file. False when it is none; then the
     // rules of a new project remain.
     bool load( const std::string& text );
+
+    // The rules that an old board has in itself replace those of the project.
+    void follow( const Board& board );
 
     // The class of a net, by its full name such as "/amplifier/IN".
     // As the file has it, so with {slash} and letters of any kind.

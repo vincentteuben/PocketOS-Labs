@@ -193,8 +193,20 @@ static Way search( const Copper& copper, const Trip& trip, const std::set<size_t
 }
 
 Way find_way( const Copper& copper, const Trip& trip, const std::set<size_t>& ignored ) {
-    const auto way = search( copper, trip, ignored, false );
+    auto way = search( copper, trip, ignored, false );
     if ( !way.points.empty() || way.problem.empty() ) return way;
+    // From a pad on the edge the first step is straight into the board.
+    const auto inward = [&]( Point from, Point to ) { return copper.inward( { { from, from, trip.width / 2, 0, copper.bit( trip.layer ) }, trip.net, 0, -1 }, to, ignored ); };
+    Trip inner = trip;
+    inner.from = inward( trip.from, trip.to ), inner.to = inward( trip.to, trip.from );
+    if ( !same( inner.from, trip.from ) || !same( inner.to, trip.to ) ) {
+        way = find_way( copper, inner, ignored );
+        if ( way.points.empty() && !same( inner.from, inner.to ) ) return way;
+        if ( way.points.empty() ) way.points = { inner.from };
+        if ( !same( inner.from, trip.from ) ) way.points.insert( way.points.begin(), trip.from );
+        if ( !same( inner.to, trip.to ) ) way.points.push_back( trip.to );
+        return way;
+    }
     const auto wider = search( copper, trip, ignored, true );
     return wider.points.empty() ? way : wider;
 }

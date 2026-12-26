@@ -600,7 +600,7 @@ void BoardScreen::offer_update() {
     information_ = false;
     if ( follow.needed() ) offer_ = std::move( follow ), refit_ = true;
     else if ( !follow.lacking.empty() ) notice_ = { "Schematic is different", in_words( follow ), "Choose a package with more pads in KiCad", true };
-    else if ( !follow.extra.empty() ) notice_ = { "Schematic is different", in_words( follow ), "To take a part off: press Draw, tap it and press Delete", false };
+    else if ( !follow.extra.empty() ) notice_ = { "Schematic is different", in_words( follow ), drawing_ ? "To take a part off: tap it and press Delete" : "To take a part off: press Draw, tap it and press Delete", false };
 }
 
 void BoardScreen::check() {
@@ -749,11 +749,14 @@ void BoardScreen::finish_all( Project& project ) {
     const auto more = notice_.second;
     left = int( open_.size() ); // As the bar above it counts them.
     const int drawn = std::max( made, before - left );
-    std::string second = left ? count( left, "stays", "stay" ) + " open. " + ( stopped ? "It was stopped, press Auto to go on" : late ? "The time was up, press Auto to go on" : "Move parts apart, or draw " + std::string( left == 1 ? "it" : "them" ) + " with Track" ) : "On both sides, with " + count( vias, "via", "vias" ) + ". Check looks everything over";
+    const auto& faults = desk_->faults().faults;
+    const bool beside = left && std::any_of( faults.begin(), faults.end(), []( const auto& f ) { return f.rule == BoardRule::Outside; } );
+    std::string second = left ? count( left, "stays", "stay" ) + " open. " + ( stopped ? "It was stopped, press Auto to go on" : late ? "The time was up, press Auto to go on" : beside ? "Drag the parts beside the board onto it, then press Auto" : "Move parts apart, or draw " + std::string( left == 1 ? "it" : "them" ) + " with Track" ) : "On both sides, with " + count( vias, "via", "vias" ) + ". Check looks everything over";
     notice_ = { left ? std::to_string( drawn ) + " of " + std::to_string( drawn + left ) + " connections drawn" : made == 1 ? "The connection is drawn" : "All " + std::to_string( made ) + " connections drawn", second, more.empty() ? "Undo takes it all away again" : more, false };
 }
 
 void BoardScreen::work( Project& project ) {
+    if ( later_ || auto_ ) keep_awake();
     if ( later_ && --later_in_ <= 0 ) {
         const auto change = std::move( later_ );
         later_ = nullptr;
@@ -790,7 +793,8 @@ void BoardScreen::press_card( CardAction action, Project& project ) {
         offer_.reset();
         if ( !changed( "Not updated", edit, edit.catch_up( follow.edits, "The board is as it was before the update" ) ) ) break;
         start_drawing();
-        notice_ = { "The board follows the schematic", follow.added ? count( follow.added, "new part stands", "new parts stand" ) + " beside the board" : in_words( follow ), follow.remark, false };
+        notice_ = { "The board follows the schematic", follow.added ? count( follow.added, "new part stands", "new parts stand" ) + " beside the board" : in_words( follow ),
+            follow.remark.empty() && follow.added ? "Drag " + std::string( follow.added == 1 ? "it" : "them" ) + " onto the board" : follow.remark, false };
         if ( follow.added ) refit_ = true, picture_.fit();
         break;
     }

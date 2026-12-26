@@ -4,6 +4,7 @@
 
 // Includes
 #include "rules.h"
+#include "board.h"
 
 #include <algorithm>
 #include <cmath>
@@ -393,6 +394,35 @@ bool Rules::load( const std::string& text ) {
     }
     from_project = true;
     return true;
+}
+
+void Rules::follow( const Board& board ) {
+    if ( board.classes.empty() ) return;
+    // KiCad then leaves everything of the project but how serious a rule is.
+    auto levels = std::move( levels_ );
+    *this = {};
+    levels_ = std::move( levels );
+    const auto set = []( float& to, float value ) { if ( value >= 0 ) to = std::min( value, 1000.0f ); return value >= 0; };
+    set( track, board.least_track ), set( via, board.least_via ), set( hole, board.least_drill );
+    for ( const auto& c : board.classes ) {
+        auto known = std::find_if( classes_.begin(), classes_.end(), [&]( const Named& n ) { return n.name == c.name; } );
+        if ( known == classes_.end() ) {
+            if ( classes_.size() >= MAX_PATTERNS ) {
+                strange_ = "more than " + std::to_string( MAX_PATTERNS ) + " classes";
+                break;
+            }
+            Named n;
+            n.name = c.name;
+            n.priority = long( classes_.size() );
+            known = classes_.insert( c.name == "Default" ? classes_.begin() : classes_.end(), n );
+        }
+        known->has_clearance = set( known->clearance, c.clearance );
+        known->has_track = set( known->track, c.track );
+        known->has_via = set( known->via, c.via );
+        known->has_drill = set( known->drill, c.drill );
+        for ( const auto& net : c.nets ) assigned_[net] = { c.name };
+    }
+    from_project = true;
 }
 
 std::string Rules::partner( const std::string& net ) {

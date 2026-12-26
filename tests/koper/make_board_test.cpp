@@ -220,6 +220,10 @@ void test_names() {
     two.parts = { part( "R1", "/1", "RAW", "GND" ), part( "R2", "/2", "RAW", "GND" ), part( "R3", "/3", "B", "GND" ), part( "R4", "/4", "B", "GND" ), part( "R5", "/5", "A", "B" ), part( "R6", "/6", "A", "GND" ) };
     EXPECT( follow( one, two ).added == 2 );
 
+    // Two nets that changed names with each other.
+    two.parts = { part( "R1", "/1", "B", "GND" ), part( "R2", "/2", "B", "GND" ), part( "R3", "/3", "A", "GND" ), part( "R4", "/4", "A", "GND" ) };
+    EXPECT( follow( one, two ).nets == 4 );
+
     // Another unit gave its name to the part on the board, and the part got a new name.
     two.parts = one.parts;
     two.parts[0].reference = "R9", two.parts[0].path = "/9", two.parts[0].others = { "/1" };

@@ -155,8 +155,10 @@ AutoRoute::Route AutoRoute::find( int number, float width, const Look& look, std
     const int net = link.wire.net;
     const auto& copper = *copper_;
     const auto& own = copper.classes[size_t( net )];
-    const Point from = link.wire.a, to = link.wire.b;
     const uint64_t bits[2] = { copper.bit( layers_[0] ), copper.bit( layers_[1] ) };
+    // From a pad on the edge the first step is straight into the board.
+    const auto inward = [&]( Point at, Point other, uint64_t layers ) { return copper.inward( { { at, at, width / 2, 0, layers }, net, 0, -1 }, other ); };
+    const Point from = inward( link.wire.a, link.wire.b, link.from ), to = inward( link.wire.b, link.wire.a, link.to );
     static const std::set<size_t> NONE;
 
     const auto track = [&]( Point a, Point b, int layer, float grow ) { return Copper::Fresh{ { a, b, width / 2 + grow, 0, bits[layer] }, net, 0, -1 }; };
@@ -379,6 +381,8 @@ AutoRoute::Route AutoRoute::find( int number, float width, const Look& look, std
         if ( &leg != &legs.back() ) route.vias.push_back( { path.back(), net, own.via, own.drill } ), route.cost += DROP;
     }
     if ( route.tracks.empty() ) return back();
+    if ( !same( from, link.wire.a ) ) route.tracks.insert( route.tracks.begin(), { link.wire.a, from, route.tracks.front().layer, net, width } );
+    if ( !same( to, link.wire.b ) ) route.tracks.push_back( { to, link.wire.b, route.tracks.back().layer, net, width } );
     return route;
 }
 

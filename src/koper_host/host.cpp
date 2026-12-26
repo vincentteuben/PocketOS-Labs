@@ -126,6 +126,8 @@ bool read_project_file( const std::string& name, std::string& content ) {
 
 uint32_t project_revision() { return revision; }
 
+void keep_awake() { koper_host::wake(); }
+
 bool request_files() {
     requested = picker;
     return picker;

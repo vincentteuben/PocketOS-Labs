@@ -408,7 +408,9 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
             if ( board.pads[size_t( p )].net != NO_NET ) ++shared[board.pads[size_t( p )].net];
         for ( const auto& [here, count] : shared ) claims.push_back( { count, net, here } );
     }
-    std::stable_sort( claims.begin(), claims.end(), []( const Claim& a, const Claim& b ) { return a.shared > b.shared; } );
+    // With as many pads, the one that has the name already goes first.
+    const auto same_name = [&]( const Claim& c ) { return board.net_names[size_t( c.here )] == c.net; };
+    std::stable_sort( claims.begin(), claims.end(), [&]( const Claim& a, const Claim& b ) { return a.shared != b.shared ? a.shared > b.shared : same_name( a ) && !same_name( b ); } );
     std::map<std::string, int> kept; // Net of the schematic to that of the board.
     std::set<int> used;
     for ( const auto& c : claims )
@@ -427,7 +429,7 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
         again = false;
         for ( const auto& [net, here] : kept ) {
             const auto& old = board.net_names[size_t( here )];
-            if ( net.empty() || old == net || !asked.count( old ) || !renamed.insert( { old, net } ).second ) continue;
+            if ( net.empty() || old == net || ( !asked.count( old ) && !pins.count( old ) ) || !renamed.insert( { old, net } ).second ) continue;
             asked.insert( net );
             again = true;
         }
@@ -485,7 +487,10 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
             if ( found != renamed.end() ) result.edits.push_back( { name.position(), quote_after( desk.text(), name.position() ) - name.position(), escaped( found->second ) } );
         }
     };
+    const size_t before = result.edits.size();
     if ( !renamed.empty() ) rename( root );
+    if ( !result.nets && result.edits.size() > before ) // Only names went to another net.
+        for ( const auto& p : board.pads ) result.nets += int( renamed.count( board.net_names[size_t( p.net )] ) );
 
     // Names and values.
     for ( size_t i = 0; i < netlist.parts.size(); ++i ) {
@@ -551,7 +556,7 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
     for ( const auto& name : netlist.left_out ) left_names.insert( shown( name ) );
     for ( size_t i = 0; i < board.parts.size(); ++i )
         if ( !taken.count( int( i ) ) && !board.parts[i].path.empty() && !left.count( board.parts[i].path ) && !left_names.count( board.parts[i].reference ) ) result.extra.push_back( board.parts[i].reference );
-    if ( !result.extra.empty() ) result.remark = named( result.extra ) + ( result.extra.size() == 1 ? " is" : " are" ) + " not in the schematic any more";
+    if ( !result.extra.empty() ) result.remark = named( result.extra ) + ( result.extra.size() == 1 ? " is" : " are" ) + " not in the schematic any more; to take one off, tap it and press Delete";
     if ( !result.lacking.empty() ) result.remark += ( result.remark.empty() ? "" : ". " ) + ( "There is no pad for " + named( result.lacking ) ) + "; give the part another package in KiCad";
     if ( const auto guess = guess_remark( guessed ); !guess.empty() ) result.remark += ( result.remark.empty() ? "" : ". " ) + guess;
     return result;
