@@ -16,7 +16,16 @@ const {webkit} = require("playwright");
         const canvas = page.locator("canvas");
         const words = () => canvas.getAttribute("aria-label");
         const image = () => canvas.evaluate(c => c.toDataURL());
-        const wait = async str => page.waitForFunction(s => document.querySelector("canvas").getAttribute("aria-label").includes(s), str, {timeout: 30000});
+        const wait = async str => {
+            try {
+                await page.waitForFunction(s => document.querySelector("canvas").getAttribute("aria-label").includes(s), str, {timeout: 30000});
+                console.log("PASS", str, await words());
+            } catch (e) {
+                console.error("Expected", str, "but saw", await words(), "errors:", errors);
+                await page.screenshot({path:"build/rizzista-shots/failure.png"});
+                throw e;
+            }
+        };
         const tap = async (x,y) => {
             const box = await canvas.boundingBox();
             const [w,h] = await canvas.evaluate(c => [c.width,c.height]);
@@ -27,7 +36,8 @@ const {webkit} = require("playwright");
         const shot = name => page.screenshot({path:"build/rizzista-shots/"+name+".png"});
         await wait("Start");
         const [w,h] = await canvas.evaluate(c => [c.width,c.height]);
-        await tap(w/2,h/2+128);
+        await page.waitForTimeout(1000);
+        await tap(w/2,h/2+163);
         await wait("555 Blinker");
         let before = await image();
         await shot("schema-light");
