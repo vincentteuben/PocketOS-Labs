@@ -21,6 +21,7 @@ case "${1:-fast}" in
             node tests/mesh_test.cjs --schema-only
             node tests/first_contact_test.cjs --schema-only
         fi
+        node tests/permanent_contact_test.mjs
         ;;
     runtime)
         shift

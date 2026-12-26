@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PocketOS — PERMANENT CONTACT</title>
+<style>
+:root{color-scheme:dark;--bg:#101511;--panel:#19221b;--border:#39483e;--gold:#e9bd50;--green:#73dc98;--muted:#a9b5ad;--red:#f47772}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#e8eee9;font:16px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:28px max(18px,env(safe-area-inset-left)) 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:18px;margin-bottom:20px}
+h1{font-size:clamp(23px,4vw,36px);line-height:1.15;letter-spacing:-.03em;margin:0;color:var(--gold)}
+h2{font-size:18px;margin:0 0 12px;color:var(--gold)}p{margin:6px 0;color:var(--muted)}
+mark{background:none;color:var(--green)}.panel{background:var(--panel);border:1px solid var(--border);padding:16px;border-radius:12px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kv{background:#121a14;padding:11px;border-radius:8px;min-width:0}
+small{display:block;color:var(--muted);font-size:13px}.value{font:600 16px ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere}
+button,input,textarea{font:inherit;border:1px solid var(--border);border-radius:8px;background:#101611;color:#edf2ed;padding:12px;min-height:44px}
+button{color:var(--gold);font-weight:650;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.42;cursor:default}button.primary{color:#102015;background:var(--green);border-color:var(--green)}
+button.danger{color:var(--red)}.buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:9px}
+.flex{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.flex input{flex:1;min-width:160px}
+textarea{width:100%;min-height:80px;font:14px ui-monospace,monospace;resize:vertical}
+pre{margin:0;padding:14px;background:#080e0a;color:var(--green);border-radius:8px;min-height:150px;max-height:350px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,monospace}
+#connection{color:var(--muted);font-weight:600}.up{color:var(--green)!important}.bad{color:var(--red)!important}
+@media(min-width:700px){.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cols .panel{margin:0}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head>
+<body><main>
+<header><div><h1>PERMANENT CONTACT</h1><p>PocketOS Labs · Private WASM node</p></div><div class="flex"><span id="connection" role="status">Offline</span><button id="connect" class="primary">Connect</button></div></header>
+<p id="notice">Live gast op de externe host. Geen database: firmware-slot en identiteit worden op dit apparaat bewaard. Geen achtergrondverbinding.</p>
+<section class="panel"><h2>Node</h2><div class="grid">
+<div class="kv"><small>EUID</small><div class="value" id="euid">—</div></div>
+<div class="kv"><small>Firmware-slot / native revisie</small><div class="value" id="slot">—</div></div>
+<div class="kv"><small>Herstel-slot</small><div class="value" id="previous">—</div></div>
+<div class="kv"><small>Boot identity</small><div class="value" id="boot">—</div></div>
+<div class="kv"><small>Native boot / sessie-uptime</small><div class="value" id="uptime">—</div></div>
+<div class="kv"><small>Resterende commando's</small><div class="value" id="budget">—</div></div>
+</div><p><small>Firmware SHA-256</small><span class="value" id="digest">—</span></p></section>
+<div class="cols"><section class="panel"><h2>Remote admin</h2><div class="buttons">
+<button data-op="PING">PING</button><button data-op="INFO">INFO</button><button data-op="UPTIME">UPTIME</button><button data-op="LOG">LOG</button><button data-op="RADIO">NEITH test</button>
+<button data-op="REBOOT" class="danger">REBOOT</button><button id="update" data-op="UPDATE">UPDATE → B</button><button id="rollback" data-op="ROLLBACK" class="danger">ROLLBACK</button>
+</div><p>Update boot een nieuwe, vooraf geverifieerde Labs-firmware. Reboot wist guest-RAM; rollback herstelt het vorige slot.</p><div class="flex"><input id="path" aria-label="Registry path" value="/IDENTITY/euid" maxlength="59"><button id="registry" data-op="REGISTRY">GET</button></div></section>
+<section class="panel"><h2>PVM application</h2><div class="buttons"><button data-op="VM_STATUS">STATUS</button><button data-op="VM_START">START</button><button data-op="VM_TICK">TICK</button><button data-op="VM_STOP">STOP</button><button data-op="RESTART">RESTART</button><button data-op="VM_OUTPUT">OUTPUT</button></div>
+<p><label for="program">PVM1 package (hex)</label></p><textarea id="program" maxlength="1536" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+<div class="flex"><button id="demo">Demo package</button><button data-op="VM_LOAD">LOAD</button></div><p id="vm">—</p></section></div>
+<section class="panel"><h2>Console &amp; audit</h2><pre id="log" role="log" aria-live="polite">pocketos:~ $ connect</pre><div class="flex"><button id="clear">Clear local log</button></div></section>
+<p><small>Session cap: 5 minutes / 64 commands. Free test ends before 1 February 2027. Auth via private site access. Not a continuously running server or RF mesh.</small></p>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id);
+const key='permanent-contact-v1';
+const demo='50564d311000180000000f00170017000900000100000009040001000000000a0000000004000000';
+let socket=null,ready=false,pending=false,sequence=0,state=null,lines=[];
+try{const saved=JSON.parse(localStorage.getItem(key)||'null');state=saved?.state||null;lines=Array.isArray(saved?.lines)?saved.lines.slice(-50):[];}catch{}
+function persist(){try{localStorage.setItem(key,JSON.stringify({state,lines:lines.slice(-50)}));}catch{$('notice').textContent='Lokale opslag niet beschikbaar: identiteit en firmware-slot blijven alleen in deze pagina bewaard.';}}
+function log(text){lines.push(new Date().toLocaleTimeString()+' '+String(text).slice(0,3500));lines=lines.slice(-50);$('log').textContent=lines.join('\n');$('log').scrollTop=$('log').scrollHeight;persist();}
+function controls(){document.querySelectorAll('[data-op]').forEach(b=>b.disabled=!ready||pending);$('rollback').disabled=!ready||pending||!state?.previous;$('update').textContent='UPDATE → '+(state?.active==='B'?'A':'B');}
+function display(r){if(r.state)state=r.state;
+$('euid').textContent=r.euid??'—';$('slot').textContent=(state?.active??'—')+' / '+(r.revision??'—');$('previous').textContent=state?.previous??'—';$('boot').textContent=r.boot_id??'—';$('uptime').textContent=Number.isFinite(r.boot_ms)?r.boot_ms.toFixed(2)+' ms / '+r.uptime_ms+' ms':'—';$('budget').textContent=r.session_limit??'—';$('digest').textContent=r.sha256??'—';$('vm').textContent=r.vm??'—';persist();}
+function offline(message){ready=false;pending=false;socket=null;$('connection').textContent=message;$('connection').className='';$('connect').textContent='Connect';controls();}
+function send(op,extra={}){if(!socket||socket.readyState!==1||pending)return;pending=true;controls();socket.send(JSON.stringify({id:++sequence,op,...extra}));log('$ '+op);}
+$('connect').onclick=()=>{if(socket){socket.close();return;}sequence=0;ready=false;pending=false;$('connection').textContent='Connecting…';$('connect').textContent='Disconnect';const s=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/admin');socket=s;s.onopen=()=>send('HELLO',{resume:state});s.onmessage=e=>{if(socket!==s)return;try{const r=JSON.parse(e.data);if(r.state)display(r);ready=Boolean(r.state);pending=false;$('connection').textContent=ready?'Connected':'Rejected';$('connection').className=ready?'up':'bad';log((r.ok?'PASS ':'FAIL ')+(r.text||r.error||'')+(r.radio?' '+JSON.stringify(r.radio):'')+(r.events?'\n'+JSON.stringify(r.events,null,2):'')+(r.hex?'\nHEX '+r.hex:''));controls();}catch{log('Protocol error');s.close();}};s.onerror=()=>{log('Transport error — check access or reconnect');};s.onclose=()=>{if(socket===s){offline('Offline');log('Session closed');}};};
+document.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{const op=b.dataset.op;
+if(op==='UPDATE'){const slot=state.active==='A'?'B':'A';if(confirm('Boot firmware-slot '+slot+'? RAM wordt gewist.'))send(op,{slot});}
+else if(op==='ROLLBACK'||op==='REBOOT'){if(confirm(op+'? Guest-RAM wordt gewist.'))send(op);}
+else if(op==='REGISTRY')send(op,{path:$('path').value.trim()});
+else if(op==='VM_LOAD')send(op,{hex:$('program').value.replace(/\s/g,'')});
+else send(op);});
+$('demo').onclick=()=>{$('program').value=demo;};
+$('clear').onclick=()=>{lines=[];$('log').textContent='';persist();};
+window.addEventListener('pagehide',()=>{socket?.close();});
+if(state){$('euid').textContent=state.euid.toUpperCase().match(/../g).join(':');$('slot').textContent=state.active+' / cached';$('previous').textContent=state.previous??'—';}if(lines.length)$('log').textContent=lines.join('\n');controls();
+</script></body></html>

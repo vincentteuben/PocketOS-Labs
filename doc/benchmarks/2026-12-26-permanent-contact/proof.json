@@ -1,0 +1,210 @@
+{
+  "status": "PERMANENT_CONTACT_PASS",
+  "timestamp_utc": "2026-12-26T20:13:04Z",
+  "transport": "Owner-private live WSS",
+  "commands": [
+    {
+      "op": "HELLO",
+      "ok": true,
+      "euid": "32:A4:C2:50:9B:C0:F4:57",
+      "state": {
+        "euid": "32a4c2509bc0f457",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "eb3868c847dbe7a13549e583",
+      "boot_ms": 0,
+      "uptime_ms": 0,
+      "text": "Remote WASM booted",
+      "radio": null,
+      "rtt_ms": 38.643
+    },
+    {
+      "op": "PING",
+      "ok": true,
+      "euid": "32:A4:C2:50:9B:C0:F4:57",
+      "state": {
+        "euid": "32a4c2509bc0f457",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "eb3868c847dbe7a13549e583",
+      "boot_ms": 0,
+      "uptime_ms": 31,
+      "text": "> core status\ndrivers 3, services 3, apps 1\nworkload 0%, loop 0 us, draw 0 us\nstate 88736/90112 bytes, framebuffer 0 bytes\napp VMHOST, target 50 FPS, animations on\nregistry rejected writes 0\nCPU 0 MHz, 1 core(s), 0.0% load\n",
+      "radio": null,
+      "rtt_ms": 27.718
+    },
+    {
+      "op": "REGISTRY",
+      "ok": true,
+      "euid": "32:A4:C2:50:9B:C0:F4:57",
+      "state": {
+        "euid": "32a4c2509bc0f457",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "eb3868c847dbe7a13549e583",
+      "boot_ms": 0,
+      "uptime_ms": 59,
+      "text": "> registry get /IDENTITY/euid\n/IDENTITY/euid = 32:A4:C2:50:9B:C0:F4:57\n",
+      "radio": null,
+      "rtt_ms": 26.146
+    },
+    {
+      "op": "RADIO",
+      "ok": true,
+      "euid": "32:A4:C2:50:9B:C0:F4:57",
+      "state": {
+        "euid": "32a4c2509bc0f457",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "eb3868c847dbe7a13549e583",
+      "boot_ms": 0,
+      "uptime_ms": 84,
+      "text": "Native NEITH challenge/response verified",
+      "radio": {
+        "tx": 59,
+        "rx": 102,
+        "peer": "66:C6:35:4E:6B:CE:C7:99",
+        "roundtrip_ms": 0
+      },
+      "rtt_ms": 28.789
+    },
+    {
+      "op": "VM_LOAD",
+      "ok": true,
+      "euid": "32:A4:C2:50:9B:C0:F4:57",
+      "state": {
+        "euid": "32a4c2509bc0f457",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "eb3868c847dbe7a13549e583",
+      "boot_ms": 0,
+      "uptime_ms": 109,
+      "text": "VM Loaded: Ready, ABI 0, memory 16 bytes, pc=65535 opcode=65535 instructions=0 elapsed_us=0\n",
+      "radio": null,
+      "rtt_ms": 24.125
+    },
+    {
+      "op": "VM_START",
+      "ok": true,
+      "euid": "32:A4:C2:50:9B:C0:F4:57",
+      "state": {
+        "euid": "32a4c2509bc0f457",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "eb3868c847dbe7a13549e583",
+      "boot_ms": 0,
+      "uptime_ms": 134,
+      "text": "VM Active: Halted, ABI 0, memory 16 bytes, pc=14 opcode=0 instructions=3 elapsed_us=0\n",
+      "radio": null,
+      "rtt_ms": 29.697
+    },
+    {
+      "op": "RESTART",
+      "ok": true,
+      "euid": "32:A4:C2:50:9B:C0:F4:57",
+      "state": {
+        "euid": "32a4c2509bc0f457",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "eb3868c847dbe7a13549e583",
+      "boot_ms": 0,
+      "uptime_ms": 162,
+      "text": "PVM stopped/reloaded/started (same Core boot). VM Active: Halted, ABI 0, memory 16 bytes, pc=14 opcode=0 instructions=3 elapsed_us=0\n",
+      "radio": null,
+      "rtt_ms": 22.234
+    },
+    {
+      "op": "REBOOT",
+      "ok": true,
+      "euid": "32:A4:C2:50:9B:C0:F4:57",
+      "state": {
+        "euid": "32a4c2509bc0f457",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "b99cb6961a34ef916ea5678e",
+      "boot_ms": 0,
+      "uptime_ms": 0,
+      "text": "Fresh WASM guest booted",
+      "radio": null,
+      "rtt_ms": 23.338
+    },
+    {
+      "op": "UPDATE",
+      "ok": true,
+      "euid": "32:A4:C2:50:9B:C0:F4:57",
+      "state": {
+        "euid": "32a4c2509bc0f457",
+        "active": "B",
+        "previous": "A"
+      },
+      "revision": 2,
+      "sha256": "1bb0a527ca9c0bf5518233e245240ae1a22c73ddc045c2355159f42139ca7802",
+      "boot_id": "5284b739266b4e303bb4f478",
+      "boot_ms": 0,
+      "uptime_ms": 0,
+      "text": "Fresh WASM guest booted",
+      "radio": null,
+      "rtt_ms": 26.603
+    },
+    {
+      "op": "HELLO",
+      "ok": true,
+      "euid": "32:A4:C2:50:9B:C0:F4:57",
+      "state": {
+        "euid": "32a4c2509bc0f457",
+        "active": "B",
+        "previous": "A"
+      },
+      "revision": 2,
+      "sha256": "1bb0a527ca9c0bf5518233e245240ae1a22c73ddc045c2355159f42139ca7802",
+      "boot_id": "5aba72dfee8d21320c3d3a85",
+      "boot_ms": 0,
+      "uptime_ms": 0,
+      "text": "Remote WASM booted",
+      "radio": null,
+      "rtt_ms": 27.666
+    },
+    {
+      "op": "ROLLBACK",
+      "ok": true,
+      "euid": "32:A4:C2:50:9B:C0:F4:57",
+      "state": {
+        "euid": "32a4c2509bc0f457",
+        "active": "A",
+        "previous": "B"
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "48840be959396cfeaf4d1080",
+      "boot_ms": 0,
+      "uptime_ms": 0,
+      "text": "Fresh WASM guest booted",
+      "radio": null,
+      "rtt_ms": 29.208
+    }
+  ]
+}
