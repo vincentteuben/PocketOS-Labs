@@ -137,6 +137,8 @@ app context. Core sources are never patched.
 
 ## Sprint journal
 
+- [2026-12-26 — FIRST CONTACT: Hallo daar!](journal/2026-12-26_first-contact_journal.md) — sprint crown and office journal; [verified acceptance card](journal/2026-12-26_first-contact_acceptance.md), [permanent original CI evidence](doc/benchmarks/2026-12-26-first-contact/).
+
 - [2026-12-26 — One Thousand: Duizend machines en één koffieapparaat](journal/2026-12-26_1000-nodes_journal.md) —
   the 1,000-node sprint crown and fictional office journal; [verified acceptance card](journal/2026-12-26_1000-nodes_acceptance.md).
 - [2026-12-26 — Does it run DOOM?](journal/2026-12-26_sprint_crown.md) —

@@ -1,0 +1,69 @@
+{
+  "status": "FIRST_VIRTUAL_CONTACT",
+  "transport": "GitHub Actions artifact relay (store-and-forward raw Radio bytes)",
+  "local": {
+    "run": "51887444120",
+    "attempt": "1",
+    "runner": "GitHub Actions 1000015053",
+    "host_boot_fingerprint": "5a9174a06762cd249b575986444b75dcf1a946710be88893bcd61e1c8451ac04",
+    "core_commit": "fac3bce1d87224370fe5f2c042545f73f8de8db7",
+    "neith_commit": "96804988a99f1d42095b894b96d19485ffdf7cf1",
+    "wasm_sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+    "euid": "5E:27:49:23:91:C5:2F:D2",
+    "boot_ms": 10.438811999999999,
+    "core_boot_ms": 4.207075000000003,
+    "booted_at": "2026-12-26T03:00:54.851Z",
+    "role": "local",
+    "status": "verified",
+    "remote_euid": "37:1A:3C:A5:B3:F8:F6:59",
+    "nonce": "141a602a3516fcafde2ca992cf677983efae06514d923ec6a7f92e08676abcfc",
+    "roundtrip_ms": 5121.570460999999,
+    "contacted_at": "2026-12-26T03:01:10.814Z",
+    "wire": {
+      "hello": {
+        "bytes": 56,
+        "sha256": "50fb3d21f5d97d94c4b20dcfadd48ce557c15eb27cd7276f5314a25d0b3cb382"
+      },
+      "challenge": {
+        "bytes": 195,
+        "sha256": "69eba90946c2f47def9fdf431493d2616caf105ef96afd38c17fe1f6c6c56ddf"
+      },
+      "response": {
+        "bytes": 139,
+        "sha256": "23a07cb708dd654e7a9b93a1503779133eabe5be8b4c479df95f1cb3217307e0"
+      }
+    }
+  },
+  "remote": {
+    "run": "51887444120",
+    "attempt": "1",
+    "runner": "GitHub Actions 1000015054",
+    "host_boot_fingerprint": "9422fdcb387d7c875e83d01a57096b4c7fd27663221ca521d27a4cd50d4a4013",
+    "core_commit": "fac3bce1d87224370fe5f2c042545f73f8de8db7",
+    "neith_commit": "96804988a99f1d42095b894b96d19485ffdf7cf1",
+    "wasm_sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+    "euid": "37:1A:3C:A5:B3:F8:F6:59",
+    "boot_ms": 51.07701799999995,
+    "core_boot_ms": 5.267710999999963,
+    "booted_at": "2026-12-26T03:01:03.248Z",
+    "role": "remote",
+    "status": "responded",
+    "local_euid": "5E:27:49:23:91:C5:2F:D2",
+    "nonce": "141a602a3516fcafde2ca992cf677983efae06514d923ec6a7f92e08676abcfc",
+    "wire": {
+      "hello": {
+        "bytes": 56,
+        "sha256": "50fb3d21f5d97d94c4b20dcfadd48ce557c15eb27cd7276f5314a25d0b3cb382"
+      },
+      "challenge": {
+        "bytes": 195,
+        "sha256": "69eba90946c2f47def9fdf431493d2616caf105ef96afd38c17fe1f6c6c56ddf"
+      },
+      "response": {
+        "bytes": 139,
+        "sha256": "23a07cb708dd654e7a9b93a1503779133eabe5be8b4c479df95f1cb3217307e0"
+      }
+    },
+    "responded_at": "2026-12-26T03:01:07.460Z"
+  }
+}
