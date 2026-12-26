@@ -27,6 +27,7 @@ case "${1:-fast}" in
         fi
         node tests/permanent_contact_test.mjs
         node tests/radio_admin_test.mjs
+        node tests/fortress_test.mjs
         ;;
     runtime)
         shift
@@ -38,6 +39,7 @@ case "${1:-fast}" in
         node tests/mesh_test.cjs
         node tests/first_contact_test.cjs
         node tests/todo_mesh_test.cjs
+        node tests/fortress_test.mjs
         ;;
     engine)
         shift

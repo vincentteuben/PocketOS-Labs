@@ -2,9 +2,9 @@ name: Runtime on Demand FAST
 on:
   push:
     branches: [main]
-    paths: ['src/runtime/**', 'tools/build_runtime.py', 'tools/runtime_job.cjs', 'tools/euid.cjs', 'tools/virtual_radio.cjs', 'tools/first_contact.cjs', 'tools/contact_relay.sh', 'tests/first_contact_test.cjs', 'tests/mesh_test.cjs', 'examples/runtime/**', 'tools/runtime_report.cjs', 'tests/runtime_test.cjs', 'tests/todo_mesh_test.cjs', 'tests/todo_test.cpp', 'build.sh', '.github/workflows/runtime*.yml']
+    paths: ['src/runtime/**', 'tools/build_runtime.py', 'tools/runtime_job.cjs', 'tools/euid.cjs', 'tools/virtual_radio.cjs', 'tools/first_contact.cjs', 'tools/contact_relay.sh', 'tests/first_contact_test.cjs', 'tests/mesh_test.cjs', 'examples/runtime/**', 'tools/runtime_report.cjs', 'tests/runtime_test.cjs', 'tests/todo_mesh_test.cjs', 'tests/todo_test.cpp', 'tools/fortress/**', 'tests/fortress_test.mjs', 'build.sh', '.github/workflows/runtime*.yml']
   pull_request:
-    paths: ['src/runtime/**', 'tools/build_runtime.py', 'tools/runtime_job.cjs', 'tools/euid.cjs', 'tools/virtual_radio.cjs', 'tools/first_contact.cjs', 'tools/contact_relay.sh', 'tests/first_contact_test.cjs', 'tests/mesh_test.cjs', 'examples/runtime/**', 'tools/runtime_report.cjs', 'tests/runtime_test.cjs', 'tests/todo_mesh_test.cjs', 'tests/todo_test.cpp', 'build.sh', '.github/workflows/runtime*.yml']
+    paths: ['src/runtime/**', 'tools/build_runtime.py', 'tools/runtime_job.cjs', 'tools/euid.cjs', 'tools/virtual_radio.cjs', 'tools/first_contact.cjs', 'tools/contact_relay.sh', 'tests/first_contact_test.cjs', 'tests/mesh_test.cjs', 'examples/runtime/**', 'tools/runtime_report.cjs', 'tests/runtime_test.cjs', 'tests/todo_mesh_test.cjs', 'tests/todo_test.cpp', 'tools/fortress/**', 'tests/fortress_test.mjs', 'build.sh', '.github/workflows/runtime*.yml']
   workflow_dispatch:
 permissions:
   contents: read

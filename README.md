@@ -235,3 +235,11 @@ No browser UI, database, paid runner or Core changes.
 ## Experiment 008 — Node TODO
 
 Every headless guest owns a bounded maintenance list, manageable via authenticated NEITH messages in the isolated mesh and existing RADIO ADMIN supervisor. See [Node TODO](doc/TODO.md) and [the runnable request](examples/runtime/todo.json). The RC1 Core and Contract table are unchanged.
+
+## Experiment 009 — POCKETOS FORTRESS
+
+Opt-in private NEITH administration: mutually pinned identities, ephemeral
+ECDH, AES-GCM sealed native Radio messages, offline signed A/B firmware
+packages, replay rejection across fresh guest sessions, signed receipt chains,
+and bounded ingress. No RC1 or Contracts changes, no database, no deployment
+or paid service. [Threat model, provisioning and FAST](doc/FORTRESS.md).

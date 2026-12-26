@@ -1,0 +1,20 @@
+PASS: RGB565, viewport, touch, bounded IPC, process lifecycle
+PASS TODO capacity=6, title=24, max response=198, store=196 bytes, session auth=480 bytes
+PASS Runtime schema, GitHub authorization and boot EUID allocation
+PASS five fresh Node processes: 128.87, 93.10, 95.48, 96.38, 106.40 ms
+PASS real freestanding WASM: 431844 bytes; 10 cold boots 2.98, 2.54, 2.63, 3.51, 2.87, 2.79, 2.60, 2.81, 3.42, 3.59 ms; max 3.59 ms; batch 17.13 ms
+PASS mesh schema, bounded radio FIFO, backpressure and fanout
+PASS real NEITH: relay, broadcast, isolation, PVM console, 8-node chain, 20/20 payloads, saturation; 8-node cold boot 3.99 ms, 20-packet batch 5.89 ms
+PASS first-contact transport bounds, mismatch, nonce, host separation and transcript checks
+PASS first-contact real WASM beacon, unicast challenge, reply and replay rejection (local regression)
+PASS TODO schema, explicit directed peer authorization and input bounds
+PASS real WASM TODO mesh: two-hop authenticated ADD/LIST/SET/REMOVE, registry, isolation, bad frame, capacity and unreachable target
+PASS PC strict admin protocol, bounds and cross-origin rejection
+PASS PC real WASM: native EUID + NEITH round trip, PVM restart, reboot, A→B executable update, B→A rollback, resume, rejected candidate, replay and cap
+PASS RADIO ADMIN HMAC, source/destination, session/direction, forged tag, replay, fragment order/size, bootstrap, origin and method
+PASS RADIO ADMIN actual native unicast/fragmentation, VM restart, remote reboot, A/B update/rollback, fresh guest memory, stable controller/mailbox, tampered HMAC, replay, wrong native sender and failed candidate
+PASS FORTRESS 656 single-bit wire mutations and 6 malformed lengths rejected
+PASS FORTRESS crypto, nonce/sequence, encrypted fragmentation, wrong key/direction, signed release/hash/pin, rate/byte bounds and no legacy route
+PASS FORTRESS pinned mutual identity; forged challenge, wrong controller, old proof and expired challenge rejected before native boot
+PASS FORTRESS Worker route shim: signed handshake, native ciphertext, no concurrent sessions, plaintext rejected and session released
+PASS FORTRESS real native NEITH: encrypted TODO/PING, reboot/A-B/rollback, stable derived identity, signed receipt chain, tampered binary, same-session and cross-session replay, forged native ciphertext, verified offline packaging
