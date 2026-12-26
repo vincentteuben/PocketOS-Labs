@@ -105,6 +105,11 @@ app uses the public app interface and the public system font only.
 - Footprints and other fields cannot change yet. New parts have no footprint.
 - A dot halfway an unbroken line does not connect in KiCad 7, though it looks so. KiCad
   itself never writes that. The app then refuses to move the part on that dot.
+- A name exactly where two lines cross belongs to one of them, and only KiCad knows
+  which. RIZZISTA does not put it there. When a file has one, that sheet can only be
+  drawn on after the name is deleted; names and values can still change.
+- After a move or turn in a full drawing, texts can stand on a line without a message.
+  Check shows them.
 - A name on a very full place can still stand on something; the app says so.
 - New bus lines, sheets, texts and signs for "not connected" cannot be drawn yet.
 - In a full corner RIZZISTA can refuse a move that a person would still find room

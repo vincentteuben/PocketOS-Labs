@@ -408,10 +408,38 @@ void test_no_dot() {
     EXPECT( apart( dotted ) ); // KiCad 7 agrees: a line must end at its dot.
     EXPECT( dotted.project.move_part( dotted.here, dotted.here, 0, { -6 * GRID, 12 * GRID } ).find( "KiCad does not connect" ) == 0 );
 
-    // A name on that place does connect.
+    // With a name there too, only KiCad knows which one gets it.
     Board named = edited( plain, wire_text( "wire", a, c ) + replaced( name, at_text( a ), at_text( pin ) ) );
-    EXPECT( !apart( named ) );
-    EXPECT( named.project.move_part( named.here, named.here, 0, { -6 * GRID, 12 * GRID } ).empty() && named.read() && !apart( named ) );
+    EXPECT( named.project.move_part( named.here, named.here, 0, { -6 * GRID, 12 * GRID } ).find( "The name A stands where lines cross" ) == 0 );
+}
+
+// KiCad gives a name on a crossing to one of the lines. Nothing may join there.
+void test_name_on_crossing() {
+    Board b( empty_of( 20230121 ) );
+    for ( const Knot k : { Knot{ 40, 40 }, Knot{ 80, 40 }, Knot{ 60, 30 }, Knot{ 60, 60 } } ) EXPECT( b.own( "R", k.x, k.y ).empty() );
+    EXPECT( b.line( "R3.2", "R4.1" ).empty() && b.line( "R1.2", "R2.2" ).empty() );
+    Knot crossing;
+    const auto lines = Circuit( b.sheet ).lines;
+    for ( const auto& l : lines )
+        for ( const auto& o : lines )
+            if ( l.a.y == l.b.y && o.a.x == o.b.x && std::min( l.a.x, l.b.x ) < o.a.x && o.a.x < std::max( l.a.x, l.b.x ) &&
+                std::min( o.a.y, o.b.y ) < l.a.y && l.a.y < std::max( o.a.y, o.b.y ) )
+                crossing = { o.a.x, l.a.y };
+    EXPECT( crossing != Knot{} );
+    const auto nets = b.nets();
+    EXPECT( b.project.put_label( b.here, b.here, crossing, "SIG" ).find( "Lines cross here" ) == 0 );
+
+    // A file can have it already.
+    Board file = edited( b, "(label \"SIG\" (at " + at_text( crossing ) + " 0) (effects (font (size 1.27 1.27))) (uuid 22222222-0000-4000-8000-000000000001))" );
+    const auto text = file.text();
+    EXPECT( file.nets() == nets );
+    for ( const Knot by : { Knot{ 0, 4 }, Knot{ -4, 0 }, Knot{ 0, -3 } } )
+        for ( const int i : { 0, 2 } )
+            EXPECT( file.project.move_part( file.here, file.here, i, { by.x * GRID, by.y * GRID } ).find( "The name SIG stands where lines cross" ) == 0 );
+    EXPECT( !file.project.turn_part( file.here, file.here, 0, Project::Turn::Left ).empty() );
+    EXPECT( !file.project.remove_part( file.here, file.here, 0 ).empty() && file.text() == text );
+    EXPECT( file.project.remove_label( file.here, file.here, file.sheet.labels[0].source ).empty() && file.read() );
+    EXPECT( file.project.move_part( file.here, file.here, 0, { 0, 4 * GRID } ).empty() && file.read() && file.nets() == nets );
 }
 
 // A class sign on a pin goes along with the part.
@@ -439,6 +467,13 @@ void test_label_fields() {
     EXPECT( b.project.move_part( b.here, b.here, 0, { 10 * GRID, 4 * GRID } ).empty() && b.read() );
     EXPECT( knot( b.sheet.labels[0] ) == b.pin( "R1.1" ) );
     EXPECT( b.text().find( "REFS}\" (at " + at_text( steps( field, 10, 4 ) ) ) != std::string::npos );
+    EXPECT( b.project.turn_part( b.here, b.here, 0, Project::Turn::Left ).empty() && b.read() );
+    const size_t place = b.text().find( "REFS}\" (at " );
+    float x = 0, y = 0;
+    EXPECT( std::sscanf( b.text().c_str() + place + 11, "%f %f", &x, &y ) == 2 );
+    const Point name = point( knot( b.sheet.labels[0] ) );
+    const Point middle = b.sheet.labels[0].box.center();
+    EXPECT( ( x - name.x ) * ( middle.x - name.x ) + ( y - name.y ) * ( middle.y - name.y ) > 0 ); // On the side of the letters.
     EXPECT( b.undo_all() == b.start );
 }
 
@@ -643,6 +678,7 @@ void test_drawing() {
     test_label_turns();
     test_bus();
     test_no_dot();
+    test_name_on_crossing();
     test_class_sign();
     test_label_fields();
     test_twice();

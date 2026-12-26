@@ -41,7 +41,7 @@ An action is a function of `Project` (`project.h`) that changes something.
 | `remove_part` | Takes away a part and its "not connected" signs. Lines stay | Only the pins of the part are gone |
 | `draw_line` | New line between two places. A pin that has a line already can be joined anywhere on that line. Refused on a bus, and when the two are connected already | The two nets become one |
 | `remove_line` | One line up to the next pin, dot or label | May fall apart there |
-| `put_label` | Name on a line or a pin | Lines with the same name connect |
+| `put_label` | Name on a line or a pin. Refused where lines cross | Lines with the same name connect |
 | `rename_label`, `remove_label` | That label only. `source` must be of a local or global label | As the names say |
 | `undo` | Back to the exact bytes before the last action; returns what to tell the user | As before |
 | `redo` | The exact bytes again, until a new action | As before |

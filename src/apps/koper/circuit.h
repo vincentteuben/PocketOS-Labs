@@ -110,6 +110,10 @@ public:
     // parts in (group) do not count.
     bool lands( Knot at, const std::vector<int>& group ) const;
 
+    // A name halfway a line, where another line or a pin is too. KiCad gives it to
+    // one of them, and which one can change with the next action.
+    bool unclear( Knot at ) const;
+
     static bool on_line( const Line& line, Knot at );
 
     // For each terminal the number of its net, by the rules of KiCad: things

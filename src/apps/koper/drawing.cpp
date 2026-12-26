@@ -209,6 +209,11 @@ public:
             uses = read_uses( tree.root() );
         }
         if ( const char* error = sheet.load( text( here_.file ), here_.path, uses.empty() ? nullptr : &uses ) ) reason = error;
+        if ( !sheet.labels.empty() ) {
+            const Circuit circuit( sheet );
+            for ( const auto& l : sheet.labels )
+                if ( circuit.unclear( knot( l ) ) ) unclear_ = l.name;
+        }
         return reason.empty();
     }
 
@@ -286,13 +291,29 @@ public:
             letters.own = l.box.grown( 0.1f );
             if ( !turned && !trouble( sheet, knot( l ), letters, now ) ) continue;
             const int angle = best_angle( sheet, circuit, knot( l ), letters );
-            if ( angle < 0 || angle == now || !effects ) continue;
+            if ( angle < 0 || angle == now || now % 90 || !effects ) continue;
 
             const bool bottom = old ? old.flag( "bottom" ) : !letters.boxed;
-            const std::string side = std::string( "(justify " ) + ( angle >= 180 ? "right" : "left" ) + ( bottom ? " bottom" : "" ) + ")";
+            const std::string side = std::string( "(justify " ) + ( angle >= 180 ? "right" : "left" );
+            const auto justify = [&]( Node effects, const std::string& text ) {
+                const Node old = effects.find( "justify" );
+                if ( old ) edits.push_back( { old.position(), old.end() - old.position(), text } );
+                else if ( effects ) edits.push_back( { ( effects.find( "font" ) ? effects.find( "font" ) : effects.first() ).end(), 0, " " + text } );
+            };
             edits.push_back( { at.position(), at.end() - at.position(), "(at " + at_text( knot( l ) ) + " " + std::to_string( angle ) + ")" } );
-            if ( old ) edits.push_back( { old.position(), old.end() - old.position(), side } );
-            else edits.push_back( { ( effects.find( "font" ) ? effects.find( "font" ) : effects.first() ).end(), 0, " " + side } );
+            justify( effects, side + ( bottom ? " bottom)" : ")" ) );
+
+            // Its fields, such as the page numbers, turn around the same place.
+            for ( Node p = item.first(); p; p = p.next() ) {
+                const Node field = p.find( "at" );
+                if ( p.name() != "property" || !field.at( 2 ) ) continue;
+                const Knot center = knot( l ), old_place = knot( { field.value( 1 ), field.value( 2 ) } );
+                Knot away{ old_place.x - center.x, old_place.y - center.y };
+                for ( int turn = now; turn != angle; turn = ( turn + 90 ) % 360 ) away = { away.y, -away.x };
+                edits.push_back( { field.position(), field.end() - field.position(),
+                    "(at " + at_text( { center.x + away.x, center.y + away.y } ) + " " + std::to_string( angle % 180 ) + ")" } );
+                justify( p.find( "effects" ), side + ")" );
+            }
         }
         apply( here_.file, std::move( edits ) );
     }
@@ -394,9 +415,10 @@ public:
 
     // Reads the result again. (before) are the nets that must still be there;
     // at most (joins) of them may have joined another, and (breaks) may be cut in two.
-    std::string commit( const std::vector<int>& before, int joins, int breaks, const std::string& undone ) {
+    std::string commit( const std::vector<int>& before, int joins, int breaks, const std::string& undone, bool names_only = false ) {
         Schematic sheet;
         if ( !reason.empty() || !load( sheet ) ) return reason;
+        if ( !names_only && !unclear_.empty() ) return "The name " + unclear_ + " stands where lines cross, delete that name first";
         if ( !before.empty() ) {
             const auto after = Circuit( sheet ).nets();
             int broken = 0, joined = 0;
@@ -418,6 +440,7 @@ private:
     Place first_, here_;
     std::map<std::string, Project::Document> files_;
     Project::Step step_;
+    std::string unclear_; // A name on a crossing, before or after the change.
 };
 
 
@@ -824,6 +847,7 @@ std::string Project::put_label( const Place& first, const Place& here, Knot at, 
     const Circuit circuit( sheet );
     for ( const auto& t : circuit.terminals )
         if ( t.at == at && t.kind == Circuit::Kind::Label ) return "This place has a name already";
+    if ( circuit.unclear( at ) ) return "Lines cross here, put the name beside it";
     Letters letters;
     letters.length = text_width( name ) * letters.height;
     const int angle = best_angle( sheet, circuit, at, letters );
@@ -854,7 +878,7 @@ std::string Project::rename_label( const Place& first, const Place& here, size_t
     const std::string old( text.text() );
     draft.apply( here.file, { { text.position(), end - text.position(), label_text( name ) } } );
     int ignored = 0;
-    return draft.commit( {}, 0, 0, name + " is called " + printable( old, ignored ) + " again" );
+    return draft.commit( {}, 0, 0, name + " is called " + printable( old, ignored ) + " again", true );
 }
 
 std::string Project::remove_label( const Place& first, const Place& here, size_t source ) {
@@ -866,7 +890,7 @@ std::string Project::remove_label( const Place& first, const Place& here, size_t
     int ignored = 0;
     const std::string old = printable( item.word( 1 ), ignored );
     draft.apply( here.file, { draft.without( here.file, item ) } );
-    return draft.commit( {}, 0, 0, "The name " + old + " is back" );
+    return draft.commit( {}, 0, 0, "The name " + old + " is back", true );
 }
 
 } // namespace pocketos::koper
