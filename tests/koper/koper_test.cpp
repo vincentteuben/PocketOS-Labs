@@ -12,6 +12,8 @@
 //                                moves, turns and mirrors every part instead
 //     koper-test --add FOLDER FIRST OUT
 //                                adds two connected parts to every sheet instead
+//     koper-test --check FOLDER FIRST
+//         The electrical check of the project, for kicad_erc_test.py.
 //     koper-test --draw OUT NUMBER
 //                                writes drawings made at random
 //
@@ -1161,6 +1163,32 @@ int change_project( const std::filesystem::path& folder, const std::string& firs
     return 0;
 }
 
+// The electrical check of a project, for kicad_erc_test.py.
+int check_project( const std::filesystem::path& folder, const std::string& first_name ) {
+    koper_host::clear_files();
+    for ( const auto& entry : std::filesystem::recursive_directory_iterator( folder ) )
+        if ( entry.path().extension() == ".kicad_sch" ) {
+            std::ifstream in( entry.path(), std::ios::binary );
+            koper_host::add_file( entry.path().filename().string(), std::string( std::istreambuf_iterator<char>( in ), {} ) );
+        }
+
+    Project project;
+    Schematic top;
+    if ( top.load( text_of( project, first_name ) ) ) return 1;
+    const auto result = electrical_check( project, { first_name, "/" + top.uuid } );
+    if ( !result.problem.empty() ) std::printf( "problem\t%s\n", result.problem.c_str() );
+    for ( const auto& f : result.faults )
+        std::printf( "fault\t%d\t%s\t%s\t%s\t%s\t%.4f\t%.4f\t%s\n", int( f.rule ), describe( f.rule ), f.error ? "error" : "warning",
+            f.sheet.file.c_str(), f.sheet.path.c_str(), double( f.at.x ), double( f.at.y ), f.detail.c_str() );
+    for ( const auto& net : result.nets ) {
+        std::printf( "net" );
+        for ( const auto& end : net.ends ) std::printf( "\t%s\t%s", end.part.c_str(), end.pin.c_str() );
+        std::printf( "\n" );
+        for ( const auto& [place, at] : net.places ) std::printf( "place\t%s\t%.4f\t%.4f\n", place.file.c_str(), double( at.x ), double( at.y ) );
+    }
+    return 0;
+}
+
 } // namespace
 
 
@@ -1169,6 +1197,7 @@ int main( int argc, char** argv ) {
     const std::string mode = argc > 1 ? argv[1] : "";
     if ( argc == 5 && ( mode == "--change" || mode == "--move" || mode == "--add" ) )
         return change_project( argv[2], argv[3], argv[4], mode == "--move", mode == "--add" );
+    if ( argc == 4 && mode == "--check" ) return check_project( argv[2], argv[3] );
     if ( argc == 4 && mode == "--draw" ) return write_drawings( argv[2], std::atoi( argv[3] ) ) || failures;
 
     test_errors();

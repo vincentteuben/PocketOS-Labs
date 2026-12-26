@@ -7,6 +7,7 @@
 #pragma once
 
 // Includes
+#include "../../src/apps/koper/erc.h"
 #include "../../src/apps/koper/project.h"
 
 #include <filesystem>

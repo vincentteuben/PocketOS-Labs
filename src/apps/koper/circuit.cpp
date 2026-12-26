@@ -858,6 +858,14 @@ bool Circuit::unclear( Knot at ) const {
     return through > 1 || ( through && more );
 }
 
+bool Circuit::differs( Knot at, bool dot ) const {
+    int through = 0, more = 0;
+    for ( const auto& l : lines )
+        if ( !l.gone && !l.bus ) through += between( l.a, l.b, at ), more += l.a == at || l.b == at;
+    for ( const auto& t : terminals ) more += dot && t.at == at && t.kind == Kind::Pin;
+    return through > 1 || ( dot && through && more );
+}
+
 bool Circuit::lands( Knot at, const std::vector<int>& group ) const {
     return std::any_of( lines.begin(), lines.end(), [&]( const Line& l ) { return !l.bus && on_line( l, at ); } ) ||
         std::any_of( terminals.begin(), terminals.end(), [&]( const Terminal& t ) {
@@ -898,7 +906,7 @@ int Circuit::line_at( Point p, float reach, Knot& at ) const {
 }
 
 
-std::vector<int> Circuit::nets() const {
+std::vector<int> Circuit::nets( Reading reading, std::vector<int>* of_lines ) const {
     // A bus and a line can share a place without a connection.
     std::map<std::pair<Knot, bool>, int> numbers;
     std::vector<int> parent;
@@ -924,7 +932,10 @@ std::vector<int> Circuit::nets() const {
     // each line looks at its own.
     std::vector<Knot> rows, columns;
     for ( const auto& t : terminals )
-        if ( ( t.kind == Kind::Label && !unclear( t.at ) ) || ( t.kind == Kind::BusEntry && on_bus( t ) ) ) rows.push_back( t.at );
+        if ( ( t.kind == Kind::Label && ( reading == Reading::KiCad10 || !unclear( t.at ) ) ) || ( t.kind == Kind::BusEntry && on_bus( t ) ) ) rows.push_back( t.at );
+    if ( reading == Reading::KiCad10 )
+        for ( const auto& j : joints )
+            if ( !j.gone ) rows.push_back( j.at );
     std::sort( rows.begin(), rows.end() );
     rows.erase( std::unique( rows.begin(), rows.end() ), rows.end() );
     columns = rows;
@@ -956,6 +967,8 @@ std::vector<int> Circuit::nets() const {
             if ( t.kind == Kind::Flag && !l.gone && between( l.a, l.b, t.at ) ) n = root( number( l.a, l.bus ) );
         result.push_back( n );
     }
+    if ( of_lines )
+        for ( const auto& l : lines ) of_lines->push_back( l.gone ? -1 : root( number( l.a, l.bus ) ) );
     return result;
 }
 

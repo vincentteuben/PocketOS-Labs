@@ -124,6 +124,7 @@ struct Symbol {
     std::string stored_value;     // replacement for the screen.
     int units = 1;
     bool power = false;
+    bool local_power = false; // Its name only counts on its own sheet.
     bool dnp = false;
     Box body; // Drawing without pins and texts.
     Box box;  // Drawing with pins.
@@ -157,6 +158,12 @@ struct Sheet {
     Box box;
 };
 
+// A sign on the edge of a sheet. It belongs to a hierarchical label inside.
+struct SheetPin : Point {
+    std::string name;
+    int sheet = 0; // Number in Schematic::sheets.
+};
+
 // Name and unit of a part for each place where its sheet is used.
 using Uses = std::map<std::string, std::pair<std::string, int>>;
 
@@ -181,6 +188,9 @@ bool is_main_sheet( Node root );
 
 Placed placed( Node symbol, const std::string& path, const Uses& uses );
 
+// Names such as {slash} stand for characters that KiCad cannot store as is.
+std::string unescape( std::string_view value );
+
 // Text with the letters that the system font has. Counts the others.
 std::string printable( std::string_view source, int& lost );
 
@@ -197,8 +207,9 @@ struct Schematic {
     std::vector<Point> bus_entries; // Both ends of each entry.
     std::vector<Label> labels;
     std::vector<Spot> flags; // Signs that give a line its net class.
-    std::vector<Point> sheet_pins;
+    std::vector<SheetPin> sheet_pins;
     std::vector<Sheet> sheets;
+    std::map<std::string, std::vector<std::string>> aliases; // Names for a group of lines in a bus.
     Uses uses; // Only filled by the first sheet of a KiCad 6 project.
 
     std::string title;
@@ -214,6 +225,7 @@ struct Schematic {
     int lost_letters = 0; // Shown as a question mark.
     int outside = 0; // Lines and texts far away from the page.
     bool newer_format = false;
+    bool power_by_pin = false; // Up to KiCad 7 the pin of a power sign has its name, later the value.
 
     // Reads one sheet. (path) selects the names of a repeated sheet, such as
     // "/root-uuid/sheet-uuid"; empty takes the names stored in the parts.

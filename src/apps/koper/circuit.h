@@ -119,7 +119,14 @@ public:
     // For each terminal the number of its net, by the rules of KiCad: things
     // connect at the ends of a line, only a name connects halfway, and only an
     // entry connects to a bus. A sign for "not connected" has -1.
-    std::vector<int> nets() const;
+    // (of_lines) receives the same for each line. KiCad 10 also connects at a dot
+    // halfway a line, and at a name where lines cross; KiCad 7 does not. The rules
+    // for drawing are those of KiCad 7, and drawing refuses where the two differ.
+    enum class Reading : uint8_t { KiCad7, KiCad10 };
+    std::vector<int> nets( Reading reading = Reading::KiCad7, std::vector<int>* of_lines = nullptr ) const;
+
+    // Whether those two differ here: a dot or a name (at) halfway lines that go on.
+    bool differs( Knot at, bool dot ) const;
 
     // How many nets of (before) came apart, and how many joined.
     static void compare( const std::vector<int>& before, const std::vector<int>& after, int& broken, int& joined );

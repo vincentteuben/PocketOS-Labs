@@ -23,6 +23,8 @@ constexpr float LABEL_LIFT = 0.4f;  // Air between a wire and the label or
 constexpr float NOTE_LIFT = 0.29f;  // note above it, as KiCad prints it.
 constexpr std::string_view NEWEST_FORMAT = "20260306"; // KiCad 10.0.9
 
+constexpr std::string_view KICAD_7_FORMAT = "20230121";
+
 // Limits against files that would never finish drawing.
 constexpr size_t MAX_ITEMS = 100000;
 constexpr size_t MAX_TEXTS = 20000;
@@ -141,9 +143,6 @@ std::string printable( std::string_view source, int& lost ) {
     return result;
 }
 
-namespace {
-
-// Names such as {slash} stand for characters that KiCad cannot store as is.
 std::string unescape( std::string_view value ) {
     constexpr std::pair<std::string_view, char> NAMES[] = { { "{slash}", '/' }, { "{backslash}", '\\' },
         { "{dblquote}", '"' }, { "{quote}", '\'' }, { "{lt}", '<' }, { "{gt}", '>' }, { "{colon}", ':' },
@@ -166,8 +165,6 @@ std::string unescape( std::string_view value ) {
 
     return result;
 }
-
-} // namespace
 
 
 void Box::add( Point p ) {
@@ -559,8 +556,11 @@ void Builder::pin( Node item, const Transform& t, Node instance, bool hide_numbe
 
     // A part can choose another function for a pin.
     for ( Node p = instance.first(); p; p = p.next() )
-        if ( p.name() == "pin" && p.word( 1 ) == result.number && p.find( "alternate" ) )
+        if ( p.name() == "pin" && p.word( 1 ) == result.number && p.find( "alternate" ) ) {
             result.name = std::string( p.find( "alternate" ).word( 1 ) );
+            for ( Node other = item.first(); other; other = other.next() )
+                if ( other.name() == "alternate" && other.word( 1 ) == result.name ) result.type = std::string( other.word( 2 ) );
+        }
 
     if ( item.flag( "hide" ) ) {
         result.hidden = true;
@@ -720,6 +720,7 @@ void Builder::symbol( Node item ) {
         const auto offset = names.find( "offset" );
         const float name_offset = offset ? offset.value( 1 ) : 0.508f;
         out_.symbols.back().power = bool( library.find( "power" ) );
+        out_.symbols.back().local_power = library.find( "power" ).word( 1 ) == "local";
 
         for ( Node part = library.first(); part; part = part.next() ) {
             int part_unit = 0, part_body = 0;
@@ -825,7 +826,8 @@ void Builder::label( Node item ) {
     if ( kind == "pin" && shape == "input" ) shape = "output";
     else if ( kind == "pin" && shape == "output" ) shape = "input";
 
-    if ( kind == "pin" ) out_.sheet_pins.push_back( point );
+    // The sheet itself is added after its pins.
+    if ( kind == "pin" ) out_.sheet_pins.push_back( { point, std::string( item.word( 1 ) ), int( out_.sheets.size() ) } );
     const size_t first_text = out_.texts.size();
     const auto remember = [&] {
         if ( kind == "pin" ) return;
@@ -1084,13 +1086,16 @@ void Builder::element( Node item ) {
     } else if ( name == "rule_area" ) {
         for ( Node p = item.first(); p; p = p.next() )
             if ( p.list() ) shape( p, Role::Note, same );
+    } else if ( name == "bus_alias" ) {
+        auto& members = out_.aliases[std::string( item.word( 1 ) )];
+        for ( Node m = item.find( "members" ).at( 1 ); m; m = m.next() ) members.push_back( std::string( m.text() ) );
     } else if ( name == "image" ) {
         missing( "picture" );
     } else if ( !shape( item, Role::Note, same ) ) {
         // Everything below is known and has nothing to draw.
         constexpr std::string_view SILENT[] = { "version", "generator", "generator_version", "uuid", "paper",
             "title_block", "lib_symbols", "sheet_instances", "symbol_instances", "embedded_fonts",
-            "embedded_files", "bus_alias", "group", "property" };
+            "embedded_files", "group", "property" };
         if ( item.list() && std::find( std::begin( SILENT ), std::end( SILENT ), name ) == std::end( SILENT ) )
             missing( std::string( name ) );
     }
@@ -1142,6 +1147,7 @@ const char* Schematic::load( std::string text, const std::string& path, const Us
     if ( root.name() != "kicad_sch" ) return "This is not a KiCad schematic";
 
     newer_format = root.find( "version" ).word( 1 ) > NEWEST_FORMAT;
+    power_by_pin = root.find( "version" ).word( 1 ) <= KICAD_7_FORMAT;
 
     uses = read_uses( root );
     Builder( *this, path, shared && !shared->empty() ? *shared : uses ).build( root );
