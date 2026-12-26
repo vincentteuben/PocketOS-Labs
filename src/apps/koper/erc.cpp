@@ -19,6 +19,7 @@ namespace {
 
 constexpr int MAX_FAULTS = 2000;     // Errors, and as many warnings.
 constexpr size_t MAX_MEMBERS = 1024; // Lines in one bus.
+constexpr size_t MAX_SIZE = 500000;  // Lines, pins, names and members of buses together. A browser has no room for more.
 constexpr size_t MAX_NAMES = 4;      // Pins or names in one sentence.
 constexpr size_t MAX_DETAIL = 240;   // Letters in one sentence.
 
@@ -182,6 +183,8 @@ private:
     };
 
     void load( const Place& first, const std::vector<Place>& visits );
+    bool fits( size_t more );
+    bool buses_fit();
     void connect();
     void bus( Page& page );
     int name( const std::string& key );
@@ -216,12 +219,30 @@ private:
     std::map<std::string, const Page*> by_path_;
     std::map<std::string, int> names_;
     Groups groups_;
+    size_t size_ = 0;
     std::map<std::string, std::vector<std::string>> aliases_; // Of all sheets together.
     std::map<int, Group> nets_, pieces_; // By number; a piece is the part on one sheet.
     std::vector<int> piece_net_;         // The net of the project for each number.
     std::set<std::string> known_;        // Faults that are listed already.
 };
 
+
+// Counts the work; false when the project is too large.
+bool Check::fits( size_t more ) {
+    if ( ( size_ += more ) > MAX_SIZE ) result_.problem = "This project is too large to check here";
+    return result_.problem.empty();
+}
+
+bool Check::buses_fit() {
+    const Members members( aliases_ );
+    for ( const auto& page : pages_ ) {
+        for ( const auto& l : page->sheet.labels )
+            if ( !fits( members.of( unescape( l.name ) ).size() ) ) return false;
+        for ( const auto& p : page->sheet.sheet_pins )
+            if ( !fits( members.of( unescape( p.name ) ).size() ) ) return false;
+    }
+    return true;
+}
 
 void Check::load( const Place& first, const std::vector<Place>& visits ) {
     Uses uses;
@@ -233,6 +254,7 @@ void Check::load( const Place& first, const std::vector<Place>& visits ) {
         if ( visit.path == first.path ) uses = page->sheet.uses;
 
         Circuit circuit( page->sheet );
+        if ( !fits( circuit.lines.size() + circuit.terminals.size() ) ) return;
         std::vector<int> lines;
         const auto nets = circuit.nets( Circuit::Reading::KiCad10, &lines );
         std::map<int, int> numbers;
@@ -264,6 +286,7 @@ void Check::load( const Place& first, const std::vector<Place>& visits ) {
             if ( !page->on_bus[i] && !page->on_bus[i + 1] ) groups_.join( page->nets[i], page->nets[i + 1] );
 
         join_jumpers( *page, circuit );
+        if ( !result_.problem.empty() ) return;
 
         for ( const auto& j : circuit.joints )
             if ( circuit.differs( j.at, true ) ) add( Rule::Unclear, false, *page, point( j.at ), "A dot halfway a line: KiCad 10 connects there, KiCad 7 does not" );
@@ -310,12 +333,15 @@ void Check::join_jumpers( const Page& page, const Circuit& circuit ) {
         std::map<std::string, int> known;
         for ( size_t pin = 0; pin < part.pins.size() && i < circuit.terminals.size(); ++pin, ++i ) {
             const auto& number = part.pins[pin].number;
-            std::vector<std::string> keys;
-            if ( part.same_number_joined ) keys.push_back( "n" + number );
-            for ( size_t g = 0; g < part.jumpers.size(); ++g )
-                if ( std::find( part.jumpers[g].begin(), part.jumpers[g].end(), number ) != part.jumpers[g].end() ) keys.push_back( "g" + std::to_string( g ) );
-            for ( const auto& key : keys )
+            const auto join = [&]( const std::string& key ) {
                 if ( const auto [found, fresh] = known.insert( { key, page.nets[i] } ); !fresh ) groups_.join( page.nets[i], found->second );
+            };
+            if ( part.same_number_joined ) join( "n" + number );
+            if ( !part.jumpers ) continue;
+            const auto groups = part.jumpers->find( number );
+            if ( groups == part.jumpers->end() ) continue;
+            if ( !fits( groups->second.size() ) ) return;
+            for ( const int group : groups->second ) join( "g" + std::to_string( group ) );
         }
         if ( part.pins.empty() ) ++i;
     }
@@ -818,6 +844,8 @@ static bool alike( std::string a, std::string b ) {
 
 // Signs on the edge of a sheet against the labels inside.
 void Check::sheets( const Page& page ) {
+    std::map<int, std::vector<const SheetPin*>> own_pins;
+    for ( const auto& p : page.sheet.sheet_pins ) own_pins[p.sheet].push_back( &p );
     for ( size_t i = 0; i < page.sheet.sheets.size(); ++i ) {
         const auto& sheet = page.sheet.sheets[i];
         const auto inside = by_path_.find( page.place.path + "/" + sheet.uuid );
@@ -828,11 +856,15 @@ void Check::sheets( const Page& page ) {
                 add( Rule::SheetTwice, true, page, sheet.box.center(), sheet.name + "; KiCad mixes up the names inside them" );
                 break;
             }
-        for ( const auto& p : page.sheet.sheet_pins )
-            if ( p.sheet == int( i ) && std::none_of( child.sheet.labels.begin(), child.sheet.labels.end(), [&]( const Label& l ) { return l.kind == "hierarchical_label" && unescape( l.name ) == unescape( p.name ); } ) )
-                add( Rule::SheetPin, true, page, p, p.name + " has no label inside " + sheet.name );
+        std::set<std::string> names, pins;
         for ( const auto& l : child.sheet.labels )
-            if ( l.kind == "hierarchical_label" && std::none_of( page.sheet.sheet_pins.begin(), page.sheet.sheet_pins.end(), [&]( const SheetPin& p ) { return p.sheet == int( i ) && unescape( p.name ) == unescape( l.name ); } ) )
+            if ( l.kind == "hierarchical_label" ) names.insert( unescape( l.name ) );
+        for ( const auto* p : own_pins[int( i )] ) {
+            pins.insert( unescape( p->name ) );
+            if ( !names.count( unescape( p->name ) ) ) add( Rule::SheetPin, true, page, *p, p->name + " has no label inside " + sheet.name );
+        }
+        for ( const auto& l : child.sheet.labels )
+            if ( l.kind == "hierarchical_label" && !pins.count( unescape( l.name ) ) )
                 add( Rule::SheetPin, true, child, l, l.name + " has no pin on the sheet symbol of " + sheet.name );
     }
 }
@@ -949,6 +981,7 @@ void Check::run( const Place& first ) {
     walk.visit( first );
     if ( !( result_.problem = walk.problem ).empty() ) return;
     load( first, walk.visits );
+    if ( !result_.problem.empty() || !buses_fit() ) return;
     if ( pages_.empty() ) {
         result_.problem = first.file + " is not among the opened files";
         return;

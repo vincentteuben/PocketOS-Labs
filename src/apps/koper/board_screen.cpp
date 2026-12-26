@@ -78,7 +78,7 @@ Canvas BoardScreen::list( PocketOSAppContext& c ) const {
     const auto all = panel( c );
     int h = all.h - PANEL_TITLE - 12;
     // On a wide screen the foot is for what is chosen, but some layers stay in sight.
-    if ( wide( c ) && has_choice() ) h = std::max( 3 * LAYER_ROW, h - PANEL_TITLE - 12 - int( lines( c ).size() ) * PROPERTY_ROW );
+    if ( wide( c ) && has_choice() ) h = std::max( 2 * LAYER_ROW, h - PANEL_TITLE - 12 - int( lines( c ).size() ) * PROPERTY_ROW );
     if ( h < int( listed_.size() ) * LAYER_ROW ) h -= h % LAYER_ROW;
     return { all.x, all.y + PANEL_TITLE, all.w, std::min( h, int( listed_.size() ) * LAYER_ROW ) };
 }
@@ -100,20 +100,22 @@ std::vector<BoardScreen::Row> BoardScreen::properties() const {
         const auto colon = part.library.find( ':' );
         rows.push_back( { "Name", part.reference } );
         rows.push_back( { "Value", part.value } );
+        // The net comes early, because a tap on a pad asks for that.
+        if ( choice_.pad >= 0 ) {
+            const auto& pad = board_->pads[size_t( choice_.pad )];
+            rows.push_back( { "Pad", pad.number.empty() ? "Without a number" : pad.number } );
+            if ( !pad.function.empty() ) rows.push_back( { "Pin", pad.function } );
+            rows.push_back( { "Net", pad.net == NO_NET ? "Not connected" : board_->nets[size_t( pad.net )] } );
+        }
         rows.push_back( { "Package", colon == std::string::npos ? part.library : part.library.substr( colon + 1 ) } );
         rows.push_back( { "Side", part.back ? "Back" : "Front" } );
+        if ( part.dnp ) rows.push_back( { "Placed", "No" } );
         if ( choice_.pad < 0 && !part.kind.empty() ) rows.push_back( { "Kind", part.kind } );
         rows.push_back( { "X, Y mm", number( part.at.x, 2 ) + ", " + number( part.at.y, 2 ) } );
         rows.push_back( { "Turned", number( part.angle, 1 ) + " degrees" } );
         if ( choice_.pad < 0 ) rows.push_back( { "Pads", std::to_string( part.pads ) } );
-        if ( part.dnp ) rows.push_back( { "Placed", "No" } );
     }
-    if ( choice_.pad >= 0 ) {
-        const auto& pad = board_->pads[size_t( choice_.pad )];
-        rows.push_back( { "Pad", pad.number.empty() ? "Without a number" : pad.number } );
-        if ( !pad.function.empty() ) rows.push_back( { "Pin", pad.function } );
-        rows.push_back( { "Net", pad.net == NO_NET ? "Not connected" : board_->nets[size_t( pad.net )] } );
-    } else if ( choice_.net != NO_NET ) {
+    if ( choice_.pad < 0 && choice_.net != NO_NET ) {
         std::set<int> parts;
         int pads = 0, tracks = 0, vias = 0;
         for ( const auto& p : board_->pads )
@@ -150,7 +152,7 @@ std::vector<BoardScreen::Row> BoardScreen::lines( PocketOSAppContext& c ) const 
             while ( length > 1 && c.text_width( rest.substr( 0, length ).c_str(), Size::Small ) > WHOLE ) --length;
             // Rather between two words than inside one.
             if ( length < rest.size() )
-                if ( const auto end = rest.find_last_of( " _-", length - 1 ); end != std::string::npos && end >= length / 2 ) length = end + 1;
+                if ( const auto end = rest.find_last_of( " _-/", length - 1 ); end != std::string::npos && end >= length / 2 ) length = end + 1;
             if ( line == MOST ) length = rest.size(); // The last line gets the dots.
             result.push_back( { "", fitted( c, rest.substr( 0, length ), Size::Small, WHOLE ), true } );
             rest.erase( 0, length );
@@ -201,8 +203,12 @@ void BoardScreen::draw_panel( PocketOSAppContext& c ) {
     c.fill_rect( all.x + MARGIN, top - 6, all.w - 2 * MARGIN, 2, 0, line );
     c.text( all.x + MARGIN, top + title_down, Size::Small, c.theme_color( Color::AccentBright ), choice_.part != NO_OWNER ? "PART" : "NET" );
     int y = top + PANEL_TITLE;
-    for ( const auto& row : lines( c ) ) {
-        if ( y + PROPERTY_ROW > all.y + all.h ) break;
+    const auto told = lines( c );
+    for ( size_t i = 0; i < told.size(); ++i ) {
+        const auto& row = told[i];
+        // A name never stands there without its value.
+        const size_t needed = i + 1 < told.size() && told[i + 1].whole && !row.whole ? 2 : 1;
+        if ( y + int( needed ) * PROPERTY_ROW > all.y + all.h ) break;
         c.text( all.x + MARGIN, y, Size::Small, faint, row.name.c_str() );
         c.text( all.x + MARGIN + ( row.whole ? 0 : NAMES ), y, Size::Small, ink, row.value.c_str() );
         y += PROPERTY_ROW;

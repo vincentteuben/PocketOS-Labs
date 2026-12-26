@@ -112,6 +112,8 @@ About the electrical check:
 - A ground pin that reaches GND only through another sheet can get a warning here
   that KiCad does not give.
 - A line to a bus without a name is always reported, by KiCad only now and then.
+- A project with more than 500,000 lines, pins, names and members of buses together is
+  not checked, and the app says so. The largest KiCad demo stays far below that.
 - The list holds 2,000 errors and 2,000 warnings, and says how many are left out.
 - A name of a sheet pin that also joins a global name in a bus, and names that only
   meet through a sheet, are read in different ways by KiCad itself, depending on the

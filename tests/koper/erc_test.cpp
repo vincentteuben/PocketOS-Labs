@@ -176,6 +176,11 @@ void test_electrical() {
     // A cross on a pin that has no connection inside is what people do.
     EXPECT( only( judged( pin( "no_connect", 10, 10 ) + cross( 10, 10 ) ), {} ) );
 
+    // Files made to be difficult get a refusal instead of a full memory.
+    std::string wide_buses;
+    for ( int i = 0; i < 600; ++i ) wide_buses += label( "label", "B" + std::to_string( i ) + "_[0..1023]", 10, 40 + 2 * i );
+    EXPECT( !judged( wide_buses ).problem.empty() );
+
     // What cannot be judged is told.
     EXPECT( only( judged( pair + label( "label", "${NAME}", 14, 10 ) ), { { Rule::Unclear, 1 } } ) );
     EXPECT( only( judged( pin( "nothing", 10, 10 ) ), { { Rule::NoDrawing, 1 } } ) );

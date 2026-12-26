@@ -958,7 +958,7 @@ void draw_cards( PocketOSAppContext& c ) {
         std::string third = count( int( part.pins.size() ), "pin", "pins" );
         if ( !part.footprint.empty() && !state->drawing ) third += ", footprint " + part.footprint;
         if ( part.dnp ) third = "Not placed on the board, " + third;
-        if ( part.power ) third = "This name makes a connection, so it stays as it is";
+        if ( part.power ) third = part.value == "PWR_FLAG" ? "Tells the check that this line has a supply" : "This name makes a connection, so it stays as it is";
         choice_card( c, area, part.power ? part.value : part.reference + "  " + part.value, second, third );
     } else if ( state->label != NOTHING ) {
         for ( const auto& l : sheet.labels )

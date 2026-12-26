@@ -27,9 +27,11 @@ constexpr std::string_view KICAD_7_FORMAT = "20230121";
 
 // Limits against files that would never finish drawing.
 constexpr size_t MAX_ITEMS = 100000;
+constexpr size_t MAX_PINS = 100000;     // On one sheet.
 constexpr size_t MAX_TEXTS = 20000;
 constexpr size_t MAX_TEXT = 20000;      // Letters in one text.
 constexpr size_t MAX_WORK = 4000000;    // Library items, over all parts together.
+constexpr size_t MAX_JUMPERS = 10000;  // Pins in the jumper groups of one drawing.
 constexpr int MAX_UNITS = 1000;          // In one part.
 constexpr float MAX_DASHES = 400.0f;
 
@@ -309,7 +311,10 @@ private:
     std::string path_;
     const Uses* uses_;
     size_t work_ = 0;
+    size_t pins_ = 0;
     std::map<std::string, Node, std::less<>> library_;
+    std::map<std::string, std::shared_ptr<const Symbol::Jumpers>> jumpers_; // For each drawing in the library.
+    std::shared_ptr<const Symbol::Jumpers> jumpers( const std::string& name, Node library );
     Names names_;             // Title block words, for ${TITLE}.
     const Names* fields_ = nullptr; // Fields of the current symbol, for ${VALUE}.
     int owner_ = NO_OWNER;
@@ -646,6 +651,23 @@ void Builder::pin( Node item, const Transform& t, Node instance, bool hide_numbe
     symbol.pins.push_back( std::move( result ) );
 }
 
+std::shared_ptr<const Symbol::Jumpers> Builder::jumpers( const std::string& name, Node library ) {
+    const auto [known, fresh] = jumpers_.insert( { name, nullptr } );
+    if ( !fresh ) return known->second;
+    auto result = std::make_shared<Symbol::Jumpers>();
+    size_t pins = 0;
+    int number = 0;
+    const Node groups = library.find( "jumper_pin_groups" );
+    for ( Node group = groups.first(); group; group = group.next(), ++number )
+        if ( group.list() )
+            for ( Node n = group.at( 0 ); n; n = n.next() ) {
+                if ( ++pins > MAX_JUMPERS ) return missing( "jumper beyond the limit" ), nullptr;
+                ( *result )[std::string( n.text() )].push_back( number );
+            }
+    if ( !result->empty() ) known->second = std::move( result );
+    return known->second;
+}
+
 void Builder::symbol_part( Node part, const Transform& t, Node instance, bool hide_numbers,
     bool hide_names, float name_offset ) {
     const auto place = [&]( float x, float y ) { return t( x, y ); };
@@ -655,6 +677,7 @@ void Builder::symbol_part( Node part, const Transform& t, Node instance, bool hi
         const auto name = item.name();
 
         if ( name == "pin" ) {
+            if ( ++pins_ > MAX_PINS ) return missing( "part beyond the limit" );
             pin( item, t, instance, hide_numbers, hide_names, name_offset );
         } else if ( name == "text" ) {
             const auto at = item.find( "at" );
@@ -723,12 +746,7 @@ void Builder::symbol( Node item ) {
         const float name_offset = offset ? offset.value( 1 ) : 0.508f;
         out_.symbols.back().power = bool( library.find( "power" ) );
         out_.symbols.back().same_number_joined = library.find( "duplicate_pin_numbers_are_jumpers" ).word( 1 ) == "yes";
-        const Node groups = library.find( "jumper_pin_groups" );
-        for ( Node group = groups.first(); group; group = group.next() ) {
-            if ( !group.list() ) continue;
-            auto& numbers = out_.symbols.back().jumpers.emplace_back();
-            for ( Node n = group.at( 0 ); n; n = n.next() ) numbers.emplace_back( n.text() );
-        }
+        out_.symbols.back().jumpers = jumpers( found->first, library );
         out_.symbols.back().local_power = library.find( "power" ).word( 1 ) == "local";
 
         for ( Node part = library.first(); part; part = part.next() ) {

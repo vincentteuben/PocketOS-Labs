@@ -852,12 +852,18 @@ std::string Project::put_label( const Place& first, const Place& here, Knot at, 
     letters.length = text_width( name ) * letters.height;
     const int angle = best_angle( sheet, circuit, at, letters );
     if ( angle < 0 ) return "A name belongs on a line or a pin";
-    const bool crowded = trouble( sheet, at, letters, angle ) > 0;
+    // Across a line that goes on beside the letters, the first letter touches that line.
+    const bool upright = angle == 90 || angle == 270;
+    const bool touches = std::any_of( circuit.lines.begin(), circuit.lines.end(), [&]( const auto& l ) {
+        if ( !Circuit::on_line( l, at ) ) return false;
+        return upright ? l.a.y == l.b.y && std::min( l.a.x, l.b.x ) < at.x : l.a.x == l.b.x && std::min( l.a.y, l.b.y ) < at.y;
+    } );
+    const bool crowded = touches || trouble( sheet, at, letters, angle ) > 0;
 
     draft.apply( here.file, { Draft::behind( tree.root(), { "(label \"" + label_text( name ) + "\" (at " + at_text( at ) + " " + std::to_string( angle ) +
         ") (effects (font (size 1.27 1.27)) (justify " + ( angle >= 180 ? "right" : "left" ) + " bottom)) (uuid " + new_uuid( version_of( tree.root() ) ) + "))" } ) } );
     const auto result = draft.commit( {}, 0, 0, "The name " + name + " is gone again" );
-    if ( result.empty() && crowded ) remark_ = "There is little room, so " + name + " stands on something";
+    if ( result.empty() && crowded ) remark_ = "There is little room, so " + name + " touches something";
     return result;
 }
 
