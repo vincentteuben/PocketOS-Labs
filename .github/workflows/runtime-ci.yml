@@ -2,9 +2,9 @@ name: Runtime on Demand FAST
 on:
   push:
     branches: [main]
-    paths: ['src/runtime/**', 'tools/build_runtime.py', 'tools/runtime_job.cjs', 'tools/runtime_report.cjs', 'tests/runtime_test.cjs', 'build.sh', '.github/workflows/runtime*.yml']
+    paths: ['src/runtime/**', 'tools/build_runtime.py', 'tools/runtime_job.cjs', 'tools/virtual_radio.cjs', 'tests/mesh_test.cjs', 'examples/runtime/**', 'tools/runtime_report.cjs', 'tests/runtime_test.cjs', 'build.sh', '.github/workflows/runtime*.yml']
   pull_request:
-    paths: ['src/runtime/**', 'tools/build_runtime.py', 'tools/runtime_job.cjs', 'tools/runtime_report.cjs', 'tests/runtime_test.cjs', 'build.sh', '.github/workflows/runtime*.yml']
+    paths: ['src/runtime/**', 'tools/build_runtime.py', 'tools/runtime_job.cjs', 'tools/virtual_radio.cjs', 'tests/mesh_test.cjs', 'examples/runtime/**', 'tools/runtime_report.cjs', 'tests/runtime_test.cjs', 'build.sh', '.github/workflows/runtime*.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
       - name: Build frozen freestanding Core (no Emscripten or WASI)
         if: steps.runtime-cache.outputs.cache-hit != 'true'
         run: CLANGXX=clang++-18 sh build.sh runtime
-      - name: FAST, real WASM contract routes, fresh boot and security checks
+      - name: FAST, real WASM contract routes, NEITH mesh, fresh boot and security checks
         run: sh build.sh fast
       - name: Runtime artifact
         uses: actions/upload-artifact@v4

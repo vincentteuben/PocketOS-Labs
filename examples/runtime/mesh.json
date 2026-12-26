@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "nodes": [1, 2, 3, 4],
+  "links": [[1, 2], [2, 3]],
+  "commands": [
+    {"op": "core_status", "node": 1},
+    {"op": "core_status", "node": 2},
+    {"op": "core_status", "node": 3},
+    {"op": "core_status", "node": 4},
+    {"op": "mesh_tick", "rounds": 3},
+    {"op": "vm_call", "node": 1, "id": 24, "hex": "434c49434b"},
+    {"op": "neith_send_vm_output", "node": 1, "to": 3},
+    {"op": "mesh_tick", "rounds": 5},
+    {"op": "neith_receive_vm_input", "node": 3},
+    {"op": "vm_call", "node": 3, "id": 23, "hex": "05000000"},
+    {"op": "neith_receive", "node": 2},
+    {"op": "neith_receive", "node": 4},
+    {"op": "neith_broadcast", "node": 3, "hex": "504f434b45544f53"},
+    {"op": "mesh_tick", "rounds": 5},
+    {"op": "neith_receive", "node": 1},
+    {"op": "neith_receive", "node": 2},
+    {"op": "neith_receive", "node": 4},
+    {"op": "radio_stats"}
+  ]
+}

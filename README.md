@@ -147,7 +147,8 @@ A **freestanding wasm32** build of the exact RC1 Core, for ephemeral command
 batches rather than a permanent server. No browser, SDL, Emscripten, WASI,
 network, host filesystem or always-on hardware. Clang and LLD link PocketOS's
 existing freestanding runtime and PVM1 sources without a system C++ library.
-The small Node host is only transport, module instantiation and clock input.
+The small Node host is only transport, module instantiation, clock input and
+bounded virtual radio byte queues; NEITH RC4 runs inside the WASM guests.
 
 ```sh
 # Linux: standalone clang++ + wasm-ld, Git, Python 3 and Node.js 20+
@@ -158,10 +159,28 @@ cat build/runtime/result.json
 ```
 
 Remote: open a Labs GitHub issue titled `[PocketOS Run] <description>` with a
-plain version-1 JSON request as its body. Only Vincent's immutable GitHub user
+plain version-1 (single guest) or version-2 (mesh) JSON request as its body. Only Vincent's immutable GitHub user
 ID can trigger execution. Results are returned to the original issue and as a
 workflow artifact. **Labs is public: never use this transport for secrets or
 private data.** Manual workflow dispatch on main is also available to Vincent.
 No device is required; the job starts a fresh PocketOS instance and discards
 its RAM after returning the response. See [Runtime on Demand](doc/RUNTIME_ON_DEMAND.md)
 for the complete API, policy and acceptance gates.
+
+### Experiment 005 — Runtime mesh
+
+Boot up to eight independent headless WASM PocketOS nodes inside one GitHub job.
+Each runs real, pinned NEITH RC4 through the unmodified Radio byte contract.
+Specify the links between nodes, send native NEITH packets or explicitly bridge
+PVM Console input/output, tick the mesh and collect results. No physical RF
+or standing infrastructure. RC1, Contracts, NEITH and Radio stay untouched.
+
+```sh
+sh build.sh runtime
+sh build.sh fast
+node tools/runtime_job.cjs --request examples/runtime/mesh.json build/runtime/mesh-result.json
+```
+
+See [the v2 protocol](doc/RUNTIME_ON_DEMAND.md#request-protocol-v2--isolated-virtual-radio-mesh)
+and [ready-to-run JSON](examples/runtime/mesh.json). This is an isolated
+experimental NEITH profile, not a managed authenticated production network.

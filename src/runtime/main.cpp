@@ -17,6 +17,7 @@
 #include "runtime/vm_instance.h"
 #include "abi/contract_operations.h"
 #include "ram_filesystem.h"
+#include "neith.h"
 
 extern "C" {
 __attribute__( ( import_module( "rod_host" ), import_name( "monotonic_us" ) ) ) uint64_t host_micros();
@@ -88,6 +89,14 @@ public:
         return true;
     }
     void drain() { memcpy( result, out_, out_size_ ); result_size = out_size_; out_size_ = 0; }
+    bool send_neith( uint32_t destination ) {
+        // Preserve the console output if NEITH cannot accept the whole message.
+        if ( !out_size_ || out_size_ > NEITH_MAX_PAYLOAD ||
+            !neith_unicast( destination, out_, out_size_ ) ) return false;
+        out_size_ = 0;
+        return true;
+    }
+    bool can_receive_neith() const { return in_size_ <= sizeof( in_ ) - NEITH_MAX_PAYLOAD; }
 private:
     uint8_t in_[512]{}, out_[512]{};
     uint32_t in_size_ = 0, out_size_ = 0;
@@ -165,6 +174,10 @@ void status( const PocketOSVmInstance& instance ) {
         unsigned( state.memory_size ), unsigned( state.last_pc ), unsigned( state.last_opcode ),
         unsigned( state.instructions_executed ), unsigned( state.elapsed_us ) );
     append( line );
+}
+
+void put64( uint8_t* p, uint64_t value ) {
+    for ( unsigned i = 0; i < 8; ++i ) p[i] = uint8_t( value >> ( i * 8 ) );
 }
 
 uint32_t get32( const uint8_t* p ) {
@@ -327,6 +340,28 @@ extern "C" int rod_exec( unsigned op, unsigned n, int a, int b, int c, int d, in
     }
     case 12: ok = guest.feed( input, n ); break;
     case 13: guest.drain(); ok = true; break;
+    // Labs-only native NEITH calls. These are not new PVM1 Contract IDs.
+    case 14: ok = n == 0 && neith_init( uint32_t( a ) ); break;
+    case 15: ok = n <= NEITH_MAX_PAYLOAD && neith_unicast( uint32_t( a ), input, n ); break;
+    case 16: ok = n <= NEITH_MAX_PAYLOAD && neith_broadcast( input, n ); break;
+    case 17:
+        if ( n == 0 ) { neith_update( uint32_t( a ) ); ok = true; }
+        break;
+    case 19: ok = n == 0 && guest.send_neith( uint32_t( a ) ); break;
+    case 18:
+    case 20: {
+        if ( n != 0 || ( op == 20 && !guest.can_receive_neith() ) ) break;
+        NeithPacket packet{};
+        if ( neith_receive( packet ) ) {
+            if ( op == 20 && !guest.feed( packet.payload, packet.length ) ) break;
+            put64( result, packet.source );
+            put64( result + 8, packet.destination );
+            memcpy( result + 16, packet.payload, packet.length );
+            result_size = 16 + packet.length;
+        }
+        ok = true; // Empty inbox is a normal result, including after a tick.
+        break;
+    }
     default: break;
     }
     return ok && !text_overflow;

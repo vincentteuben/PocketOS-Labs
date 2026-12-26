@@ -4,8 +4,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
+const {VirtualRadio, CAPACITY} = require('./virtual_radio.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const CORE_PIN = 'fac3bce1d87224370fe5f2c042545f73f8de8db7';
+const NEITH_PIN = '96804988a99f1d42095b894b96d19485ffdf7cf1';
 const OWNER_ID = 1383650;
 const MAX_REQUEST = 32768;
 const PREFIX = '[PocketOS Run]';
@@ -95,15 +97,17 @@ function githubRequest(event, actorId) {
   return event.inputs?.request;
 }
 
-function boot(bytes) {
+function boot(bytes, radio) {
   const start = performance.now();
   bytes ??= fs.readFileSync(binary);
   const module = new WebAssembly.Module(bytes);
   const imports = WebAssembly.Module.imports(module);
-  const names = ['monotonic_us', 'utc_date', 'utc_seconds'];
+  const names = ['monotonic_us', 'radio_rx', 'radio_tx', 'utc_date', 'utc_seconds'];
   check(imports.length === names.length && imports.every(i => i.module === 'rod_host' && i.kind === 'function') &&
     imports.map(i => i.name).sort().join(',') === names.join(','), 'Unexpected WASM imports');
   const instance = new WebAssembly.Instance(module, {rod_host: {
+    radio_tx: byte => radio ? radio.tx(byte) : 0,
+    radio_rx: () => radio ? radio.rx() : -1,
     monotonic_us: () => process.hrtime.bigint() / 1000n,
     utc_seconds: () => BigInt(Math.floor(Date.now() / 1000)),
     utc_date: seconds => {
@@ -119,6 +123,136 @@ function boot(bytes) {
   return {w, cold_boot_ms: ready - start, core_boot_ms: ready - coreStart, wasm_bytes: bytes.length};
 }
 
+function invoke(w, command) {
+  const at = performance.now();
+  new Uint8Array(w.memory.buffer).set(command.data, w.rod_input());
+  const ok = w.rod_exec(command.code, command.data.length, ...Array.from({length: 6}, (_, i) => command.args[i] ?? 0)) === 1;
+  const text = Buffer.from(w.memory.buffer, w.rod_text(), w.rod_text_size()).toString('utf8');
+  const data = Buffer.from(w.memory.buffer, w.rod_data(), w.rod_data_size()).toString('hex');
+  const row = {op: command.name, ok, elapsed_ms: performance.now() - at, text, hex: data};
+  if (command.name === 'vm_call') row.abi_status = w.rod_abi();
+  return row;
+}
+
+function native(name, code, args = [], data = Buffer.alloc(0)) {
+  return {name, code, data, args};
+}
+
+// Version 2 is an explicitly isolated network laboratory. Version 1 is unchanged.
+function meshRequest(text) {
+  check(typeof text === 'string' && Buffer.byteLength(text) <= MAX_REQUEST, 'Request exceeds 32 KiB');
+  const value = JSON.parse(text);
+  object(value, ['version', 'nodes', 'commands'], ['links']);
+  check(value.version === 2, 'Expected version 2');
+  check(Array.isArray(value.nodes) && value.nodes.length >= 1 && value.nodes.length <= 8, 'Expected 1..8 nodes');
+  const nodes = value.nodes.map(id => integer(id, 1, 0xffffffff, 'node address'));
+  const known = new Set(nodes);
+  check(known.size === nodes.length, 'Duplicate node address');
+  const complete = nodes.flatMap((a, i) => nodes.slice(i + 1).map(b => [a,b]));
+  const links = Object.hasOwn(value, 'links') ? value.links : complete;
+  check(Array.isArray(links) && links.length <= 28, 'Expected at most 28 links');
+  const edges = new Set();
+  for (const link of links) {
+    check(Array.isArray(link) && link.length === 2 && known.has(link[0]) && known.has(link[1]) && link[0] !== link[1], 'Invalid link');
+    const key = [...link].sort((a,b) => a-b).join(':');
+    check(!edges.has(key), 'Duplicate link');
+    edges.add(key);
+  }
+  check(Array.isArray(value.commands) && value.commands.length >= 1 && value.commands.length <= 64, 'Expected 1..64 commands');
+  let rounds = 0;
+  const commands = value.commands.map(c => {
+    check(c && typeof c === 'object' && !Array.isArray(c), 'Expected command object');
+    if (c.op === 'mesh_tick') {
+      object(c, ['op'], ['rounds', 'step_ms']);
+      const count = integer(c.rounds ?? 1, 1, 16, 'tick rounds');
+      rounds += count;
+      check(rounds <= 256, 'Too many tick rounds');
+      return {name: c.op, rounds: count, step: integer(c.step_ms ?? 1, 1, 1000, 'tick step')};
+    }
+    if (c.op === 'radio_stats') {
+      object(c, ['op']);
+      return {name: c.op};
+    }
+    check(known.has(c.node), 'Unknown node');
+    if (c.op === 'neith_unicast') {
+      object(c, ['op', 'node', 'to', 'hex']);
+      check(known.has(c.to), 'Unknown destination');
+      return {...native(c.op, 15, [c.to], hex(c.hex, 224)), node: c.node};
+    }
+    if (c.op === 'neith_broadcast') {
+      object(c, ['op', 'node', 'hex']);
+      return {...native(c.op, 16, [], hex(c.hex, 224)), node: c.node};
+    }
+    if (c.op === 'neith_send_vm_output') {
+      object(c, ['op', 'node', 'to']);
+      check(known.has(c.to), 'Unknown destination');
+      return {...native(c.op, 19, [c.to]), node: c.node};
+    }
+    if (c.op === 'neith_receive' || c.op === 'neith_receive_vm_input') {
+      object(c, ['op', 'node']);
+      return {...native(c.op, c.op === 'neith_receive' ? 18 : 20), node: c.node};
+    }
+    const {node, ...existing} = c;
+    return {...request(JSON.stringify({version: 1, commands: [existing]}))[0], node};
+  });
+  return {nodes, links, commands};
+}
+
+function executeMesh({nodes, links, commands}, bytes) {
+  const start = performance.now();
+  bytes ??= fs.readFileSync(binary);
+  const bus = new VirtualRadio(nodes, links);
+  const instances = new Map(), boots = [];
+  let now = 0;
+  for (const id of nodes) {
+    const {w, cold_boot_ms, core_boot_ms} = boot(bytes, bus.endpoint(id));
+    check(invoke(w, native('neith_init', 14, [id])).ok, 'NEITH init failed');
+    instances.set(id, w);
+    boots.push({node: id, cold_boot_ms, core_boot_ms});
+  }
+  const cold_boot_ms = performance.now() - start;
+  const results = [];
+  let status = 'ok', outputBytes = 0;
+  for (const command of commands) {
+    const at = performance.now();
+    let row;
+    if (command.name === 'mesh_tick') {
+      for (let i = 0; i < command.rounds; ++i) {
+        now += command.step;
+        for (const w of instances.values()) check(invoke(w, native('neith_update', 17, [now])).ok, 'NEITH update failed');
+      }
+      row = {op: command.name, ok: true, now_ms: now, rounds: command.rounds, elapsed_ms: performance.now() - at};
+    } else if (command.name === 'radio_stats') {
+      row = {op: command.name, ok: true, radio: bus.stats(), elapsed_ms: performance.now() - at};
+    } else {
+      row = {...invoke(instances.get(command.node), command), node: command.node};
+      if (['neith_receive', 'neith_receive_vm_input'].includes(command.name) && row.ok) {
+        const data = Buffer.from(row.hex, 'hex');
+        check(data.length === 0 || (data.length >= 16 && data.length <= 240), 'Invalid packet result');
+        if (!data.length) row.packet = null;
+        else {
+          const destination = data.readBigUInt64LE(8), source = data.readBigUInt64LE(0);
+          row.packet = {source: Number(source), destination: destination === 0xffffffffffffffffn ? 'broadcast' : Number(destination),
+            hex: data.subarray(16).toString('hex')};
+        }
+        delete row.hex;
+      }
+    }
+    outputBytes += Buffer.byteLength(JSON.stringify(row));
+    check(outputBytes <= 256 * 1024, 'Batch output exceeds 256 KiB');
+    results.push(row);
+    if (!row.ok) { status = 'command_failed'; break; }
+  }
+  return {version: 2, status, core_commit: CORE_PIN, neith_commit: NEITH_PIN, neith_profile: 'isolated-legacy',
+    wasm_bytes: bytes.length, nodes: boots, links, radio_capacity_bytes: CAPACITY, cold_boot_ms,
+    wall_ms: performance.now() - start, virtual_ms: now, radio: bus.stats(), results};
+}
+
+function dispatch(text) {
+  check(typeof text === 'string' && Buffer.byteLength(text) <= MAX_REQUEST, 'Request exceeds 32 KiB');
+  return JSON.parse(text)?.version === 2 ? executeMesh(meshRequest(text)) : execute(request(text));
+}
+
 function execute(commands, bytes) {
   const start = performance.now();
   const {w, cold_boot_ms, core_boot_ms, wasm_bytes} = boot(bytes);
@@ -126,19 +260,13 @@ function execute(commands, bytes) {
   let status = 'ok';
   let outputBytes = 0;
   for (const command of commands) {
-    const at = performance.now();
-    new Uint8Array(w.memory.buffer).set(command.data, w.rod_input());
-    const ok = w.rod_exec(command.code, command.data.length, ...Array.from({length: 6}, (_, i) => command.args[i] ?? 0)) === 1;
-    const text = Buffer.from(w.memory.buffer, w.rod_text(), w.rod_text_size()).toString('utf8');
-    const data = Buffer.from(w.memory.buffer, w.rod_data(), w.rod_data_size()).toString('hex');
-    outputBytes += Buffer.byteLength(text) + data.length;
+    const row = invoke(w, command);
+    outputBytes += Buffer.byteLength(row.text) + row.hex.length;
     check(outputBytes <= 256 * 1024, 'Batch output exceeds 256 KiB');
-    const row = {op: command.name, ok, elapsed_ms: performance.now() - at, text, hex: data};
-    if (command.name === 'vm_call') row.abi_status = w.rod_abi();
     results.push(row);
     // Recoverable ABI failures are results, not interpreter faults. The caller
     // sees the exact ABI status; never silently equate it with success.
-    if (!ok) { status = 'command_failed'; break; }
+    if (!row.ok) { status = 'command_failed'; break; }
   }
   return {version: 1, status, core_commit: CORE_PIN, wasm_bytes, cold_boot_ms, core_boot_ms,
     wall_ms: performance.now() - start, results};
@@ -147,14 +275,16 @@ function execute(commands, bytes) {
 function main() {
   const [mode, input, output] = process.argv.slice(2);
   check(['--request', '--event'].includes(mode) && input && output, 'Usage: node tools/runtime_job.cjs --request request.json result.json (or --event)');
-  let result;
+  let result, version = 1;
   try {
     const raw = fs.readFileSync(input, 'utf8');
     check(Buffer.byteLength(raw) <= (mode === '--event' ? 1024 * 1024 : MAX_REQUEST), 'Input too large');
     const text = mode === '--event' ? githubRequest(JSON.parse(raw), process.env.GITHUB_ACTOR_ID) : raw;
-    result = execute(request(text));
+    check(typeof text === 'string' && Buffer.byteLength(text) <= MAX_REQUEST, 'Request exceeds 32 KiB');
+    if (JSON.parse(text)?.version === 2) version = 2;
+    result = dispatch(text);
   } catch (error) {
-    result = {version: 1, status: 'rejected_or_faulted', error: String(error.message).slice(0, 400), results: []};
+    result = {version, status: 'rejected_or_faulted', error: String(error.message).slice(0, 400), results: []};
   }
   fs.writeFileSync(output, JSON.stringify(result, null, 2) + '\n');
   console.log(`Runtime request: ${result.status}; cold boot: ${result.cold_boot_ms?.toFixed(2) ?? 'n/a'} ms`);
@@ -168,4 +298,4 @@ if (require.main === module) {
     console.log(JSON.stringify({cold_boot_ms, core_boot_ms, wasm_bytes}));
   } else main();
 }
-module.exports = {request, githubRequest, authorizedIssue, boot, execute, CORE_PIN, OWNER_ID};
+module.exports = {request, githubRequest, authorizedIssue, boot, execute, CORE_PIN, OWNER_ID, meshRequest, executeMesh, dispatch, NEITH_PIN};

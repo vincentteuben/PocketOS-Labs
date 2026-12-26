@@ -5,9 +5,10 @@
 ```
 ChatGPT GitHub connector / owner issue / manual workflow dispatch
     -> GitHub-hosted job (fresh isolated request; no standing service)
-    -> validated version-1 JSON, typed numeric dispatch
+    -> validated version-1 or version-2 JSON, typed numeric dispatch
     -> native WebAssembly (wasm32-unknown, Clang + LLD, -ffreestanding -nostdlib)
-    -> real frozen PocketOS Core / Registry / PVM1 instance + exact Contract ABI
+    -> real frozen PocketOS Core / Registry / PVM1 per node + exact Contract ABI
+    -> optional isolated NEITH mesh through virtual Radio byte queues
     -> structured JSON result + CI artifact -> original GitHub issue
 ```
 
@@ -15,8 +16,8 @@ Baseline: `vincentteuben/PocketOS@fac3bce1d87224370fe5f2c042545f73f8de8db7`
 (RC1 freeze). The canonical Core source manifest, `atum/web/runtime.cpp` and
 `atum/interactive/allocator.cpp` are linked as-is. The Labs build reads a clean
 pinned checkout and never patches or pushes it. No vendor code is committed.
-The wasm module has only three imports (`rod_host.monotonic_us`, `utc_seconds`,
-`utc_date`). No Emscripten, WASI, filesystem, HTTP, shell, display or Node APIs
+The wasm module has only five imports (`rod_host.monotonic_us`, `utc_seconds`,
+`utc_date`, `radio_tx`, `radio_rx`). No Emscripten, WASI, filesystem, HTTP, shell, display or Node APIs
 are linked into it. Node's built-in WebAssembly engine is the *host* only.
 The module has bounded linear memory (maximum 2 MiB), fixed 256 KiB stack,
 512-byte VM RAM, 768-byte PVM1 packages, 256-instruction/4 ms lifecycle budget,
@@ -29,8 +30,9 @@ Install standalone Clang/LLD (CI uses Clang 18), Git, Python 3, Node 20+ and a
 native C++17 compiler for the existing Labs bridge test. Run `sh build.sh runtime`
 then `sh build.sh fast`. `CLANGXX` selects the standalone clang++ binary;
 `sh build.sh runtime --core /path/to/clean/frozen/core` uses a local checkout.
-The default clone is `vendor/pocketos`. The build reuses cached objects and
-checks the exact Core SHA; on CI the WASM artifact is cached against the
+The default clones are `vendor/pocketos` and `vendor/neith`. Use
+`--neith /path/to/clean/pinned/neith` to select an existing checkout. The build
+reuses cached objects and checks both exact dependency SHAs; on CI the WASM artifact is cached against the
 adapter/compiler profile. No graphical target or third-party game assets are
 built by this Runtime workflow.
 
@@ -84,6 +86,89 @@ actual signed ABI result; `hex` contains exact little-endian wire bytes from
 VM memory, not synthetic values. Other operations return output text/VM state
 and data where applicable. File operations have their own result byte in the
 successful ABI payload; consult the frozen `doc/VM_CONTRACT_OPERATIONS.md`.
+
+## Request protocol (v2) — isolated virtual radio mesh
+
+Each request starts **1–8 full independent WASM guests in the same execution
+job**, with separate linear memory, VM, registry, RAM filesystem, clock state
+and NEITH state. The pinned **NEITH RC4** source
+(`vincentteuben/NEITH@96804988a99f1d42095b894b96d19485ffdf7cf1`) is
+compiled as-is into the module; the host does not implement network routing.
+The adapter implements NEITH's existing `radio.h` contract exactly, with
+one-byte `radio_tx(uint8_t)` and `radio_rx(uint8_t&)` operations. Empty RX
+leaves the caller's byte unchanged. No new PocketOS Contracts or PVM opcodes
+are introduced.
+
+```text
+ PocketOS 1          PocketOS 2          PocketOS 3       PocketOS 4
+ PVM1 / NEITH        PVM1 / NEITH        PVM1 / NEITH     PVM1 / NEITH
+      radio <-------------> radio <-------------> radio        radio
+          (bounded host byte queues)                         isolated
+```
+
+`nodes` is a list of unique positive 32-bit addresses (the guest's original
+64-bit NEITH API is unchanged; the JSON laboratory deliberately limits
+addresses). `links` is a list of unique undirected pairs of known nodes; omit
+it for a complete mesh, or use `[]` for no links. Each byte is accepted by
+every directly linked receiver or none of them, using a fixed 4096-byte RX
+ring per guest; no loopback. A full ring or isolated transmitter returns false.
+The host sees bytes only: NEITH itself performs framing, CRC, unicast,
+broadcast, duplicate suppression and forwarding. A failed byte may truncate
+a frame; its CRC/decoder handles rejection. No delivery acknowledgement or
+automatic retry is implied by TX acceptance.
+
+The `commands` list contains 1–64 operations. Every v1 op works in v2 with
+an explicit `node` field. Additional operations:
+
+| op | Parameters | Behavior |
+| --- | --- | --- |
+| `mesh_tick` | optional `rounds` (1–16), `step_ms` (1–1000) | Advance all NEITH nodes in declared order; max 256 rounds per batch |
+| `neith_unicast` | `node`, `to`, `hex` (0–224 bytes) | Local acceptance of application bytes |
+| `neith_broadcast` | `node`, `hex` (0–224 bytes) | Local acceptance of broadcast |
+| `neith_receive` | `node` | Pop one actual application packet or return `packet: null` |
+| `neith_send_vm_output` | `node`, `to` | Send 1–224 pending Console output bytes via native NEITH; preserve output on local failure |
+| `neith_receive_vm_input` | `node` | Pop packet and feed the existing PVM Console input, reporting source/destination/payload; require room for a maximum-sized packet before pop |
+| `radio_stats` | none | Snapshot per-node accepted/rejected TX bytes, consumed RX bytes, peak/current queue |
+
+Clock for NEITH is deterministic, monotonic virtual milliseconds starting at
+zero, and separate from the real PocketOS clock; call `mesh_tick` to progress.
+The native Console bridge is explicit and bounded, not implicit packet execution.
+Use the normal Contract 24 (Console.write) in a real PVM to produce bytes and
+Contract 23 (Console.read) to consume received bytes. Sending or receiving a
+radio message never triggers VM code execution on its own. Packet objects
+contain `source`, `destination` (numeric or "broadcast"), and exact payload
+`hex`; an empty payload is not an empty inbox. NEITH has one application inbox
+slot per guest in the pinned small profile: receive before expecting more
+deliveries.
+
+Try the checked-in [four-node example](../examples/runtime/mesh.json):
+
+```sh
+sh build.sh runtime
+sh build.sh fast
+node tools/runtime_job.cjs --request examples/runtime/mesh.json build/runtime/mesh-result.json
+cat build/runtime/mesh-result.json
+```
+
+The example sends PVM Console output from 1 through relay 2 to 3, reads
+"CLICK" from the actual receiving PVM ABI, then broadcasts from 3. Node 4
+remains disconnected. Remote use: put the example JSON verbatim into an
+authorized `[PocketOS Run]` issue. It uses the same GitHub job and report
+as v1. The result includes each guest's actual cold/core boot times,
+total mesh startup and batch wall time, topology, pin, radio counters and
+command results. FAST verifies unicast across the missing direct link,
+broadcast, duplicate suppression, isolation, PVM console and RAM file
+isolation, a seven-link chain of eight guests, max/empty/escaped payloads,
+twenty successive forwarded application messages, saturation and strict
+schema/authorization. Eight-node boot is gated at <1000 ms.
+
+**Scope:** This uses the isolated experimental legacy NEITH profile. RC4's
+managed profile requires trusted HMAC and durable anti-rollback storage,
+which this ephemeral lab does not provision. This is intentionally not an RF,
+internet-connected, authenticated or persistent mesh; no latency, collision,
+interference or RF-loss model is claimed. No public forwarding, OTA, or remote
+execution of received messages. It is an isolated deterministic functional
+testbed, not a production radio security/delivery qualification.
 
 ## Trusted policy and remote transport
 

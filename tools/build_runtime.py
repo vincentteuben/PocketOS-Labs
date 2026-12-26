@@ -9,6 +9,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE_PIN = "fac3bce1d87224370fe5f2c042545f73f8de8db7"
+NEITH_PIN = "96804988a99f1d42095b894b96d19485ffdf7cf1"
 EXPORTS = ("__wasm_call_ctors", "rod_init", "rod_input", "rod_exec", "rod_data", "rod_data_size", "rod_text", "rod_text_size", "rod_abi")
 
 
@@ -20,22 +21,24 @@ def capture(*args, **kw):
     return subprocess.check_output(args, text=True, **kw).strip()
 
 
-def checkout(path):
+def checkout(path, repo, pin):
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        run("git", "clone", "--no-checkout", "https://github.com/vincentteuben/PocketOS.git", str(path))
-        run("git", "-C", str(path), "checkout", "--detach", CORE_PIN)
-        run("git", "-C", str(path), "remote", "set-url", "--push", "origin", "disabled://PocketOS-RC1")
-    if capture("git", "-C", str(path), "rev-parse", "HEAD") != CORE_PIN or capture("git", "-C", str(path), "status", "--porcelain", "--untracked-files=all"):
-        raise SystemExit("Runtime requires the exact clean frozen Core baseline")
+        run("git", "clone", "--no-checkout", f"https://github.com/vincentteuben/{repo}.git", str(path))
+        run("git", "-C", str(path), "checkout", "--detach", pin)
+        run("git", "-C", str(path), "remote", "set-url", "--push", "origin", f"disabled://{repo}-pinned")
+    if capture("git", "-C", str(path), "rev-parse", "HEAD") != pin or capture("git", "-C", str(path), "status", "--porcelain", "--untracked-files=all"):
+        raise SystemExit(f"Runtime requires the exact clean pinned {repo} baseline")
     return path.resolve()
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--core", type=Path, default=ROOT / "vendor/pocketos")
+    parser.add_argument("--neith", type=Path, default=ROOT / "vendor/neith")
     args = parser.parse_args()
-    core = checkout(args.core.resolve())
+    core = checkout(args.core.resolve(), "PocketOS", CORE_PIN)
+    neith = checkout(args.neith.resolve(), "NEITH", NEITH_PIN)
     out = ROOT / "build/runtime"
     out.mkdir(parents=True, exist_ok=True)
     binary = out / "PocketOS.wasm"
@@ -45,21 +48,22 @@ def main():
     runtime = core / "src/platform/atum/interactive"
     flags = ["--target=wasm32", "-std=c++17", "-O2", "-ffreestanding", "-fno-exceptions", "-fno-rtti",
              "-fno-threadsafe-statics", "-fno-use-cxa-atexit", "-nostdlib", "-ffunction-sections", "-fdata-sections",
-             "-DPOCKET_OS_FREESTANDING=1", "-I", str(ROOT / "src/runtime"), "-I", str(web), "-I", str(core / "src")]
+             "-DPOCKET_OS_FREESTANDING=1", "-I", str(ROOT / "src/runtime"), "-I", str(web), "-I", str(core / "src"), "-I", str(neith / "src")]
     link = ["--target=wasm32", "-nostdlib", "-Wl,--no-entry", "-Wl,-z,stack-size=262144", "-Wl,--export-memory",
             "-Wl,--strip-all", "-Wl,--compress-relocations", "-Wl,--max-memory=2097152", *[f"-Wl,--export={name}" for name in EXPORTS]]
-    key = hashlib.sha256((CORE_PIN + version + repr(flags) + repr(link)).encode())
+    key = hashlib.sha256((CORE_PIN + NEITH_PIN + version + repr(flags) + repr(link)).encode())
     for path in sorted((ROOT / "src/runtime").glob("*.h")):
         key.update(path.read_bytes())
     base = key.digest()
     key.update(Path(__file__).read_bytes())
-    key.update((ROOT / "src/runtime/main.cpp").read_bytes())
+    for path in sorted((ROOT / "src/runtime").glob("*.cpp")):
+        key.update(path.read_bytes())
     stamp = out / "build.sha256"
     if binary.is_file() and stamp.is_file() and stamp.read_text() == key.hexdigest():
         print(f"Runtime cache hit: {binary}")
         return
     files = [core / f for f in capture("sh", "-c", 'ROOT=.; . ./src/sources.sh; printf "%s" "$POCKETOS_ALL_SOURCES"', cwd=core).split()]
-    files += [ROOT / "src/runtime/main.cpp", web / "runtime.cpp", runtime / "allocator.cpp"]
+    files += [*sorted((ROOT / "src/runtime").glob("*.cpp")), neith / "src/neith.cpp", web / "runtime.cpp", runtime / "allocator.cpp"]
 
     def compile_one(item):
         index, filename = item

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       request:
-        description: 'Version 1 JSON batch (public results)'
+        description: 'Version 1 single-node or version 2 mesh JSON batch (public results)'
         required: true
         type: string
 permissions:

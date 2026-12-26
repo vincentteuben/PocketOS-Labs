@@ -12,8 +12,10 @@ case "${1:-fast}" in
         "$ROOT/build/bridge-test"
         if [ -f build/runtime/PocketOS.wasm ]; then
             node tests/runtime_test.cjs
+            node tests/mesh_test.cjs
         else
             node tests/runtime_test.cjs --schema-only
+            node tests/mesh_test.cjs --schema-only
         fi
         ;;
     runtime)
@@ -23,6 +25,7 @@ case "${1:-fast}" in
     runtime-test)
         test -f build/runtime/PocketOS.wasm || sh build.sh runtime
         node tests/runtime_test.cjs
+        node tests/mesh_test.cjs
         ;;
     engine)
         shift
