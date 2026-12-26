@@ -233,3 +233,45 @@ testbed, not a production radio security/delivery qualification.
 The public GitHub workflow's result confirms remote routing only after a real
 owner-authored smoke request and artifact/comment have been observed. Existing
 Labs graphical workflows are separate from Runtime acceptance.
+
+## 100-node NEITH stress (trusted runner only)
+
+The normal remote request boundary stays at eight nodes. The dedicated
+[100-node stress workflow](../.github/workflows/mesh-stress.yml) is a trusted,
+fixed-input benchmark: each case starts 100 real independent headless WASM
+guests in one GitHub execution job, with a 10×10 grid of 180 bidirectional
+Radio links. Every boot checks unique 64-bit EUIDs, separate linear memory,
+the two actual identity registry keys and headless Core status. No actual RF
+or publicly exposed larger request limit is introduced.
+
+```sh
+sh build.sh runtime
+sh build.sh fast
+for scenario in broadcast multihop paced burst saturation many_sources fan_in; do
+  node tests/mesh_stress.cjs "$scenario"
+done
+# Separate, opt-in build: only the NEITH source-window compile-time setting changes.
+sh build.sh runtime --neith-profile stress128
+PROFILE=experimental-128-sources WASM=build/runtime/experimental128/PocketOS.wasm \
+  node tests/mesh_stress.cjs many_sources
+PROFILE=experimental-128-sources WASM=build/runtime/experimental128/PocketOS.wasm \
+  node tests/mesh_stress.cjs fan_in
+```
+
+The test drives the guest's native ABI, not a simulated network layer. It
+counts distinct verified (message, destination) deliveries, duplicate and
+invalid packets, local TX acceptance/refusal, host queue saturation and
+actual elapsed time. Broadcast expectations exclude receivers outside the
+16-hop shortest-path budget. It is still best-effort flooding, not a
+shortest-path routing guarantee; forwarded traffic can take longer routes.
+Saturation intentionally offers 1000 maximum-size packets without any RX
+servicing, then drains the queues. Source-window pressure is independently
+tested through paced broadcasts from 100 origins and fan-in from 99 origins.
+The 128-source profile does not change inbox depth, radio capacity, the
+default small binary, upstream NEITH or the frozen PocketOS Core.
+
+JSONL reports include actual per-node boot and total boot measurements,
+allocated linear memory and process RSS, unique application deliveries/s and
+payload goodput (not RF throughput), virtual time, actual wall time and radio
+counters. Each case boots a fresh network; timing and crypto-generated EUIDs
+vary. Virtual ticks are deterministic scheduling steps, not physical latency.

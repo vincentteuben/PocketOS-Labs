@@ -1,0 +1,44 @@
+name: NEITH 100-node stress
+on:
+  push:
+    branches: [main]
+    paths: ['tests/mesh_stress.cjs', '.github/workflows/mesh-stress.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install standalone Clang and LLD
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18
+      - name: Build default frozen runtime and run FAST
+        run: |
+          CLANGXX=clang++-18 sh build.sh runtime
+          sh build.sh fast
+      - name: Stress the default small profile (100 independent PocketOS WASM guests per case)
+        run: |
+          set -o pipefail
+          mkdir -p build/stress
+          for scenario in broadcast multihop paced burst saturation many_sources fan_in; do
+            node tests/mesh_stress.cjs "$scenario" | tee "build/stress/small-$scenario.jsonl"
+          done
+      - name: Build the separate 128-source experiment, without replacing the default WASM
+        run: CLANGXX=clang++-18 sh build.sh runtime --neith-profile stress128
+      - name: Compare 100-source broadcast and fan-in
+        run: |
+          set -o pipefail
+          for scenario in many_sources fan_in; do
+            PROFILE=experimental-128-sources WASM=build/runtime/experimental128/PocketOS.wasm               node tests/mesh_stress.cjs "$scenario" | tee "build/stress/128-$scenario.jsonl"
+          done
+      - name: Full machine-readable measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketOS-NEITH-100-node-results
+          path: build/stress/*.jsonl
+          if-no-files-found: warn
