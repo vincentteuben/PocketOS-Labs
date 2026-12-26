@@ -137,6 +137,8 @@ app context. Core sources are never patched.
 
 ## Sprint journal
 
+- [2026-12-26 — One Thousand: Duizend machines en één koffieapparaat](journal/2026-12-26_1000-nodes_journal.md) —
+  the 1,000-node sprint crown and fictional office journal; [verified acceptance card](journal/2026-12-26_1000-nodes_acceptance.md).
 - [2026-12-26 — Does it run DOOM?](journal/2026-12-26_sprint_crown.md) —
   owner-accepted iPad DOOM and genuine Silk navigation; sprint crown and
   engineering closeout.
