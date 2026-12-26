@@ -156,7 +156,7 @@ Button back_button( PocketOSAppContext& c ) {
 
 Button welcome_button( PocketOSAppContext& c, int index ) {
     const int w = std::min( 420, c.width() - 2 * MARGIN );
-    return { ( c.width() - w ) / 2, c.height() / 2 + 10 + index * 88, w, 72 };
+    return { ( c.width() - w ) / 2, c.height() / 2 - 40 + index * 84, w, 70 };
 }
 
 // At the right of the header: 0 is Save, 1 is Undo, 2 is Redo. They keep their places, so
@@ -265,7 +265,7 @@ bool show( std::vector<Place> trail, bool example = false ) {
 
     // The example and the files of the user never mix.
     if ( example != state->example ) state->project.clear();
-    if ( example && !state->example ) state->project.offer( place.file, example_file() );
+    if ( example && !state->example ) state->project.offer( place.file, example_file( place.file ) );
     state->example = example;
 
     if ( !state->project.read( place.file, content ) ) error = "is not among the opened files";
@@ -297,11 +297,14 @@ bool show( std::vector<Place> trail, bool example = false ) {
 }
 
 // Opens a board. On failure everything stays as it was.
-bool show_board( const std::string& name ) {
+bool show_board( const std::string& name, bool example = false ) {
     std::string content;
     const char* error = nullptr;
+    if ( example != state->example ) state->project.clear();
+    if ( example ) state->project.offer( name, example_file( name ) );
+    state->example = example;
     if ( !state->project.read( name, content ) ) error = "is not among the opened files";
-    if ( !error ) error = state->board.open( std::move( content ), name );
+    if ( !error ) error = state->board.open( std::move( content ), example ? "Example: blinking lights" : name );
     if ( error ) {
         state->message = name + ": " + error;
         return false;
@@ -1060,11 +1063,11 @@ void draw_sheet( PocketOSAppContext& c ) {
 
 void draw_welcome( PocketOSAppContext& c ) {
     c.clear( c.theme_color( Color::Background ) );
-    c.center_text( "RIZZISTA", c.height() / 2 - 190, Size::Big, c.theme_color( Color::Text ) );
-    c.center_text( "KiCad schematics and boards", c.height() / 2 - 96, Size::Normal, c.theme_color( Color::TextMuted ) );
+    c.center_text( "RIZZISTA", c.height() / 2 - 230, Size::Big, c.theme_color( Color::Text ) );
+    c.center_text( "KiCad schematics and boards", c.height() / 2 - 136, Size::Normal, c.theme_color( Color::TextMuted ) );
 
-    constexpr const char* LABELS[] = { "Open a file", "New drawing", "Show the example" };
-    for ( int i = 0; i < 3; ++i ) {
+    constexpr const char* LABELS[] = { "Open a file", "New drawing", "Example schematic", "Example board" };
+    for ( int i = 0; i < 4; ++i ) {
         const auto b = welcome_button( c, i );
         c.gui_button( b.x, b.y, b.w, b.h, LABELS[i], false, i == 0 );
     }
@@ -1348,6 +1351,10 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     }
     if ( welcome_button( c, 2 ).contains( e.x, e.y ) ) {
         if ( show( { { "blinking-lights.kicad_sch", {} } }, true ) ) state->from_list = false;
+        return true;
+    }
+    if ( welcome_button( c, 3 ).contains( e.x, e.y ) ) {
+        if ( show_board( "blinking-lights.kicad_pcb", true ) ) state->from_list = false;
         return true;
     }
     return false;

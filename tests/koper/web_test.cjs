@@ -73,7 +73,7 @@ const shots = process.argv[2];
             : [18 + i * Math.floor((w - 26) / 6) + 50, h - 46];
 
         let seen = await check(page, shape + "-welcome", null, "Start");
-        await tap(page, w / 2, h / 2 + 222);
+        await tap(page, w / 2, h / 2 + 163);
         seen = await check(page, shape + "-example", seen, "blinking lights, 11 parts");
         const fitted = seen;
         await tap(page, ...tool(3));
@@ -93,7 +93,7 @@ const shots = process.argv[2];
         console.log("PASS", shape + "-fit");
 
         await tap(page, ...tool(4));
-        seen = await check(page, shape + "-check", fitted, "tidy");
+        seen = await check(page, shape + "-check", fitted, "nothing wrong");
         await tap(page, w / 2, 30);
         seen = await check(page, shape + "-information", seen);
 
@@ -127,7 +127,7 @@ const shots = process.argv[2];
         seen = await check(page, shape + "-broken-file", seen, "broken.kicad_sch: File is cut off");
         await tap(page, w / 2, h / 2);
         await send([{name: "photo.png", mimeType: "image/png", buffer: Buffer.from([1, 2, 3, 0, 255])}]);
-        seen = await check(page, shape + "-other-file", null, "Choose a file that ends in .kicad_sch");
+        seen = await check(page, shape + "-other-file", null, "Choose a file that ends in .kicad_sch or .kicad_pcb");
         await tap(page, w / 2, h / 2);
         await send([{name: "a.kicad_sch", mimeType: "", buffer: schematic}, {name: "b.kicad_sch", mimeType: "", buffer: schematic}]);
         seen = await check(page, shape + "-two-files", seen, "2 files");
@@ -140,7 +140,7 @@ const shots = process.argv[2];
 
         // A drawing of one's own: two parts, a line, and a part that moves.
         const [cx, cy] = wide ? [(w - 136) / 2, 72 + (h - 72) / 2] : [w / 2, 72 + (h - 164) / 2];
-        await tap(page, w / 2, h / 2 + 134);
+        await tap(page, w / 2, h / 2 + 79);
         await page.keyboard.press("Enter");
         await page.waitForTimeout(600);
         seen = await check(page, shape + "-new-drawing", seen, "drawing.kicad_sch, 0 parts, drawing");
@@ -225,6 +225,38 @@ const shots = process.argv[2];
         seen = await check(page, shape + "-question", seen, "question: Save your changes?");
         await tap(page, w / 2, h / 2 - 210 + 150 + 84 + 35);
         seen = await check(page, shape + "-leave", seen, "Start");
+
+        // A board: its layers, the back, a choice and two fingers.
+        await tap(page, w / 2, h / 2 + 247);
+        seen = await check(page, shape + "-board", seen, "board of 56 x 42 mm, 11 parts, from the front, 4 of 7 layers on");
+        const front = seen;
+        await tap(page, ...tool(5));
+        seen = await check(page, shape + "-board-back", seen, "from the back");
+        await tap(page, ...tool(5));
+        if (!wide) await tap(page, ...tool(4));
+        await page.waitForTimeout(600);
+        await tap(page, wide ? w - 300 : 200, wide ? 146 : h - 92 - 7 * 50 - 16 - 48 + 48 + 25);
+        seen = await check(page, shape + "-board-layer", front, "3 of 7 layers on");
+        await tap(page, wide ? w - 300 : 200, wide ? 146 : h - 92 - 7 * 50 - 16 - 48 + 48 + 25);
+        if (!wide) await tap(page, ...tool(4));
+        await tap(page, ...tool(2));
+        await page.waitForTimeout(600);
+        assert.equal(await picture(page), front, "the board looks as before");
+        await tap(page, wide ? (w - 436) / 2 : w / 2, wide ? h * 0.55 : 72 + (h - 164) / 2);
+        seen = await check(page, shape + "-board-net", front, "chosen Net GND");
+        const [bx, by] = await at(page, w * 0.3, h * 0.5);
+        await touch("touchStart", [{x: bx - 20, y: by, id: 1}, {x: bx + 20, y: by, id: 2}]);
+        for (let i = 1; i <= 8; ++i)
+            await touch("touchMove", [{x: bx - 20 - i * 4, y: by, id: 1}, {x: bx + 20 + i * 4, y: by, id: 2}]);
+        await touch("touchEnd", []);
+        await page.waitForTimeout(900);
+        seen = await check(page, shape + "-board-pinch", seen, "chosen Net GND");
+        const board = fs.readFileSync(EXAMPLE.replace("_sch", "_pcb"));
+        await send([{name: "own.kicad_pcb", mimeType: "", buffer: board}]);
+        seen = await check(page, shape + "-own-board", seen, "own.kicad_pcb, board of");
+        await send([{name: "a.kicad_pcb", mimeType: "", buffer: board}, {name: "b.kicad_sch", mimeType: "", buffer: schematic}, {name: "huge.kicad_pcb", mimeType: "", buffer: Buffer.alloc(17 * 1024 * 1024, 32)}]);
+        seen = await check(page, shape + "-too-large", seen, "2 files");
+        assert((await page.locator("body").innerText()).includes("huge.kicad_pcb is larger than 16 MB and was left out"));
 
         assert.deepEqual(page.requests.filter(url => !url.startsWith("file:") && !url.startsWith("data:")), [],
             "nothing goes over the network");

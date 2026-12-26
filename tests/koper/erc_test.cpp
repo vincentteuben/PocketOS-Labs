@@ -1,0 +1,121 @@
+//
+//  PocketOS Labs - RIZZISTA - tests for the electrical check
+//
+//  One small circuit for each rule. What each rule says was compared with
+//  KiCad 10; kicad_erc_test.py does that again for whole projects.
+//
+
+// Includes
+#include "test.h"
+
+#include <algorithm>
+#include <cstdio>
+
+using namespace pocketos::koper;
+
+namespace {
+
+// Every part T:X_kind has one pin of that kind at its own place.
+std::string library() {
+    std::string text = "(lib_symbols";
+    for ( const std::string kind : { "output", "input", "power_in", "power_out", "passive", "bidirectional", "no_connect", "open_collector" } )
+        text += "(symbol \"T:" + kind + "\" (property \"Reference\" \"U\" (at 0 0 0)) (property \"Value\" \"X\" (at 0 0 0)) (symbol \"" + kind +
+            "_1_1\" (pin " + kind + " line (at 0 0 180) (length 2.54) (name \"P\") (number \"1\"))))";
+    // A supply sign, such as GND.
+    text += "(symbol \"T:GND\" (power) (property \"Reference\" \"#PWR\" (at 0 0 0)) (property \"Value\" \"GND\" (at 0 0 0)) (symbol \"GND_1_1\" (pin power_in line (at 0 0 270) (length 0) (name \"GND\") (number \"1\"))))";
+    return text + ")";
+}
+
+int parts = 0;
+
+std::string at( int x, int y ) { return std::to_string( x * 2.54 ) + " " + std::to_string( y * 2.54 ); }
+
+std::string pin( const std::string& kind, int x, int y, std::string name = "" ) {
+    ++parts;
+    if ( name.empty() ) name = "U" + std::to_string( parts );
+    return "(symbol (lib_id \"T:" + kind + "\") (at " + at( x, y ) + " 0) (unit 1) (uuid 2222-" + std::to_string( parts ) + ") (property \"Reference\" \"" + name +
+        "\" (at 0 0 0)) (property \"Value\" \"" + ( kind == "GND" ? "GND" : "X" ) + "\" (at 0 0 0)))\n";
+}
+
+std::string line( int x0, int y0, int x1, int y1 ) { return "(wire (pts (xy " + at( x0, y0 ) + ") (xy " + at( x1, y1 ) + ")) (stroke (width 0)) (uuid 3))\n"; }
+std::string label( const std::string& kind, const std::string& name, int x, int y ) { return "(" + kind + " \"" + name + "\" (at " + at( x, y ) + " 0) (uuid 4))\n"; }
+std::string cross( int x, int y ) { return "(no_connect (at " + at( x, y ) + ") (uuid 5))\n"; }
+
+std::string page( const std::string& content, const char* id = "1111" ) {
+    return std::string( "(kicad_sch (version 20250114) (generator test) (uuid " ) + id + ") (paper \"A4\")" + library() + content + "(sheet_instances (path \"/\" (page \"1\"))))";
+}
+
+Electrical judged( const std::string& content, const std::string& other = "" ) {
+    std::vector<ProjectFile> files{ { "main.kicad_sch", page( content ) } };
+    if ( !other.empty() ) files.push_back( { "sub.kicad_sch", page( other, "3333" ) } );
+    give( files );
+    Project project;
+    return electrical_check( project, { "main.kicad_sch", "/1111" } );
+}
+
+// How often each of (rules) was found; anything else must not be there.
+bool only( const Electrical& result, std::vector<std::pair<Rule, int>> rules ) {
+    int total = 0;
+    bool good = result.problem.empty();
+    for ( const auto& [rule, number] : rules ) {
+        const int real = int( std::count_if( result.faults.begin(), result.faults.end(), [&, r = rule]( const Fault& f ) { return f.rule == r; } ) );
+        good = good && real == number;
+        total += number;
+    }
+    if ( good && total == int( result.faults.size() ) ) return true;
+    std::printf( "Found instead: %s\n", result.problem.c_str() );
+    for ( const auto& f : result.faults ) std::printf( "    %s: %s\n", describe( f.rule ), f.detail.c_str() );
+    return false;
+}
+
+} // namespace
+
+void test_electrical() {
+    // Two pins on a line: good, whatever feeds the input.
+    EXPECT( only( judged( pin( "output", 10, 10 ) + pin( "input", 20, 10 ) + line( 10, 10, 20, 10 ) ), {} ) );
+    EXPECT( only( judged( "" ), {} ) );
+
+    EXPECT( only( judged( pin( "passive", 10, 10 ) ), { { Rule::PinOpen, 1 } } ) );
+    EXPECT( only( judged( pin( "passive", 10, 10 ) + cross( 10, 10 ) ), {} ) );
+    EXPECT( only( judged( pin( "input", 10, 10 ) + pin( "input", 20, 10 ) + line( 10, 10, 20, 10 ) ), { { Rule::InputOpen, 1 } } ) );
+    EXPECT( only( judged( pin( "power_in", 10, 10 ) + pin( "passive", 20, 10 ) + line( 10, 10, 20, 10 ) ), { { Rule::PowerMissing, 1 } } ) );
+    EXPECT( only( judged( pin( "power_in", 10, 10 ) + pin( "power_out", 20, 10 ) + line( 10, 10, 20, 10 ) ), {} ) );
+    EXPECT( only( judged( pin( "output", 10, 10 ) + pin( "output", 20, 10 ) + line( 10, 10, 20, 10 ) ), { { Rule::PinsFight, 1 } } ) );
+    EXPECT( only( judged( pin( "open_collector", 10, 10 ) + pin( "open_collector", 20, 10 ) + line( 10, 10, 20, 10 ) ), {} ) );
+    EXPECT( only( judged( pin( "output", 10, 10 ) + pin( "input", 20, 10 ) + line( 10, 10, 20, 10 ) + cross( 10, 10 ) ), { { Rule::CrossUsed, 1 } } ) );
+    EXPECT( only( judged( cross( 10, 10 ) ), { { Rule::CrossLoose, 1 } } ) );
+
+    // Names.
+    const std::string pair = pin( "output", 10, 10 ) + pin( "input", 20, 10 ) + line( 10, 10, 20, 10 );
+    EXPECT( only( judged( pair + label( "label", "A", 14, 10 ) ), {} ) );
+    EXPECT( only( judged( pair + label( "label", "A", 14, 10 ) + label( "label", "B", 16, 10 ) ), { { Rule::TwoNames, 1 } } ) );
+    EXPECT( only( judged( label( "label", "A", 14, 10 ) ), { { Rule::NameLoose, 1 } } ) );
+    EXPECT( only( judged( pin( "passive", 10, 10 ) + line( 10, 10, 20, 10 ) + label( "global_label", "A", 20, 10 ) ), { { Rule::NameAlone, 1 } } ) );
+    // The same name joins two places.
+    EXPECT( only( judged( pin( "output", 10, 10 ) + line( 10, 10, 14, 10 ) + label( "label", "A", 14, 10 ) + pin( "input", 30, 10 ) + line( 30, 10, 34, 10 ) + label( "label", "A", 34, 10 ) ), {} ) );
+    const std::string second = pin( "output", 10, 20 ) + pin( "input", 20, 20 ) + line( 10, 20, 20, 20 );
+    EXPECT( only( judged( pair + second + label( "label", "Clock", 14, 10 ) + label( "label", "CLOCK", 14, 20 ) ), { { Rule::AlmostSame, 1 } } ) );
+
+    // Lines.
+    EXPECT( only( judged( line( 10, 10, 20, 10 ) ), { { Rule::LineLoose, 1 }, { Rule::LineEnd, 2 } } ) );
+    EXPECT( only( judged( pair + line( 20, 10, 20, 15 ) ), { { Rule::LineEnd, 1 } } ) );
+
+    // Names of parts.
+    EXPECT( only( judged( pin( "output", 10, 10, "U1" ) + pin( "input", 20, 10, "U1" ) + line( 10, 10, 20, 10 ) ), { { Rule::SameName, 1 } } ) );
+    EXPECT( only( judged( pin( "output", 10, 10, "U1" ) + pin( "input", 20, 10, "U?" ) + line( 10, 10, 20, 10 ) ), { { Rule::NoNumber, 1 } } ) );
+
+    // Over two sheets: the pin of the sheet meets the name inside it.
+    const auto sub = []( const std::string& name ) {
+        return "(sheet (at " + at( 40, 5 ) + ") (size 25.4 25.4) (uuid 7777) (property \"Sheetname\" \"Sub\" (at 0 0 0)) (property \"Sheetfile\" \"sub.kicad_sch\" (at 0 0 0)) (pin \"" + name +
+            "\" input (at " + at( 40, 10 ) + " 180) (uuid 8)))\n";
+    };
+    const std::string outside = pin( "output", 10, 10 ) + line( 10, 10, 40, 10 ), inside = pin( "input", 10, 10 ) + line( 10, 10, 20, 10 );
+    EXPECT( only( judged( outside + sub( "IN" ), inside + label( "hierarchical_label", "IN", 20, 10 ) ), {} ) );
+    const auto wrong = judged( outside + sub( "OUT" ), inside + label( "hierarchical_label", "IN", 20, 10 ) );
+    EXPECT( std::count_if( wrong.faults.begin(), wrong.faults.end(), []( const Fault& f ) { return f.rule == Rule::SheetPin; } ) == 2 );
+    EXPECT( wrong.errors > 0 && wrong.missing.empty() );
+
+    // A sheet that is not there is told, not guessed.
+    const auto alone = judged( outside + sub( "IN" ) );
+    EXPECT( alone.missing.size() == 1 && alone.missing[0] == "sub.kicad_sch" );
+}

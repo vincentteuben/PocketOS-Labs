@@ -209,7 +209,7 @@ void BoardScreen::draw_card( PocketOSAppContext& c ) {
     if ( information_ ) {
         std::string second = size().empty() ? "No closed edge" : size();
         if ( b.thickness > 0 ) second += ", " + number( b.thickness, 2 ) + " thick";
-        second += ", " + count( b.copper, "copper layer", "copper layers" ) + ", " + count( int( b.parts.size() ), "part", "parts" );
+        second += ", " + count( b.copper, "copper layer", "copper layers" ) + ", " + count( b.placed, "part", "parts" );
         std::string third;
         const auto add = [&]( const std::string& value ) { third += ( third.empty() ? "" : ". " ) + value; };
         if ( b.newer_format ) add( "Made with a newer KiCad, something may be missing" );
@@ -395,7 +395,7 @@ BoardScreen::Wish BoardScreen::event( PocketOSAppContext& c, const PocketOSEvent
 }
 
 std::string BoardScreen::situation() const {
-    std::string result = title_ + ", board" + ( size().empty() ? "" : " of " + size() ) + ", " + count( int( board_->parts.size() ), "part", "parts" );
+    std::string result = title_ + ", board" + ( size().empty() ? "" : " of " + size() ) + ", " + count( board_->placed, "part", "parts" );
     if ( incomplete() ) result += ", not all shown";
     result += picture_.back() ? ", from the back" : ", from the front";
     int on = 0;

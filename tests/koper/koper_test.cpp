@@ -565,8 +565,10 @@ void press( int index ) { tap( 1212, 127 + index * 105 ); }
 
 int open_all( const char* folder ) {
     int files = 0;
+    constexpr size_t LARGEST = 16 * 1024 * 1024; // What the app takes.
     for ( const auto& entry : std::filesystem::recursive_directory_iterator( folder ) ) {
-        if ( entry.path().extension() != ".kicad_sch" ) continue;
+        const bool board = entry.path().extension() == ".kicad_pcb";
+        if ( ( entry.path().extension() != ".kicad_sch" && !board ) || entry.file_size() > LARGEST ) continue;
 
         std::ifstream in( entry.path(), std::ios::binary );
         const std::string name = entry.path().filename().string();
@@ -591,6 +593,15 @@ int open_all( const char* folder ) {
         }
         press( 4 );
         press( 2 );
+        if ( board ) {
+            // Turn it around, and touch it at some places.
+            press( 5 );
+            for ( int y = 150; y < 700; y += 130 )
+                for ( int x = 60; x < 820; x += 190 ) tap( x, y );
+            expect( says( "from the back" ), name.c_str(), __LINE__ );
+            ++files;
+            continue;
+        }
         change_and_restore( entry.path(), content );
         ++files;
     }
@@ -810,14 +821,14 @@ void test_app_draw() {
     tap( 572, 390 );
     while ( situation() != "Start" && situation().find( "Start," ) != 0 ) tap( 60, HEADER_ROW );
 
-    tap( 640, 495 );
+    tap( 640, 439 );
     EXPECT( says( "typing a name" ) );
     type( "lamp/x", 7 );
     koper_host::key( TextKeySubmit );
     run( 200 );
     EXPECT( says( "A name of a file cannot have" ) );
     tap( 640, 300 );
-    tap( 640, 495 );
+    tap( 640, 439 );
     type( "lamp", 7 );
     koper_host::key( TextKeySubmit );
     run( 200 );
@@ -918,11 +929,110 @@ void test_app_draw() {
     tap( 572, 390 );
 }
 
+// Check, its list, and the way to each finding.
+void test_app_check() {
+    // One pin of the resistor is free, and the other ends on nothing.
+    koper_host::clear_files();
+    koper_host::add_file( "one.kicad_sch", sheet( part( "100 100 0" ) + wire( "100 96.19", "100 80" ) + "(sheet_instances)" ) );
+    koper_host::publish_files();
+    run( 400 );
+    press( 4 );
+    EXPECT( says( "Check found: " ) );
+    const std::string list = situation();
+    tap( 300, 118 );
+    EXPECT( says( "one.kicad_sch, 1 part, " ) && silent( "Check found" ) );
+    const std::string first = situation();
+    press( 4 );
+    EXPECT( situation() != first );
+    tap( 60, 30 );
+    EXPECT( situation() == list );
+    // After the last finding Check brings the list back.
+    tap( 300, 118 );
+    int steps = 0;
+    while ( silent( "Check found" ) && ++steps < 20 ) press( 4 );
+    EXPECT( steps > 0 && steps < 20 );
+    tap( 1206, 30 );
+    EXPECT( says( "one.kicad_sch, 1 part" ) && silent( "Check found" ) );
+
+    // A sheet of a larger project is not checked in full, and says so.
+    koper_host::clear_files();
+    koper_host::add_file( "one.kicad_sch", sheet( part( "100 100 0" ) + "(hierarchical_label \"A\" (at 100 96.19 0) (uuid 9))" ) );
+    koper_host::publish_files();
+    run( 400 );
+    press( 4 );
+    tap( 300, 118 );
+    EXPECT( says( "Note: Not everything was checked" ) );
+}
+
+// The example board on a wide screen: layers, both sides, and choices.
+void test_app_board() {
+    koper_host::clear_files();
+    koper_host::publish_files();
+    run( 400 );
+    tap( 640, 400 ); // Puts the message about the empty choice away.
+    for ( int i = 0; i < 5 && silent( "Start" ); ++i ) tap( silent( "Check found" ) ? 60 : 1206, 30 );
+    tap( 640, 607 );
+    EXPECT( says( "Example: blinking lights, board of 56 x 42 mm, 11 parts, from the front, 4 of 7 layers on" ) );
+    const uint32_t start = picture();
+
+    // The first layer off and on again.
+    tap( 950, 146 );
+    EXPECT( says( "3 of 7 layers on" ) && picture() != start );
+    tap( 950, 146 );
+    EXPECT( picture() == start );
+
+    // A tap in the middle of the resistor R1, which is no copper of its own.
+    tap( 200, 268 );
+    EXPECT( says( "chosen Name R1; Value 330;" ) );
+    tap( 200, 268 );
+    EXPECT( silent( "chosen" ) && picture() == start );
+
+    press( 5 );
+    EXPECT( says( "from the back, 4 of 7" ) && picture() != start );
+    press( 5 );
+    EXPECT( picture() == start );
+    press( 3 );
+    EXPECT( picture() != start );
+    press( 2 );
+    run( 800 );
+    EXPECT( picture() == start );
+
+    // Without the panel the board gets the room, and a card tells the choice.
+    press( 4 );
+    run( 400 );
+    EXPECT( picture() != start );
+    press( 2 );
+    run( 800 );
+    tap( 640, 30 );
+    EXPECT( says( "information" ) );
+    tap( 640, 30 );
+    press( 4 );
+    press( 2 );
+    run( 800 );
+    EXPECT( picture() == start );
+    tap( 60, 30 );
+    EXPECT( says( "Start" ) );
+
+    // A board and a sheet together give a list; a broken board its reason.
+    std::vector<ProjectFile> files{ { "a.kicad_pcb", "(kicad_pcb (version 20240108)" }, { "b.kicad_sch", sheet( "" ) }, { "c.kicad_pcb", example_file( "c.kicad_pcb" ) } };
+    give( files );
+    koper_host::publish_files();
+    run( 400 );
+    EXPECT( says( "Choose a sheet or board, 3 files" ) );
+    tap( 300, 118 );
+    EXPECT( says( "message: a.kicad_pcb: File is cut off" ) );
+    tap( 300, 500 );
+    tap( 300, 262 );
+    EXPECT( says( "c.kicad_pcb, board of 56 x 42 mm" ) );
+    tap( 60, 30 );
+    EXPECT( says( "Choose a sheet or board, 3 files" ) );
+}
+
 void test_app( const char* folder ) {
     EXPECT( koper_host::start( 1280, 720 ) );
     run( 6000 );
     const uint32_t welcome = picture();
-    tap( 640, 583 );
+    tap( 640, 523 );
     const uint32_t example = picture();
     EXPECT( example != welcome );
 
@@ -969,13 +1079,13 @@ void test_app( const char* folder ) {
 
     // On the main sheet Back goes to the list, and from there to the start.
     tap( 60, 30 );
-    EXPECT( says( "Choose a sheet, 2 files" ) );
+    EXPECT( says( "Choose a sheet or board, 2 files" ) );
     tap( 1206, 30 );
     EXPECT( says( "Start" ) );
     EXPECT( picture() == welcome );
 
     // The example did not come from the list, so Back skips it.
-    tap( 640, 583 );
+    tap( 640, 523 );
     EXPECT( says( "11 parts" ) );
     tap( 60, 30 );
     EXPECT( says( "Start" ) );
@@ -1008,7 +1118,7 @@ void test_app( const char* folder ) {
     run( 400 );
     const uint32_t list = picture();
     tap( 300, 118 );
-    EXPECT( says( "Choose a sheet, 2 files, message: a.kicad_sch: File is cut off" ) );
+    EXPECT( says( "Choose a sheet or board, 2 files, message: a.kicad_sch: File is cut off" ) );
     EXPECT( picture() != list );
     tap( 300, 400 );
     EXPECT( picture() == list );
@@ -1034,11 +1144,13 @@ void test_app( const char* folder ) {
     test_app_change();
     test_app_interrupted();
     test_app_draw();
+    test_app_check();
+    test_app_board();
 
     if ( !folder ) return;
     const int files = open_all( folder );
     EXPECT( files > 0 );
-    std::printf( "Opened in the app: %d schematics\n", files );
+    std::printf( "Opened in the app: %d files\n", files );
 }
 
 // Changes many parts of one project and writes the files, so that KiCad can
@@ -1213,6 +1325,8 @@ int main( int argc, char** argv ) {
     test_change();
     test_change_together();
     test_drawing();
+    test_electrical();
+    test_board();
     test_app( argc > 1 ? argv[1] : nullptr );
 
     std::printf( "RIZZISTA tests: %d checks, %d failed\n", checks, failures );

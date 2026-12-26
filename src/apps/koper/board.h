@@ -126,6 +126,7 @@ public:
     int copper = 0;         // Number of copper layers.
     int tracks = 0;
     int vias = 0;
+    int placed = 0;         // Parts that connect; a hole for a screw or a logo is none.
     std::map<std::string, int> not_shown;
     int lost_letters = 0;
     bool newer_format = false;

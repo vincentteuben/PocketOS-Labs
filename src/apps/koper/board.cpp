@@ -868,6 +868,11 @@ void Board::Reader::read( Node root ) {
         else if ( starts( name, "gr_" ) && !graphic( n, name, Turn() ) ) missing( std::string( name ) );
     }
     find_outline();
+
+    std::set<int> connecting;
+    for ( const auto& p : out_.pads )
+        if ( !p.number.empty() ) connecting.insert( p.part );
+    out_.placed = int( connecting.size() );
 }
 
 const char* Board::load( std::string text ) {
@@ -876,7 +881,8 @@ const char* Board::load( std::string text ) {
     const Node root = tree.root();
     if ( root.name() != "kicad_pcb" ) return "This is not a KiCad board";
     const auto version = root.find( "version" ).word( 1 );
-    if ( version < OLDEST_FORMAT ) return "Made with a very old KiCad; open and save it in a newer one first";
+    // KiCad 4 wrote a short number here, later ones a date.
+    if ( version.size() < OLDEST_FORMAT.size() || version < OLDEST_FORMAT ) return "Made with a very old KiCad; open and save it in a newer one first";
     newer_format = version > NEWEST_FORMAT;
     Reader( *this ).read( root );
     if ( layers.empty() ) return "This board has no layers";

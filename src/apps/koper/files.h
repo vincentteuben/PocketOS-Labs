@@ -44,7 +44,7 @@ void save_files( std::vector<ProjectFile> files );
 enum class SaveState : uint8_t { Idle, Busy, Saved, Failed };
 SaveState save_state( std::string& message );
 
-// The schematic that comes with the app.
-std::string example_file();
+// The schematic and the board that come with the app, by the end of the name.
+std::string example_file( const std::string& name );
 
 } // namespace pocketos::koper

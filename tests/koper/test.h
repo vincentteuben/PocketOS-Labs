@@ -26,6 +26,12 @@ void give( const std::vector<pocketos::koper::ProjectFile>& files );
 std::string text_of( const pocketos::koper::Project& project, const std::string& name );
 std::string replaced( std::string text, const std::string& from, const std::string& to );
 
+// The electrical check, one circuit for each rule.
+void test_electrical();
+
+// Boards: reading, refusals, drawing, and what a finger means.
+void test_board();
+
 // Drawing: known circuits, refusals, all file versions, and drawing at random.
 void test_drawing();
 

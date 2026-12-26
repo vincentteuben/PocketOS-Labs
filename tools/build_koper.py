@@ -38,11 +38,13 @@ def checkout(path):
 
 
 def example_header(target):
-    text = (ROOT / "examples/koper/blinking-lights.kicad_sch").read_text()
-    # A compiler limits one literal, so the text is cut in parts.
-    parts = [text[i:i + 8000] for i in range(0, len(text), 8000)]
-    body = "\n".join(f'R"KOPER({p})KOPER"' for p in parts)
-    content = f"#pragma once\n\n// Generated from examples/koper.\nconstexpr char KOPER_EXAMPLE[] =\n{body};\n"
+    content = "#pragma once\n\n// Generated from examples/koper.\n"
+    for name, file in (("SHEET", "blinking-lights.kicad_sch"), ("BOARD", "blinking-lights.kicad_pcb")):
+        text = (ROOT / "examples/koper" / file).read_text()
+        # A compiler limits one literal, so the text is cut in parts.
+        parts = [text[i:i + 8000] for i in range(0, len(text), 8000)]
+        body = "\n".join(f'R"KOPER({p})KOPER"' for p in parts)
+        content += f"constexpr char KOPER_EXAMPLE_{name}[] =\n{body};\n"
     if not target.exists() or target.read_text() != content:
         target.write_text(content)
 

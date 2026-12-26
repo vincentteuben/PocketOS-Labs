@@ -143,7 +143,9 @@ SaveState save_state( std::string& message ) {
     return result;
 }
 
-std::string example_file() { return KOPER_EXAMPLE; }
+std::string example_file( const std::string& name ) {
+    return name.size() > 4 && name.compare( name.size() - 4, 4, "_pcb" ) == 0 ? KOPER_EXAMPLE_BOARD : KOPER_EXAMPLE_SHEET;
+}
 
 } // namespace pocketos::koper
 

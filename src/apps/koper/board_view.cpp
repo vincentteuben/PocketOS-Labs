@@ -271,7 +271,7 @@ void BoardView::draw( PocketOSAppContext& c, const Board& board, const Spotlight
     if ( choice.part != NO_OWNER ) {
         Box box = board.parts[size_t( choice.part )].box;
         if ( back_ ) box = { -box.x1, box.y0, -box.x0, box.y1 };
-        if ( !box.empty() ) view.draw_box( c, box.grown( 0.2f ), c.theme_color( Color::AccentBright ) );
+        if ( !box.empty() ) view.draw_box( c, box, c.theme_color( Color::AccentBright ) );
     }
 }
 
