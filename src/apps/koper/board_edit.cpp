@@ -380,13 +380,33 @@ std::string BoardEdit::shift( int index, Point by, bool turn ) {
             const Node n = at.at( size_t( axis ) );
             edits.push_back( { n.position(), n.text().size(), number( exact( n.text() ) + std::round( double( axis == 1 ? by.x : by.y ) * 1e4 ) / 1e4 ) } );
         }
+    // A name that can be read above the part is also there after the turn.
+    const auto stays_above = [&]( Node place ) {
+        const double turned = std::fmod( std::fabs( exact( place.word( 3 ) ) ), 360 );
+        if ( part.box.empty() || turned > 0.5 ) return false;
+        const float c = std::cos( part.angle * 0.01745329f ), s = std::sin( part.angle * 0.01745329f );
+        const Point own{ place.value( 1 ), place.value( 2 ) }, away{ own.x * c + own.y * s, own.y * c - own.x * s };
+        const Box& box = part.box;
+        const float above = box.y0 - part.at.y - away.y;
+        if ( above < 0 || above > 3 || std::fabs( part.at.x + away.x - box.center().x ) > 0.2f ) return false;
+        // The place in the turned part that is as far above its new box.
+        const Point next{ box.center().y - part.at.y, part.at.x - box.x1 - above };
+        const Point inside{ next.x * -s - next.y * c, next.x * c - next.y * s };
+        for ( const int axis : { 1, 2 } ) {
+            const Node n = place.at( size_t( axis ) );
+            edits.push_back( { n.position(), n.text().size(), number( std::round( double( axis == 1 ? inside.x : inside.y ) * 1e4 ) / 1e4 ) } );
+        }
+        return true;
+    };
     if ( turn ) {
         angled( at, false );
         for ( Node n = item.first(); n; n = n.next() ) {
             const auto name = n.name();
             if ( name == "fp_text_box" || name == "table" || name == "image" ) return part.reference + " has a text box or a picture, so only KiCad can turn it";
-            if ( name == "pad" || name == "fp_text" || name == "property" )
-                if ( const Node place = n.find( "at" ); place.at( 2 ) ) angled( place, name != "pad" );
+            const Node place = n.find( "at" );
+            if ( ( name != "pad" && name != "fp_text" && name != "property" ) || !place.at( 2 ) ) continue;
+            const bool title = ( name == "property" && n.word( 1 ) == "Reference" ) || ( name == "fp_text" && n.word( 1 ) == "reference" );
+            if ( !title || !stays_above( place ) ) angled( place, name != "pad" );
         }
     }
     const auto moved = [&]( Point p ) {

@@ -181,10 +181,86 @@ void test_follow() {
     std::printf( "The example and its board: %d new, %d changed, %d pads, %zu extra\n", same.added, same.changed, same.nets, same.extra.size() );
 }
 
+// Names of nets that go from one to another, and parts of more units.
+void test_names() {
+    const auto part = []( const char* name, const char* path, const char* one, const char* two ) {
+        Netlist::Part p;
+        p.path = path, p.reference = name, p.value = "1k", p.pins = { "1", "2" };
+        p.nets = { { "1", one }, { "2", two } };
+        return p;
+    };
+    const auto follow = [&]( const Netlist& before, const Netlist& after ) {
+        std::string remark;
+        const auto text = make_board( before, remark );
+        give( { { BOARD, text } } );
+        Project project;
+        const auto desk = desk_of( text );
+        BoardEdit edit( project, BOARD, desk );
+        // A track shows whether copper goes along with its net.
+        std::vector<Point> way;
+        for ( const auto& w : desk->copper().airwires() )
+            if ( way.empty() ) edit.draw_track( { w.net, w.a, w.b, 0, 0.3f }, way );
+        EXPECT( !way.empty() );
+        const auto change = follow_schematic( *edit.desk(), after );
+        if ( change.needed() ) EXPECT( edit.catch_up( change.edits, "Back" ).empty() );
+        const auto& board = edit.desk()->board();
+        for ( const auto& p : after.parts )
+            for ( const auto& pad : board.pads )
+                if ( board.parts[size_t( pad.part )].reference == p.reference ) EXPECT( board.nets[size_t( pad.net )] == p.nets.at( pad.number ) );
+        for ( const auto& f : edit.desk()->faults().faults ) EXPECT( f.rule == BoardRule::Open || f.rule == BoardRule::Outside );
+        EXPECT( !follow_schematic( *edit.desk(), after ).needed() );
+        return change;
+    };
+    Netlist one, two;
+    one.parts = { part( "R1", "/1", "A", "GND" ), part( "R2", "/2", "A", "GND" ), part( "R3", "/3", "B", "GND" ), part( "R4", "/4", "B", "GND" ) };
+    // A is now B, B is now C, and there is a new A.
+    two.parts = { part( "R1", "/1", "B", "GND" ), part( "R2", "/2", "B", "GND" ), part( "R3", "/3", "C", "GND" ), part( "R4", "/4", "C", "GND" ), part( "R5", "/5", "A", "GND" ), part( "R6", "/6", "A", "GND" ) };
+    EXPECT( follow( one, two ).added == 2 );
+    // The name goes to a part that joins the net.
+    two.parts = { part( "R1", "/1", "RAW", "GND" ), part( "R2", "/2", "RAW", "GND" ), part( "R3", "/3", "B", "GND" ), part( "R4", "/4", "B", "GND" ), part( "R5", "/5", "A", "B" ), part( "R6", "/6", "A", "GND" ) };
+    EXPECT( follow( one, two ).added == 2 );
+
+    // Another unit gave its name to the part on the board, and the part got a new name.
+    two.parts = one.parts;
+    two.parts[0].reference = "R9", two.parts[0].path = "/9", two.parts[0].others = { "/1" };
+    const auto change = follow( one, two );
+    EXPECT( change.added == 0 && change.changed == 1 && change.extra.empty() );
+
+    // A pin without a pad is told. A part without pins is not too much.
+    two.parts = one.parts;
+    two.parts[0].pins.push_back( "3" ), two.parts[0].nets["3"] = "GND";
+    std::string remark;
+    const auto desk = desk_of( make_board( one, remark ) );
+    const auto lacking = follow_schematic( *desk, two );
+    EXPECT( lacking.lacking == std::vector<std::string>{ "pin 3 of R1" } && !lacking.needed() );
+    two.parts.assign( one.parts.begin() + 1, one.parts.end() );
+    EXPECT( follow_schematic( *desk, two ).extra == std::vector<std::string>{ "R1" } );
+    two.left_out = { "R1" }, two.left_paths = { "/1" };
+    EXPECT( follow_schematic( *desk, two ).extra.empty() );
+
+    // A name above its part is also above it after a turn, and can be read there.
+    give( { { BOARD, desk->text() } } );
+    Project project;
+    BoardEdit edit( project, BOARD, desk );
+    for ( int i = 3; i > 0; --i ) EXPECT( edit.remove_part( i ).empty() );
+    const Point middle = edit.desk()->board().size.center(), now = edit.desk()->board().parts[0].box.center();
+    EXPECT( edit.move_part( 0, { middle.x - now.x, middle.y - now.y } ).empty() );
+    for ( int turn = 0; turn < 4; ++turn ) {
+        EXPECT( edit.turn_part( 0 ).empty() );
+        const auto& board = edit.desk()->board();
+        const auto& r1 = board.parts[0];
+        bool found = false;
+        for ( const auto& t : board.layers[size_t( board.layer( "F.SilkS" ) )].texts )
+            if ( t.part == 0 && t.value == r1.reference ) found = true, EXPECT( std::fabs( t.angle ) < 0.01f && std::fabs( t.at.x - r1.box.center().x ) < 0.1f && t.at.y < r1.box.y0 && t.at.y > r1.box.y0 - 1.5f );
+        EXPECT( found );
+    }
+}
+
 } // namespace
 
 
 void test_make_board() {
+    test_names();
     test_packages();
     test_new_board();
     test_follow();

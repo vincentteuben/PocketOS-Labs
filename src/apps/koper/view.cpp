@@ -95,11 +95,12 @@ void standing_text( PocketOSAppContext& c, const std::string& value, int left, i
 } // namespace
 
 
-void View::fit( const Box& box, bool at_once ) {
+void View::fit( const Box& box, bool at_once, int foot ) {
     const Box room = box.grown( margin_ );
-    const float s = std::min( float( canvas_.w ) / room.width(), float( canvas_.h ) / room.height() );
+    const float s = std::min( float( canvas_.w ) / room.width(), float( std::max( canvas_.h - foot, 1 ) ) / room.height() );
     goal_ = room.center();
     goal_scale_ = std::clamp( s, MIN_SCALE, fitted_ );
+    goal_.y += float( foot ) / 2 / goal_scale_;
     if ( at_once ) step( false );
 }
 

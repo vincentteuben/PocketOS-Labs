@@ -782,7 +782,7 @@ void test_app_interrupted() {
     EXPECT( unsaved() );
     refuse_files();
     run( 100 );
-    EXPECT( says( "message: Save or undo your changes first" ) );
+    EXPECT( says( "message: Save your changes first" ) );
     tap( 300, 300 );
     ask_to_close();
     run( 100 );
@@ -1075,10 +1075,10 @@ void test_app_board_draw() {
     const auto desk = std::make_shared<Desk>();
     desk->open( make_board( netlist_of( Project(), { "lights.kicad_sch", "/" + top.uuid } ), remark ), {} );
     const auto& board = desk->board();
-    const float scale = std::min( ( 1144 - 0.0f ) / ( board.size.width() + 4 ), ( 720 - 132.0f ) / ( board.size.height() + 4 ) );
+    const float scale = std::min( ( 1144 - 0.0f ) / ( board.size.width() + 4 ), ( 720 - 132 - 128.0f ) / ( board.size.height() + 4 ) );
     const auto touch = [&]( Point p, bool pull = false, Point to = {} ) {
         const auto x = [&]( float v ) { return int( 572 + ( v - board.size.center().x ) * scale ); };
-        const auto y = [&]( float v ) { return int( 426 + ( v - board.size.center().y ) * scale ); };
+        const auto y = [&]( float v ) { return int( 362 + ( v - board.size.center().y ) * scale ); };
         if ( pull ) drag( x( p.x ), y( p.y ), x( to.x ), y( to.y ) );
         else tap( x( p.x ), y( p.y ) );
     };
@@ -1090,11 +1090,11 @@ void test_app_board_draw() {
 
     // One track from pad to pad.
     press( TRACK );
-    EXPECT( says( "Tap the pad or track where it starts" ) );
+    EXPECT( says( "tap the pad or track where it starts" ) );
     touch( pad( "R1", "1" ) );
-    EXPECT( says( "Tap the next pad" ) );
+    EXPECT( says( "tap the next pad" ) );
     touch( pad( "R2", "1" ) );
-    EXPECT( says( "Tap the pad or track where it starts" ) && silent( "message" ) );
+    EXPECT( says( "tap the pad or track where it starts" ) && silent( "message" ) );
     // Not to another net.
     touch( pad( "R1", "2" ) );
     touch( pad( "R2", "2" ) );
@@ -1102,11 +1102,11 @@ void test_app_board_draw() {
     // A corner on an empty place, then through the board and on at the back.
     const Point corner{ pad( "R1", "2" ).x + 2, pad( "R1", "2" ).y + 4 };
     touch( corner );
-    EXPECT( says( "drawing on the Front: Tap the next pad" ) && silent( "message" ) );
+    EXPECT( says( "drawing on the Front: tap the next pad" ) && silent( "message" ) );
     press( SIDE );
-    EXPECT( says( "drawing on the Back: Tap the next pad" ) && silent( "message" ) );
+    EXPECT( says( "drawing on the Back: tap the next pad" ) && silent( "message" ) );
     touch( pad( "D1", "2" ) );
-    EXPECT( says( "drawing on the Back: Tap the pad or track where it starts" ) && silent( "message" ) );
+    EXPECT( says( "drawing on the Back: tap the pad or track where it starts" ) && silent( "message" ) );
 
     // The hand: a track, and a part that takes its tracks along.
     press( TRACK );
@@ -1140,6 +1140,23 @@ void test_app_board_draw() {
     run( 800 );
     tap( 1000, 400 );
     EXPECT( says( "16 connections open" ) );
+
+    // All at once, seen by Check, and gone with one Undo.
+    tap( 1068, 102 );
+    EXPECT( says( "Drawing, " ) && says( ", busy" ) );
+    for ( int i = 0; i < 100 && says( ", busy" ); ++i ) run( 100 );
+    EXPECT( says( "message: All 16 connections drawn" ) );
+    press( CHECK );
+    EXPECT( says( "nothing wrong" ) );
+    tap( 1000, 400 );
+    tap( UNDO, HEADER_ROW );
+    EXPECT( says( "message: Undone: The tracks that were drawn at once are gone" ) && says( "16 connections open" ) );
+    // Stopped at once, it keeps what is there.
+    tap( 1068, 102 );
+    tap( 1068, 102 );
+    EXPECT( silent( ", busy" ) && ( says( "drawn" ) || says( "Nothing drawn" ) ) );
+    for ( int i = 0; i < 2 && silent( "16 connections open" ); ++i ) tap( UNDO, HEADER_ROW );
+    tap( 1000, 400 );
 
     tap( SAVE, HEADER_ROW );
     EXPECT( koper_host::take_save( files ) && files.size() == 1 && files[0].name == "lights.kicad_pcb" );
@@ -1459,6 +1476,7 @@ int main( int argc, char** argv ) {
     if ( argc == 3 && mode == "--board-box" ) return write_board_box( argv[2] );
     if ( ( argc == 3 || argc == 4 ) && mode == "--check-board" ) return check_board( argv[2], argc == 4 ? argv[3] : nullptr );
     if ( argc == 5 && mode == "--make-board" ) return make_project_board( argv[2], argv[3], argv[4] );
+    if ( argc == 6 && mode == "--auto-board" ) return auto_board( argv[2], argv[3], float( std::atof( argv[4] ) ), argv[5] );
     if ( argc == 7 && mode == "--edit-board" ) return edit_board( argv[2], argv[3], unsigned( std::atoi( argv[4] ) ), std::atoi( argv[5] ), argv[6] ) || failures;
     if ( argc == 9 && mode == "--board" )
         return write_board( argv[2], float( std::atof( argv[3] ) ), float( std::atof( argv[4] ) ), float( std::atof( argv[5] ) ), std::atoi( argv[6] ), std::atoi( argv[7] ), argv[8] );

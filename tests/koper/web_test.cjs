@@ -296,7 +296,7 @@ const shots = process.argv[2];
         await tap(page, ...board_tool(6));
         await page.waitForTimeout(600);
         const edge = first.match(/\(gr_rect \(start ([-\d.]+) ([-\d.]+)\) \(end ([-\d.]+) ([-\d.]+)\)/).slice(1).map(Number);
-        const room = [w - (wide ? 136 : 0), h - 132 - (wide ? 0 : 166)];
+        const room = [w - (wide ? 136 : 0), h - 132 - (wide ? 128 : 166)]; // Without the tools, and the room for a card.
         const scale = Math.min(room[0] / (edge[2] - edge[0] + 4), room[1] / (edge[3] - edge[1] + 4));
         const spot = ([x, y]) => [room[0] / 2 + (x - (edge[0] + edge[2]) / 2) * scale, 132 + room[1] / 2 + (y - (edge[1] + edge[3]) / 2) * scale];
         const pull = async (a, b) => {
@@ -316,15 +316,15 @@ const shots = process.argv[2];
         seen = await check(page, shape + "-board-undo", null, "Undone: R1 is back where it was");
         await tap(page, ...board_tool(0));
         await tap(page, ...spot(places["R1.1"]));
-        seen = await check(page, shape + "-track-begun", null, "drawing on the Front: Tap the next pad");
+        seen = await check(page, shape + "-track-begun", null, "drawing on the Front: tap the next pad");
         await tap(page, ...spot(places["R2.1"]));
-        seen = await check(page, shape + "-track-drawn", null, "Tap the pad or track where it starts");
+        seen = await check(page, shape + "-track-drawn", null, "tap the pad or track where it starts");
         await tap(page, ...spot(places["R1.2"]));
         await tap(page, ...spot([places["R1.2"][0] + 2, places["R1.2"][1] + 4]));
         await tap(page, ...board_tool(1));
-        seen = await check(page, shape + "-via", null, "drawing on the Back: Tap the next pad");
+        seen = await check(page, shape + "-via", null, "drawing on the Back: tap the next pad");
         await tap(page, ...spot(places["D1.2"]));
-        seen = await check(page, shape + "-track-back", null, "drawing on the Back: Tap the pad or track where it starts");
+        seen = await check(page, shape + "-track-back", null, "drawing on the Back: tap the pad or track where it starts");
         await tap(page, ...board_tool(0));
         await tap(page, ...spot([places["R1.1"][0], places["R1.1"][1] + 3]));
         seen = await check(page, shape + "-track-chosen", null, "chosen track");
@@ -339,6 +339,18 @@ const shots = process.argv[2];
         assert(second.includes('(layer "B.Cu") (net ') && second.length > first.length, "the tracks are in the file");
         if (shots) fs.writeFileSync(path.join(shots, shape + ".kicad_pcb"), second);
         console.log("PASS", shape + "-board-saved");
+
+        // All that is still open at once.
+        const auto = await at(page, room[0] - 76, 102);
+        await page.mouse.click(...auto, {delay: 70});
+        await page.waitForTimeout(250);
+        seen = await check(page, shape + "-auto-busy", null, "Drawing, ");
+        await page.waitForTimeout(3000);
+        seen = await check(page, shape + "-auto-done", null, "All 14 connections drawn");
+        await tap(page, ...board_tool(3));
+        seen = await check(page, shape + "-auto-checked", null, "nothing wrong");
+        const third = await save_board();
+        if (shots) fs.writeFileSync(path.join(shots, shape + "-auto.kicad_pcb"), third);
 
         // The settings of a project come along, and tell how wide a track has to be.
         await send([{name: "lights.kicad_pcb", mimeType: "", buffer: Buffer.from(second)}, {name: "lights.kicad_pro", mimeType: "",

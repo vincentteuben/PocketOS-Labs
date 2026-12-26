@@ -71,8 +71,7 @@ void draw_sign( PocketOSAppContext& c, const Button& b, bool plus ) {
     if ( plus ) c.fill_rect( x - STROKE / 2, y - SIGN / 2, STROKE, SIGN, 0, ink );
 }
 
-// Breaks a text at its spaces. What does not fit in (most) lines ends with dots.
-static std::vector<std::string> wrapped( PocketOSAppContext& c, std::string text, int width, size_t most ) {
+std::vector<std::string> wrapped( PocketOSAppContext& c, std::string text, int width, size_t most ) {
     std::vector<std::string> rows;
     while ( rows.size() + 1 < most && c.text_width( text.c_str(), Size::Small ) > width ) {
         size_t end = 0;

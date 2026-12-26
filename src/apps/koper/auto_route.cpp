@@ -97,7 +97,14 @@ bool AutoRoute::go_on( float seconds ) {
         done_ = !next();
         if ( std::chrono::duration<float>( Clock::now() - begin ).count() > seconds ) break;
     }
+    spent_ += std::chrono::duration<float>( Clock::now() - begin ).count();
     return !done_;
+}
+
+void AutoRoute::stop() {
+    if ( made_ >= best_made_ ) return;
+    for ( size_t i = 0; i < links_.size(); ++i ) lift( int( i ) ), links_[i].route = {};
+    for ( size_t i = 0; i < links_.size(); ++i ) links_[i].route = best_[i], lay( int( i ) );
 }
 
 // One connection further. False when nothing is left to try.
@@ -125,9 +132,7 @@ bool AutoRoute::next() {
         return true;
     }
     queue_.clear();
-    if ( polish_ == 0 && made_ < best_made_ ) {
-        for ( size_t i = 0; i < links_.size(); ++i ) lift( int( i ) ), links_[i].route = best_[i], lay( int( i ) );
-    }
+    if ( polish_ == 0 ) stop();
     // Now that all are there, each once more: some no longer need their detour.
     while ( polish_ < 2 * links_.size() ) {
         const int number = int( polish_++ % links_.size() );

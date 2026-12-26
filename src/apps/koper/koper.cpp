@@ -48,7 +48,7 @@ constexpr int EDIT_WIDTH = 190;
 constexpr int DRAW_WIDTH = 124; // The same while drawing, for more buttons.
 constexpr int HINT = 40;        // Height of the line of help while drawing.
 constexpr int EDIT_CAPACITY = 128; // Of the PocketOS text field, with its end.
-constexpr const char* SAVE_FIRST = "Save or undo your changes first";
+constexpr const char* SAVE_FIRST = "Save your changes first";
 
 enum class Screen : uint8_t { Welcome, List, Sheet, Parts, Faults, Board };
 
@@ -335,7 +335,7 @@ void go_to_board() {
     }
     if ( !show_board( name, state->example, fresh ) ) return;
     state->from_sheet = true;
-    if ( fresh ) state->board.tell( { "A new board with every part", remark.empty() ? "The thin lines show what still has to be connected" : remark, "Drag the parts to a good place, then press Track", false } );
+    if ( fresh ) state->board.tell( { "A new board with every part", remark.empty() ? "The thin lines show what still has to be connected" : remark, "Drag the parts to a good place, then press Track, or Auto for all", false } );
     else state->board.offer_update();
 }
 
@@ -1223,6 +1223,7 @@ void update( PocketOSAppContext& c ) {
     case Screen::Faults: draw_faults( c ); break;
     case Screen::Sheet: draw_sheet( c ); break;
     case Screen::Board:
+        state->board.work( state->project );
         state->board.draw( c, changes_of( Project::Kind::Board ) );
         message_card( c, { 0, 0, c.width(), c.height() } );
         break;
@@ -1472,7 +1473,7 @@ std::string situation() {
     }
     if ( has_unsaved() ) result += ", not saved";
     if ( !state->saving.empty() ) result += ", saving";
-    if ( state->editing ) result += state->typing == Typing::Value ? ", typing a value" : ", typing a name";
+    if ( state->editing ) result += state->typing == Typing::Value ? ", typing a value" : state->typing == Typing::BoardSize ? ", typing the size of the board" : ", typing a name";
     if ( state->next != Next::None ) result += ", question: Save your changes?";
     if ( !state->notice.title.empty() ) result += ", message: " + state->notice.title + ": " + state->notice.second;
     if ( !state->message.empty() ) result += ", message: " + state->message;

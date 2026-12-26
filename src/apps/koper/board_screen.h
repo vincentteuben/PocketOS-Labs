@@ -19,16 +19,19 @@
 //
 //  A track goes from copper to copper of the same net: tap where it starts, tap
 //  corners on empty places when it needs them, and tap where it ends. Via takes it
-//  to the other side.
+//  to the other side. Auto draws all connections that are open, while you watch.
 //
 
 #pragma once
 
 // Includes
+#include "auto_route.h"
 #include "board_view.h"
 #include "make_board.h"
 #include "widgets.h"
 
+#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -51,6 +54,8 @@ public:
     void tell( Notice notice ) { notice_ = std::move( notice ); }
 
     void draw( PocketOSAppContext& c, const Changes& changes );
+    // Goes on with work that takes longer than a touch. Once for each picture.
+    void work( Project& project );
     Wish event( PocketOSAppContext& c, const PocketOSEvent& e, Project& project, const Changes& changes );
 
     // After Wish::Size: what the text field starts with, and what came out of it.
@@ -81,7 +86,9 @@ private:
     Canvas area( PocketOSAppContext& c ) const;  // Of the picture.
     Canvas panel( PocketOSAppContext& c ) const; // Empty when it is closed.
     Canvas list( PocketOSAppContext& c ) const;  // The layers on the panel.
-    Button chip( PocketOSAppContext& c ) const;  // For the width of a new track.
+    Button chip( PocketOSAppContext& c ) const;  // Beside the line of help.
+    std::string chip_word() const;               // The width of a new track, Auto or Stop; or empty.
+    int foot( PocketOSAppContext& c ) const { return drawing_ && wide( c ) ? CARD : 0; } // Kept free for a card.
     std::vector<Row> properties() const;
     std::vector<Row> lines( PocketOSAppContext& c ) const;
     std::string size() const;
@@ -92,8 +99,12 @@ private:
     bool carded( PocketOSAppContext& c ) const;  // The choice has a card.
     const Action* actions() const { return drawing_ ? DRAW_ACTIONS : VIEW_ACTIONS; }
     std::vector<CardAction> card_actions( PocketOSAppContext& c ) const;
-    static int card_width( size_t buttons ) { return buttons > 1 ? 130 : 170; }
+    static int card_width( size_t buttons ) { return buttons > 1 ? 150 : 170; }
     const char* layer_word() const;              // Front or Back, of the new track.
+    const char* side_word() const;               // On the button: that side, or what it does during a track.
+    int other_side() const;
+    float drawn_width() const;                   // Of what Auto draws.
+    bool heavy() const { return board().pads.size() + board().tracks.size() > 2500; } // A change takes a moment.
 
     void draw_panel( PocketOSAppContext& c );
     void draw_card( PocketOSAppContext& c );
@@ -108,6 +119,8 @@ private:
     void let_loose();
     void choose_width();
     void start_drawing();
+    void start_all();
+    void finish_all( Project& project );
     void go_on( const std::string& net, Point at, uint64_t layers );
 
     // After a change, also one by Undo. (error) is why there was none.
@@ -160,6 +173,12 @@ private:
     float width_ = 0;         // That the user chose, or zero.
     bool started_ = false;    // The track has its first end.
     Grip start_;
+    std::unique_ptr<AutoRoute> auto_; // While it is busy.
+    bool auto_stop_ = false;
+    std::function<void( Project& )> later_; // A change that waits until the screen says so.
+    int later_in_ = 0;          // Pictures.
+    bool whole_ = false;        // Show the whole board, also when someone came closer.
+    bool refit_ = false;        // The picture has another size.
     std::vector<Airwire> open_; // Connections that still have to be made.
     int track_ = -1, via_ = -1; // The chosen one.
     int held_ = NO_OWNER;     // The part under the finger.

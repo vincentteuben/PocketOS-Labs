@@ -13,6 +13,7 @@ namespace pocketos::koper {
 
 namespace {
 
+constexpr float BESIDE = 300; // Millimetres; a part farther from the board than this is not looked for.
 constexpr uint16_t rgb( int r, int g, int b ) { return uint16_t( ( r >> 3 ) << 11 | ( g >> 2 ) << 5 | b >> 3 ); }
 
 constexpr uint16_t GOLD = rgb( 226, 182, 64 );
@@ -59,7 +60,7 @@ void BoardView::change( const Board& board ) {
     // A plug can stick out over the edge.
     if ( !board.size.empty() )
         for ( const auto& part : board.parts )
-            if ( !part.box.empty() && part.box.overlaps( board.size ) ) size_.add( part.box );
+            if ( !part.box.empty() && part.box.overlaps( board.size.grown( BESIDE ) ) ) size_.add( part.box );
     if ( size_.empty() ) size_ = { 0, 0, 100, 80 };
     drawn_.clear();
 }
@@ -84,10 +85,11 @@ void BoardView::resize( Canvas canvas ) {
     ink_.resize( canvas.w, canvas.h );
 }
 
-void BoardView::fit( bool at_once ) {
+void BoardView::fit( bool at_once, int foot ) {
     Box shown = size_;
     if ( back_ ) shown.x0 = -size_.x1, shown.x1 = -size_.x0;
-    view.fit( shown, at_once );
+    view.fit( shown, at_once, foot );
+    fitted_ = view.goal_scale();
 }
 
 void BoardView::flip() {

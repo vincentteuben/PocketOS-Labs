@@ -70,12 +70,18 @@ of a board with its text, its copper and its faults, which never changes.
 | Action | What it changes |
 | --- | --- |
 | `draw_track` | Tracks from one place to another on one layer, around everything of another net |
+| `draw_all` | All tracks and vias that `AutoRoute` found, in one step |
 | `place_via` | A hole through the board, on copper of its own net |
 | `move_part`, `turn_part` | A part, with the tracks that hang on it |
 | `remove_run` | A track up to the next pad, via or junction |
 | `remove_via`, `remove_part` | That one; tracks stay |
 | `resize` | A board whose edge is a plain rectangle; the corner at the left top stays |
 | `catch_up` | What `follow_schematic()` says is needed |
+
+`AutoRoute` (`auto_route.h`) looks for a way for every open connection of a desk and changes
+nothing itself. A screen calls `go_on( seconds )` until it returns false, can show
+`tracks()` and `vias()` meanwhile, and may `stop()`; then `draw_all()` puts the result in the
+file. `made`, `total` and `skipped` count connections.
 
 `netlist_of()` reads a project, `make_board()` turns that into the text of a new board, and
 `follow_schematic()` compares it with a board. `grip_at()` says what a finger means,

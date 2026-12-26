@@ -224,8 +224,8 @@ void Board::Reader::read_layers( Node list ) {
         layer.name = name;
         layer.title = n.word( 3 ).empty() ? name : printable( unescape( n.word( 3 ) ), out_.lost_letters );
         // These say what a layer is for better than its own name does.
-        if ( name == "F.Cu" && layer.title == name ) layer.title = "F.Cu (top)";
-        if ( name == "B.Cu" && layer.title == name ) layer.title = "B.Cu (bottom)";
+        if ( name == "F.Cu" && layer.title == name ) layer.title = "F.Cu (front)";
+        if ( name == "B.Cu" && layer.title == name ) layer.title = "B.Cu (back)";
         layer.kind = kind_of( name );
         layer.back = starts( name, "B." );
         out_.copper += layer.kind == LayerKind::Copper;

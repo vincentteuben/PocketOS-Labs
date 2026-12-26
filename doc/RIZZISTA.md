@@ -36,6 +36,7 @@ The [contract of the core](RIZZISTA-CORE.md) has the details per action.
 | `src/apps/koper/rules` | Distances and widths of a project, from its `.kicad_pro` file |
 | `src/apps/koper/copper` | What touches, what is too close and what is not connected on a board |
 | `src/apps/koper/router` | Finds a way for a track around everything of another net |
+| `src/apps/koper/auto_route` | Draws all open connections at once, on both sides |
 | `src/apps/koper/board_edit` | The drawing actions on a board, each checked before it counts |
 | `src/apps/koper/packages` | Our own packages: pads and outlines of parts, made from their measures |
 | `src/apps/koper/make_board` | A new board from a schematic, and a board that follows its schematic |
@@ -108,8 +109,13 @@ app uses the public app interface and the public system font only.
   in another way. When there is no way, the part moves and the app tells how many
   connections are open again.
 - **A tap from pad to pad is enough.** The router looks for the way with 45 degree
-  corners. A corner on an empty place leads it by hand. It draws one connection at a
-  time; it does not fill a whole board by itself.
+  corners. A corner on an empty place leads it by hand.
+- **Auto draws the rest.** One button draws every connection that is still open, on the
+  front and the back. A track that is in the way of a later one is taken up and laid
+  again, but a track of the user stays where it is. All of it is one step for undo, and
+  it goes through the same check as a track by hand. What finds no way stays open, and
+  the app tells how many. A person still decides where the parts stand, and that
+  matters most.
 - **No via in a pad on the surface**, because the solder would run away through it.
 - **A new board is a start.** Every part stands in rows, each near what it connects to,
   with an edge around them. Moving the parts to a good place is the work of the user.
@@ -186,6 +192,13 @@ About boards:
   a pad with that setting.
 - Boards made with KiCad 5 up to 10 can be read; an older file has to be saved
   in a newer KiCad first.
+
+- Auto stops after 45 seconds and keeps what it has. Small boards are done in a second or
+  two; on the large demo boards of KiCad a part of the connections stays open. It uses the
+  front and the back only, and keeps the widths of the net classes, so a wide track to a
+  very small pad can stay open.
+- A part with more than 5,000 pads can only be moved in KiCad.
+- A pattern for net classes that the app cannot follow is named in the list of Check.
 
 About schematics:
 
@@ -287,6 +300,10 @@ KiCad 10.0.9 also judged the drawing of boards, on the same day:
 - `tests/koper/kicad_edit_test.py` changes those boards at random: tracks, vias, moves,
   turns and deletions. KiCad then finds what RIZZISTA finds, apart from the differences
   above.
+- `tests/koper/kicad_auto_test.py` takes all tracks from a board, or makes a board of a
+  schematic, lets Auto draw it and gives it to KiCad, which may find no new fault. The
+  drawings ecc83, pic_programmer, complex_hierarchy, multichannel and StickHub were
+  finished: all connections, no fault.
 - `tests/koper/kicad_make_test.py` makes a board of each demo schematic. KiCad
   finds every part and every connection of the schematic on it and nothing too close.
 

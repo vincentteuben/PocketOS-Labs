@@ -26,7 +26,7 @@ TEST = os.environ.get("KOPER_TEST", ROOT / "build/koper/koper-test")
 RULES = {
     "shorting_items": "copper", "clearance": "copper", "tracks_crossing": "copper", "hole_clearance": 2, "hole_to_hole": 3,
     "holes_co_located": 3, "copper_edge_clearance": 4, "track_width": 5, "via_diameter": 6, "annular_width": 7, "drill_out_of_range": 8,
-    "courtyards_overlap": 9, "invalid_outline": 10, "unconnected_items": 11, "track_dangling": 12,
+    "courtyards_overlap": 9, "invalid_outline": 10, "unconnected_items": 11, "track_dangling": 12, "items_not_allowed": 13,
 }
 COPPER = (0, 1)
 
@@ -84,7 +84,7 @@ def judge(board):
         if what != "fault":
             continue
         rule, one, other = int(rest[0]), known.get(int(rest[1])), known.get(int(rest[2]))
-        if rule == 13:
+        if rule == 15:
             old.add(one)
         rule = "copper" if rule in COPPER else rule
         pair = frozenset(i for i in (one, other) if i)

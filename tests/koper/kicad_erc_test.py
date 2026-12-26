@@ -132,7 +132,7 @@ def judge(first):
             nets.append(frozenset(zip(rest[::2], rest[1::2])))
         elif what == "place":
             net_of[key(rest[0], float(rest[1]), float(rest[2]))] = len(nets)
-        else:
+        elif what != "name":
             ours[rest[1]].append((key(rest[3], float(rest[5]), float(rest[6])), rest[2], rest[7]))
 
     wrong = []

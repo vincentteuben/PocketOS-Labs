@@ -33,6 +33,10 @@ public:
     // Works for about this long. False when it is done.
     bool go_on( float seconds );
 
+    // Enough: takes the best that it had.
+    void stop();
+    float spent() const { return spent_; } // Seconds of work.
+
     int total() const { return int( links_.size() ); }
     int made() const { return made_; }
     int skipped() const { return skipped_; } // Between inner layers, which this does not draw.
@@ -78,6 +82,7 @@ private:
     int made_ = 0, best_made_ = 0, skipped_ = 0, turns_ = 0;
     size_t polish_ = 0;
     bool done_ = false;
+    float spent_ = 0;
 
     // Of the cells of one search, for both layers.
     std::vector<float> cost_, extra_, via_extra_;

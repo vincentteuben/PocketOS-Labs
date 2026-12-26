@@ -71,6 +71,9 @@ Press changes_at( PocketOSAppContext& c, const Changes& changes, int x ); // Of 
 // Shortens a text with dots until it fits.
 std::string fitted( PocketOSAppContext& c, std::string value, Size size, int width );
 
+// Breaks a text at its spaces. What does not fit in (most) lines ends with dots.
+std::vector<std::string> wrapped( PocketOSAppContext& c, std::string text, int width, size_t most );
+
 std::string count( int number, const char* one, const char* many );
 
 // A button on a panel has the colour of that panel, so it gets an edge.

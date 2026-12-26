@@ -24,9 +24,14 @@ constexpr int SWATCH = 26;
 constexpr int NAMES = 108;         // Width of the names of the properties.
 constexpr int HINT = 60;           // Height of the line of help while drawing.
 constexpr int CHIP = 136;
+constexpr float AUTO_STEP = 0.04f;   // Seconds of drawing at once between two pictures.
+constexpr float AUTO_MOST = 45;       // Seconds in all; then it keeps what it has.
+constexpr int FEW = 100;             // Connections.
+constexpr size_t MANY_WIRES = 60;    // More than this and they are thin.
 constexpr float USUAL_WIDTH = 0.5f; // Of a track, when no project file tells it.
 constexpr float NARROW_WIDTH = 0.25f; // The same between pads that are close together.
 constexpr uint16_t WIRE = 0x9FFF;  // Of a connection that still has to be made.
+constexpr uint16_t FAINT_WIRE = 0x4C73; // The same when there are many.
 
 std::string number( float value, int decimals ) {
     char text[32];
@@ -48,6 +53,12 @@ std::string layer_name( const BoardLayer& layer ) {
     if ( layer.name.rfind( "F.", 0 ) == 0 ) return layer.name + " (front)";
     if ( layer.name.rfind( "B.", 0 ) == 0 ) return layer.name + " (back)";
     return layer.name;
+}
+
+// The side in words, with the name when that says something else.
+std::string side_of( const BoardLayer& layer ) {
+    const std::string side = layer.name == "F.Cu" ? "the front" : layer.name == "B.Cu" ? "the back" : layer.title;
+    return layer.title.rfind( layer.name, 0 ) == 0 ? side : side + " (" + layer.title + ")";
 }
 
 } // namespace
@@ -87,6 +98,8 @@ void BoardScreen::renew( DeskPointer desk ) {
     offer_.reset();
     open_.clear();
     if ( drawing_ ) open_ = desk_->copper().airwires();
+    auto_.reset();
+    later_ = nullptr;
 }
 
 void BoardScreen::let_loose() {
@@ -107,7 +120,7 @@ void BoardScreen::start_drawing() {
         notice_ = { "This board stays as it is", board().newer_format ? "It was made with a newer KiCad" : "It has no front and back of copper", {}, true };
         return;
     }
-    drawing_ = true;
+    drawing_ = refit_ = true;
     tracking_ = false;
     layer_ = picture_.back() ? back : front;
     picture_.visible[size_t( front )] = picture_.visible[size_t( back )] = true;
@@ -151,12 +164,33 @@ std::vector<BoardScreen::CardAction> BoardScreen::card_actions( PocketOSAppConte
     return {};
 }
 
+int BoardScreen::other_side() const {
+    const int front = board().layer( "F.Cu" );
+    return layer_ == front ? board().layer( "B.Cu" ) : front;
+}
+
+const char* BoardScreen::side_word() const {
+    if ( !started_ ) return layer_word();
+    // From a hole with copper on both sides the track can go on without a via.
+    if ( !( start_.layers & desk_->copper().bit( other_side() ) ) ) return "Via";
+    return "Swap";
+}
+
+std::string BoardScreen::chip_word() const {
+    if ( auto_ ) return "Stop";
+    if ( tracking_ ) return number( new_width( started_ ? start_.net : NO_NET ), 2 ) + " mm";
+    return drawing_ && !later_ && !open_.empty() ? "Auto" : "";
+}
+
 const char* BoardScreen::layer_word() const { return board().layers[size_t( layer_ )].name == "B.Cu" ? "Back" : "Front"; }
 
 std::string BoardScreen::hint() const {
-    if ( !tracking_ ) return open_.empty() ? "Drag a part to move it, tap to choose" : count( int( open_.size() ), "connection", "connections" ) + " open. Drag parts, or press Track";
-    if ( !started_ ) return "Tap the pad or track where it starts";
-    return "Tap the next pad, or an empty place for a corner";
+    if ( auto_ ) return "Drawing, " + std::to_string( auto_->made() ) + " of " + std::to_string( auto_->total() ) + " connections";
+    if ( later_ ) return "One moment...";
+    if ( !tracking_ ) return open_.empty() ? "Every connection is made. Drag a part to move it, tap to choose" : count( int( open_.size() ), "connection", "connections" ) + " open. Drag parts, press Track, or Auto for all";
+    const std::string side = std::string( layer_word() ) + " side: ";
+    if ( !started_ ) return side + "tap the pad or track where it starts";
+    return side + "tap the next pad, or an empty place for a corner";
 }
 
 Canvas BoardScreen::list( PocketOSAppContext& c ) const {
@@ -316,7 +350,7 @@ void BoardScreen::draw_card( PocketOSAppContext& c ) {
     if ( !notice_.title.empty() ) {
         show( notice_.title, notice_.second, notice_.third, notice_.warning );
     } else if ( offer_ ) {
-        show( "The schematic has changed", in_words( *offer_ ), "Update brings it to the board. What is there stays in its place" );
+        show( "Not the same as the schematic", in_words( *offer_ ), "Update brings it to the board. What is there stays in its place" );
     } else if ( finding_ >= 0 ) {
         const auto& f = found_[size_t( finding_ )];
         const bool last = finding_ + 1 == int( found_.size() );
@@ -326,7 +360,7 @@ void BoardScreen::draw_card( PocketOSAppContext& c ) {
             netlist_ ? "Prints, and rules of your own in KiCad, are not checked" : "Whether it is the same as the schematic was not checked, open both files for that" );
     } else if ( information_ ) {
         std::string second = size().empty() ? "No closed edge" : size();
-        if ( b.thickness > 0 ) second += ", " + number( b.thickness, 2 ) + " thick";
+        if ( b.thickness > 0 ) second += ", " + millimetres( b.thickness ) + " thick";
         second += ", " + count( b.copper, "copper layer", "copper layers" ) + ", " + count( b.placed, "part", "parts" );
         std::string third;
         const auto add = [&]( const std::string& value ) { third += ( third.empty() ? "" : ". " ) + value; };
@@ -343,7 +377,7 @@ void BoardScreen::draw_card( PocketOSAppContext& c ) {
             show( "Via", via.net == NO_NET ? "On no net" : "Net " + b.nets[size_t( via.net )], millimetres( via.size ) + " wide, hole of " + millimetres( via.drill ) );
         } else if ( track_ >= 0 ) {
             const auto& t = b.tracks[size_t( track_ )];
-            show( "Track", t.net == NO_NET ? "On no net" : "Net " + b.nets[size_t( t.net )], millimetres( t.width ) + " wide, " + number( run_of( *desk_, track_ ).length, 1 ) + " mm long, on " + b.layers[size_t( t.layer )].title );
+            show( "Track", t.net == NO_NET ? "On no net" : "Net " + b.nets[size_t( t.net )], millimetres( t.width ) + " wide, " + number( run_of( *desk_, track_ ).length, 1 ) + " mm long, on " + side_of( b.layers[size_t( t.layer )] ) );
         } else if ( choice_.part != NO_OWNER ) {
             const auto& part = b.parts[size_t( choice_.part )];
             const auto colon = part.library.find( ':' );
@@ -377,8 +411,19 @@ void BoardScreen::draw_work( PocketOSAppContext& c ) {
         return back ? Box{ -box.x1, box.y0, -box.x0, box.y1 } : box;
     };
     const bool moving = held_ != NO_OWNER && ( shift_.x != 0 || shift_.y != 0 );
-    for ( const auto& w : open_ )
-        if ( !moving && ( !started_ || w.net == start_.net ) ) picture_.view.draw_line( c, turned( w.a ), turned( w.b ), WIRE, 2 );
+    const bool many = open_.size() > MANY_WIRES && !started_;
+    if ( !auto_ )
+        for ( const auto& w : open_ )
+            if ( !moving && ( !started_ || w.net == start_.net ) ) picture_.view.draw_line( c, turned( w.a ), turned( w.b ), many ? FAINT_WIRE : WIRE, many ? 1 : 2 );
+
+    if ( auto_ ) {
+        const float scale = picture_.view.scale();
+        // First the far side, so that the near one lies over it.
+        for ( const bool near : { false, true } )
+            for ( const auto& t : auto_->tracks() )
+                if ( ( board().layers[size_t( t.layer )].name == ( back ? "B.Cu" : "F.Cu" ) ) == near ) picture_.view.draw_line( c, turned( t.a ), turned( t.b ), BoardView::color_of( board(), t.layer ), std::max( 1, int( t.width * scale + 0.5f ) ) );
+        for ( const auto& v : auto_->vias() ) picture_.view.draw_line( c, turned( v.at ), turned( v.at ), 0xffff, std::max( 3, int( v.size * scale + 0.5f ) ) );
+    }
 
     if ( track_ >= 0 )
         for ( const int i : run_of( *desk_, track_ ).tracks ) picture_.view.draw_line( c, turned( board().tracks[size_t( i )].a ), turned( board().tracks[size_t( i )].b ), 0xffff );
@@ -423,8 +468,8 @@ void BoardScreen::draw( PocketOSAppContext& c, const Changes& changes ) {
     if ( layers_open_ < 0 ) layers_open_ = wide( c ) && c.width() >= PANEL_FROM;
     const auto place = area( c );
     picture_.resize( place );
-    if ( fresh_ ) picture_.fit( true );
-    fresh_ = false;
+    if ( fresh_ || whole_ || ( refit_ && picture_.all_shown() ) ) picture_.fit( fresh_, foot( c ) );
+    fresh_ = refit_ = whole_ = false;
     picture_.view.step( c.animations_enabled() );
 
     const uint16_t ground = c.theme_color( Color::Background );
@@ -454,9 +499,12 @@ void BoardScreen::draw( PocketOSAppContext& c, const Changes& changes ) {
 
     if ( drawing_ ) {
         c.fill_rect( 0, HEADER, place.w, HINT, 0, c.theme_color( Color::Surface ) );
-        const int room = place.w - 2 * MARGIN - ( tracking_ ? CHIP + 8 : 0 );
-        c.text( MARGIN, HEADER + ( HINT - c.text_height( Size::Small ) ) / 2, Size::Small, c.theme_color( Color::Text ), fitted( c, hint(), Size::Small, room ).c_str() );
-        if ( tracking_ ) panel_button( c, chip( c ), ( number( new_width( started_ ? start_.net : NO_NET ), 2 ) + " mm" ).c_str() );
+        const auto word = chip_word();
+        const auto rows = wrapped( c, hint(), place.w - 2 * MARGIN - ( word.empty() ? 0 : CHIP + 8 ), 2 );
+        constexpr int ROW = 26;
+        int y = HEADER + ( HINT - c.text_height( Size::Small ) - ( int( rows.size() ) - 1 ) * ROW ) / 2;
+        for ( const auto& row : rows ) c.text( MARGIN, y, Size::Small, c.theme_color( Color::Text ), row.c_str() ), y += ROW;
+        if ( !word.empty() ) panel_button( c, chip( c ), word.c_str(), !tracking_ );
     }
     draw_card( c );
 
@@ -465,7 +513,7 @@ void BoardScreen::draw( PocketOSAppContext& c, const Changes& changes ) {
         const auto b = tool( c, i, TOTAL );
         const auto what = actions()[i];
         constexpr const char* LABELS[] = { "Open", "", "Fit", "", "Layers", "Flip", "Check", "Draw", "Track", "", "Done" };
-        const char* label = what == Action::Side ? started_ ? "Via" : layer_word() : LABELS[size_t( what )];
+        const char* label = what == Action::Side ? side_word() : LABELS[size_t( what )];
         const bool active = ( what == Action::Layers && layers_open_ == 1 ) || ( what == Action::Flip && picture_.back() ) || ( what == Action::Track && tracking_ ) || ( what == Action::Check && finding_ >= 0 );
         c.gui_button( b.x, b.y, b.w, b.h, label, lit && pressed_ == i, active );
         if ( what == Action::Minus || what == Action::Plus ) draw_sign( c, b, what == Action::Plus );
@@ -534,6 +582,7 @@ std::string BoardScreen::in_words( const Follow& follow ) {
     add( follow.changed, "part has another name or value", "parts have another name or value" );
     add( follow.nets, "pad has another connection", "pads have another connection" );
     if ( !follow.extra.empty() ) words += ( words.empty() ? "" : ", " ) + follow.extra.front() + ( follow.extra.size() > 1 ? " and " + std::to_string( follow.extra.size() - 1 ) + " more are" : " is" ) + " not in it any more";
+    if ( !follow.lacking.empty() ) words += ( words.empty() ? "" : ", " ) + ( "no pad for " + follow.lacking.front() ) + ( follow.lacking.size() > 1 ? " and " + std::to_string( follow.lacking.size() - 1 ) + " more" : "" );
     return words;
 }
 
@@ -542,14 +591,15 @@ void BoardScreen::offer_update() {
     let_loose();
     information_ = false;
     if ( follow.needed() ) offer_ = std::move( follow );
-    else if ( !follow.extra.empty() ) notice_ = { "The schematic has changed", in_words( follow ), "To take a part off: press Draw, tap it and press Delete", false };
+    else if ( !follow.lacking.empty() ) notice_ = { "Not the same as the schematic", in_words( follow ), "Choose a package with more pads in KiCad", true };
+    else if ( !follow.extra.empty() ) notice_ = { "Not the same as the schematic", in_words( follow ), "To take a part off: press Draw, tap it and press Delete", false };
 }
 
 void BoardScreen::check() {
     found_.clear();
     clean_ = false;
     const auto& result = desk_->faults();
-    if ( const auto follow = difference(); follow.needed() || !follow.extra.empty() ) found_.push_back( { "Not the same as the schematic", in_words( follow ), "Warning", board().size.empty() ? board().extent.center() : board().size.center(), true, false, {} } );
+    if ( const auto follow = difference(); follow.needed() || !follow.extra.empty() || !follow.lacking.empty() ) found_.push_back( { "Not the same as the schematic", in_words( follow ), "Warning", board().size.empty() ? board().extent.center() : board().size.center(), true, false, {} } );
     const bool behind = !found_.empty();
     int open = 0;
     for ( const auto& f : result.faults ) {
@@ -557,6 +607,9 @@ void BoardScreen::check() {
         found_.push_back( { describe( f.rule ), f.detail, f.rule == BoardRule::Open ? "Open" : f.error ? "Error" : "Warning", f.at, false, f.rule == BoardRule::Open, f.to } );
     }
     if ( result.left_out || !result.complete ) found_.push_back( { "Not everything is in this list", result.left_out ? std::to_string( result.left_out ) + " more were left out" : "The board has too much to check in full", "Note", board().extent.center(), false, false, {} } );
+    const bool faults = !found_.empty();
+    if ( !desk_->rules().strange().empty() ) found_.push_back( { "Not every rule was followed", "Look in KiCad for " + desk_->rules().strange(), "Note", board().extent.center(), false, false, {} } );
+    if ( faults && !desk_->rules().from_project ) found_.push_back( { "Checked with the usual rules of KiCad", "Open the project file (.kicad_pro) too for your own", "Note", board().extent.center(), false, false, {} } );
     // What is open says how far the work is, so it is counted by itself.
     summary_ = count( result.errors - open, "error", "errors" ) + ", " + count( result.warnings + behind, "warning", "warnings" ) + ", " + std::to_string( open ) + " open";
     fault_list_ = {};
@@ -581,7 +634,7 @@ void BoardScreen::show_fault( int index ) {
 
 // During a track the button makes a via; otherwise it chooses the side of the next one.
 void BoardScreen::press_side( Project& project ) {
-    const int front = board().layer( "F.Cu" ), back = board().layer( "B.Cu" ), other = layer_ == front ? back : front;
+    const int other = other_side();
     if ( started_ && !( start_.layers & desk_->copper().bit( other ) ) ) {
         if ( start_.kind == Grip::Kind::Pad ) {
             notice_ = { "No via here", "Solder would run away through a via in this pad", "Tap an empty place for a first piece of track, then press Via", true };
@@ -617,7 +670,7 @@ void BoardScreen::press( PocketOSAppContext& c, Action action, Project& project 
     case Action::Open: break;
     case Action::Minus: picture_.view.zoom( 1 / ZOOM_STEP, x, y ); break;
     case Action::Plus: picture_.view.zoom( ZOOM_STEP, x, y ); break;
-    case Action::Fit: picture_.fit(); break;
+    case Action::Fit: picture_.fit( false, foot( c ) ); break;
     case Action::Layers: layers_open_ = layers_open_ != 1; break;
     case Action::Flip:
         picture_.flip();
@@ -651,15 +704,66 @@ void BoardScreen::press( PocketOSAppContext& c, Action action, Project& project 
     case Action::Done:
         let_loose();
         drawing_ = tracking_ = false;
+        refit_ = true;
         break;
     }
+}
+
+// Without a width of the user a track is wide where it can and thin where it must.
+float BoardScreen::drawn_width() const { return width_ > 0 ? width_ : std::max( desk_->rules().track, desk_->rules().from_project ? 0 : USUAL_WIDTH ); }
+
+void BoardScreen::start_all() {
+    let_loose();
+    offer_.reset();
+    finding_ = -1;
+    information_ = clean_ = auto_stop_ = false;
+    whole_ = true;
+    auto_ = std::make_unique<AutoRoute>( desk_, drawn_width(), width_ > 0 ? width_ : std::min( drawn_width(), std::max( NARROW_WIDTH, desk_->rules().track ) ) );
+}
+
+void BoardScreen::finish_all( Project& project ) {
+    auto_->stop();
+    const int made = auto_->made(), left = auto_->total() + auto_->skipped() - made, vias = int( auto_->vias().size() );
+    const auto tracks = auto_->tracks();
+    const auto drops = auto_->vias();
+    const bool stopped = auto_stop_;
+    refit_ = true;
+    auto_.reset();
+    if ( !made ) {
+        notice_ = { "Nothing drawn", stopped ? "It was stopped before the first track" : "There is no way for any of them", "Give the parts more room, or make the board larger", true };
+        return;
+    }
+    BoardEdit edit( project, file_, desk_ );
+    if ( !changed( "Nothing drawn", edit, edit.draw_all( tracks, drops ) ) ) return;
+    const auto more = notice_.second;
+    std::string second = left ? count( left, "stays", "stay" ) + " open. Move parts apart, or draw " + ( left == 1 ? "it" : "them" ) + " with Track" : "On both sides, with " + count( vias, "via", "vias" ) + ". Check looks everything over";
+    notice_ = { left ? std::to_string( made ) + " of " + std::to_string( made + left ) + " connections drawn" : made == 1 ? "The connection is drawn" : "All " + std::to_string( made ) + " connections drawn", second, more.empty() ? "Undo takes it all away again" : more, false };
+}
+
+void BoardScreen::work( Project& project ) {
+    if ( later_ && --later_in_ <= 0 ) {
+        const auto change = std::move( later_ );
+        later_ = nullptr;
+        change( project );
+    }
+    if ( !auto_ ) return;
+    // A few go one for each picture, so that there is something to see.
+    if ( auto_stop_ || auto_->spent() > AUTO_MOST || !auto_->go_on( auto_->total() < FEW ? 0 : AUTO_STEP ) ) finish_all( project );
 }
 
 void BoardScreen::press_card( CardAction action, Project& project ) {
     BoardEdit edit( project, file_, desk_ );
     const int part = choice_.part;
     switch ( action ) {
-    case CardAction::Turn: changed( "It cannot turn here", edit, edit.turn_part( part ) ); break;
+    case CardAction::Turn:
+        if ( heavy() ) {
+            later_in_ = 2;
+            later_ = [this, part]( Project& project ) {
+                BoardEdit edit( project, file_, desk_ );
+                changed( "It cannot turn here", edit, edit.turn_part( part ) );
+            };
+        } else changed( "It cannot turn here", edit, edit.turn_part( part ) );
+        break;
     case CardAction::Delete: changed( "Nothing deleted", edit, via_ >= 0 ? edit.remove_via( via_ ) : track_ >= 0 ? edit.remove_run( track_ ) : edit.remove_part( part ) ); break;
     case CardAction::Size: break; // The app has the text field.
     case CardAction::Later: offer_.reset(); break;
@@ -669,7 +773,7 @@ void BoardScreen::press_card( CardAction action, Project& project ) {
         if ( !changed( "Not updated", edit, edit.catch_up( follow.edits, "The board is as it was before the update" ) ) ) break;
         start_drawing();
         notice_ = { "The board follows the schematic", follow.added ? count( follow.added, "new part stands", "new parts stand" ) + " beside the board" : in_words( follow ), follow.remark, false };
-        if ( follow.added ) picture_.fit();
+        if ( follow.added ) refit_ = true, picture_.fit();
         break;
     }
     }
@@ -694,7 +798,7 @@ void BoardScreen::resize( Project& project, const std::string& text ) {
         return;
     }
     BoardEdit edit( project, file_, desk_ );
-    if ( changed( "The size stays as it was", edit, edit.resize( numbers[0], numbers[1] ) ) ) information_ = true, picture_.fit();
+    if ( changed( "The size stays as it was", edit, edit.resize( numbers[0], numbers[1] ) ) ) information_ = true, refit_ = true, picture_.fit();
 }
 
 
@@ -738,7 +842,7 @@ void BoardScreen::tap_track( Point p, Project& project ) {
         let_loose(); // The same place again ends it.
         return;
     } else if ( !( to.layers & here ) ) {
-        notice_ = { "That is on the other side", std::string( "The track is on the " ) + ( front_or_back( here ) == board().layer( "F.Cu" ) ? "front" : "back" ), "Press Via to go through the board first", true };
+        notice_ = { "That is on the other side", std::string( "The track is on the " ) + ( front_or_back( here ) == board().layer( "F.Cu" ) ? "front" : "back" ), std::string( "Press " ) + side_word() + " first", true };
         return;
     }
 
@@ -750,7 +854,10 @@ void BoardScreen::tap_track( Point p, Project& project ) {
     const float narrow = std::max( NARROW_WIDTH, desk_->rules().track );
     const bool again = !error.empty() && width_ == 0 && narrow < wanted && edit.draw_track( { start.net, start.at, to.at, layer_, narrow }, way ).empty();
     if ( again ) error.clear();
-    if ( !changed( "No track made", edit, error ) ) return;
+    if ( !changed( "No track made", edit, error ) ) {
+        notice_.third = std::string( "Try the other side with " ) + side_word() + ", go round with corners, or move a part";
+        return;
+    }
     if ( !arrives ) go_on( name, way.back(), desk_->copper().bit( layer_ ) );
     if ( again && notice_.title.empty() ) notice_ = { "Done", "This track is " + number( narrow, 2 ) + " mm wide, because there is little room", {}, false };
 }
@@ -832,6 +939,13 @@ BoardScreen::Wish BoardScreen::event( PocketOSAppContext& c, const PocketOSEvent
         return Wish::None;
     }
 
+    // While it is busy only Stop does something, and looking closer.
+    if ( auto_ || later_ ) {
+        if ( auto_ && ( e.type == Type::KeyEscape || ( e.type == Type::Tap && ( chip( c ).contains( e.x, e.y ) || ( e.y < HEADER && e.x < MARGIN + BACK_WIDTH + 8 ) ) ) ) ) auto_stop_ = true;
+        if ( e.type == Type::Drag && within( place, e.x, e.y ) ) picture_.view.pan( e.dx, e.dy );
+        return Wish::None;
+    }
+
     const bool on_card = card_height_ && within( place, e.x, e.y ) && e.y >= place.y + place.h - card_height_;
     switch ( e.type ) {
     case Type::DragStart:
@@ -852,11 +966,17 @@ BoardScreen::Wish BoardScreen::event( PocketOSAppContext& c, const PocketOSEvent
         held_ = NO_OWNER;
         if ( part == NO_OWNER || ( shift_.x == 0 && shift_.y == 0 ) ) return Wish::None;
         notice_ = {};
-        BoardEdit edit( project, file_, desk_ );
-        changed( "It stays where it was", edit, edit.move_part( part, shift_ ) );
+        const Point by = shift_;
         shift_ = {};
-        let_loose();
-        choice_.part = part;
+        const auto move = [this, part, by]( Project& project ) {
+            BoardEdit edit( project, file_, desk_ );
+            changed( "It stays where it was", edit, edit.move_part( part, by ) );
+            let_loose();
+            choice_.part = part;
+        };
+        // On a full board this takes a moment, so first the screen says that.
+        if ( heavy() ) later_ = move, later_in_ = 2;
+        else move( project );
         return Wish::None;
     }
     case Type::KeyLeft: picture_.view.pan( KEY_PAN, 0 ); return Wish::None;
@@ -918,7 +1038,11 @@ BoardScreen::Wish BoardScreen::event( PocketOSAppContext& c, const PocketOSEvent
         }
         return Wish::None;
     }
-    if ( tracking_ && chip( c ).contains( e.x, e.y ) ) choose_width();
+    if ( const auto word = chip_word(); !word.empty() && chip( c ).contains( e.x, e.y ) ) {
+        if ( tracking_ ) choose_width();
+        else start_all();
+        return Wish::None;
+    }
     if ( !within( place, e.x, e.y ) ) return Wish::None;
     if ( on_card ) {
         for ( size_t i = 0; i < buttons.size(); ++i )
@@ -958,10 +1082,11 @@ std::string BoardScreen::situation() const {
     }
     if ( information_ ) result += ", information";
     if ( listing_ ) result = "Check found: " + summary_;
-    if ( drawing_ ) result += std::string( ", drawing on the " ) + layer_word() + ": " + hint();
+    if ( drawing_ ) result += std::string( ", drawing on the " ) + layer_word() + ": " + ( tracking_ && !auto_ && !later_ ? hint().substr( std::string( layer_word() ).size() + 7 ) : hint() ); // Without "Back side: ".
     if ( track_ >= 0 ) result += ", chosen track";
     if ( via_ >= 0 ) result += ", chosen via";
     if ( finding_ >= 0 ) result += std::string( ", " ) + found_[size_t( finding_ )].kind + ": " + found_[size_t( finding_ )].title + ", " + found_[size_t( finding_ )].detail;
+    if ( auto_ ) result += ", busy";
     if ( clean_ ) result += ", nothing wrong";
     if ( offer_ ) result += ", question: Update? " + in_words( *offer_ );
     if ( !notice_.title.empty() ) result += ", message: " + notice_.title + ": " + notice_.second;

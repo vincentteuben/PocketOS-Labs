@@ -40,7 +40,8 @@ public:
     void open( const Board& board );
     void change( const Board& board ); // The same board after a change.
     void resize( Canvas canvas );
-    void fit( bool at_once = false );
+    void fit( bool at_once = false, int foot = 0 );
+    bool all_shown() const { return view.goal_scale() <= fitted_ * 1.01f; } // Nobody came closer since fit().
 
     bool back() const { return back_; }
     void flip();
@@ -66,6 +67,7 @@ private:
     void texts( const BoardLayer& layer );
 
     Box size_;
+    float fitted_ = 0;
     bool back_ = false;
     Ink ink_;
     std::vector<uint16_t> picture_;

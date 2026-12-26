@@ -45,6 +45,7 @@ int write_board_box( const char* file ); // Where its edge begins, and its size.
 
 // Drawing on a board: tracks, vias, moving parts, and at random.
 void test_board_edit();
+int auto_board( const char* file, const char* project, float seconds, const std::filesystem::path& out ); // All its connections again.
 int edit_board( const char* file, const char* project, unsigned seed, int steps, const std::filesystem::path& out );
 
 // A board from a schematic: packages, a new board, and one that follows a change.

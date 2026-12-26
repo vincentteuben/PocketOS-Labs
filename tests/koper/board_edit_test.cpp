@@ -5,6 +5,7 @@
 // Includes
 #include "test.h"
 
+#include "../../src/apps/koper/auto_route.h"
 #include "../../src/apps/koper/make_board.h"
 
 #include <algorithm>
@@ -135,6 +136,126 @@ void test_around() {
     EXPECT( none.draw_track( { 2, { 27, 20 }, { 40, 20 }, none.desk()->board().layer( "B.Cu" ), 0.5f }, way ).empty() );
     EXPECT( open_in( none.desk() ) == 1 ); // The wall itself.
     EXPECT( none.remove_via( 0 ).empty() && open_in( none.desk() ) == 2 );
+}
+
+// The rules of a project with one more class, for the nets that fit (pattern).
+Rules rules_with( const std::string& pattern, const char* clearance = "2.0" ) {
+    std::string escaped;
+    for ( const char c : pattern ) escaped += c == '\\' ? std::string( "\\\\" ) : std::string( 1, c );
+    Rules rules;
+    EXPECT( rules.load( "{\"net_settings\": {\"classes\": [{\"name\": \"Default\", \"clearance\": 0.2, \"track_width\": 0.25, \"diff_pair_gap\": 0.25, \"via_diameter\": 0.6, \"via_drill\": 0.3},"
+        "{\"name\": \"Far\", \"clearance\": " + std::string( clearance ) + ", \"track_width\": 0.25, \"priority\": 0}], \"netclass_patterns\": [{\"netclass\": \"Far\", \"pattern\": \"" + escaped + "\"}]}}" ) );
+    return rules;
+}
+
+// Each line is what KiCad 10 itself does with the pattern.
+void test_patterns() {
+    const char* const names[] = { "/V1", "/V3", "/V12", "/xV1", "/v1", "/x{slash}y", "/xzy", "GND", "/A.B", "/A+B", "/AAB", "Net-(R1-Pad1)", "/\xce\xa9" "1", "/V(1)" };
+    const struct {
+        const char* pattern;
+        std::vector<int> fits;
+    } known[] = { { "/V[12]", { 0 } }, { "/V1|/V3", { 0, 1, 2 } }, { "V1", {} }, { "/V.", { 0, 1 } }, { ".*V1", { 0, 3 } }, { "/x{slash}y", { 5 } }, { "/x/y", {} }, { "/x*y", { 5, 6 } }, { "/x.*y", { 5, 6 } },
+        { "/x.{7}y", {} }, { "/A.B", { 8, 9, 10 } }, { "/A+B", { 9, 10 } }, { "/A\\.B", { 8 } }, { "/V*", { 0, 1, 2, 13 } }, { "/V[1", {} }, { "^/V1", { 0 } }, { "/V1$|ND", { 0 } }, { "/\xce\xa9*", { 12 } },
+        { "/V(1)", { 0, 13 } }, { "/V\\(1\\)", { 13 } }, { "/V\\d", { 0, 1 } }, { "Net-*", { 11 } }, { "*V1", { 0, 3 } }, { "/(V1|V3)", { 0, 1 } }, { "/V1?", { 0, 2 } }, { "GND|/V1", { 0, 7 } }, { "?ND", { 7 } }, { "", {} }, { "(", {} } };
+    for ( const auto& k : known ) {
+        const Rules rules = rules_with( k.pattern );
+        for ( int i = 0; i < int( std::size( names ) ); ++i )
+            expect( ( rules.of( names[i] ).clearance > 1 ) == ( std::find( k.fits.begin(), k.fits.end(), i ) != k.fits.end() ), ( std::string( k.pattern ) + " and " + names[i] ).c_str(), __LINE__ );
+        expect( rules.strange().empty(), k.pattern, __LINE__ );
+    }
+    // What is not followed is told, and no pattern takes long.
+    for ( const char* pattern : { "(?i)gnd", "[[:alpha:]]ND", "(a)\\1" } ) {
+        const Rules rules = rules_with( pattern );
+        rules.of( "GND" );
+        expect( !rules.strange().empty(), pattern, __LINE__ );
+    }
+    EXPECT( rules_with( "(a*)*(a*)*(a*)*b" ).of( std::string( 3000, 'a' ) ).clearance < 1 );
+    rules_with( std::string( 300, '(' ) ).of( "GND" );
+}
+
+// Places that are not free although no other net is there.
+void test_not_there() {
+    const auto way_past = [&]( const std::string& extra, const Rules& rules ) {
+        const std::string start = board_with( part_of( "R1", 10, 10, 1, 2 ) + part_of( "R2", 45, 10, 2, 1 ) + extra );
+        give( { { NAME, start } } );
+        Project project;
+        const auto desk = desk_of( start, rules );
+        BoardEdit edit( project, NAME, desk );
+        std::vector<Point> way;
+        EXPECT( edit.draw_track( { 2, { 15, 10 }, { 40, 10 }, desk->board().layer( "F.Cu" ), 0.4f }, way ).empty() );
+        float least = 1e9f; // From the middle of the track to (27.5, 10).
+        for ( size_t i = 1; i < way.size(); ++i ) least = std::min( least, Copper::distance( { way[i - 1], way[i], 0, 0, 0 }, { { 27.5f, 10 }, { 27.5f, 10 }, 0, 0, 0 } ) );
+        return least - 0.2f;
+    };
+    const std::string loose = "\n  (footprint \"T:H\" (layer \"F.Cu\") (tstamp 11111111-0000-4000-8000-000000000999) (at 27.5 10)\n    (pad \"1\" ";
+    // Copper without a net keeps the distance of the class.
+    EXPECT( way_past( loose + "smd circle (at 0 0) (size 1 1) (layers \"F.Cu\")))", rules_with( "/A" ) ) >= 2.5f - 0.001f );
+    // A hole without copper can ask for more by itself.
+    EXPECT( way_past( loose + "np_thru_hole circle (at 0 0) (size 1 1) (drill 1) (layers \"*.Cu\") (clearance 1.5)))", {} ) >= 2 - 0.001f );
+    // No copper wanted, and letters in copper.
+    const std::string bar = "\n  (zone (net 0) (net_name \"\") (layers \"F&B.Cu\") (tstamp 11111111-0000-4000-8000-000000000998) (hatch edge 0.5) (keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour allowed) (footprints allowed))"
+        " (polygon (pts (xy 26 8) (xy 29 8) (xy 29 12) (xy 26 12))))";
+    EXPECT( way_past( bar, {} ) >= 2 - 0.001f );
+    EXPECT( way_past( "\n  (gr_text \"ABC\" (at 27.5 10) (layer \"F.Cu\") (effects (font (size 2 2) (thickness 0.3))))", {} ) >= 1 );
+    const auto crossing = desk_of( board_with( part_of( "R1", 10, 10, 1, 2 ) + bar + "\n  (segment (start 15 10) (end 40 10) (width 0.3) (layer \"F.Cu\") (net 2))" ) );
+    EXPECT( std::any_of( crossing->faults().faults.begin(), crossing->faults().faults.end(), []( const auto& f ) { return f.rule == BoardRule::Barred && f.error; } ) );
+
+    // A part beside the board, and one that is locked with its group.
+    const auto desk = desk_of( board_with( part_of( "R1", 10, 10, 1, 2 ) + part_of( "R2", 80, 10, 2, 1 ) + "\n  (group \"\" locked (id 11111111-0000-4000-8000-000000000997) (members 11111111-0000-4000-8000-000000010100))" ) );
+    EXPECT( std::count_if( desk->faults().faults.begin(), desk->faults().faults.end(), []( const auto& f ) { return f.rule == BoardRule::Outside && f.detail == "R2"; } ) == 1 );
+    EXPECT( desk->board().parts[0].locked && !desk->board().parts[1].locked );
+}
+
+// All connections at once. Nothing may be wrong afterwards but what stayed open.
+void test_auto() {
+    const auto draw = [&]( const std::string& start, float width, float thin, int least, float seconds = 20 ) {
+        const auto desk = desk_of( start );
+        const int before = open_in( desk ), errors = desk->faults().errors;
+        AutoRoute route( desk, width, thin );
+        EXPECT( route.total() + route.skipped() == before );
+        for ( int turn = 0; route.go_on( 0.02f ) && route.spent() < seconds; ++turn ) EXPECT( route.made() <= route.total() );
+        route.stop();
+        EXPECT( route.made() >= least );
+        give( { { NAME, start } } );
+        Project project;
+        BoardEdit edit( project, NAME, desk );
+        if ( !route.made() ) return edit.desk();
+        const auto error = edit.draw_all( route.tracks(), route.vias() );
+        expect( error.empty(), error.c_str(), __LINE__ );
+        EXPECT( open_in( edit.desk() ) == before - route.made() );
+        EXPECT( edit.desk()->faults().errors == errors - route.made() );
+        for ( const auto& f : edit.desk()->faults().faults ) EXPECT( f.rule != BoardRule::LooseEnd );
+        project.undo( Project::Kind::Board );
+        EXPECT( text_of( project, NAME ) == start );
+        return edit.desk();
+    };
+    // Two nets that cross on one side.
+    draw( board_with( part_of( "R1", 15, 10, 2, 3 ) + part_of( "R2", 15, 25, 3, 2 ) ), 0.5f, 0.25f, 2 );
+    // Nothing to do, and something that cannot be done.
+    draw( board_with( part_of( "R1", 15, 10, 0, 1 ) ), 0.5f, 0.25f, 0 );
+    std::string wall;
+    for ( const char* layer : { "F.Cu", "B.Cu" } ) wall += "\n  (segment (start 30 -1) (end 30 41) (width 0.5) (layer \"" + std::string( layer ) + "\") (net 1))";
+    EXPECT( open_in( draw( board_with( part_of( "R1", 15, 10, 0, 2 ) + part_of( "R2", 45, 10, 2, 0 ) + wall ), 0.5f, 0.25f, 0 ) ) == 2 );
+    // The board of the example without its tracks: all 16, whatever the width.
+    std::string text = example_file( "lights.kicad_pcb" );
+    Tree tree;
+    tree.parse( text );
+    std::vector<std::pair<size_t, size_t>> cut;
+    for ( Node n = tree.root().first(); n; n = n.next() )
+        if ( n.name() == "segment" || n.name() == "arc" || n.name() == "via" || n.name() == "zone" ) cut.push_back( { n.position(), n.end() } );
+    for ( ; !cut.empty(); cut.pop_back() ) text.erase( cut.back().first, cut.back().second - cut.back().first );
+    for ( const float width : { 0.25f, 0.5f, 0.8f } ) EXPECT( open_in( draw( text, width, width, 16 ) ) == 0 );
+    // Parts at random, many of them in each other's way.
+    std::mt19937 dice( 9 );
+    int open = 0, all = 0;
+    for ( int board = 0; board < 12; ++board ) {
+        std::string parts;
+        for ( int i = 0; i < 15; ++i ) parts += part_of( "R" + std::to_string( i ), 8 + float( i % 3 ) * 20 + float( dice() % 5 ), 4 + float( i / 3 ) * 7 + float( dice() % 4 ), int( dice() % 4 ), int( dice() % 4 ) );
+        const auto start = desk_of( board_with( parts ) );
+        all += open_in( start ), open += open_in( draw( board_with( parts ), 0.5f, 0.25f, 0 ) );
+    }
+    EXPECT( open * 20 <= all );
+    std::printf( "All at once: %d of %d connections drawn\n", all - open, all );
 }
 
 void test_moving() {
@@ -289,6 +410,31 @@ int edit_board( const char* file, const char* project_file, unsigned seed, int s
     return 0;
 }
 
+int auto_board( const char* file, const char* project_file, float seconds, const std::filesystem::path& out ) {
+    // Without the tracks that it has, so that there is something to do.
+    std::string start = content_of( file );
+    Tree tree;
+    if ( tree.parse( start ) ) return 1;
+    std::vector<std::pair<size_t, size_t>> cut;
+    for ( Node n = tree.root().first(); n; n = n.next() )
+        if ( n.name() == "segment" || n.name() == "arc" || n.name() == "via" || ( n.name() == "zone" && !n.find( "keepout" ) ) ) cut.push_back( { n.position(), n.end() } );
+    for ( ; !cut.empty(); cut.pop_back() ) start.erase( cut.back().first, cut.back().second - cut.back().first );
+    Rules rules;
+    rules.load( content_of( project_file ) );
+    const auto desk = desk_of( start, rules );
+    if ( !desk ) return 1;
+    AutoRoute route( desk, 0.5f, 0.25f );
+    while ( seconds > 0 && route.go_on( 0.1f ) && route.spent() < seconds ) {} // Without time: only the tracks go.
+    route.stop();
+    give( { { NAME, start } } );
+    Project project;
+    BoardEdit edit( project, NAME, desk );
+    const auto error = route.made() ? edit.draw_all( route.tracks(), route.vias() ) : "";
+    std::ofstream( out, std::ios::binary ) << edit.desk()->text();
+    std::printf( "%d of %d connections, %zu tracks, %zu vias, %.1f s. %s\n", route.made(), route.total() + route.skipped(), route.tracks().size(), route.vias().size(), double( route.spent() ), error.c_str() );
+    return error.empty() ? 0 : 1;
+}
+
 int make_board_of( const std::string& first, const std::filesystem::path& out ) {
     Project project;
     Schematic top;
@@ -310,6 +456,9 @@ int make_board_of( const std::string& first, const std::filesystem::path& out ) 
 void test_board_edit() {
     test_tracks();
     test_around();
+    test_patterns();
+    test_not_there();
+    test_auto();
     test_moving();
     test_at_random();
 }

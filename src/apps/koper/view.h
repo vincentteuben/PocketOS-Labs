@@ -39,7 +39,8 @@ public:
     void resize( Canvas canvas ) { canvas_ = canvas; }
     const Canvas& canvas() const { return canvas_; }
 
-    void fit( const Box& box, bool at_once = false );
+    // (foot) is a strip of pixels below that stays free, for a card.
+    void fit( const Box& box, bool at_once = false, int foot = 0 );
     void pan( float dx, float dy );
     void zoom( float factor, float x, float y );
     void look_at( Point place, float scale );
@@ -48,6 +49,7 @@ public:
     bool step( bool animated );
 
     float scale() const { return scale_; }
+    float goal_scale() const { return goal_scale_; }
     Point to_sheet( float x, float y ) const;
     float screen_x( float x ) const { return float( canvas_.x ) + float( canvas_.w ) / 2 + ( x - center_.x ) * scale_; }
     float screen_y( float y ) const { return float( canvas_.y ) + float( canvas_.h ) / 2 + ( y - center_.y ) * scale_; }
