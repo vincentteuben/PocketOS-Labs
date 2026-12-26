@@ -6,10 +6,10 @@
 #include "board_screen.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <set>
 
 namespace pocketos::koper {
 
@@ -26,7 +26,9 @@ constexpr int HINT = 60;           // Height of the line of help while drawing.
 constexpr int CHIP = 136;
 constexpr float AUTO_STEP = 0.04f;   // Seconds of drawing at once between two pictures.
 constexpr float AUTO_LONG = 0.15f;   // The same when a picture itself takes long.
+using Seconds = std::chrono::duration<float>;
 constexpr float AUTO_MOST = 45;       // Seconds on the clock; then it keeps what it has.
+constexpr int MOST_VARIANTS = 12;    // That Auto tries for one other drawing.
 constexpr int FEW = 100;             // Connections.
 constexpr size_t MANY_WIRES = 60;    // More than this and they are thin.
 constexpr float USUAL_WIDTH = 0.5f; // Of a track, when no project file tells it.
@@ -60,6 +62,40 @@ std::string layer_name( const BoardLayer& layer ) {
 std::string side_of( const BoardLayer& layer ) {
     const std::string side = layer.name == "F.Cu" ? "the front" : layer.name == "B.Cu" ? "the back" : layer.title;
     return layer.title.rfind( layer.name, 0 ) == 0 ? side : side + " (" + layer.title + ")";
+}
+
+// A drawing in a few words, to know it again.
+template <class Tracks, class Vias>
+std::string signature( const Tracks& tracks, const Vias& vias ) {
+    std::vector<std::array<long, 5>> items;
+    const auto whole = []( float v ) { return std::lround( double( v ) * 1e4 ); };
+    for ( const auto& t : tracks ) {
+        std::array<long, 2> a{ whole( t.a.x ), whole( t.a.y ) }, b{ whole( t.b.x ), whole( t.b.y ) };
+        if ( b < a ) std::swap( a, b );
+        items.push_back( { long( t.layer ), a[0], a[1], b[0], b[1] } );
+    }
+    for ( const auto& v : vias ) items.push_back( { -1, whole( v.at.x ), whole( v.at.y ), 0, 0 } );
+    std::sort( items.begin(), items.end() );
+    std::string result;
+    for ( const auto& item : items )
+        for ( const long number : item ) result += std::to_string( number ) + " ";
+    return result;
+}
+
+// The same of what Auto drew on a board.
+std::string signature( const Board& board ) {
+    std::vector<Track> tracks;
+    std::vector<Via> vias;
+    for ( const auto& t : board.tracks )
+        if ( t.automatic && !t.locked ) tracks.push_back( t );
+    for ( const auto& v : board.vias )
+        if ( v.automatic && !v.locked ) vias.push_back( v );
+    return signature( tracks, vias );
+}
+
+bool has_automatic( const Board& board ) {
+    const auto own = []( const auto& item ) { return item.automatic && !item.locked; };
+    return std::any_of( board.tracks.begin(), board.tracks.end(), own ) || std::any_of( board.vias.begin(), board.vias.end(), own );
 }
 
 } // namespace
@@ -100,6 +136,8 @@ void BoardScreen::renew( DeskPointer desk ) {
     open_.clear();
     if ( drawing_ ) open_ = desk_->copper().airwires();
     auto_.reset();
+    kept_.reset();
+    unfinished_ = false;
     later_ = nullptr;
 }
 
@@ -180,7 +218,7 @@ const char* BoardScreen::side_word() const {
 std::string BoardScreen::chip_word() const {
     if ( auto_ ) return "Stop";
     if ( tracking_ ) return number( new_width( started_ ? start_.net : NO_NET ), 2 ) + " mm";
-    return drawing_ && !later_ && !open_.empty() ? "Auto" : "";
+    return drawing_ && !later_ && ( !open_.empty() || has_automatic( board() ) ) ? "Auto" : "";
 }
 
 const char* BoardScreen::layer_word() const { return board().layers[size_t( layer_ )].name == "B.Cu" ? "Back" : "Front"; }
@@ -188,7 +226,7 @@ const char* BoardScreen::layer_word() const { return board().layers[size_t( laye
 std::string BoardScreen::hint() const {
     if ( auto_ ) return "Drawing, " + std::to_string( auto_->made() ) + " of " + std::to_string( auto_->total() ) + " connections";
     if ( later_ ) return "One moment...";
-    if ( !tracking_ ) return open_.empty() ? "Every connection is made. Drag a part to move it, tap to choose" : count( int( open_.size() ), "connection", "connections" ) + " open. Drag parts, press Track, or Auto for all";
+    if ( !tracking_ ) return open_.empty() ? std::string( "Every connection is made. " ) + ( has_automatic( board() ) ? "Drag parts, or press Auto for another drawing" : "Drag a part to move it, tap to choose" ) : count( int( open_.size() ), "connection", "connections" ) + " open. Drag parts, press Track, or Auto for all";
     const std::string side = std::string( layer_word() ) + " side: ";
     if ( !started_ ) return side + "tap the pad or track where it starts";
     return side + "tap the next pad, or an empty place for a corner";
@@ -727,18 +765,82 @@ void BoardScreen::press( PocketOSAppContext& c, Action action, Project& project 
 // Without a width of the user a track is wide where it can and thin where it must.
 float BoardScreen::drawn_width() const { return width_ > 0 ? width_ : std::max( desk_->rules().track, desk_->rules().from_project ? 0 : USUAL_WIDTH ); }
 
-void BoardScreen::start_all() {
+void BoardScreen::start_all( bool only_open ) {
+    const auto bare = only_open || unfinished_ ? nullptr : BoardEdit::without_auto( *desk_ );
+    if ( bare ) {
+        // On another board the plain way is the best one again.
+        const auto kept = desk_;
+        const size_t open = open_.size();
+        variant_ = desk_->text() == last_ ? variant_ + 1 : 0;
+        drawings_.insert( signature( board() ) );
+        renew( bare );
+        kept_ = kept, kept_open_ = open;
+    }
     let_loose();
     offer_.reset();
+    earlier_.reset();
     finding_ = -1;
-    information_ = clean_ = auto_stop_ = false;
+    information_ = clean_ = auto_stop_ = unfinished_ = searched_ = false;
     whole_ = true;
+    tries_ = 0;
     auto_from_ = auto_seen_ = std::chrono::steady_clock::now();
-    auto_ = std::make_unique<AutoRoute>( desk_, drawn_width(), width_ > 0 ? width_ : std::min( drawn_width(), std::max( NARROW_WIDTH, desk_->rules().track ) ) );
+    try_all( bare ? variant_ : 0 );
+}
+
+void BoardScreen::try_all( int variant ) {
+    auto_ = std::make_unique<AutoRoute>( desk_, drawn_width(), width_ > 0 ? width_ : std::min( drawn_width(), std::max( NARROW_WIDTH, desk_->rules().track ) ), variant );
+}
+
+void BoardScreen::finish_again( Project& project ) {
+    const bool late = auto_->busy();
+    const size_t left = size_t( auto_->total() + auto_->skipped() - auto_->made() );
+    Drawing drawing{ auto_->tracks(), auto_->vias() };
+    const bool good = auto_->made() && left <= kept_open_;
+    const auto name = signature( drawing.tracks, drawing.vias );
+    if ( auto_stop_ ) earlier_.reset();
+    else if ( !good || drawings_.count( name ) ) {
+        if ( good && !earlier_ && name != signature( kept_->board() ) ) earlier_ = std::move( drawing );
+        if ( !late && ++tries_ < MOST_VARIANTS ) {
+            try_all( ++variant_ );
+            return;
+        }
+        if ( earlier_ ) drawings_.clear(); // All were there, so they come round again.
+    } else earlier_ = std::move( drawing );
+
+    const bool stopped = auto_stop_;
+    const auto bare = desk_, kept = kept_;
+    const auto found = std::move( earlier_ );
+    earlier_.reset();
+    refit_ = true;
+    renew( kept );
+    if ( !stopped ) last_ = desk_->text(); // The next time goes on with the variant after this one.
+    if ( !found ) {
+        if ( stopped ) notice_ = { "Stopped", "The drawing that was there is back", "Press Auto to try again", false };
+        else if ( late ) {
+            unfinished_ = !open_.empty();
+            notice_ = { "The time was up", "The drawing that was there stays", unfinished_ ? "Press Auto to go on with what is open" : "Press Auto to try again", false };
+        } else if ( open_.empty() ) notice_ = { "No other drawing found", "The one that was there stays", "Move a part, then press Auto again", false };
+        else {
+            const auto from = auto_from_; // The time counts for both.
+            start_all( true );
+            auto_from_ = from;
+            searched_ = true;
+        }
+        return;
+    }
+    BoardEdit edit( project, file_, desk_ );
+    const auto before = open_.size();
+    if ( !changed( "Nothing drawn", edit, edit.draw_all( found->tracks, found->vias, bare.get() ) ) ) return;
+    last_ = desk_->text();
+    drawings_.insert( signature( board() ) );
+    const auto more = notice_.second;
+    notice_ = { "Another drawing", ( open_.empty() ? "Every connection is made" : count( int( open_.size() ), "connection is", "connections are" ) + " open" + ( before > open_.size() ? ", that was " + std::to_string( before ) : "" ) ) + ", with " + count( int( board().vias.size() ), "via", "vias" ),
+        more.empty() ? "Press Auto for the next one. Undo brings the last one back" : more, false };
 }
 
 void BoardScreen::finish_all( Project& project ) {
     auto_->stop();
+    if ( kept_ ) return finish_again( project );
     const int before = int( open_.size() ), made = auto_->made();
     int left = auto_->total() + auto_->skipped() - made;
     const int vias = int( auto_->vias().size() );
@@ -747,19 +849,30 @@ void BoardScreen::finish_all( Project& project ) {
     const bool stopped = auto_stop_, late = !stopped && left > 0 && auto_->busy();
     refit_ = true;
     auto_.reset();
+    if ( !made && !stopped && Seconds( std::chrono::steady_clock::now() - auto_from_ ).count() >= AUTO_MOST ) {
+        notice_ = { "The time was up", "The board stays as it was", "Press Auto to try again", false };
+        return;
+    }
+    if ( !made && searched_ && !stopped ) {
+        notice_ = { "No better drawing found", "The one that was there stays, with " + count( before, "connection", "connections" ) + " open", "Move a part, then press Auto again", false };
+        return;
+    }
     if ( !made ) {
-        notice_ = { "Nothing drawn", stopped ? "It was stopped before the first track" : "There is no way for any of them", stopped ? "Press Auto to start again" : "Give the parts more room. To make the board larger, tap its name and then Size", true };
+        notice_ = { "Nothing drawn", stopped ? "It was stopped before the first new track" : "There is no way for any of them", stopped ? "Press Auto to start again" : "Give the parts more room. To make the board larger, tap its name and then Size", true };
         return;
     }
     BoardEdit edit( project, file_, desk_ );
     if ( !changed( "Nothing drawn", edit, edit.draw_all( tracks, drops ) ) ) return;
     const auto more = notice_.second;
+    last_ = desk_->text();
+    drawings_.insert( signature( board() ) );
+    unfinished_ = ( stopped || late ) && !open_.empty();
     left = int( open_.size() ); // As the bar above it counts them.
     const int drawn = std::max( made, before - left );
     const auto& faults = desk_->faults().faults;
     const bool beside = left && std::any_of( faults.begin(), faults.end(), []( const auto& f ) { return f.rule == BoardRule::Outside; } );
     std::string second = left ? count( left, "stays", "stay" ) + " open. " + ( stopped ? "It was stopped, press Auto to go on" : late ? "The time was up, press Auto to go on" : beside ? "Drag the parts beside the board onto it, then press Auto" : "Move parts apart, or draw " + std::string( left == 1 ? "it" : "them" ) + " with Track" ) : "On both sides, with " + count( vias, "via", "vias" ) + ". Check looks everything over";
-    notice_ = { left ? std::to_string( drawn ) + " of " + std::to_string( drawn + left ) + " connections drawn" : made == 1 ? "The connection is drawn" : "All " + std::to_string( made ) + " connections drawn", second, more.empty() ? "Undo takes it all away again" : more, false };
+    notice_ = { left ? std::to_string( drawn ) + " of " + std::to_string( drawn + left ) + " connections drawn" : made == 1 ? "The connection is drawn" : "All " + std::to_string( made ) + " connections drawn", second, !more.empty() ? more : left ? "Undo takes it all away again" : "Press Auto again for another drawing. Undo takes it away", false };
 }
 
 void BoardScreen::work( Project& project ) {
@@ -771,10 +884,9 @@ void BoardScreen::work( Project& project ) {
     }
     if ( !auto_ ) return;
     // At first a few go one for each picture, so that there is something to see.
-    using Seconds = std::chrono::duration<float>;
     const auto now = std::chrono::steady_clock::now();
     const float step = std::clamp( Seconds( now - auto_seen_ ).count(), AUTO_STEP, AUTO_LONG );
-    const bool more = !auto_stop_ && Seconds( now - auto_from_ ).count() < AUTO_MOST && auto_->go_on( auto_->total() < ( auto_->first() ? FEW : FEW / 4 ) ? 0 : step );
+    const bool more = !auto_stop_ && Seconds( now - auto_from_ ).count() < AUTO_MOST && auto_->go_on( !tries_ && auto_->total() < ( auto_->first() ? FEW : FEW / 4 ) ? 0 : step );
     auto_seen_ = std::chrono::steady_clock::now();
     if ( !more ) finish_all( project );
 }

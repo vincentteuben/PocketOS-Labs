@@ -379,10 +379,10 @@ void test_round() {
 
 // All connections at once. Nothing may be wrong afterwards but what stayed open.
 void test_auto() {
-    const auto draw = [&]( const std::string& start, float width, float thin, int least, float seconds = 20 ) {
+    const auto draw = [&]( const std::string& start, float width, float thin, int least, float seconds = 20, int variant = 0 ) {
         const auto desk = desk_of( start );
         const int before = open_in( desk ), errors = desk->faults().errors;
-        AutoRoute route( desk, width, thin );
+        AutoRoute route( desk, width, thin, variant );
         EXPECT( route.total() + route.skipped() == before );
         for ( int turn = 0; route.go_on( 0.02f ) && route.spent() < seconds; ++turn ) EXPECT( route.made() <= route.total() );
         route.stop();
@@ -426,7 +426,66 @@ void test_auto() {
         all += open_in( start ), open += open_in( draw( board_with( parts ), 0.5f, 0.25f, 0 ) );
     }
     EXPECT( open * 20 <= all );
+    // Other ways to go about it keep the same promises.
+    int more = 0, total = 0;
+    for ( int variant = 1; variant <= 12; ++variant ) {
+        std::string parts;
+        for ( int i = 0; i < 12; ++i ) parts += part_of( "R" + std::to_string( i ), 8 + float( i % 3 ) * 20 + float( dice() % 5 ), 4 + float( i / 3 ) * 8 + float( dice() % 4 ), int( dice() % 4 ), int( dice() % 4 ) );
+        const auto start = desk_of( board_with( parts ) );
+        total += open_in( start ), more += open_in( draw( board_with( parts ), 0.5f, 0.25f, 0, 20, variant ) );
+        EXPECT( open_in( draw( text, 0.5f, 0.25f, 16, 20, variant ) ) == 0 );
+    }
+    EXPECT( more * 15 <= total );
     std::printf( "All at once: %d of %d connections drawn\n", all - open, all );
+}
+
+// Auto once more: its own tracks go, those of the user stay.
+void test_auto_again() {
+    const auto of_auto = []( const DeskPointer& desk ) { return std::count_if( desk->board().tracks.begin(), desk->board().tracks.end(), []( const auto& t ) { return t.automatic; } ); };
+    const std::string own = "(segment (start 20 10) (end 35 10) (width 0.5) (layer \"F.Cu\") (net 2) (tstamp 11111111-0000-4000-8000-0000000000aa))";
+    const std::string start = board_with( part_of( "R1", 15, 10, 1, 2 ) + part_of( "R2", 40, 10, 2, 3 ) + part_of( "R3", 15, 30, 3, 1 ) + part_of( "R4", 40, 30, 1, 3 ) + "\n  " + own );
+    give( { { NAME, start } } );
+    Project project;
+    BoardEdit edit( project, NAME, desk_of( start ) );
+    EXPECT( !BoardEdit::without_auto( *edit.desk() ) );
+    const auto draw = [&]( const DeskPointer& bare, int variant ) {
+        AutoRoute route( bare ? bare : edit.desk(), 0.5f, 0.25f, variant );
+        while ( route.go_on( 1 ) ) {}
+        EXPECT( route.made() == route.total() );
+        const auto error = edit.draw_all( route.tracks(), route.vias(), bare.get() );
+        expect( error.empty(), error.c_str(), __LINE__ );
+        EXPECT( open_in( edit.desk() ) == 0 && edit.desk()->faults().errors == 0 && contains( edit.desk()->text(), own ) );
+        EXPECT( of_auto( edit.desk() ) == int( edit.desk()->board().tracks.size() ) - 1 );
+    };
+    draw( nullptr, 0 );
+    std::set<std::string> texts;
+    for ( int variant = 1; variant < 6; ++variant ) {
+        const std::string before = edit.desk()->text();
+        const auto bare = BoardEdit::without_auto( *edit.desk() );
+        EXPECT( bare && bare->board().tracks.size() == 1 && bare->board().vias.empty() && open_in( bare ) == open_in( desk_of( start ) ) );
+        if ( !bare ) return;
+        draw( bare, variant );
+        texts.insert( edit.desk()->text() );
+        if ( variant < 5 ) continue;
+        // One step back is the drawing before.
+        project.undo( Project::Kind::Board );
+        EXPECT( text_of( project, NAME ) == before );
+        project.redo( Project::Kind::Board );
+        EXPECT( text_of( project, NAME ) == edit.desk()->text() );
+    }
+    // A part that moves takes them along as they are: the one of the user stays its own.
+    EXPECT( edit.move_part( 0, { -2, 3 } ).empty() );
+    const auto bare = BoardEdit::without_auto( *edit.desk() );
+    EXPECT( of_auto( edit.desk() ) > 0 && bare && !bare->board().tracks.empty() && bare->board().tracks.size() < edit.desk()->board().tracks.size() );
+    for ( const auto& t : bare->board().tracks ) EXPECT( t.net == 2 && !t.automatic );
+    // What is locked in KiCad stays, whoever drew it.
+    std::string locked = edit.desk()->text();
+    const size_t mark = locked.find( BY_AUTO );
+    const size_t item = locked.rfind( "(segment ", mark );
+    EXPECT( mark != locked.npos && item != locked.npos );
+    locked.insert( item + 9, "locked " );
+    const auto fixed = BoardEdit::without_auto( *desk_of( locked ) );
+    EXPECT( fixed && of_auto( fixed ) == 1 );
 }
 
 void test_moving() {
@@ -576,7 +635,7 @@ int edit_board( const char* file, const char* project_file, unsigned seed, int s
     return 0;
 }
 
-int auto_board( const char* file, const char* project_file, float seconds, const std::filesystem::path& out ) {
+int auto_board( const char* file, const char* project_file, float seconds, const std::filesystem::path& out, int variants ) {
     // Without the tracks that it has, so that there is something to do.
     std::string start = content_of( file );
     Tree tree;
@@ -595,7 +654,21 @@ int auto_board( const char* file, const char* project_file, float seconds, const
     give( { { NAME, start } } );
     Project project;
     BoardEdit edit( project, NAME, desk );
-    const auto error = route.made() ? edit.draw_all( route.tracks(), route.vias() ) : "";
+    std::string error = route.made() ? edit.draw_all( route.tracks(), route.vias() ) : "";
+    // Again and again in another way, each in the place of the one before.
+    for ( int variant = 1; variant <= variants && error.empty() && route.made(); ++variant ) {
+        const auto bare = BoardEdit::without_auto( *edit.desk() );
+        if ( !bare ) return std::printf( "nothing of its own\n" ), 1;
+        AutoRoute next( bare, 0.5f, 0.25f, variant );
+        while ( next.go_on( 0.1f ) && next.spent() < seconds ) {}
+        next.stop();
+        if ( !next.made() ) continue;
+        error = edit.draw_all( next.tracks(), next.vias(), bare.get() );
+        if ( variant < variants && error.empty() ) continue;
+        std::ofstream( out, std::ios::binary ) << edit.desk()->text();
+        std::printf( "%d of %d connections in variant %d, %.1f s. %s\n", next.made(), next.total() + next.skipped(), variant, double( next.spent() ), error.c_str() );
+        return error.empty() ? 0 : 1;
+    }
     std::ofstream( out, std::ios::binary ) << edit.desk()->text();
     std::printf( "%d of %d connections, %zu tracks, %zu vias, %.1f s. %s\n", route.made(), route.total() + route.skipped(), route.tracks().size(), route.vias().size(), double( route.spent() ), error.c_str() );
     return error.empty() ? 0 : 1;
@@ -632,6 +705,7 @@ void test_board_edit() {
     test_old_board();
     test_round();
     test_auto();
+    test_auto_again();
     test_moving();
     test_at_random();
 }

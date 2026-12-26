@@ -28,7 +28,8 @@ class AutoRoute {
 public:
     // (width) of a track where there is room, and (thin) where that finds no way.
     // Below what the rules ask for it is made wider.
-    AutoRoute( DeskPointer desk, float width, float thin );
+    // Every (variant) goes about it in another way; 0 is the plain one.
+    AutoRoute( DeskPointer desk, float width, float thin, int variant = 0 );
 
     // Works for about this long. False when it is done.
     bool go_on( float seconds );
@@ -78,6 +79,7 @@ private:
     DeskPointer desk_;
     std::unique_ptr<Copper> copper_;
     int layers_[2] = { -1, -1 };
+    float lean_[2][4] = {}; // What a step costs more, by layer and direction.
     std::vector<Link> links_;
     std::vector<int> queue_;
     std::vector<Route> best_;

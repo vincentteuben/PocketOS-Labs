@@ -10,6 +10,7 @@
 #include <cmath>
 #include <map>
 #include <queue>
+#include <random>
 #include <set>
 
 namespace pocketos::koper {
@@ -25,6 +26,8 @@ constexpr float DROP = 5;              // The same for a via.
 constexpr float THROUGH = 6;           // For each millimetre through something that then has to go.
 constexpr float MARGIN = 0.2f;         // More room than the rules ask, where it is there.
 constexpr float TIGHT = 0.6f;          // What it costs to go without, for each millimetre.
+constexpr float SIDE = 0.4f;           // More for the side that a variant does not prefer,
+constexpr float ACROSS = 0.6f;         // and for a direction that belongs to the other side.
 constexpr int MOST_TRIES = 14;         // Of one connection.
 constexpr size_t MAX_LINKS = 3000;
 constexpr int WAYS[8][2] = { { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 }, { -1, -1 }, { 0, -1 }, { 1, -1 } };
@@ -36,7 +39,7 @@ bool same( Point a, Point b ) { return distance( a, b ) < 1e-4f; }
 } // namespace
 
 
-AutoRoute::AutoRoute( DeskPointer desk, float width, float thin ) : desk_( std::move( desk ) ), copper_( std::make_unique<Copper>( desk_->board(), desk_->rules() ) ) {
+AutoRoute::AutoRoute( DeskPointer desk, float width, float thin, int variant ) : desk_( std::move( desk ) ), copper_( std::make_unique<Copper>( desk_->board(), desk_->rules() ) ) {
     const auto& board = desk_->board();
     layers_[0] = board.layer( "F.Cu" ), layers_[1] = board.layer( "B.Cu" );
     const uint64_t both = copper_->bit( layers_[0] ) | copper_->bit( layers_[1] );
@@ -52,6 +55,26 @@ AutoRoute::AutoRoute( DeskPointer desk, float width, float thin ) : desk_( std::
         else links_.push_back( std::move( link ) );
     }
     std::stable_sort( links_.begin(), links_.end(), []( const Link& a, const Link& b ) { return a.length < b.length; } );
+    if ( variant ) {
+        // The short ones still go first, but not as strictly.
+        std::mt19937 dice( uint32_t( variant ) * 7919u );
+        std::vector<std::pair<float, Link>> mixed;
+        for ( auto& l : links_ ) {
+            const float turn = l.length * ( 0.4f + 1.2f * float( dice() % 1000 ) / 1000 );
+            mixed.push_back( { turn, std::move( l ) } );
+        }
+        std::stable_sort( mixed.begin(), mixed.end(), []( const auto& a, const auto& b ) { return a.first < b.first; } );
+        for ( size_t i = 0; i < mixed.size(); ++i ) links_[i] = std::move( mixed[i].second );
+        // One side is preferred, or each side has its own direction.
+        for ( const int side : { 0, 1 } )
+            for ( int d = 0; d < 4; ++d )
+                switch ( variant % 4 ) {
+                case 1: lean_[side][d] = side == 0 ? SIDE : 0; break;
+                case 2: lean_[side][d] = d % 2 ? ACROSS / 2 : ( d == 0 ) == ( side == 0 ) ? 0 : ACROSS; break;
+                case 3: lean_[side][d] = side == 1 ? SIDE : 0; break;
+                default: lean_[side][d] = d % 2 ? ACROSS / 2 : ( d == 0 ) == ( side == 1 ) ? 0 : ACROSS; break;
+                }
+    }
     for ( size_t i = 0; i < links_.size(); ++i ) queue_.push_back( int( i ) );
 }
 
@@ -306,7 +329,7 @@ AutoRoute::Route AutoRoute::find( int number, float width, const Look& look, std
             bend = std::min( bend, 8 - bend );
             if ( bend > 2 || state_[size_t( next )] >= 2 || !free( next ) ) continue;
             const float length = pitch * ( d % 2 ? 1.4142f : 1 );
-            offer( next, base + length * ( 1 + extra_[size_t( next )] ) + CORNER * float( bend ), int8_t( d ) );
+            offer( next, base + length * ( 1 + extra_[size_t( next )] + lean_[layer][d % 4] ) + CORNER * float( bend ), int8_t( d ) );
         }
         const int other = ( 1 - layer ) * cells + cell;
         if ( drops && came != VIA && state_[size_t( other )] < 2 && via_free( cell ) && free( other ) ) offer( other, base + DROP + 2 * via_extra_[size_t( cell )] + pitch * extra_[size_t( other )], VIA );

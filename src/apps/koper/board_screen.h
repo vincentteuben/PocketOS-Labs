@@ -34,6 +34,7 @@
 #include <chrono>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 
 namespace pocketos::koper {
@@ -120,8 +121,10 @@ private:
     void let_loose();
     void choose_width();
     void start_drawing();
-    void start_all();
+    void start_all( bool only_open = false );    // Otherwise also what Auto drew before.
+    void try_all( int variant );
     void finish_all( Project& project );
+    void finish_again( Project& project );       // The same when it drew before.
     void go_on( const std::string& net, Point at, uint64_t layers );
 
     // After a change, also one by Undo. (error) is why there was none.
@@ -176,6 +179,18 @@ private:
     Grip start_;
     std::unique_ptr<AutoRoute> auto_; // While it is busy.
     bool auto_stop_ = false;
+    bool unfinished_ = false;   // Auto had no time for all, so it goes on where it was.
+    struct Drawing {
+        std::vector<NewTrack> tracks;
+        std::vector<NewVia> vias;
+    };
+    DeskPointer kept_;          // The board as it is, while Auto looks for another drawing.
+    size_t kept_open_ = 0;      // How many connections are open on it.
+    int variant_ = 0, tries_ = 0;
+    bool searched_ = false;     // There was no other drawing, so now it tries only what is open.
+    std::set<std::string> drawings_; // What Auto showed already.
+    std::string last_;          // What it showed last, on a board that did not change since.
+    std::optional<Drawing> earlier_; // One of those, for when there is nothing new.
     std::chrono::steady_clock::time_point auto_from_, auto_seen_; // When it began, and the last picture.
     std::function<void( Project& )> later_; // A change that waits until the screen says so.
     int later_in_ = 0;          // Pictures.

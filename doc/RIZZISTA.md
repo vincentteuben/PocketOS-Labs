@@ -116,6 +116,13 @@ app uses the public app interface and the public system font only.
   it goes through the same check as a track by hand. What finds no way stays open, and
   the app tells how many. A person still decides where the parts stand, and that
   matters most.
+- **Auto again is another drawing.** Its tracks carry a mark in their identity
+  (`-8a07-` in the uuid), which KiCad leaves as it is. Pressing Auto once more, also
+  after a part moved, takes up only those tracks and draws them in another way: the
+  connections in another order, one side preferred, or each side with its own direction.
+  A drawing that leaves more open than the present one is not shown. When there is
+  nothing new the earlier ones come round again. Tracks by hand and locked ones stay.
+  The version before 0.5.2 made no marks, so its tracks count as those of the user.
 - **No via in a pad on the surface**, because the solder would run away through it.
 - **A new board is a start.** Every part stands in rows, each near what it connects to,
   with an edge around them. Moving the parts to a good place is the work of the user.

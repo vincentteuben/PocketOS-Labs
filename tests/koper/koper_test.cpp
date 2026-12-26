@@ -1476,7 +1476,7 @@ int main( int argc, char** argv ) {
     if ( argc == 3 && mode == "--board-box" ) return write_board_box( argv[2] );
     if ( ( argc == 3 || argc == 4 ) && mode == "--check-board" ) return check_board( argv[2], argc == 4 ? argv[3] : nullptr );
     if ( argc == 5 && mode == "--make-board" ) return make_project_board( argv[2], argv[3], argv[4] );
-    if ( argc == 6 && mode == "--auto-board" ) return auto_board( argv[2], argv[3], float( std::atof( argv[4] ) ), argv[5] );
+    if ( ( argc == 6 || argc == 7 ) && mode == "--auto-board" ) return auto_board( argv[2], argv[3], float( std::atof( argv[4] ) ), argv[5], argc == 7 ? std::atoi( argv[6] ) : 0 );
     if ( argc == 7 && mode == "--edit-board" ) return edit_board( argv[2], argv[3], unsigned( std::atoi( argv[4] ) ), std::atoi( argv[5] ), argv[6] ) || failures;
     if ( argc == 9 && mode == "--board" )
         return write_board( argv[2], float( std::atof( argv[3] ) ), float( std::atof( argv[4] ) ), float( std::atof( argv[5] ) ), std::atoi( argv[6] ), std::atoi( argv[7] ), argv[8] );

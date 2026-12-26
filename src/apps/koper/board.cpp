@@ -857,6 +857,8 @@ void Board::Reader::zone( Node item ) {
     part_ = owner;
 }
 
+static bool by_auto( Node item ) { return ( item.find( "uuid" ) ? item.find( "uuid" ) : item.find( "tstamp" ) ).word( 1 ).find( BY_AUTO ) == 13; }
+
 void Board::Reader::via( Node item ) {
     const Point at = point( item.find( "at" ) );
     const int number = net( item );
@@ -868,7 +870,7 @@ void Board::Reader::via( Node item ) {
     const int first = layers.front(), last = layers.back();
     layers.clear();
     for ( int layer = first; layer <= last; ++layer ) layers.push_back( layer );
-    out_.vias.push_back( { at, size, drill, first, last, number, item.flag( "locked" ), source_ } );
+    out_.vias.push_back( { at, size, drill, first, last, number, item.flag( "locked" ), source_, by_auto( item ) } );
     layers = without_unused( item, std::move( layers ), at, size / 2 );
     const Node stack = item.find( "padstack" );
     if ( int( layers.size() ) == out_.copper && !stack ) add( { &out_.through, -1 }, dot );
@@ -988,7 +990,7 @@ void Board::Reader::read( Node root ) {
         } else if ( name == "footprint" || name == "module" ) footprint( n );
         else if ( name == "segment" ) {
             const auto place = target( n.find( "layer" ).word( 1 ) );
-            const Track t{ point( n.find( "start" ) ), point( n.find( "end" ) ), n.find( "width" ).value( 1 ), place.number, net( n ), false, n.flag( "locked" ), source_ };
+            const Track t{ point( n.find( "start" ) ), point( n.find( "end" ) ), n.find( "width" ).value( 1 ), place.number, net( n ), false, n.flag( "locked" ), source_, by_auto( n ) };
             if ( add( place, { t.a, t.b, t.width, t.net, NO_OWNER } ) != size_t( -1 ) ) out_.tracks.push_back( t );
         } else if ( name == "arc" ) {
             const auto place = target( n.find( "layer" ).word( 1 ) );

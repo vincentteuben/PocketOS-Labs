@@ -90,6 +90,7 @@ struct Track {
     bool curved = false;
     bool locked = false;
     size_t source = 0;
+    bool automatic = false; // Drawn by Auto, which may take it up again.
 };
 
 struct Via {
@@ -100,7 +101,12 @@ struct Via {
     int net = NO_NET;
     bool locked = false;
     size_t source = 0;
+    bool automatic = false;
 };
+
+// What the identity of copper from Auto has in it. RFC 9562 keeps version 8 free for
+// a use of one's own, and KiCad leaves an identity as it is.
+constexpr char BY_AUTO[] = "-8a07-";
 
 struct Pad {
     std::string number;

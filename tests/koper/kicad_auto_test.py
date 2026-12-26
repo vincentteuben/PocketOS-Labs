@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Draws all connections of boards at once and lets KiCad judge the result.
 
-    kicad_auto_test.py [--seconds N] FILE [...]
+    kicad_auto_test.py [--seconds N] [--variants N] FILE [...]
 
 Of a .kicad_pcb the tracks go first; of a .kicad_sch a new board is made. KiCad may find
 nothing that it did not find before the tracks were there, and what RIZZISTA says is
-connected has to be connected. Needs KiCad 8 or later; KICAD_CLI names the program.
+connected has to be connected. With --variants it goes on to another drawing, which
+comes in the place of the first one. Needs KiCad 8 or later; KICAD_CLI names the program.
 """
 import argparse
 import collections
@@ -30,7 +31,7 @@ def faults(board):
     return collections.Counter(v["type"] for v in found["violations"] if v["type"] in KINDS), len(found["unconnected_items"])
 
 
-def judge(file, seconds):
+def judge(file, seconds, variants):
     with tempfile.TemporaryDirectory() as folder:
         start, before, after = (Path(folder) / f"{name}.kicad_pcb" for name in ("start", "before", "after"))
         rules = file.with_suffix(".kicad_pro")
@@ -46,7 +47,7 @@ def judge(file, seconds):
             if rules.exists():
                 shutil.copyfile(rules, board.with_suffix(".kicad_pro"))
         subprocess.run([TEST, "--auto-board", start, rules, "0", before], capture_output=True)
-        run = subprocess.run([TEST, "--auto-board", start, rules, str(seconds), after], capture_output=True, text=True, errors="replace")
+        run = subprocess.run([TEST, "--auto-board", start, rules, str(seconds), after, str(variants)], capture_output=True, text=True, errors="replace")
         words = run.stdout.strip()
         if run.returncode:
             return "FAIL " + words + run.stderr[-300:]
@@ -60,11 +61,12 @@ def judge(file, seconds):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seconds", type=float, default=15)
+    parser.add_argument("--variants", type=int, default=0)
     parser.add_argument("files", nargs="+", type=lambda a: Path(a).resolve())
     args = parser.parse_args()
     failed = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        for file, result in zip(args.files, pool.map(lambda f: judge(f, args.seconds), args.files)):
+        for file, result in zip(args.files, pool.map(lambda f: judge(f, args.seconds, args.variants), args.files)):
             failed += not result.startswith("PASS")
             print(f"{file.name}: {result}", flush=True)
     print(f"{len(args.files)} files, {failed} failed")

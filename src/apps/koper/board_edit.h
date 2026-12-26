@@ -92,7 +92,9 @@ public:
     std::string turn_part( int part );                // A quarter to the left.
     std::string draw_track( const Trip& trip, std::vector<Point>& way );
     std::string place_via( int net, Point at );
-    std::string draw_all( const std::vector<NewTrack>& tracks, const std::vector<NewVia>& vias );
+    // What Auto made. The nets have the numbers of this board, or of (from): the board
+    // without_auto(). Then it comes in the place of what Auto drew before.
+    std::string draw_all( const std::vector<NewTrack>& tracks, const std::vector<NewVia>& vias, const Desk* from = nullptr );
     std::string remove_run( int track );
     std::string remove_via( int via );
     std::string remove_part( int part );             // Its tracks stay.
@@ -106,6 +108,9 @@ public:
     // Changes that the schematic asks for. These can bring faults, which the user then sees.
     std::string catch_up( std::vector<Project::Edit> edits, const std::string& undone ) { return commit( std::move( edits ), undone, false ); }
 
+    // The board without what Auto drew on it, or null when there is nothing of that.
+    static DeskPointer without_auto( const Desk& desk );
+
     // The width and height of the edge, when it is a plain rectangle.
     static bool rectangle( const Desk& desk, Box& box );
 
@@ -114,10 +119,11 @@ private:
     std::string shift( int part, Point by, bool turn );
     std::string commit( std::vector<Project::Edit> edits, const std::string& undone, bool strict = true );
     std::string net_text( int net ) const;
-    std::string segment( Point a, Point b, float width, int layer, int net ) const;
-    std::string via( const NewVia& via ) const;
+    std::string segment( Point a, Point b, float width, int layer, int net, bool automatic ) const;
+    std::string via( const NewVia& via, bool automatic ) const;
     Project::Edit behind( const std::vector<std::string>& items ) const;
     Project::Edit without( size_t source ) const;
+    static void beside( std::vector<Project::Edit>& edits, Project::Edit last );
 
     Project& project_;
     std::string file_;

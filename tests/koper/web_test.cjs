@@ -352,6 +352,29 @@ const shots = process.argv[2];
         const third = await save_board();
         if (shots) fs.writeFileSync(path.join(shots, shape + "-auto.kicad_pcb"), third);
 
+        // Once more is another drawing, also after a part moved. Undo has the last one back.
+        const drawings = [await picture(page)];
+        for (const step of ["again", "third"]) {
+            await page.mouse.click(...auto, {delay: 70});
+            await page.waitForTimeout(3000);
+            seen = await check(page, shape + "-auto-" + step, drawings.at(-1), "Another drawing: Every connection is made");
+            drawings.push(seen);
+        }
+        const fourth = await save_board();
+        assert.equal(fourth.split('(net ').length > 20 && fourth.includes("-8a07-"), true, "the file knows what Auto drew");
+        await tap(page, 100, 118);
+        await pull(spot(middle), spot([middle[0], middle[1] - 1.5]));
+        await check(page, shape + "-auto-moved", seen, "R1");
+        await page.mouse.click(...auto, {delay: 70});
+        await page.waitForTimeout(3000);
+        seen = await check(page, shape + "-auto-after-move", null, "Another drawing: Every connection is made");
+        await tap(page, w - 74 - 122, 34);
+        await check(page, shape + "-auto-undo", null, "Undone: The drawing before this one is back");
+        await tap(page, w - 74 - 122, 34);
+        await check(page, shape + "-auto-undo-move", null, "Undone: R1 is back where it was");
+        // That is the board as it was saved.
+        assert(!(await page.locator("canvas").getAttribute("aria-label")).includes("not saved"), shape + ": nothing to save");
+
         // The other side is told, and seen: its tracks come forward.
         const unswapped = await picture(page);
         await tap(page, ...board_tool(1));
