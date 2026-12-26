@@ -221,3 +221,13 @@ iPad-local identity, slot and audit persistence; real guest RAM lives only
 for a connected session. Frozen Core/Contracts/NEITH remain untouched.
 [Admin protocol and build](doc/PERMANENT_CONTACT.md) ·
 [Verified external acceptance](doc/benchmarks/2026-12-26-permanent-contact/).
+
+## Experiment 007 — RADIO ADMIN
+
+A headless PocketOS controller sends HMAC-authenticated, replay-protected
+management messages as native NEITH unicasts over the private WSS transport.
+A separate remote PocketOS mailbox survives managed guest reboot/update/
+rollback, preserving management contact while target RAM is replaced.
+No browser UI, database, paid runner or Core changes.
+[Protocol and CLI](doc/RADIO_ADMIN.md) ·
+[Automatic live acceptance](doc/benchmarks/2026-12-26-radio-admin/).

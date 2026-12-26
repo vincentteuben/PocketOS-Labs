@@ -1,0 +1,10 @@
+[
+  {"op":"INFO"},
+  {"op":"PING"},
+  {"op":"REGISTRY","path":"/IDENTITY/euid"},
+  {"op":"REBOOT"},
+  {"op":"UPDATE","slot":"B"},
+  {"op":"INFO"},
+  {"op":"ROLLBACK"},
+  {"op":"INFO"}
+]

@@ -44,7 +44,7 @@ export function parse(text) {
     return r;
 }
 
-class Guest {
+export class Guest {
     constructor(module,meta,id) {
         this.id=id;this.meta=meta;this.in=[];this.out=[];this.seq=0;
         const start=performance.now();

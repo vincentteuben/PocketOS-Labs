@@ -11,6 +11,10 @@ const [, ,input,output]=process.argv;
 if(!input||!output)throw Error('Usage: node package.mjs PINNED_WASM OUTPUT_SERVER_DIR');
 mkdirSync(output,{recursive:true});
 prepare(input,output,true);
-for(const [from,to] of [['entry.js','index.js'],['service.mjs','service.mjs'],['supervisor.mjs','supervisor.mjs']])
+mkdirSync(resolve(output,'permanent-contact'),{recursive:true});
+mkdirSync(resolve(output,'radio-admin'),{recursive:true});
+for(const [from,to] of [['entry.js','index.js'],['service.mjs','permanent-contact/service.mjs'],['supervisor.mjs','permanent-contact/supervisor.mjs']])
     copyFileSync(resolve(source,from),resolve(output,to));
+for(const name of ['protocol.mjs','endpoint.mjs','route.mjs'])
+    copyFileSync(resolve(source,'../radio-admin',name),resolve(output,'radio-admin',name));
 writeFileSync(resolve(output,'page.mjs'),'export default '+JSON.stringify(readFileSync(resolve(source,'index.html'),'utf8'))+';\n');

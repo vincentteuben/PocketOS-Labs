@@ -1,9 +1,11 @@
 import {Supervisor,parse,CUTOFF,MAX_OPS,SESSION_MS} from './supervisor.mjs';
+import {radioRoute} from '../radio-admin/route.mjs';
 
 // Auth is enforced by owner-private Sites; the same-origin check prevents
 // cross-site WebSocket hijacking. Never deploy with a public audience.
 export function service(modules,manifest,page) {
     let sessions=0;
+    const radio=radioRoute(modules,manifest);
     const headers={'cache-control':'no-store','x-content-type-options':'nosniff',
         'content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' wss:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"};
     const reply=(body,status=200,extra={})=>new Response(body,{status,headers:{...headers,...extra}});
@@ -11,6 +13,7 @@ export function service(modules,manifest,page) {
         const url=new URL(req.url);
         if(Date.now()>=CUTOFF)return reply('Free experiment window closed',410);
         if(url.pathname==='/'&&req.method==='GET')return reply(page,200,{'content-type':'text/html;charset=utf-8'});
+        if(url.pathname==='/radio-admin')return radio(req,reply);
         if(url.pathname!=='/admin'||req.method!=='GET'||req.headers.get('upgrade')?.toLowerCase()!=='websocket')return reply('Not found',404);
         if(req.headers.get('origin')!==url.origin)return reply('Origin denied',403);
         if(sessions>=2)return reply('Busy',429);

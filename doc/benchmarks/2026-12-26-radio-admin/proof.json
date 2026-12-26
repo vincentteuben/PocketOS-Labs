@@ -1,0 +1,1026 @@
+{
+  "status": "RADIO_ADMIN_PASS",
+  "timestamp_utc": "2026-12-26T20:48:57Z",
+  "transport": "owner-private WSS carrying native NEITH Radio bytes",
+  "test": "actual controller / independent native management mailbox / managed guest",
+  "commands": [
+    {
+      "op": "INFO",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "b4944f6be02f6478badfbdd8",
+      "text": "> version\nPocketOS 1.1.0\n",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 125,
+          "sha256": "15ea1fa169c8d62172f3c7413b7b56e9ad622e7677975787a136cb7ee0957937"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 270,
+          "sha256": "366d38b42f4e10f204f6714b6c11b124d561c2b81a401dbe64bd5d494958bba6"
+        },
+        {
+          "bytes": 267,
+          "sha256": "27c6d443c6954e309ffdacb2e397ed8b0d04a1c2d3000c4d095c50a6ec855d3c"
+        },
+        {
+          "bytes": 267,
+          "sha256": "ea21964a6c64b3294894986886213154b8ef46a87a9c9b6e711ea5945660c0a5"
+        },
+        {
+          "bytes": 267,
+          "sha256": "d128e4895ecfc9bd727e54b3532ccf305f7f729a5263fd2b42b4866e48161f84"
+        },
+        {
+          "bytes": 270,
+          "sha256": "0cd5ef695161b27cfe053bfc99dad01f2de14d5348459d9a4daae358f6c6c304"
+        },
+        {
+          "bytes": 176,
+          "sha256": "37add1aa76b21dbe925cfd33d0b9afc30534880e2ab00108f182813874a3b3d6"
+        }
+      ],
+      "rtt_ms": 55.827
+    },
+    {
+      "op": "PING",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "b4944f6be02f6478badfbdd8",
+      "text": "> core status\ndrivers 3, services 3, apps 1\nworkload 0%, loop 0 us, draw 0 us\nstate 88736/90112 bytes, framebuffer 0 bytes\napp VMHOST, target 50 FPS, animations on\nregistry rejected writes 0\nCPU 0 MHz, 1 core(s), 0.0% load\n",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 124,
+          "sha256": "02d3e06d47b6ae3fa7185acf271d451176802f5135bde3d056d7ff5d85bcda54"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 267,
+          "sha256": "53ad744b3c6e75ecf34e97d433c5b045280bb736f0a49fabed8cd595321ae135"
+        },
+        {
+          "bytes": 267,
+          "sha256": "a183aca31f6090618455628ec2411359460f80015308305227c35b512041d2d3"
+        },
+        {
+          "bytes": 268,
+          "sha256": "b77a97d6629d57e2dc26f1fd626e724c5a4f96d11bd934a5777ea840a76388b2"
+        },
+        {
+          "bytes": 268,
+          "sha256": "4d1546bbb06b95c33c5ce75def1cd6814951ebb520529a28b9520862f83e8e59"
+        },
+        {
+          "bytes": 268,
+          "sha256": "1398fb320fda236611ba0f6bdf0977956391a30b714755c00aec862e07a7a67f"
+        },
+        {
+          "bytes": 268,
+          "sha256": "6cef4f25a20ccdd1c08525c7f6858fd1b7d647a8c79660390b04bfba133ebbba"
+        },
+        {
+          "bytes": 218,
+          "sha256": "4525daa91956f3f7eb87008f60cdebfa03abba678019f235289635a5bf7a9311"
+        }
+      ],
+      "rtt_ms": 38.689
+    },
+    {
+      "op": "UPTIME",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "b4944f6be02f6478badfbdd8",
+      "text": "Actual guest uptime 137 ms",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 127,
+          "sha256": "39cd018f27be7d7e01fe2d1a6c7541f1dce56daa1c6308fa0c4efe0bc288e9a1"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 268,
+          "sha256": "ef3de3bf6360c06903012fdcca5a4edfec2c993f76fb12384e3e41699eb6f164"
+        },
+        {
+          "bytes": 267,
+          "sha256": "23b015be924f4b2d604bcd791b346c2b6e97f4bdacb15ddef6438316282f7ed9"
+        },
+        {
+          "bytes": 267,
+          "sha256": "76956c6e09a6d8a82dc13dffbfc53db7d99ca011f25304cb51d26d38a3dfc577"
+        },
+        {
+          "bytes": 267,
+          "sha256": "f7e8bb1a079f2f2f97ffdbf2b6bbe1c012cf0b9a2a85624f5d2e879993651420"
+        },
+        {
+          "bytes": 270,
+          "sha256": "614fdea0da721e25f23dc794c68883bf5ff0f1fd32ddb7878962a75185de916e"
+        },
+        {
+          "bytes": 169,
+          "sha256": "9d1ee1d0fe1a404dfc77ee6220c577ccfb6cc47692412d89a91eac2afcaa65e5"
+        }
+      ],
+      "rtt_ms": 31.945
+    },
+    {
+      "op": "REGISTRY",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "b4944f6be02f6478badfbdd8",
+      "text": "> registry get /IDENTITY/euid\n/IDENTITY/euid = 9B:1B:83:41:F8:D5:44:B2\n",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 152,
+          "sha256": "e1ad9ad77bec0c59a8c3de0e8c7f3e8975992ecb2f322e3c20a9d4b2713250d5"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 267,
+          "sha256": "f5f6169c8b5dbc0bb421249e3ec28950dd8847f6be058fc9c79f0259de29e6a0"
+        },
+        {
+          "bytes": 268,
+          "sha256": "2fc35155ff8819527a2e49ebdcc00c3bf7e8baeeef953af619d434445d2b6ff3"
+        },
+        {
+          "bytes": 268,
+          "sha256": "fbfa858686e811968c2a982106fa48dad9d164bdcbdf542573ea87a240423e49"
+        },
+        {
+          "bytes": 268,
+          "sha256": "33bbd7601d3c7fe205443b577fc4249ceecb5a7d1d919f4b91e83eab532784d3"
+        },
+        {
+          "bytes": 268,
+          "sha256": "594f057b3c437bdbcc58cad00f19167aa0121ad8df936340c5d4822c15e8d3b2"
+        },
+        {
+          "bytes": 229,
+          "sha256": "ec71e3ddb6373ef90c398e6c164d34069d7fe86f610b3090b586c7cf0ac8253d"
+        }
+      ],
+      "rtt_ms": 31.593
+    },
+    {
+      "op": "VM_STATUS",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "b4944f6be02f6478badfbdd8",
+      "text": "VM Empty: Empty, ABI 0, memory 0 bytes, pc=65535 opcode=65535 instructions=0 elapsed_us=0\n",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 129,
+          "sha256": "91a792c01c83c34fd362a641fb785af57fa64a900c63182b910b6ccb20fa2411"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 268,
+          "sha256": "46b884d390dc4ee62e12cf86c4559f3b6054de8769c3d4da0bcc74b73b1ed6ff"
+        },
+        {
+          "bytes": 268,
+          "sha256": "13ed03db53683c882a999faa465ca84219f1f93cdc373cc63812e7486520e9f7"
+        },
+        {
+          "bytes": 267,
+          "sha256": "1ace1850047c0562bbd6b7df9d081e5131bd82f3717cd72b8a14c5b5e2da2cd4"
+        },
+        {
+          "bytes": 267,
+          "sha256": "d761af75c069f2641931ffcf24ac489cad7b8778bb6cde0a99a37240e6799d88"
+        },
+        {
+          "bytes": 268,
+          "sha256": "1ddf37e7b52f0d3609b64f56297b6e07456866bc9de38991d68b2c83fbc1f47a"
+        },
+        {
+          "bytes": 248,
+          "sha256": "f4ba7ee1e617d8ed176fe90910f20881e3cdd696be9ac8df3bcf921d2a06e310"
+        }
+      ],
+      "rtt_ms": 34.876
+    },
+    {
+      "op": "VM_LOAD",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "b4944f6be02f6478badfbdd8",
+      "text": "VM Loaded: Ready, ABI 0, memory 16 bytes, pc=65535 opcode=65535 instructions=0 elapsed_us=0\n",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 267,
+          "sha256": "8d4da73bdb0d558f05177581785cd93c3f4235bc818bf4eff9d198a832651bb0"
+        },
+        {
+          "bytes": 268,
+          "sha256": "3c75f5474e8f7a2347005c60ab5d59db2c2573eaa12b9d232cb2c9d02c15fd42"
+        },
+        {
+          "bytes": 240,
+          "sha256": "c1e093f4d20a502a28972f726dbe8050449322735f4eb2e724804b951185035c"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 267,
+          "sha256": "9765630ad8c44907e90d4965d6649a36b132c412369e2993c3a6dee59317a017"
+        },
+        {
+          "bytes": 269,
+          "sha256": "b9e70ec90499de8a032ac766eac93953a9a927c8bc41709e0083102b4a8b2798"
+        },
+        {
+          "bytes": 267,
+          "sha256": "f2506cf7433fc7a185ebfd31f305ee1502e3a199e022dcf61cb44e490b008bdc"
+        },
+        {
+          "bytes": 268,
+          "sha256": "ef62bc50f6a1baa092b1f64527fea8e1e209c1100878619ccf0951bdd2cc405f"
+        },
+        {
+          "bytes": 269,
+          "sha256": "f179933ff58fed1c0c8473d7d9c5e9b452fda035dc1f6a6eae3efb2a2536b012"
+        },
+        {
+          "bytes": 250,
+          "sha256": "12809c0a40e445671215d07df38d1c6236fad4f3d9ee0e51a362c3099d4c566a"
+        }
+      ],
+      "rtt_ms": 86.506
+    },
+    {
+      "op": "VM_START",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "b4944f6be02f6478badfbdd8",
+      "text": "VM Active: Halted, ABI 0, memory 16 bytes, pc=0 opcode=0 instructions=1 elapsed_us=0\n",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 129,
+          "sha256": "bbb739145ad0a80a3ddebe96d8c1aafb73afcc0fac299675dc0036d9a67efa50"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 267,
+          "sha256": "ad96aee638bf91767e5f334d1eb0b6a7209065f7e749ee678d80f4b83296120e"
+        },
+        {
+          "bytes": 268,
+          "sha256": "d858bbeb773533ba48e6f96514c21fcd6c40fa6ac2bbf25c01a63e9b06f8eebc"
+        },
+        {
+          "bytes": 267,
+          "sha256": "7bd0ad544dfab25f1b482161fdcfba3d4a7322f137ac7c027d4194795d3e6a73"
+        },
+        {
+          "bytes": 267,
+          "sha256": "a327489f2310733982281a00ab7ad6068f8f569f75e2937880513530055c3b7a"
+        },
+        {
+          "bytes": 269,
+          "sha256": "38e37590d660d7918dd959888e4557b6afca2654d1a4e28d175f7bf68de1be23"
+        },
+        {
+          "bytes": 238,
+          "sha256": "b2dac7446c8bcdb7465b8da597bacecb3bacadc13cde987dd86f8f732c2da703"
+        }
+      ],
+      "rtt_ms": 45.46
+    },
+    {
+      "op": "VM_TICK",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "b4944f6be02f6478badfbdd8",
+      "text": "VM Active: Halted, ABI 0, memory 16 bytes, pc=0 opcode=0 instructions=1 elapsed_us=0\n",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 127,
+          "sha256": "91e8cc0970517699d0ca2318b2987b382e1c0b211232ed721d0d2db18ec51a0d"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 267,
+          "sha256": "603d6ce717317e460124234e2601d65232b0a8d77d5b4677965fe22f3603ecd2"
+        },
+        {
+          "bytes": 268,
+          "sha256": "a585478a04e6880b0dba3e39015bebdf36c5919c28260b637fe253a02e1b6aba"
+        },
+        {
+          "bytes": 268,
+          "sha256": "62fba954a87f0df8385f4f071b173fca9e8a917096207844c6f7b2e21bdc2647"
+        },
+        {
+          "bytes": 267,
+          "sha256": "f785149d66d1ff32e7ed334a07bf1f2118d8dc445f7a04c28c9f4c77e319bbcb"
+        },
+        {
+          "bytes": 268,
+          "sha256": "30679efd0eb128c7dba95248d850998078afd1fe02a7ddeaf679ccff95fa7427"
+        },
+        {
+          "bytes": 236,
+          "sha256": "35e1a03e820c5280e7ab66470b12d1cd07d678e58fe3584fba62123db70b43e2"
+        }
+      ],
+      "rtt_ms": 33.319
+    },
+    {
+      "op": "VM_OUTPUT",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "b4944f6be02f6478badfbdd8",
+      "text": "",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 129,
+          "sha256": "cb8fc2831af80612cef7e59dbeab3bc07a2b91a2cb1475d124f09e9e45c5a09b"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 268,
+          "sha256": "dfb0bd47aa2ac0e300335154fb5162781fc26f037a49018855bc180d33859353"
+        },
+        {
+          "bytes": 267,
+          "sha256": "89062eeb3ad01cdbf8c889233afb72b41aba7ae83870cba0e18c876f1232234b"
+        },
+        {
+          "bytes": 268,
+          "sha256": "55484bf538850d15a3ea7a66ff1d86e30ff2ac42fb94ef8812445b146a013ed7"
+        },
+        {
+          "bytes": 268,
+          "sha256": "4ae91c8dd0a5de8fed4c039975b463fba9b7bdd0299ec6e368a7c670cfa55543"
+        },
+        {
+          "bytes": 270,
+          "sha256": "9e1016307e31629c66201bab3adfc5e330af4762f29f79d15faac123361bf957"
+        },
+        {
+          "bytes": 150,
+          "sha256": "b87fff5768d043bc378a08a86872828a65b4b8f905cc025168bdf9e82bc51c89"
+        }
+      ],
+      "rtt_ms": 37.442
+    },
+    {
+      "op": "RESTART",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "b4944f6be02f6478badfbdd8",
+      "text": "PVM stopped/reloaded/started (same Core boot). VM Active: Halted, ABI 0, memory 16 bytes, pc=0 opcode=0 instructions=1 elapsed_us=0\n",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 128,
+          "sha256": "10ea309f3b59f528a227fb78fdf72b203298fe26d25542bb31cf56020b18b658"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 267,
+          "sha256": "b6217687bfb1f556f4a113a29fb0ef05bf743b8ee2248dd992873a7cc4b40ef3"
+        },
+        {
+          "bytes": 270,
+          "sha256": "24b836458036df08913547e76215f9dd2a69a1e2700c2adf41e693c97d12d646"
+        },
+        {
+          "bytes": 267,
+          "sha256": "e28de711f4ed64a324c26f4d005c81519c5526efa1d3ca6d2b4c7157bb573231"
+        },
+        {
+          "bytes": 269,
+          "sha256": "1133874f118696900a632f197cebdf095902d87f7485fa0c210148d2db602a4b"
+        },
+        {
+          "bytes": 268,
+          "sha256": "11fd4ade465971c230cef6f8c381c27275d26914102571988ca8be5ab0d1667a"
+        },
+        {
+          "bytes": 269,
+          "sha256": "ea8c4672f81b3fcc5b8840ef8b284a193a843ad267bf65548205eb233938241f"
+        },
+        {
+          "bytes": 118,
+          "sha256": "f59c6fca5fe065e5dba1dab6ebc80f03f234943ec3ea5354829d7e2f385e255d"
+        }
+      ],
+      "rtt_ms": 35.543
+    },
+    {
+      "op": "VM_STOP",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "b4944f6be02f6478badfbdd8",
+      "text": "VM Exited: Halted, ABI 0, memory 16 bytes, pc=0 opcode=0 instructions=1 elapsed_us=0\n",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 128,
+          "sha256": "81b4205b446934b7869e55390c2a7bbc27f81b02e337b94748aa791d1bcd0774"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 267,
+          "sha256": "c738546502d7f2d67170de059e4b135ca5c252d1a79916f4a3898331050f0107"
+        },
+        {
+          "bytes": 268,
+          "sha256": "3fb96bc8c69a3db50f0b51372f0da9e228f91aed1ed3652b3d20a62effd3e2e8"
+        },
+        {
+          "bytes": 268,
+          "sha256": "4a9f3895f2f4ad521f14c0f333c0186b598ee654ae0d48a69f14ba629036b76c"
+        },
+        {
+          "bytes": 267,
+          "sha256": "aa04af7067ae270359c114bb24fe48ca84a1740c850da47d569e58745d1f227f"
+        },
+        {
+          "bytes": 269,
+          "sha256": "6c6c83501366554e4b7b4e1aba81b3b59f91d31d8ad14d23ac54ff54e222c65e"
+        },
+        {
+          "bytes": 237,
+          "sha256": "589cde057dd6b016a6eea370a5910a24d5c2262b08a5ee4952c73e4af9925095"
+        }
+      ],
+      "rtt_ms": 35.324
+    },
+    {
+      "op": "REBOOT",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "390a9f6476727f62d58a5fb1",
+      "text": "Fresh WASM guest booted",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 127,
+          "sha256": "d063dc00a8214281592b95accb78b510bc2861d5976047902f7155701062a1d8"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 268,
+          "sha256": "3a651727b5a464f14247835824df15cfae438fa9fef12dcf4ebbea5a17563fb8"
+        },
+        {
+          "bytes": 268,
+          "sha256": "e92030f758a41a7c91a0ea11024ddb1ab377e1ac48eecb0436362a7ba62cc354"
+        },
+        {
+          "bytes": 267,
+          "sha256": "419153cb4824f88b784f51c98b940a4b43a121d9a445dec507e5ca594335b091"
+        },
+        {
+          "bytes": 267,
+          "sha256": "91034f75ed1df6c71983da29ea718ca0d9330c42309e4a1964b48ad24d58cf10"
+        },
+        {
+          "bytes": 270,
+          "sha256": "50fa6e00ea344d52e374feb291fbec3517742292595a6722b5bf6adadc2aece5"
+        },
+        {
+          "bytes": 165,
+          "sha256": "67a98212a66709a66e819ff4d67b5a17bac201ea7019d593bbbc18a9157b9859"
+        }
+      ],
+      "rtt_ms": 39.389
+    },
+    {
+      "op": "PING",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": null
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "390a9f6476727f62d58a5fb1",
+      "text": "> core status\ndrivers 3, services 3, apps 1\nworkload 0%, loop 0 us, draw 0 us\nstate 88736/90112 bytes, framebuffer 0 bytes\napp VMHOST, target 50 FPS, animations on\nregistry rejected writes 0\nCPU 0 MHz, 1 core(s), 0.0% load\n",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 125,
+          "sha256": "de0f4477cdbc4ba77df5e66b323c8719c5e7ac125b89351bd40d869a3f295b10"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 267,
+          "sha256": "5026af71a26161ae51164cb36531aa410fda5d80f13e1b0349aacf26048dd631"
+        },
+        {
+          "bytes": 268,
+          "sha256": "ee43a330c1c26254326f0b53499ada27551e438cb9a0a9a0c6f593786c468cc9"
+        },
+        {
+          "bytes": 268,
+          "sha256": "96d259c8b5373e05295b5d7194910231dd32f7dbf45335ce09a92a13f05a6262"
+        },
+        {
+          "bytes": 267,
+          "sha256": "02dc46f6c70debb93fb7c8963f6be231ac74ddc313e5ca734302d7703fd233c0"
+        },
+        {
+          "bytes": 267,
+          "sha256": "138cab86a24762733c36a09fd62a4f9da0ecde04b5f3d278fbeb846032bda602"
+        },
+        {
+          "bytes": 268,
+          "sha256": "1bdce0a0e39cf41c72db73a89c2d055a1a99d4e6412c9a73d31dbbfc10197d4e"
+        },
+        {
+          "bytes": 219,
+          "sha256": "db88b6b2d00fc2802e2734c1ee2e16151efde329d4ed271bd2cfc0f6e60fc048"
+        }
+      ],
+      "rtt_ms": 36.623
+    },
+    {
+      "op": "UPDATE",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "B",
+        "previous": "A"
+      },
+      "revision": 2,
+      "sha256": "1bb0a527ca9c0bf5518233e245240ae1a22c73ddc045c2355159f42139ca7802",
+      "boot_id": "9e288e69e2bd9c0b654e6bf2",
+      "text": "Fresh WASM guest booted",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 138,
+          "sha256": "ac04b76fffe1329d2719fcca2a4675f43fd2d12fa0270f049a6a7c84a1bbca4e"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 271,
+          "sha256": "4219efc3f1a1978ad565651375c78a4d8ed4d82696b04c1d49387d1849629dc4"
+        },
+        {
+          "bytes": 267,
+          "sha256": "edb6b31ba1b3cbe1bdda343a81332c5defe4a24d8c6ff896db4648929e1e2f57"
+        },
+        {
+          "bytes": 268,
+          "sha256": "b72804a43182b96d63c1964261f89d495f75130d1b14e5cffd09172e178ceb9d"
+        },
+        {
+          "bytes": 267,
+          "sha256": "40820b8b99f1198f7f9fe7c11955264838ad4a867ec94b27677c6ad092a8d32f"
+        },
+        {
+          "bytes": 271,
+          "sha256": "5a3f3d46b8a0d9909cbf4c3c5f4adad94608b50a680c49f15dfbe188c241ff91"
+        },
+        {
+          "bytes": 164,
+          "sha256": "5a47d8580a7a4de385d1d0a43a07ce265c8131bafe64f1f1252b63a914b80e19"
+        }
+      ],
+      "rtt_ms": 37.372
+    },
+    {
+      "op": "INFO",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "B",
+        "previous": "A"
+      },
+      "revision": 2,
+      "sha256": "1bb0a527ca9c0bf5518233e245240ae1a22c73ddc045c2355159f42139ca7802",
+      "boot_id": "9e288e69e2bd9c0b654e6bf2",
+      "text": "> version\nPocketOS 1.1.0\n",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 125,
+          "sha256": "a52e8ef212123a341082268e6cfcee98643916c4368f2a9418590f6f0e2ed2d3"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 268,
+          "sha256": "308899d185a4bdcbf5afc80d3acd0fa6edeaea3a0b70c8f5ea46b997dd9034ae"
+        },
+        {
+          "bytes": 268,
+          "sha256": "036da3be28bf67d6a3730258b571fc101a8175978ae532f5804162bfdca5c13b"
+        },
+        {
+          "bytes": 267,
+          "sha256": "cb84101781d329d8d8a938da70d57ab378234e1442ba2e2fc9a163e2cd4e5d00"
+        },
+        {
+          "bytes": 267,
+          "sha256": "1af22edf8c88a1d7ddee4f86b82f3f3fa80245a48f678340958b1b53fda2d828"
+        },
+        {
+          "bytes": 271,
+          "sha256": "e63509a58c5170c63be893f21e28f5f476148277646e5e9b0abf4b4dcdc74b9a"
+        },
+        {
+          "bytes": 176,
+          "sha256": "401e7d6565e574abb42cd5526e476eb8d43b6a36a768595a01c62cd5bfc4fb71"
+        }
+      ],
+      "rtt_ms": 35.502
+    },
+    {
+      "op": "ROLLBACK",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": "B"
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "4fd280f78a594270c6433b47",
+      "text": "Fresh WASM guest booted",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 129,
+          "sha256": "2028fa3de77766a232c736ac4c0c9c7a0d83d8f2c9bd84e47b67978523c2db06"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 268,
+          "sha256": "89cac6b8bf033fe3f5ca2751d885e223e8925598a863d86aa35c22842bccdf5b"
+        },
+        {
+          "bytes": 267,
+          "sha256": "155564477037bd458fe98a39464bd7472edf29a15591e82ff612a541c9764a88"
+        },
+        {
+          "bytes": 267,
+          "sha256": "2e3a6f13e436f8036afe1951012f55afc6fa2dcf7b260ddccab2e61875568b6a"
+        },
+        {
+          "bytes": 268,
+          "sha256": "8c58a95f3d6791ebd99d02a80213840660bf2c672dede1b4edc60639c53b3e16"
+        },
+        {
+          "bytes": 270,
+          "sha256": "e6abf70f99c92a41915a6a30f10fe55d8d984c9d81677e2493694228e0d07ed7"
+        },
+        {
+          "bytes": 166,
+          "sha256": "835f92361feb3cedf4f3c8467edbdf1c66c517e3393597926bc572d00eb9cc36"
+        }
+      ],
+      "rtt_ms": 34.271
+    },
+    {
+      "op": "PING",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": "B"
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "4fd280f78a594270c6433b47",
+      "text": "> core status\ndrivers 3, services 3, apps 1\nworkload 0%, loop 0 us, draw 0 us\nstate 88736/90112 bytes, framebuffer 0 bytes\napp VMHOST, target 50 FPS, animations on\nregistry rejected writes 0\nCPU 0 MHz, 1 core(s), 0.0% load\n",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 126,
+          "sha256": "e997f707d6dd66ed3048fda2f366691c44c6aefffc6ced602fbb7c68212e1fed"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 267,
+          "sha256": "c68fcd6bfc576438d5c4a18a5c64822e4997926ed915a8f4e17a2d9140e74f07"
+        },
+        {
+          "bytes": 267,
+          "sha256": "49ed7290428f35252729bf44a99295cf2d5a50a4e1757c989e773c1057d7c30f"
+        },
+        {
+          "bytes": 268,
+          "sha256": "a0d605683bc92630776f246bb98bb9ef57e58fa467c8ee46658d056cb98dc9cd"
+        },
+        {
+          "bytes": 267,
+          "sha256": "2622178c50737aa94a2466acfad94e1eea3ca6ae4aa70b409b9a27138f3c597d"
+        },
+        {
+          "bytes": 267,
+          "sha256": "30c83a691f17d8c1a11669b8358e511e83de737b08bbfeb53f3f63ae2921a3e5"
+        },
+        {
+          "bytes": 268,
+          "sha256": "eaebb801c25cbe80fa2e528fa9c61fc12a438bf55a63801de72663972d6d52c8"
+        },
+        {
+          "bytes": 217,
+          "sha256": "80de3318439d929fb32a8f7c251cf9de45a5f9593a5f3937e7e59bc2525dbecd"
+        }
+      ],
+      "rtt_ms": 35.894
+    },
+    {
+      "op": "LOG",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": "B"
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "4fd280f78a594270c6433b47",
+      "text": "Current session audit",
+      "mailbox": "0b7caa5cfbce523e",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "d893e035e2d8af346a4014a2",
+      "TX": [
+        {
+          "bytes": 125,
+          "sha256": "1085dca2279e903258643912b7f873919367b4a8c81178f2d05f7af30fbe0de9"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 268,
+          "sha256": "786c39dff6044730d2050f9cff58f09e7f6e064e3d339e351d73cac3c82a9f06"
+        },
+        {
+          "bytes": 269,
+          "sha256": "1c8a27db62e36edcdfd73e3ef384ded6d4d52d7e167eece8194dfa8f415524dc"
+        },
+        {
+          "bytes": 270,
+          "sha256": "6cee9716e9a3c53b313db33c81205383a8fc54860ca8b4b59f6cfcd1b9830562"
+        },
+        {
+          "bytes": 269,
+          "sha256": "04009bc728f2546c76bf8d72c3c51d6a315723641e086f54c5f7549ee440218c"
+        },
+        {
+          "bytes": 269,
+          "sha256": "b17188e267a5e28a3060a32dabb9d37f580593d9864d9bc7237de4872c94e936"
+        },
+        {
+          "bytes": 269,
+          "sha256": "6d31d44bb4cccab5ce0964722e75b3093432424e06b3cd4e7e41f1ab1839318b"
+        },
+        {
+          "bytes": 270,
+          "sha256": "0b59850e6fc8123bd4b96ec68f69dd1dbb209e890fadf472c29409f44f52c573"
+        },
+        {
+          "bytes": 270,
+          "sha256": "f0e3668bf12dac557747bd046b6c4c8a1c91608fe61329dd2a8a0c543655f030"
+        },
+        {
+          "bytes": 270,
+          "sha256": "0fff228b81d550994d268ec41f1a39753322aede467035540f1b542d094776d4"
+        },
+        {
+          "bytes": 267,
+          "sha256": "278293607477143ec5f0b19426519ef7998432791799c7df57b53169ae5d7c8c"
+        },
+        {
+          "bytes": 267,
+          "sha256": "2c54c534f1788809a5ee98c7a9e9c99cd5d77e69b3fdcd3c83b837816cc478c3"
+        },
+        {
+          "bytes": 267,
+          "sha256": "c323516597371b41fd1025852cedb15712ef3cdff03472c4b1366e7414898421"
+        },
+        {
+          "bytes": 271,
+          "sha256": "1a266e676f03a00254167ecdbbcd556f4489ec6867aa11c73c909b4a2e6d51a0"
+        },
+        {
+          "bytes": 155,
+          "sha256": "773daef9a42c14d3f2d0ffb9fd71424f47bb487c887e5ce7b73b2ee426ad4b79"
+        }
+      ],
+      "rtt_ms": 46.986
+    },
+    {
+      "op": "INFO",
+      "ok": true,
+      "euid": "9B:1B:83:41:F8:D5:44:B2",
+      "state": {
+        "euid": "9b1b8341f8d544b2",
+        "active": "A",
+        "previous": "B"
+      },
+      "revision": 1,
+      "sha256": "8e10688e8394f2d7069e253c9eda7b79291db941b72ab28887020cf0b6710f48",
+      "boot_id": "4af5dca063f9cdb62c37ce52",
+      "text": "> version\nPocketOS 1.1.0\n",
+      "mailbox": "f637a90ca2e33a79",
+      "controller": "15f9deaf0b7cce31",
+      "local_boot_id": "8e19060a81708cf03f09b487",
+      "TX": [
+        {
+          "bytes": 124,
+          "sha256": "1c99a745efeadf6e53f55afc78fec96b8577ef08f91f3ab9f59b9700304a3586"
+        }
+      ],
+      "RX": [
+        {
+          "bytes": 268,
+          "sha256": "5c055025ef982115d8dd9ca747914d35a171c17404c9f512d460ebfe02485bae"
+        },
+        {
+          "bytes": 267,
+          "sha256": "d5bb266a299481909d383cb6bfaaa7bdea2311151795b06752115c56c2290aee"
+        },
+        {
+          "bytes": 267,
+          "sha256": "25e6f63f26c570b2a41fc3493cdeaaa9309c351a7231d1c7ffcc815e5b39280d"
+        },
+        {
+          "bytes": 267,
+          "sha256": "4cd70c7782e00f86b46043a5fd40d6070feecedcd53df408d1ecfe9d855e42fe"
+        },
+        {
+          "bytes": 270,
+          "sha256": "8efd818eea89d21055ddf5469a980b5056432d0be2b850d430ad996d2a775ae1"
+        },
+        {
+          "bytes": 175,
+          "sha256": "726d39b0c3178f559509a178c1c02c213a9335ff0e7f37d489843198ca7078ec"
+        }
+      ],
+      "rtt_ms": 89.08
+    }
+  ],
+  "negative": [
+    {
+      "kind": "forgery",
+      "rejected": true,
+      "close_code": 1008
+    },
+    {
+      "kind": "replay",
+      "rejected": true,
+      "close_code": 1008
+    }
+  ]
+}

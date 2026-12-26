@@ -22,6 +22,7 @@ case "${1:-fast}" in
             node tests/first_contact_test.cjs --schema-only
         fi
         node tests/permanent_contact_test.mjs
+        node tests/radio_admin_test.mjs
         ;;
     runtime)
         shift

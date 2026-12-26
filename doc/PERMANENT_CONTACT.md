@@ -81,3 +81,9 @@ security boundaries; do not make public. Audit after a disconnect is
 client-local only, not a tamperproof server log.
 
 See [live acceptance archive](benchmarks/2026-12-26-permanent-contact/README.md).
+
+## RADIO ADMIN extension
+
+[Radio Admin](RADIO_ADMIN.md) uses a separate native NEITH management mailbox
+and authenticated Radio application envelope on `/radio-admin`. The original
+browser `/admin` protocol and local persistence do not change.
