@@ -231,3 +231,7 @@ rollback, preserving management contact while target RAM is replaced.
 No browser UI, database, paid runner or Core changes.
 [Protocol and CLI](doc/RADIO_ADMIN.md) ·
 [Automatic live acceptance](doc/benchmarks/2026-12-26-radio-admin/).
+
+## Experiment 008 — Node TODO
+
+Every headless guest owns a bounded maintenance list, manageable via authenticated NEITH messages in the isolated mesh and existing RADIO ADMIN supervisor. See [Node TODO](doc/TODO.md) and [the runnable request](examples/runtime/todo.json). The RC1 Core and Contract table are unchanged.

@@ -12,14 +12,18 @@ case "${1:-fast}" in
         "$ROOT/build/bridge-test"
         "${CXX:-c++}" -std=c++17 -O2 -Wall -Wextra -Werror tests/euid_test.cpp -o build/euid-test
         "$ROOT/build/euid-test"
+        "${CXX:-c++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic tests/todo_test.cpp -o build/todo-test
+        "$ROOT/build/todo-test"
         if [ -f build/runtime/PocketOS.wasm ]; then
             node tests/runtime_test.cjs
             node tests/mesh_test.cjs
             node tests/first_contact_test.cjs
+            node tests/todo_mesh_test.cjs
         else
             node tests/runtime_test.cjs --schema-only
             node tests/mesh_test.cjs --schema-only
             node tests/first_contact_test.cjs --schema-only
+            node tests/todo_mesh_test.cjs --schema-only
         fi
         node tests/permanent_contact_test.mjs
         node tests/radio_admin_test.mjs
@@ -33,6 +37,7 @@ case "${1:-fast}" in
         node tests/runtime_test.cjs
         node tests/mesh_test.cjs
         node tests/first_contact_test.cjs
+        node tests/todo_mesh_test.cjs
         ;;
     engine)
         shift

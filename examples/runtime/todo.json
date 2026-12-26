@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "nodes": [1, 2, 3],
+  "links": [[1, 2], [2, 3]],
+  "todo_admin": [[1, 3]],
+  "commands": [
+    {"op":"mesh_tick","rounds":8},
+    {"op":"todo_remote","node":1,"to":3,"command":{"op":"todo_add","title":"Update firmware"}},
+    {"op":"mesh_tick","rounds":8},
+    {"op":"todo_reply","node":1},
+    {"op":"todo_remote","node":1,"to":3,"command":{"op":"todo_list"}},
+    {"op":"mesh_tick","rounds":8},
+    {"op":"todo_reply","node":1},
+    {"op":"registry_get","node":3,"path":"/TODO/count"}
+  ]
+}
