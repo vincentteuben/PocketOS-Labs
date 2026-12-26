@@ -464,6 +464,11 @@ Follow follow_schematic( const Desk& desk, const Netlist& netlist ) {
         for ( const int p : list ) {
             const int now = board.pads[size_t( p )].net;
             if ( here != kept.end() ? now == here->second : now == NO_NET && pins[net] < 2 ) continue; // A pin alone needs no net.
+            // Loose pads with one number each have a net of their own on the board.
+            if ( now != NO_NET && pins[net] < 2 ) {
+                const auto& name = board.net_names[size_t( now )];
+                if ( name.size() > net.size() + 1 && !name.compare( 0, net.size() + 1, net + "_" ) && name.find_first_not_of( "0123456789", net.size() + 1 ) == std::string::npos ) continue;
+            }
             const Node pad = pad_node( p ), old = pad.find( "net" );
             const auto text = net_words( net );
             if ( !pad || text.empty() ) continue;

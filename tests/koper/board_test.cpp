@@ -204,6 +204,7 @@ int check_board( const char* file, const char* project ) {
     }
     Rules rules;
     if ( project ) rules.load( content_of( project ) );
+    rules.follow( board );
     const Copper copper( board, rules );
     const auto result = copper.check();
     std::printf( "result\t%d\t%d\t%d\t%d\n", result.errors, result.warnings, result.left_out, result.complete );

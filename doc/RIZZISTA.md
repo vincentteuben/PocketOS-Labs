@@ -209,6 +209,11 @@ About boards:
 - A copper figure that ties nets together (net tie) may touch the nets of its tied pads and
   no other ones.
 - A track that leaves a castellated pad from its middle may go through the edge there.
+- A net of a sheet can get the name with its sheet in front, where KiCad takes a shorter
+  one. The connections are the same; "Update PCB from Schematic" in KiCad gives its name.
+- When a pad that is not tied touches the copper of a net tie, one of the two shorts is told.
+- A castellated pad without a hole, with its middle just inside the board: Check can call
+  its track too close to the edge where KiCad does not.
 - The rules inside a KiCad 5 board replace those of a project file beside it, as in KiCad.
 - The information card of a board can cover its lower side; tap the title again.
 - A part with more than 5,000 pads can only be moved in KiCad.

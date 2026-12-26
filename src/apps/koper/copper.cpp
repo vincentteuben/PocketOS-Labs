@@ -295,14 +295,18 @@ bool Copper::bars( const Item& item, Kind kind ) const {
 
 // A track that comes from the middle of a castellated pad goes through the edge there.
 bool Copper::through_cut( const Piece& track, const Piece& edge ) const {
+    if ( cuts_.empty() ) return false;
+    Point at;
+    const float away = distance( track, edge, &at );
     for ( const auto& cut : cuts_ ) {
         const bool first = far( track.a, cut.at ) <= cut.reach, last = far( track.b, cut.at ) <= cut.reach;
-        if ( !first && !last ) continue;
+        // Only where the edge goes through the pad, not further on.
+        if ( ( !first && !last ) || far( at, cut.at ) > cut.reach ) continue;
         if ( first && last ) return true;
         const Point other = first ? track.b : track.a;
         // One that stays along the edge is still too close to it.
         const float room = far( nearest( edge.a, edge.b, other ), other ) - track.radius;
-        if ( room >= rules_.edge || ( room > 0 && distance( track, edge ) <= 0 ) ) return true;
+        if ( room >= rules_.edge || ( room > 0 && away <= 0 ) ) return true;
     }
     return false;
 }

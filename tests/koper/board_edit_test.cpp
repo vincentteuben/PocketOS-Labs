@@ -319,6 +319,23 @@ void test_castellated() {
     }
 }
 
+// Only there: a slot further on is as dangerous as ever.
+void test_slot() {
+    const std::string start = board_with( "\n  (footprint \"T:M\" (layer \"F.Cu\") (tstamp 11111111-0000-4000-8000-000000000991) (at 0 20)\n"
+        "    (pad \"1\" thru_hole rect (at 0 0) (size 1.6 1) (drill 0.6) (property pad_prop_castellated) (layers \"*.Cu\") (net 2 \"/A\")))"
+        "\n  (gr_rect (start 9 15) (end 11 25) (stroke (width 0.1) (type solid)) (fill none) (layer \"Edge.Cuts\"))" + part_of( "R1", 25, 20, 2, 1 ) );
+    give( { { NAME, start } } );
+    Project project;
+    BoardEdit edit( project, NAME, desk_of( start ) );
+    std::vector<Point> points;
+    EXPECT( edit.draw_track( { 2, { 0, 20 }, { 20, 20 }, 0, 0.3f }, points ).empty() && points.size() > 2 && open_in( edit.desk() ) == 0 );
+    const auto edit_desk = edit.desk();
+    for ( const auto& f : edit_desk->faults().faults ) EXPECT( f.rule != BoardRule::EdgeNear );
+    const auto straight = desk_of( start.substr( 0, start.rfind( ')' ) ) + "  (segment (start 0 20) (end 20 20) (width 0.3) (layer \"F.Cu\") (net 2)))\n" );
+    const auto& all = straight->faults().faults;
+    EXPECT( std::any_of( all.begin(), all.end(), []( const auto& f ) { return f.rule == BoardRule::EdgeNear; } ) );
+}
+
 // KiCad 5 has the user's names of the layers in the file, and the classes.
 void test_old_board() {
     const std::string start = "(kicad_pcb (version 20171130) (host pcbnew 5.1.9)\n  (general (thickness 1.6))\n"
@@ -611,6 +628,7 @@ void test_board_edit() {
     test_ties();
     test_edge();
     test_castellated();
+    test_slot();
     test_old_board();
     test_round();
     test_auto();
