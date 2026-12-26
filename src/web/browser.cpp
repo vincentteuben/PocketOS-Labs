@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "pocketos/internal.h"
+#include "../runtime/boot_identity.h"
 #include "apps/launcher/runtime.h"
 #include "apps/hello_world/runtime.h"
 #include "apps/fountain/runtime.h"
@@ -207,8 +208,9 @@ int DG_GetKey( int* pressed, unsigned char* key ) {
 
 void DG_SetWindowTitle( const char* ) {}
 
-EMSCRIPTEN_KEEPALIVE int lab_start() {
-    if ( os ) return 0;
+EMSCRIPTEN_KEEPALIVE int lab_start( uint32_t low, uint32_t high ) {
+    const auto euid = rod::euid_from_words( low, high );
+    if ( os || !rod::valid_euid( euid ) ) return 0;
     epoch = emscripten_get_now();
     last_step = epoch;
     PocketOSPlatform platform{};
@@ -227,7 +229,7 @@ EMSCRIPTEN_KEEPALIVE int lab_start() {
     platform.restart = restart;
 
     os = std::make_unique<PocketOS>( platform );
-    if ( !os->init() ) return 0;
+    if ( !os->init() || !rod::publish_boot_identity( *os, euid ) ) return 0;
     os->set_target_fps( 60 );
     return 1;
 }
@@ -259,6 +261,10 @@ EMSCRIPTEN_KEEPALIVE void lab_step() {
         os->invalidate();
     }
     last_step = emscripten_get_now();
+}
+
+EMSCRIPTEN_KEEPALIVE const char* lab_boot_euid() {
+    return os ? os->state_->service_registry.get_string( "/IDENTITY/euid" ) : "";
 }
 
 EMSCRIPTEN_KEEPALIVE const uint16_t* lab_pixels() { return presented.data(); }

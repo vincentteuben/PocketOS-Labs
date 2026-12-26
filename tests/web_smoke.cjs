@@ -42,7 +42,12 @@ const {webkit} = require("playwright");
         // Instantiate the real WASM module and verify its exported Core API.
         assert(await page.evaluate(async () => {
             const m = await createDoomLab({labAudio: new LabAudio()});
-            return typeof m._lab_frames === "function" && typeof m._lab_pixels === "function" && typeof m._lab_shell_mode === "function" && typeof m._lab_game_ticks === "function" && typeof m.FS.writeFile === "function";
+            const words = allocateBootEuid();
+            const booted = await m.ccall("lab_start", "number", ["number","number"], words, {async:true});
+            const euid = m.ccall("lab_boot_euid","string",[],[]);
+            const expected = [...words].reverse().map(w=>w.toString(16).padStart(8,"0")).join("").toUpperCase().match(/../g).join(":");
+            if (!booted || euid !== expected || m._lab_start(1,0) !== 0) return false;
+            return typeof m._lab_frames === "function" && typeof m._lab_pixels === "function" && typeof m._lab_shell_mode === "function" && typeof m._lab_game_ticks === "function" && typeof m._lab_boot_euid === "function" && typeof m.FS.writeFile === "function";
         }));
         if (process.env.WAD_PATH) {
             // The default file must work without the upload picker.
@@ -51,6 +56,10 @@ const {webkit} = require("playwright");
             await page.waitForFunction(() => Number.parseFloat(document.querySelector("#fps").textContent) > 0, {timeout: 30000});
             const waitMode = value => page.waitForFunction(v => moduleInstance._lab_shell_mode() === v,
                 value, {timeout: 20000});
+            const euid = await page.evaluate(() => moduleInstance.ccall("lab_boot_euid", "string", [], []));
+            assert.match(euid, /^(?:[0-9A-F]{2}:){7}[0-9A-F]{2}$/);
+            assert.notEqual(euid,"00:00:00:00:00:00:00:00");
+            assert.notEqual(euid,"FF:FF:FF:FF:FF:FF:FF:FF");
             await waitMode(1); // real Core has finished booting the native launcher
             await page.screenshot({path: "build/web-launcher.png"});
             // Magic Keyboard activates the first native launcher tile, DOOM.
@@ -103,6 +112,7 @@ const {webkit} = require("playwright");
             assert(await page.locator("footer").isHidden());
             assert(await page.locator("#controls").isHidden());
             await page.screenshot({path: "build/web-fullscreen.png"});
+            assert.equal(await page.evaluate(() => moduleInstance.ccall("lab_boot_euid", "string", [], [])),euid);
             console.log("Native Silk launcher, PULSE edge gestures, frozen/resumed DOOM ticks and fullscreen PASS");
             await page.keyboard.press("F10");
             await page.waitForFunction(() => !document.body.classList.contains("immersive"));

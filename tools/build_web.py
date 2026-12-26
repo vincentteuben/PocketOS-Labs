@@ -94,6 +94,8 @@ def main():
                            (ROOT / "README.md", "PocketOS-Labs/README.md")]:
             if path.is_file():
                 archive.write(path, dest)
+        for name in ("boot_identity.h", "euid.h"):
+            archive.write(ROOT / "src/runtime" / name, "PocketOS-Labs/src/runtime/" + name)
     print("Web target:", output)
 
 

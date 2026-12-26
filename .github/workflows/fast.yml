@@ -27,3 +27,4 @@ jobs:
           c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Ibuild/baseline/src -Ibuild/baseline/src/platform/raith_linux -c src/apps/doomlab/doomlab.cpp -o build/doomlab.o
           python3 tools/prepare_pocketos.py "$PWD/build/baseline"
           grep -F 'hello_world/bridge.cpp' build/pocketos/src/sources.sh
+          grep -F 'rod::publish_boot_identity' build/pocketos/src/platform/raith_null/main.cpp

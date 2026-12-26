@@ -53,6 +53,28 @@ def main():
             raise SystemExit("Unexpected PocketOS app source manifest.")
         sources.write_text(text.replace(old, new))
 
+    # Labs' native Linux host boot hook, only in the throw-away checkout.
+    # No edits to the canonical Core or original checkout.
+    host = target / "src/platform/raith_null"
+    for name in ("euid.h", "boot_identity.h", "linux_euid.h"):
+        shutil.copyfile(ROOT / "src/runtime" / name, host / name)
+    main_cpp = host / "main.cpp"
+    text = main_cpp.read_text()
+    include = '#include "pocketos/internal.h"'
+    patched_include = include + '\n#if defined(POCKETOS_RAITH_LINUX) && defined(__linux__)\n#include "boot_identity.h"\n#include "linux_euid.h"\n#endif'
+    old_boot = "    if ( !os->init() ) return -1;"
+    new_boot = old_boot + """
+#if defined(__linux__)
+    if ( !rod::publish_boot_identity( *os, rod::allocate_linux_euid() ) ) return -1;
+#endif"""
+    if patched_include not in text:
+        if text.count(include) != 1 or text.count(old_boot) != 1:
+            raise SystemExit("Unexpected pinned Linux boot host")
+        text = text.replace(include, patched_include).replace(old_boot, new_boot)
+        main_cpp.write_text(text)
+    elif new_boot not in text:
+        raise SystemExit("Incomplete Labs boot identity overlay")
+
     print("Labs overlay ready:", target)
 
 

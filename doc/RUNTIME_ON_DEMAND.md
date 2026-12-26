@@ -42,7 +42,8 @@ before FAST. `sh build.sh runtime-test` explicitly requires the WASM binary.
 The suite checks the module's import list, framebuffer count, live Registry,
 stateful PVM lifecycle, memory, guest console, RAM file handles, denial,
 malformed packages, instruction budget, all 87 addressable Contract IDs,
-instance separation, 10 boot samples and five fresh Node-process cold starts.
+instance separation, immutable EUID/NEITH registry values, reserved and collision
+rejection, 10 distinct boot samples and five fresh Node-process cold starts.
 
 Performance gates: Core init <100 ms, cold module read/compile/instantiate/init
 <1000 ms, simple batch <1000 ms, fresh Node-process end-to-end cold launch
@@ -51,6 +52,38 @@ and report latency are separate, not a 1-second remote guarantee. The result
 reports `core_boot_ms`, `cold_boot_ms`, `wall_ms`, and per-op `elapsed_ms`;
 metrics are measured, not simulation. CI job has a timeout and the actual
 runtime subprocess has a separate 15-second deadline.
+
+## Boot identity (EUID)
+
+Every successful Labs boot receives a fresh nonzero unsigned 64-bit EUID. The
+trusted Node host uses OS-backed cryptographic randomness (8 bytes), rejects
+zero, broadcast `FF:FF:FF:FF:FF:FF:FF:FF` and all already issued values in
+the current host process, and fails closed on entropy or retry failure. The
+C++ guest initializes the real NEITH node with this exact value before it
+becomes ready; no subsequent command can set or reset the identity.
+
+The frozen registry stores `/IDENTITY/euid` and `/NEITH/address` as read-only
+STRING values (e.g. `13:37:F7:4A:49:AF:75:4D`). This preserves every bit
+without a signed 32-bit registry integer or a lossy JSON Number. The legacy
+`/IDENTITY/address` and owner metadata are unchanged; they are not the boot EUID.
+The host supplies the exact 64-bit integer to the private boot ABI using
+WebAssembly i64 / JavaScript BigInt; no new imports or Contract/PVM IDs.
+PVM service policy allows only reads of the two new keys.
+
+A v1 result includes an `euid` field. A v2 result includes an `euid` for every
+node; packet addresses include the full real EUID. Node labels are only
+request-local conveniences, never network addresses. The EUID is stable
+through a boot and regenerated on each new boot, including fresh processes.
+64-bit randomness gives probabilistic worldwide uniqueness, not a mathematical
+guarantee across independent hosts. There is no global allocator or persistent
+device identifier and EUID is not a credential.
+
+The Labs graphical browser boot obtains its EUID with Web Crypto, and the
+native Linux RAITH Labs overlay uses `getrandom`; both publish
+`/IDENTITY/euid` in the same actual registry. They do not yet have a NEITH
+transport, so only headless Runtime publishes `/NEITH/address`. RC1 and the
+readonly pinned Core and NEITH source repositories remain unmodified. Linux
+overlay changes are limited to the disposable Labs checkout.
 
 ## Request protocol (v1)
 
@@ -106,9 +139,10 @@ are introduced.
           (bounded host byte queues)                         isolated
 ```
 
-`nodes` is a list of unique positive 32-bit addresses (the guest's original
-64-bit NEITH API is unchanged; the JSON laboratory deliberately limits
-addresses). `links` is a list of unique undirected pairs of known nodes; omit
+`nodes` is a list of unique positive 32-bit **request labels**. At boot
+each guest gets a fresh 64-bit EUID. The host resolves `to` labels to the
+destination's own EUID and passes two lossless 32-bit words to the native
+NEITH API; no routing or packet source address is manufactured by the host. `links` is a list of unique undirected pairs of known nodes; omit
 it for a complete mesh, or use `[]` for no links. Each byte is accepted by
 every directly linked receiver or none of them, using a fixed 4096-byte RX
 ring per guest; no loopback. A full ring or isolated transmitter returns false.
@@ -136,8 +170,9 @@ The native Console bridge is explicit and bounded, not implicit packet execution
 Use the normal Contract 24 (Console.write) in a real PVM to produce bytes and
 Contract 23 (Console.read) to consume received bytes. Sending or receiving a
 radio message never triggers VM code execution on its own. Packet objects
-contain `source`, `destination` (numeric or "broadcast"), and exact payload
-`hex`; an empty payload is not an empty inbox. NEITH has one application inbox
+contain `source`, `destination` (request labels or "broadcast"), the actual
+`source_euid`, `destination_euid` (canonical colon-separated 64-bit hex), and
+exact payload `hex`; an empty payload is not an empty inbox. NEITH has one application inbox
 slot per guest in the pinned small profile: receive before expecting more
 deliveries.
 
@@ -154,7 +189,7 @@ The example sends PVM Console output from 1 through relay 2 to 3, reads
 "CLICK" from the actual receiving PVM ABI, then broadcasts from 3. Node 4
 remains disconnected. Remote use: put the example JSON verbatim into an
 authorized `[PocketOS Run]` issue. It uses the same GitHub job and report
-as v1. The result includes each guest's actual cold/core boot times,
+as v1. The result includes each guest's EUID, actual cold/core boot times,
 total mesh startup and batch wall time, topology, pin, radio counters and
 command results. FAST verifies unicast across the missing direct link,
 broadcast, duplicate suppression, isolation, PVM console and RAM file

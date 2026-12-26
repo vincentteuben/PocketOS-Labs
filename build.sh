@@ -10,6 +10,8 @@ case "${1:-fast}" in
         "${CXX:-c++}" -std=c++17 -O2 -Wall -Wextra -Werror -pthread \
             tests/bridge_test.cpp src/apps/doomlab/bridge.cpp -o build/bridge-test
         "$ROOT/build/bridge-test"
+        "${CXX:-c++}" -std=c++17 -O2 -Wall -Wextra -Werror tests/euid_test.cpp -o build/euid-test
+        "$ROOT/build/euid-test"
         if [ -f build/runtime/PocketOS.wasm ]; then
             node tests/runtime_test.cjs
             node tests/mesh_test.cjs

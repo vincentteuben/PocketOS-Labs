@@ -5,6 +5,7 @@ const {performance} = require('node:perf_hooks');
 const {spawnSync} = require('node:child_process');
 const path = require('node:path');
 const {request, githubRequest, execute, boot, OWNER_ID} = require('../tools/runtime_job.cjs');
+const {allocator, format, words} = require('../tools/euid.cjs');
 const batch = commands => JSON.stringify({version: 1, commands});
 const run = commands => execute(request(batch(commands)));
 
@@ -32,7 +33,17 @@ assert.throws(()=>githubRequest({...event, issue:{...event.issue,user:{id:123}}}
 assert.throws(()=>githubRequest({inputs:{request:event.issue.body}}, '123'));
 assert.equal(githubRequest({inputs:{request:event.issue.body}}, String(OWNER_ID)), event.issue.body);
 assert.equal(request(event.issue.body).length, 1);
-console.log('PASS Runtime schema and GitHub authorization');
+const values = [0n, 0xffffffffffffffffn, 0xfedcba9876543210n, 0xfedcba9876543210n, 1n];
+const allocate = allocator(() => values.shift());
+assert.equal(allocate(),0xfedcba9876543210n);
+assert.equal(allocate(),1n);
+assert.equal(format(1n),'00:00:00:00:00:00:00:01');
+assert.equal(format(0xfedcba9876543210n),'FE:DC:BA:98:76:54:32:10');
+assert.deepEqual(words(0xfedcba9876543210n),[0x76543210,0xfedcba98]);
+assert.throws(allocator(()=>0n),/Unable to allocate/);
+assert.throws(allocator(()=>{throw Error('entropy unavailable');}),/entropy unavailable/);
+assert.throws(()=>format(0n)); assert.throws(()=>words(0xffffffffffffffffn));
+console.log('PASS Runtime schema, GitHub authorization and boot EUID allocation');
 if (process.argv.includes('--schema-only')) process.exit(0);
 
 const one = run([{op:'version'}, {op:'core_status'}, {op:'registry_get', path:'/version'}, {op:'registry_list',prefix:'/SYSINFO'},
@@ -55,6 +66,31 @@ assert.equal(one.results[12].hex,'6869');
 assert.equal(one.results[14].hex,'0003000000616263');
 assert.equal(one.results[16].hex,'000300000078797a');
 assert.notEqual(one.results[17].abi_status,0);
+const identity = run([{op:'registry_get',path:'/IDENTITY/euid'}, {op:'registry_get',path:'/NEITH/address'},
+  {op:'registry_list',prefix:'/IDENTITY'}, {op:'registry_get',path:'/IDENTITY/euid'}]);
+assert.equal(identity.status,'ok');
+assert.match(identity.euid,/^(?:[0-9A-F]{2}:){7}[0-9A-F]{2}$/);
+for (const row of identity.results) assert.ok(row.text.includes(identity.euid),row.text);
+assert.notEqual(identity.euid,one.euid);
+// Check reserved values on the real guest boot boundary, and round-trip
+// an exact >2^63 value rather than trusting a randomly selected test address.
+const exact = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(__dirname,'../build/runtime/PocketOS.wasm'))),{rod_host:{
+  monotonic_us:()=>process.hrtime.bigint()/1000n, utc_seconds:()=>1767225600n,
+  utc_date:()=>20260101, radio_tx:()=>0, radio_rx:()=>-1
+}}).exports;
+exact.__wasm_call_ctors();
+assert.equal(exact.rod_init(0n),0);
+assert.equal(exact.rod_init(0xffffffffffffffffn),0);
+assert.equal(exact.rod_init(0xfedcba9876543210n),1);
+const key = Buffer.from('/IDENTITY/euid');
+new Uint8Array(exact.memory.buffer).set(key,exact.rod_input());
+assert.equal(exact.rod_exec(3,key.length,0,0,0,0,0,0),1);
+assert.match(Buffer.from(exact.memory.buffer,exact.rod_text(),exact.rod_text_size()).toString(),/FE:DC:BA:98:76:54:32:10/);
+const guarded = boot();
+assert.equal(guarded.w.rod_init(42n),0); // a live instance cannot be re-identified
+assert.equal(guarded.w.rod_exec(14,0,42,0,0,0,0,0),0); // retired NEITH init dispatch
+const freshIdentity = new Set([identity.euid,one.euid,format(guarded.euid)]);
+assert.equal(freshIdentity.size,3);
 // A second independent instance must not see the first instance's RAM files.
 assert.equal(run([{op:'vm_call',id:44,hex:'61'}]).results[0].hex,'0100000000');
 
@@ -77,6 +113,8 @@ function packageFor(body, memory=512, entries=[0,0,0,0]) {
 const writeFps=packageFor(Buffer.concat([Buffer.from([6,0,0,2,25,0,0,0,5,0,0,7,10]),Buffer.from('SYSINFOtarget_fps'),Buffer.from([0])]),44);
 const registry=run([{op:'vm_load',hex:writeFps},{op:'vm_start'},{op:'registry_get',path:'/SYSINFO/target_fps'},{op:'vm_stop'}]);
 assert.equal(registry.status,'ok');assert.match(registry.results[2].text,/target_fps = 25/);
+const writeIdentity=packageFor(Buffer.concat([Buffer.from([6,0,0,2,25,0,0,0,5,0,0,8,4]),Buffer.from('IDENTITYeuid'),Buffer.from([0])]),44);
+assert.equal(run([{op:'vm_load',hex:writeIdentity},{op:'vm_start'}]).status,'command_failed');
 const denied=packageFor(Buffer.concat([Buffer.from([4,0,0,6,9]),Buffer.from('SYSREGrow0_value'),Buffer.from([0])]),44);
 assert.equal(run([{op:'vm_load',hex:denied},{op:'vm_start'}]).status,'command_failed');
 // Stateful lease from the real PVM1 adapter: open, write on Update, close on Exit.
@@ -93,7 +131,7 @@ assert.equal(file.status,'ok',JSON.stringify(file));assert.equal(file.results[4]
 
 // Verify cold instantiation and actual readiness ten times, not an already-warm VM.
 let max = 0;const samples=[];
-for(let i=0;i<10;i++){const ready=boot();max=Math.max(max,ready.cold_boot_ms);samples.push(ready.cold_boot_ms);assert.ok(ready.core_boot_ms<100,`Core boot ${ready.core_boot_ms}ms`);assert.ok(ready.cold_boot_ms<1000,`Cold boot ${ready.cold_boot_ms}ms`);}
+for(let i=0;i<10;i++){const ready=boot();max=Math.max(max,ready.cold_boot_ms);samples.push(ready.cold_boot_ms);assert.ok(!freshIdentity.has(format(ready.euid)));freshIdentity.add(format(ready.euid));assert.ok(ready.core_boot_ms<100,`Core boot ${ready.core_boot_ms}ms`);assert.ok(ready.cold_boot_ms<1000,`Cold boot ${ready.cold_boot_ms}ms`);}
 assert.ok(one.wall_ms<1000,`Local batch ${one.wall_ms}ms`);
 // Include process launch, module read, compile, init, report and shutdown.
 const fresh=[];
@@ -102,7 +140,9 @@ for(let i=0;i<5;i++) {
   const child=spawnSync(process.execPath,[path.join(__dirname,'../tools/runtime_job.cjs'),'--boot-probe'],{encoding:'utf8',timeout:1000});
   const wall=performance.now()-start;
   assert.equal(child.status,0,child.stderr || String(child.error));
-  assert.ok(JSON.parse(child.stdout).cold_boot_ms<1000);
+  const probe = JSON.parse(child.stdout);
+  assert.ok(probe.cold_boot_ms<1000);
+  assert.ok(!freshIdentity.has(probe.euid)); freshIdentity.add(probe.euid);
   assert.ok(wall<1000,`Fresh process ${wall}ms`);fresh.push(wall);
 }
 console.log(`PASS five fresh Node processes: ${fresh.map(n=>n.toFixed(2)).join(', ')} ms`);

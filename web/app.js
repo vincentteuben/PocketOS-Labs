@@ -4,6 +4,20 @@
 
 const $ = id => document.getElementById(id);
 const audio = new LabAudio();
+const issuedBootIds = new Set();
+
+function allocateBootEuid() {
+    for (let attempt = 0; attempt < 64; ++attempt) {
+        const words = crypto.getRandomValues(new Uint32Array(2));
+        if ((words[0] === 0 && words[1] === 0) ||
+            (words[0] === 0xffffffff && words[1] === 0xffffffff)) continue;
+        const key = words.join(":");
+        if (issuedBootIds.has(key)) continue;
+        issuedBootIds.add(key);
+        return Array.from(words);
+    }
+    throw Error("PocketOS boot-EUID allocation failed");
+}
 const keyboard = new Map([
     ["ArrowUp", 0], ["KeyW", 0], ["ArrowDown", 1], ["KeyS", 1],
     ["ArrowLeft", 2], ["KeyA", 2], ["ArrowRight", 3], ["KeyD", 3],
@@ -291,7 +305,7 @@ $("start").addEventListener("click", async () => {
         });
         moduleInstance.FS.writeFile("/game.wad", bytes);
         started = true;
-        const ok = await moduleInstance.ccall("lab_start", "number", [], [], {async: true});
+        const ok = await moduleInstance.ccall("lab_start", "number", ["number", "number"], allocateBootEuid(), {async: true});
         if (!ok) throw Error("PocketOS Core kon niet starten.");
         running = true;
         $("setup").hidden = true;

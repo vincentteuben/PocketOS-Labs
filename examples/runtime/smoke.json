@@ -4,6 +4,8 @@
     {"op": "version"},
     {"op": "core_status"},
     {"op": "registry_get", "path": "/version"},
+    {"op": "registry_get", "path": "/IDENTITY/euid"},
+    {"op": "registry_get", "path": "/NEITH/address"},
     {"op": "vm_call", "id": 80},
     {"op": "vm_call", "id": 83},
     {"op": "vm_call", "id": 84},

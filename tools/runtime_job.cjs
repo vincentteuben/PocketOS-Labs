@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const {VirtualRadio, CAPACITY} = require('./virtual_radio.cjs');
+const {allocateEuid, format, words} = require('./euid.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const CORE_PIN = 'fac3bce1d87224370fe5f2c042545f73f8de8db7';
 const NEITH_PIN = '96804988a99f1d42095b894b96d19485ffdf7cf1';
@@ -118,9 +119,10 @@ function boot(bytes, radio) {
   const w = instance.exports;
   w.__wasm_call_ctors();
   const coreStart = performance.now();
-  check(w.rod_init() === 1, 'PocketOS boot failed');
+  const euid = allocateEuid();
+  check(w.rod_init(euid) === 1, 'PocketOS boot failed');
   const ready = performance.now();
-  return {w, cold_boot_ms: ready - start, core_boot_ms: ready - coreStart, wasm_bytes: bytes.length};
+  return {w, euid, cold_boot_ms: ready - start, core_boot_ms: ready - coreStart, wasm_bytes: bytes.length};
 }
 
 function invoke(w, command) {
@@ -145,9 +147,9 @@ function meshRequest(text) {
   object(value, ['version', 'nodes', 'commands'], ['links']);
   check(value.version === 2, 'Expected version 2');
   check(Array.isArray(value.nodes) && value.nodes.length >= 1 && value.nodes.length <= 8, 'Expected 1..8 nodes');
-  const nodes = value.nodes.map(id => integer(id, 1, 0xffffffff, 'node address'));
+  const nodes = value.nodes.map(id => integer(id, 1, 0xffffffff, 'node label'));
   const known = new Set(nodes);
-  check(known.size === nodes.length, 'Duplicate node address');
+  check(known.size === nodes.length, 'Duplicate node label');
   const complete = nodes.flatMap((a, i) => nodes.slice(i + 1).map(b => [a,b]));
   const links = Object.hasOwn(value, 'links') ? value.links : complete;
   check(Array.isArray(links) && links.length <= 28, 'Expected at most 28 links');
@@ -202,13 +204,14 @@ function executeMesh({nodes, links, commands}, bytes) {
   const start = performance.now();
   bytes ??= fs.readFileSync(binary);
   const bus = new VirtualRadio(nodes, links);
-  const instances = new Map(), boots = [];
+  const instances = new Map(), addresses = new Map(), labels = new Map(), boots = [];
   let now = 0;
   for (const id of nodes) {
-    const {w, cold_boot_ms, core_boot_ms} = boot(bytes, bus.endpoint(id));
-    check(invoke(w, native('neith_init', 14, [id])).ok, 'NEITH init failed');
+    const {w, euid, cold_boot_ms, core_boot_ms} = boot(bytes, bus.endpoint(id));
     instances.set(id, w);
-    boots.push({node: id, cold_boot_ms, core_boot_ms});
+    addresses.set(id, euid);
+    labels.set(euid, id);
+    boots.push({node: id, euid: format(euid), cold_boot_ms, core_boot_ms});
   }
   const cold_boot_ms = performance.now() - start;
   const results = [];
@@ -225,14 +228,21 @@ function executeMesh({nodes, links, commands}, bytes) {
     } else if (command.name === 'radio_stats') {
       row = {op: command.name, ok: true, radio: bus.stats(), elapsed_ms: performance.now() - at};
     } else {
-      row = {...invoke(instances.get(command.node), command), node: command.node};
+      // Request node IDs remain local topology labels. The actual native
+      // destination consists of both 32-bit words of its allocated boot EUID.
+      const nativeCommand = [15, 19].includes(command.code) ?
+        {...command, args: words(addresses.get(command.args[0]))} : command;
+      row = {...invoke(instances.get(command.node), nativeCommand), node: command.node};
       if (['neith_receive', 'neith_receive_vm_input'].includes(command.name) && row.ok) {
         const data = Buffer.from(row.hex, 'hex');
         check(data.length === 0 || (data.length >= 16 && data.length <= 240), 'Invalid packet result');
         if (!data.length) row.packet = null;
         else {
           const destination = data.readBigUInt64LE(8), source = data.readBigUInt64LE(0);
-          row.packet = {source: Number(source), destination: destination === 0xffffffffffffffffn ? 'broadcast' : Number(destination),
+          const broadcast = destination === 0xffffffffffffffffn;
+          check(labels.has(source) && (broadcast || labels.has(destination)), 'Unknown packet EUID');
+          row.packet = {source: labels.get(source), destination: broadcast ? 'broadcast' : labels.get(destination),
+            source_euid: format(source), destination_euid: broadcast ? 'FF:FF:FF:FF:FF:FF:FF:FF' : format(destination),
             hex: data.subarray(16).toString('hex')};
         }
         delete row.hex;
@@ -255,7 +265,7 @@ function dispatch(text) {
 
 function execute(commands, bytes) {
   const start = performance.now();
-  const {w, cold_boot_ms, core_boot_ms, wasm_bytes} = boot(bytes);
+  const {w, euid, cold_boot_ms, core_boot_ms, wasm_bytes} = boot(bytes);
   const results = [];
   let status = 'ok';
   let outputBytes = 0;
@@ -268,7 +278,7 @@ function execute(commands, bytes) {
     // sees the exact ABI status; never silently equate it with success.
     if (!row.ok) { status = 'command_failed'; break; }
   }
-  return {version: 1, status, core_commit: CORE_PIN, wasm_bytes, cold_boot_ms, core_boot_ms,
+  return {version: 1, status, core_commit: CORE_PIN, euid: format(euid), wasm_bytes, cold_boot_ms, core_boot_ms,
     wall_ms: performance.now() - start, results};
 }
 
@@ -294,8 +304,8 @@ function main() {
 
 if (require.main === module) {
   if (process.argv[2] === '--boot-probe') {
-    const {cold_boot_ms, core_boot_ms, wasm_bytes} = boot();
-    console.log(JSON.stringify({cold_boot_ms, core_boot_ms, wasm_bytes}));
+    const {euid, cold_boot_ms, core_boot_ms, wasm_bytes} = boot();
+    console.log(JSON.stringify({euid: format(euid), cold_boot_ms, core_boot_ms, wasm_bytes}));
   } else main();
 }
 module.exports = {request, githubRequest, authorizedIssue, boot, execute, CORE_PIN, OWNER_ID, meshRequest, executeMesh, dispatch, NEITH_PIN};

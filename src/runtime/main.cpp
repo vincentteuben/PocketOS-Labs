@@ -18,6 +18,7 @@
 #include "abi/contract_operations.h"
 #include "ram_filesystem.h"
 #include "neith.h"
+#include "boot_identity.h"
 
 extern "C" {
 __attribute__( ( import_module( "rod_host" ), import_name( "monotonic_us" ) ) ) uint64_t host_micros();
@@ -45,6 +46,7 @@ char text[TextCapacity]{};
 unsigned result_size = 0, text_size = 0;
 int32_t abi_result = 0;
 bool text_overflow = false;
+bool boot_ready = false;
 uint64_t started = 0;
 PocketOSVmInstance vm;
 alignas( PocketOS ) unsigned char core_storage[sizeof( PocketOS )];
@@ -89,7 +91,7 @@ public:
         return true;
     }
     void drain() { memcpy( result, out_, out_size_ ); result_size = out_size_; out_size_ = 0; }
-    bool send_neith( uint32_t destination ) {
+    bool send_neith( uint64_t destination ) {
         // Preserve the console output if NEITH cannot accept the whole message.
         if ( !out_size_ || out_size_ > NEITH_MAX_PAYLOAD ||
             !neith_unicast( destination, out_, out_size_ ) ) return false;
@@ -154,6 +156,8 @@ bool equal( const char* span, size_t size, const char* literal ) {
 }
 
 bool service( void*, bool write, const char* name, size_t sn, const char* key, size_t kn ) {
+    if ( equal( name, sn, "IDENTITY" ) ) return !write && equal( key, kn, "euid" );
+    if ( equal( name, sn, "NEITH" ) ) return !write && equal( key, kn, "address" );
     if ( !equal( name, sn, "SYSINFO" ) ) return false;
     if ( equal( key, kn, "target_fps" ) || equal( key, kn, "animations" ) ) return true;
     return !write && ( equal( key, kn, "version" ) || equal( key, kn, "uptime_ms" ) );
@@ -251,8 +255,8 @@ bool registry_list( unsigned n ) {
 } // namespace
 
 // Explicit export ABI; no WASI, libc, browser, filesystem or socket host import.
-extern "C" int rod_init() {
-    if ( os ) return 0;
+extern "C" int rod_init( uint64_t euid ) {
+    if ( os || !rod::valid_euid( euid ) ) return 0;
     started = host_micros();
     backends.console = &guest; backends.clock = &clock; backends.filesystem = &files;
     PocketOSPlatform p{};
@@ -294,6 +298,9 @@ extern "C" int rod_init() {
     };
     os = new ( core_storage ) PocketOS( p );
     if ( !os->init() || os->state_->graphics.ready() ) return 0;
+    if ( !neith_init( euid ) || !rod::publish_boot_identity( *os, euid, true ) ) return 0;
+
+    boot_ready = true;
     os->loop();
     clear_result();
     return 1;
@@ -307,7 +314,7 @@ extern "C" unsigned rod_text_size() { return text_size; }
 extern "C" int rod_abi() { return abi_result; }
 
 extern "C" int rod_exec( unsigned op, unsigned n, int a, int b, int c, int d, int e, int f ) {
-    if ( !os || n > sizeof( input ) ) return 0;
+    if ( !boot_ready || n > sizeof( input ) ) return 0;
     clear_result();
     os->loop();
     clear_result();
@@ -341,13 +348,14 @@ extern "C" int rod_exec( unsigned op, unsigned n, int a, int b, int c, int d, in
     case 12: ok = guest.feed( input, n ); break;
     case 13: guest.drain(); ok = true; break;
     // Labs-only native NEITH calls. These are not new PVM1 Contract IDs.
-    case 14: ok = n == 0 && neith_init( uint32_t( a ) ); break;
-    case 15: ok = n <= NEITH_MAX_PAYLOAD && neith_unicast( uint32_t( a ), input, n ); break;
+    // 14 is retired: only rod_init may assign the local NEITH identity.
+    case 15: ok = n <= NEITH_MAX_PAYLOAD &&
+        neith_unicast( rod::euid_from_words( uint32_t( a ), uint32_t( b ) ), input, n ); break;
     case 16: ok = n <= NEITH_MAX_PAYLOAD && neith_broadcast( input, n ); break;
     case 17:
         if ( n == 0 ) { neith_update( uint32_t( a ) ); ok = true; }
         break;
-    case 19: ok = n == 0 && guest.send_neith( uint32_t( a ) ); break;
+    case 19: ok = n == 0 && guest.send_neith( rod::euid_from_words( uint32_t( a ), uint32_t( b ) ) ); break;
     case 18:
     case 20: {
         if ( n != 0 || ( op == 20 && !guest.can_receive_neith() ) ) break;

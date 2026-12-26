@@ -170,6 +170,11 @@ for the complete API, policy and acceptance gates.
 ### Experiment 005 — Runtime mesh
 
 Boot up to eight independent headless WASM PocketOS nodes inside one GitHub job.
+Each boot gets a fresh 64-bit EUID (read-only `/IDENTITY/euid`, and
+`/NEITH/address` for the mesh). JSON node labels only refer to the topology;
+results include each real EUID and the full source/destination EUID of packets.
+The graphical browser and native Linux Labs boots expose the same identity
+registry key, without changing RC1.
 Each runs real, pinned NEITH RC4 through the unmodified Radio byte contract.
 Specify the links between nodes, send native NEITH packets or explicitly bridge
 PVM Console input/output, tick the mesh and collect results. No physical RF
