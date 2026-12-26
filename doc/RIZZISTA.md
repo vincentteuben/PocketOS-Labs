@@ -108,6 +108,8 @@ app uses the public app interface and the public system font only.
 - A name exactly where two lines cross belongs to one of them, and only KiCad knows
   which. RIZZISTA does not put it there. When a file has one, that sheet can only be
   drawn on after the name is deleted; names and values can still change.
+  The same goes for a pin on that place, and for a bus name on a bus entry. A
+  hierarchical label there can only be moved in KiCad. Of 182 demo sheets one has this.
 - After a move or turn in a full drawing, texts can stand on a line without a message.
   Check shows them.
 - A name on a very full place can still stand on something; the app says so.

@@ -410,7 +410,7 @@ void test_no_dot() {
 
     // With a name there too, only KiCad knows which one gets it.
     Board named = edited( plain, wire_text( "wire", a, c ) + replaced( name, at_text( a ), at_text( pin ) ) );
-    EXPECT( named.project.move_part( named.here, named.here, 0, { -6 * GRID, 12 * GRID } ).find( "The name A stands where lines cross" ) == 0 );
+    EXPECT( named.project.move_part( named.here, named.here, 0, { -6 * GRID, 12 * GRID } ).find( "The name A stands where more things meet" ) == 0 );
 }
 
 // KiCad gives a name on a crossing to one of the lines. Nothing may join there.
@@ -435,7 +435,7 @@ void test_name_on_crossing() {
     EXPECT( file.nets() == nets );
     for ( const Knot by : { Knot{ 0, 4 }, Knot{ -4, 0 }, Knot{ 0, -3 } } )
         for ( const int i : { 0, 2 } )
-            EXPECT( file.project.move_part( file.here, file.here, i, { by.x * GRID, by.y * GRID } ).find( "The name SIG stands where lines cross" ) == 0 );
+            EXPECT( file.project.move_part( file.here, file.here, i, { by.x * GRID, by.y * GRID } ).find( "The name SIG stands where more things meet" ) == 0 );
     EXPECT( !file.project.turn_part( file.here, file.here, 0, Project::Turn::Left ).empty() );
     EXPECT( !file.project.remove_part( file.here, file.here, 0 ).empty() && file.text() == text );
     EXPECT( file.project.remove_label( file.here, file.here, file.sheet.labels[0].source ).empty() && file.read() );

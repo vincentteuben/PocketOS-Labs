@@ -418,7 +418,7 @@ public:
     std::string commit( const std::vector<int>& before, int joins, int breaks, const std::string& undone, bool names_only = false ) {
         Schematic sheet;
         if ( !reason.empty() || !load( sheet ) ) return reason;
-        if ( !names_only && !unclear_.empty() ) return "The name " + unclear_ + " stands where lines cross, delete that name first";
+        if ( !names_only && !unclear_.empty() ) return "The name " + unclear_ + " stands where more things meet, delete that name first";
         if ( !before.empty() ) {
             const auto after = Circuit( sheet ).nets();
             int broken = 0, joined = 0;
