@@ -32,3 +32,7 @@ void test_drawing();
 // Writes drawings made at random, each with the connections it should have, so
 // that KiCad can judge them.
 int write_drawings( const std::filesystem::path& out, int number );
+
+// Every layer of a board as a picture and all pads as text, for kicad_board_test.py.
+int write_board( const char* file, float x, float y, float scale, int width, int height, const std::filesystem::path& out );
+int write_board_box( const char* file ); // Where its edge begins, and its size.

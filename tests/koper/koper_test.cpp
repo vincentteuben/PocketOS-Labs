@@ -14,6 +14,8 @@
 //                                adds two connected parts to every sheet instead
 //     koper-test --check FOLDER FIRST
 //         The electrical check of the project, for kicad_erc_test.py.
+//     koper-test --board FILE X Y SCALE WIDTH HEIGHT OUT
+//                                every layer of a board as a picture in OUT
 //     koper-test --draw OUT NUMBER
 //                                writes drawings made at random
 //
@@ -1198,6 +1200,9 @@ int main( int argc, char** argv ) {
     if ( argc == 5 && ( mode == "--change" || mode == "--move" || mode == "--add" ) )
         return change_project( argv[2], argv[3], argv[4], mode == "--move", mode == "--add" );
     if ( argc == 4 && mode == "--check" ) return check_project( argv[2], argv[3] );
+    if ( argc == 3 && mode == "--board-box" ) return write_board_box( argv[2] );
+    if ( argc == 9 && mode == "--board" )
+        return write_board( argv[2], float( std::atof( argv[3] ) ), float( std::atof( argv[4] ) ), float( std::atof( argv[5] ) ), std::atoi( argv[6] ), std::atoi( argv[7] ), argv[8] );
     if ( argc == 4 && mode == "--draw" ) return write_drawings( argv[2], std::atoi( argv[3] ) ) || failures;
 
     test_errors();
