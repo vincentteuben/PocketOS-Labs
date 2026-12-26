@@ -712,7 +712,7 @@ void Check::parts() {
         for ( size_t i = 1; i < uses.size(); ++i ) {
             const auto &a = uses[0], &b = uses[i];
             const Point at = b.part->box.empty() ? Point{} : b.part->box.center();
-            const bool units = a.part->units > 1 && a.part->library == b.part->library;
+            const bool units = a.part->units > 1 && b.part->units > 1;
             const bool twice = !units || std::any_of( uses.begin(), uses.begin() + long( i ), [&]( const Seen& s ) { return s.part->reference == b.part->reference; } );
             if ( twice ) add( Rule::SameName, true, *b.page, at, b.part->reference + " is used for more than one part" );
             else if ( a.part->stored_value != b.part->stored_value )

@@ -25,9 +25,11 @@
 
 // Includes
 #include "koper.h"
+#include "erc.h"
 #include "files.h"
 #include "project.h"
 #include "view.h"
+#include "walk.h"
 
 #include <algorithm>
 #include <cmath>
@@ -60,7 +62,7 @@ constexpr uint16_t WARNING = 0xD9A6;
 constexpr uint32_t PRESS_MS = 160;
 constexpr const char* SAVE_FIRST = "Save or undo your changes first";
 
-enum class Screen : uint8_t { Welcome, List, Sheet, Parts };
+enum class Screen : uint8_t { Welcome, List, Sheet, Parts, Faults };
 
 enum class Action : uint8_t { Open, Minus, Fit, Plus, Check, Draw, Part, Line, Label, Done };
 constexpr Action VIEW_ACTIONS[BUTTONS] = { Action::Open, Action::Minus, Action::Fit, Action::Plus, Action::Check, Action::Draw };
@@ -85,6 +87,15 @@ struct Notice {
     bool warning = false;
 };
 
+// Something that Check found, in the circuit or in the drawing.
+struct Found {
+    std::string title;
+    std::string detail;
+    const char* kind = ""; // Error, Warning, Look for the drawing, or Note.
+    std::vector<Place> trail; // The way to its sheet.
+    Point at;
+};
+
 struct State {
     Screen screen = Screen::Welcome;
     std::unique_ptr<Schematic> sheet;
@@ -95,8 +106,11 @@ struct State {
     PocketOSListViewLayout list_layout;
     View view;
     TidyResult tidy;
-    std::vector<Finding> findings;
-    bool complete = true;
+    std::vector<Found> findings;
+    PocketOSListViewState finding_list;
+    std::string summary;  // Above the list.
+    std::string problem;  // Why the circuit was not checked, or what was left out.
+    bool complete = true; // The drawing was checked to its end.
     int parts = 0;
     Uses uses; // Names of repeated sheets, from the first sheet.
     int finding = -1; // -1 is off.
@@ -269,6 +283,12 @@ void let_loose() {
     state->held = NO_OWNER;
 }
 
+void forget_findings() {
+    state->findings.clear();
+    state->finding = -1;
+    state->checked = false;
+}
+
 // Opens the last of (trail). On failure everything stays as it was.
 bool show( std::vector<Place> trail, bool example = false ) {
     auto& place = trail.back();
@@ -304,9 +324,7 @@ bool show( std::vector<Place> trail, bool example = false ) {
     state->notice = {};
     let_loose();
     state->information = false;
-    state->findings.clear();
-    state->finding = -1;
-    state->checked = false;
+    forget_findings();
     state->view.fit( state->sheet->extent, true );
     return true;
 }
@@ -335,9 +353,7 @@ void refresh() {
     state->sheet = std::move( sheet );
     state->circuit = std::make_unique<Circuit>( *state->sheet );
     state->line = state->label = NOTHING; // Their places in the file are old.
-    state->findings.clear();
-    state->finding = -1;
-    state->checked = false;
+    forget_findings();
     if ( state->sheet->symbols.size() != parts ) state->selected = NO_OWNER; // The parts have other numbers now.
 }
 
@@ -523,6 +539,16 @@ void back() {
         state->tool = Tool::Hand;
         return;
     }
+    if ( state->screen == Screen::Faults ) {
+        state->screen = Screen::Sheet;
+        state->checked = false;
+        return;
+    }
+    if ( state->screen == Screen::Sheet && state->finding >= 0 ) {
+        state->finding = -1;
+        state->screen = Screen::Faults;
+        return;
+    }
     if ( state->screen == Screen::Sheet && state->drawing && state->places.size() < 2 ) {
         state->drawing = false;
         let_loose();
@@ -547,28 +573,80 @@ void back() {
 }
 
 
-// The next problem in the drawing, and after the last one the end.
-void next_finding() {
-    state->selected = NO_OWNER;
+// The way from the first sheet to the one with (path).
+std::vector<Place> trail_to( const std::vector<Place>& sheets, const std::string& path ) {
+    std::vector<Place> trail;
+    for ( const auto& sheet : sheets )
+        if ( path.compare( 0, sheet.path.size(), sheet.path ) == 0 && ( path.size() == sheet.path.size() || path[sheet.path.size()] == '/' ) ) trail.push_back( sheet );
+    return trail;
+}
+
+std::string count( int number, const char* one, const char* many ) {
+    return std::to_string( number ) + " " + ( number == 1 ? one : many );
+}
+
+// Checks the circuit of the whole project and the drawing of this sheet.
+void check_all() {
+    forget_findings();
+    const auto circuit = electrical_check( state->project, state->places.front() );
+    Walk walk( state->project );
+    walk.visit( state->places.front() );
+    for ( const auto& f : circuit.faults )
+        state->findings.push_back( { describe( f.rule ), f.detail, f.error ? "Error" : "Warning", trail_to( walk.visits, f.sheet.path ), f.at } );
+
+    auto drawing = check( *state->sheet );
+    state->complete = drawing.complete;
+    for ( const auto& f : drawing.findings ) state->findings.push_back( { describe( f.problem ), f.detail, "Look", state->places, f.place } );
+
+    state->problem = circuit.problem;
+    if ( !circuit.missing.empty() )
+        state->problem = count( int( circuit.missing.size() ), "sheet is", "sheets are" ) + " not among the opened files: " + circuit.missing.front() + ( circuit.missing.size() > 1 ? " and others" : "" );
+    if ( const Tree* tree = walk.open( state->places.front().file ); tree && state->problem.empty() )
+        for ( Node item = tree->root().first(); item && state->problem.empty(); item = item.next() )
+            if ( item.name() == "hierarchical_label" ) state->problem = "This is one sheet of a larger project, open its main sheet to check it all";
+    if ( !state->problem.empty() && !state->findings.empty() )
+        state->findings.insert( state->findings.begin(), { "Not everything was checked", state->problem, "Note", state->places, state->sheet->page.center() } );
+    state->summary = count( circuit.errors, "error", "errors" ) + ", " + count( circuit.warnings, "warning", "warnings" ) + ", " +
+        std::to_string( drawing.findings.size() ) + ( state->complete ? "" : "+" ) + " about the drawing";
+    state->finding_list = {};
+    state->checked = true;
+}
+
+// Goes to a line of the list, on another sheet when it is there.
+void show_finding( int index ) {
+    const auto found = state->findings[size_t( index )];
+    if ( !found.trail.empty() && found.trail.back().path != state->places.back().path ) {
+        // Another sheet begins without findings, but these belong to all sheets.
+        const auto findings = state->findings;
+        const auto summary = state->summary, problem = state->problem;
+        const auto list = state->finding_list;
+        const bool complete = state->complete;
+        if ( !show( found.trail, state->example ) ) return;
+        state->findings = findings;
+        state->summary = summary;
+        state->problem = problem;
+        state->finding_list = list;
+        state->complete = complete;
+    }
+    let_loose();
+    state->screen = Screen::Sheet;
     state->information = false;
+    state->finding = state->finding_list.selected = index;
+    state->checked = true;
+    state->view.look_at( found.at, std::max( 8.0f, state->view.scale() ) );
+}
+
+void press_check() {
     state->message.clear();
     state->notice = {};
-    if ( !state->checked && state->finding < 0 ) {
-        auto result = check( *state->sheet );
-        state->findings = std::move( result.findings );
-        state->complete = result.complete;
-    }
-    state->checked = true;
+    let_loose();
+    state->information = false;
 
-    if ( ++state->finding >= int( state->findings.size() ) ) {
-        const bool none = state->findings.empty();
-        state->finding = -1;
-        state->checked = none || !state->complete;
-        if ( !none ) state->view.fit( state->sheet->extent );
-        return;
-    }
-
-    state->view.look_at( state->findings[size_t( state->finding )].place, std::max( 8.0f, state->view.scale() ) );
+    // While looking at one it goes to the next, and after the last back to the list.
+    if ( state->finding >= 0 && state->finding + 1 < int( state->findings.size() ) ) return show_finding( state->finding + 1 );
+    if ( state->finding < 0 ) check_all();
+    state->finding = -1;
+    if ( !state->findings.empty() ) state->screen = Screen::Faults;
 }
 
 const Action* actions() { return state->drawing ? DRAW_ACTIONS : VIEW_ACTIONS; }
@@ -594,7 +672,7 @@ void press_tool( PocketOSAppContext& c, Action action ) {
     case Action::Minus: state->view.zoom( 1 / ZOOM_STEP, x, y ); break;
     case Action::Fit: state->view.fit( state->sheet->extent ); break;
     case Action::Plus: state->view.zoom( ZOOM_STEP, x, y ); break;
-    case Action::Check: next_finding(); break;
+    case Action::Check: press_check(); break;
     case Action::Draw:
         if ( closed() ) break;
         let_loose();
@@ -816,10 +894,6 @@ void message_card( PocketOSAppContext& c, const Canvas& area ) {
     if ( !state->message.empty() ) card( c, area, state->message == SAVE_FIRST ? "Your changes are not saved" : "Cannot open this file", state->message, "Tap to go on", WARNING );
 }
 
-std::string count( int number, const char* one, const char* many ) {
-    return std::to_string( number ) + " " + ( number == 1 ? one : many );
-}
-
 // The card of what is chosen, with its buttons.
 void choice_card( PocketOSAppContext& c, const Canvas& area, const std::string& title, const std::string& second, const std::string& third ) {
     const auto buttons = card_actions();
@@ -852,18 +926,17 @@ void draw_cards( PocketOSAppContext& c ) {
         card( c, area, n.title, n.second, n.third, n.warning ? WARNING : accent );
     } else if ( state->finding >= 0 ) {
         const auto& found = state->findings[size_t( state->finding )];
-        card( c, area, describe( found.problem ), found.detail.empty() ? "In the drawing itself" : found.detail,
-            std::to_string( state->finding + 1 ) + " of " + ( state->complete ? "" : "more than " ) +
-                std::to_string( state->findings.size() ) +
-                ", tap Check for the next",
+        const bool last = state->finding + 1 == int( state->findings.size() );
+        card( c, area, found.title, found.detail.empty() ? "In the drawing itself" : found.detail,
+            std::string( found.kind ) + ", " + std::to_string( state->finding + 1 ) + " of " + std::to_string( state->findings.size() ) +
+                ( last ? ", tap Check for the list" : ", tap Check for the next" ),
             WARNING );
-    } else if ( state->checked ) {
-        if ( state->complete )
-            card( c, area, "The drawing is tidy", "No colliding lines, parts or texts, every line leaves its pin well",
-                "This is not an electrical check", accent );
-        else
-            card( c, area, "Not everything was checked", "This drawing has too much to check in full",
-                state->findings.empty() ? "Nothing found in the first part" : "There may be more than the list showed", WARNING );
+    } else if ( state->checked && state->findings.empty() ) {
+        const bool all = state->complete && state->problem.empty();
+        card( c, area, all ? "Nothing wrong found" : "Nothing found, but not all is checked",
+            !state->problem.empty() ? state->problem
+                : state->complete ? "The connections of the whole project and the drawing of this sheet are good" : "This drawing has too much to check in full",
+            "It cannot tell whether the circuit does what you want", all ? accent : WARNING );
     } else if ( state->information ) {
         std::string second = count( state->parts, "part", "parts" ) + ", " +
             count( int( sheet.wires.size() ), "line", "lines" );
@@ -970,8 +1043,8 @@ void draw_sheet( PocketOSAppContext& c ) {
     state->view.draw( c, *state->sheet, state->selected );
     if ( state->drawing ) draw_choices( c );
 
-    if ( state->finding >= 0 )
-        state->view.draw_marker( c, state->findings[size_t( state->finding )].place, WARNING );
+    if ( state->finding >= 0 && state->findings[size_t( state->finding )].kind[0] != 'N' )
+        state->view.draw_marker( c, state->findings[size_t( state->finding )].at, WARNING );
 
     // Header and toolbar cover what the sheet drew outside its canvas.
     c.fill_rect( 0, 0, c.width(), HEADER, 0, background );
@@ -1054,6 +1127,21 @@ void draw_list( PocketOSAppContext& c ) {
     message_card( c, { 0, 0, c.width(), c.height() - 12 } );
 }
 
+void draw_faults( PocketOSAppContext& c ) {
+    const int total = int( state->findings.size() );
+    const auto layout = c.gui_list_begin( state->finding_list, state->summary.c_str(), nullptr, total );
+    state->list_layout = layout;
+    for ( int i = layout.first; i <= layout.last; ++i ) {
+        const auto& found = state->findings[size_t( i )];
+        const std::string detail = state->places.size() > 1 || ( !found.trail.empty() && found.trail.size() > 1 )
+            ? found.trail.back().file + ( found.detail.empty() ? "" : ": " + found.detail ) : found.detail;
+        c.gui_list_item( layout, i, found.title.c_str(), detail.empty() ? nullptr : detail.c_str(), found.kind, found.kind[0] == 'E' );
+    }
+    c.gui_list_end( layout, state->finding_list );
+    const auto button = back_button( c );
+    c.gui_button( button.x, button.y, button.w, button.h, "Back" );
+}
+
 void draw_parts( PocketOSAppContext& c ) {
     const int total = int( state->choices.size() );
     const auto layout = c.gui_list_begin( state->choice_list, "Choose a part", "RIZZISTA", total );
@@ -1093,6 +1181,7 @@ void update( PocketOSAppContext& c ) {
     case Screen::Welcome: draw_welcome( c ); break;
     case Screen::List: draw_list( c ); break;
     case Screen::Parts: draw_parts( c ); break;
+    case Screen::Faults: draw_faults( c ); break;
     case Screen::Sheet: draw_sheet( c ); break;
     }
     if ( state->next != Next::None ) draw_question( c );
@@ -1245,10 +1334,10 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 
     if ( state->screen == Screen::Sheet ) return sheet_event( c, e );
 
-    if ( state->screen == Screen::List || state->screen == Screen::Parts ) {
-        const bool parts = state->screen == Screen::Parts;
-        auto& list = parts ? state->choice_list : state->list;
-        const size_t total = parts ? state->choices.size() : state->files.size();
+    if ( state->screen == Screen::List || state->screen == Screen::Parts || state->screen == Screen::Faults ) {
+        const bool parts = state->screen == Screen::Parts, faults = state->screen == Screen::Faults;
+        auto& list = parts ? state->choice_list : faults ? state->finding_list : state->list;
+        const size_t total = parts ? state->choices.size() : faults ? state->findings.size() : state->files.size();
         if ( e.type == PocketOSEventType::Tap && back_button( c ).contains( e.x, e.y ) ) {
             back();
             return true;
@@ -1264,6 +1353,10 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 
         if ( row < 0 || size_t( row ) >= total ) return false;
         list.selected = row;
+        if ( faults ) {
+            show_finding( row );
+            return true;
+        }
         if ( parts ) {
             state->choice = size_t( row );
             state->screen = Screen::Sheet;
@@ -1300,13 +1393,14 @@ std::string situation() {
     case Screen::Welcome: result = "Start"; break;
     case Screen::List: result = "Choose a sheet, " + count( int( state->files.size() ), "file", "files" ); break;
     case Screen::Parts: break;
+    case Screen::Faults: result = "Check found: " + state->summary; break;
     case Screen::Sheet:
         result = title_of( state->places.back() ) + ", " + count( state->parts, "part", "parts" );
         if ( incomplete() ) result += ", not all shown";
         if ( state->selected != NO_OWNER ) result += ", chosen " + state->sheet->symbols[size_t( state->selected )].reference + " " +
             state->sheet->symbols[size_t( state->selected )].value;
-        if ( state->finding >= 0 ) result += std::string( ", " ) + describe( state->findings[size_t( state->finding )].problem );
-        else if ( state->checked ) result += state->complete ? ", tidy" : ", not fully checked";
+        if ( state->finding >= 0 ) result += std::string( ", " ) + state->findings[size_t( state->finding )].kind + ": " + state->findings[size_t( state->finding )].title + ", " + state->findings[size_t( state->finding )].detail;
+        else if ( state->checked && state->findings.empty() ) result += state->complete && state->problem.empty() ? ", nothing wrong" : ", not fully checked";
         break;
     }
 
