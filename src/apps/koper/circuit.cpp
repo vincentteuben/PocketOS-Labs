@@ -135,6 +135,7 @@ Circuit::Circuit( const Schematic& sheet ) : page_( sheet.page ) {
     }
     for ( const auto& p : sheet.bus_entries ) terminals.push_back( { Kind::BusEntry, knot( p ), {} } );
     for ( const auto& l : sheet.labels ) terminals.push_back( { Kind::Label, knot( l ), {}, NO_OWNER, 0, l.source } );
+    for ( const auto& f : sheet.flags ) terminals.push_back( { Kind::Flag, knot( f ), {}, NO_OWNER, 0, f.source } );
     for ( const auto& n : sheet.no_connects ) terminals.push_back( { Kind::NoConnect, knot( n ), {}, NO_OWNER, 0, n.source } );
 }
 
@@ -377,6 +378,7 @@ bool Circuit::route( const Goal& from, const Goal& to, float room, bool strict, 
             const size_t next = place( i2, k2 );
             const size_t step = turn < 2 ? at : next; // The step belongs to its left or upper end.
             const bool level = turn % 2 == 0;
+            if ( begins[next] != NOWHERE ) continue; // Not back over its own beginning.
             if ( flags[next] & BLOCKED || flags[step] & ( level ? TAKEN_X : TAKEN_Y ) ) continue;
 
             const int length = std::abs( xs[size_t( i2 )] - here.x ) + std::abs( ys[size_t( k2 )] - here.y );
@@ -423,6 +425,10 @@ bool Circuit::legal( const std::vector<Knot>& path, const Goal& from, const Goal
         if ( !straight( path[i - 1], path[i] ) ) return false;
         if ( i > 1 && way( path[i - 1], path[i] ) % 2 == way( path[i - 2], path[i - 1] ) % 2 ) return false;
     }
+    // The path does not meet itself.
+    for ( size_t i = 1; i < path.size(); ++i )
+        for ( size_t k = i + 2; k < path.size(); ++k )
+            if ( around( path[i - 1], path[i] ).grown( 0.001f ).overlaps( around( path[k - 1], path[k] ).grown( 0.001f ) ) ) return false;
     if ( from.way >= 0 && way( path[0], path[1] ) != from.way ) return false;
     if ( to.way >= 0 && way( path[path.size() - 2], path.back() ) != to.way ) return false;
 
@@ -526,9 +532,14 @@ std::string Circuit::connect( Knot from, Knot to ) {
         return result;
     };
 
+    for ( const auto& l : lines )
+        if ( l.bus && ( on_line( l, from ) || on_line( l, to ) ) ) return "A line cannot join a bus here, use KiCad for that";
+
+    for ( const int i : net_at( from ) )
+        if ( on_line( lines[size_t( i )], to ) ) return "These two are already connected";
     const auto now = nets();
     for ( size_t i = 0; i < terminals.size(); ++i )
-        for ( size_t k = i + 1; terminals[i].at == from && k < terminals.size(); ++k )
+        for ( size_t k = 0; terminals[i].at == from && k < terminals.size(); ++k )
             if ( terminals[k].at == to && now[i] >= 0 && now[i] == now[k] ) return "These two are already connected";
 
     std::vector<Knot> path;
@@ -564,7 +575,7 @@ std::string Circuit::follow( int symbol, const std::vector<Knot>& old, const Box
     const auto others = [&]( Knot k, bool soft ) {
         int number = 0;
         for ( const auto& t : terminals )
-            number += !own( t ) && t.at == k && ( t.kind == Kind::Label || t.kind == Kind::NoConnect ) == soft;
+            number += !own( t ) && t.at == k && ( t.kind == Kind::Label || t.kind == Kind::Flag || t.kind == Kind::NoConnect ) == soft;
         return number;
     };
     const auto crossed = [&]( Knot k ) {
@@ -605,7 +616,9 @@ std::string Circuit::follow( int symbol, const std::vector<Knot>& old, const Box
         std::vector<int> ends;
         for ( size_t i = 0; i < lines.size(); ++i )
             if ( !lines[i].gone && ( lines[i].a == from || lines[i].b == from ) ) ends.push_back( int( i ) );
-        const bool middle = crossed( from );
+        const bool middle = crossed( from ) && std::any_of( terminals.begin(), terminals.end(),
+            [&]( const Terminal& t ) { return t.kind == Kind::Label && t.at == from; } );
+        if ( crossed( from ) && !middle && joint_at( from ) >= 0 ) return "KiCad does not connect the dot there, draw that line again first";
         const int hard = others( from, false ), soft = others( from, true );
         if ( ends.empty() && !middle && !hard ) {
             for ( auto& t : terminals )
@@ -699,7 +712,7 @@ std::string Circuit::follow( int symbol, const std::vector<Knot>& old, const Box
 
     // Good drawings have one thing in one place.
     const Solid self = solids_[size_t( symbol )];
-    const Box body = self.body.grown( -0.3f );
+    const Box body = self.body.grown( -0.3f ), inside = self.body.empty() ? Box{} : self.body.grown( -0.01f );
     // No pin ends inside another part, unless it did already.
     for ( const auto& s : solids_ ) {
         if ( s.symbol == symbol || s.power || s.body.empty() ) continue;
@@ -716,8 +729,8 @@ std::string Circuit::follow( int symbol, const std::vector<Knot>& old, const Box
             if ( !l.gone && overlap( l.a, l.b, pin.at, root ) ) return "A line runs through that place";
     }
     for ( const auto& t : terminals )
-        if ( t.kind == Kind::Pin && !own( t ) && !self.power && !body.empty() && body.contains( point( t.at ) ) &&
-            ( before.empty() || !before.grown( -0.3f ).contains( point( t.at ) ) ) )
+        if ( t.kind == Kind::Pin && !own( t ) && !self.power && !inside.empty() && inside.contains( point( t.at ) ) &&
+            ( before.empty() || !before.grown( -0.01f ).contains( point( t.at ) ) ) )
             return "Another part stands there";
     if ( !self.power && !body.empty() ) {
         const auto overlaps = [&]( const Box& other, const Box& mine_now ) {
@@ -735,6 +748,15 @@ std::string Circuit::follow( int symbol, const std::vector<Knot>& old, const Box
             } );
             if ( !to_pin ) return "A line runs through that place";
         }
+    }
+
+    // A place where its own lines end can be under the part now.
+    for ( const auto& task : tasks ) {
+        const Point end = point( task.to.at );
+        const bool pin = std::any_of( mine.begin(), mine.end(), [&]( size_t m ) { return terminals[m].at == task.to.at; } );
+        if ( !pin && !self.power && !inside.empty() && inside.contains( end ) &&
+            ( before.empty() || !before.grown( -0.01f ).contains( end ) ) )
+            return "A line runs through that place";
     }
 
     std::stable_sort( tasks.begin(), tasks.end(), []( const Task& a, const Task& b ) {
@@ -800,7 +822,7 @@ void Circuit::tidy( const std::set<Knot>& places ) {
     for ( const Knot k : places ) {
         int joint = joint_at( k );
         const bool something = joint >= 0 || ends_at( k ) || std::any_of( terminals.begin(), terminals.end(), [&]( const Terminal& t ) {
-            return t.at == k && t.kind != Kind::NoConnect && t.kind != Kind::Label;
+            return t.at == k && t.kind != Kind::NoConnect && t.kind != Kind::Label && t.kind != Kind::Flag;
         } );
         if ( something )
             for ( size_t i = 0; i < lines.size(); ++i )
@@ -828,6 +850,13 @@ void Circuit::tidy( const std::set<Knot>& places ) {
         one.changed = true;
         two.gone = true;
     }
+}
+
+bool Circuit::lands( Knot at, const std::vector<int>& group ) const {
+    return std::any_of( lines.begin(), lines.end(), [&]( const Line& l ) { return !l.bus && on_line( l, at ); } ) ||
+        std::any_of( terminals.begin(), terminals.end(), [&]( const Terminal& t ) {
+            return t.at == at && t.kind != Kind::NoConnect && ( t.symbol == NO_OWNER || std::find( group.begin(), group.end(), t.symbol ) == group.end() );
+        } );
 }
 
 bool Circuit::on_line( const Line& line, Knot at ) {
@@ -864,10 +893,11 @@ int Circuit::line_at( Point p, float reach, Knot& at ) const {
 
 
 std::vector<int> Circuit::nets() const {
-    std::map<Knot, int> numbers;
+    // A bus and a line can share a place without a connection.
+    std::map<std::pair<Knot, bool>, int> numbers;
     std::vector<int> parent;
-    const auto number = [&]( Knot k ) {
-        const auto [found, fresh] = numbers.insert( { k, int( parent.size() ) } );
+    const auto number = [&]( Knot k, bool bus ) {
+        const auto [found, fresh] = numbers.insert( { { k, bus }, int( parent.size() ) } );
         if ( fresh ) parent.push_back( int( parent.size() ) );
         return found->second;
     };
@@ -876,24 +906,29 @@ std::vector<int> Circuit::nets() const {
         return n;
     };
 
-    for ( const auto& t : terminals )
-        if ( t.kind != Kind::NoConnect ) number( t.at );
+    std::vector<const Line*> buses;
     for ( const auto& l : lines )
-        if ( !l.gone ) number( l.a ), number( l.b );
-    for ( const auto& j : joints )
-        if ( !j.gone ) number( j.at );
+        if ( !l.gone && l.bus ) buses.push_back( &l );
+    const auto on_bus = [&]( const Terminal& t ) {
+        return t.kind != Kind::Pin && std::any_of( buses.begin(), buses.end(), [&]( const Line* l ) { return on_line( *l, t.at ); } );
+    };
 
-    // Sorted by row and by column, so each line only looks at its own.
+    // Only a name connects to the middle of a line; to a bus an entry does too. A
+    // dot does not: KiCad ends all lines at a dot. Sorted by row and by column, so
+    // each line looks at its own.
     std::vector<Knot> rows, columns;
-    for ( const auto& [k, n] : numbers ) rows.push_back( k );
+    for ( const auto& t : terminals )
+        if ( t.kind == Kind::Label || ( t.kind == Kind::BusEntry && on_bus( t ) ) ) rows.push_back( t.at );
+    std::sort( rows.begin(), rows.end() );
+    rows.erase( std::unique( rows.begin(), rows.end() ), rows.end() );
     columns = rows;
     const auto by_column = []( Knot a, Knot b ) { return a.x != b.x ? a.x < b.x : a.y < b.y; };
     std::sort( columns.begin(), columns.end(), by_column );
 
     for ( const auto& l : lines ) {
         if ( l.gone ) continue;
-        const int n = number( l.a );
-        const auto join = [&]( Knot k ) { parent[size_t( root( number( k ) ) )] = root( n ); };
+        const int n = number( l.a, l.bus );
+        const auto join = [&]( Knot k ) { parent[size_t( root( number( k, l.bus ) ) )] = root( n ); };
         join( l.b );
         if ( l.a.y == l.b.y ) {
             const Knot low{ std::min( l.a.x, l.b.x ), l.a.y }, high{ std::max( l.a.x, l.b.x ), l.a.y };
@@ -908,7 +943,13 @@ std::vector<int> Circuit::nets() const {
     }
 
     std::vector<int> result;
-    for ( const auto& t : terminals ) result.push_back( t.kind == Kind::NoConnect ? -1 : root( number( t.at ) ) );
+    for ( const auto& t : terminals ) {
+        int n = t.kind == Kind::NoConnect ? -1 : root( number( t.at, on_bus( t ) ) );
+        // A class sign hangs on a line without connecting anything to it.
+        for ( const auto& l : lines )
+            if ( t.kind == Kind::Flag && !l.gone && between( l.a, l.b, t.at ) ) n = root( number( l.a, l.bus ) );
+        result.push_back( n );
+    }
     return result;
 }
 

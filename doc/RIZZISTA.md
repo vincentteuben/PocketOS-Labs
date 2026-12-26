@@ -103,6 +103,9 @@ app uses the public app interface and the public system font only.
 - In the Linux window, the question about unsaved changes stays behind an open
   PocketOS panel, and closing while typing drops that one text.
 - Footprints and other fields cannot change yet. New parts have no footprint.
+- A dot halfway an unbroken line does not connect in KiCad 7, though it looks so. KiCad
+  itself never writes that. The app then refuses to move the part on that dot.
+- A name on a very full place can still stand on something; the app says so.
 - New bus lines, sheets, texts and signs for "not connected" cannot be drawn yet.
 - In a full corner RIZZISTA can refuse a move that a person would still find room
   for. In the demo projects of KiCad that was about one in six moves, turns and

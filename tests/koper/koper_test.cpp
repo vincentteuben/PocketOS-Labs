@@ -884,6 +884,18 @@ void test_app_draw() {
     tap( UNDO, HEADER_ROW );
     tap( 60, 300 );
 
+    // After a part comes back, no other part is suddenly the chosen one.
+    tap( 572, 250 );
+    EXPECT( says( "chosen R1" ) );
+    tap( 728, CARD_ROW );
+    EXPECT( says( "1 part" ) );
+    tap( 850, 440 );
+    EXPECT( says( "1 part, chosen R2" ) );
+    press( DONE );
+    tap( UNDO, HEADER_ROW );
+    EXPECT( says( "2 parts" ) && silent( "chosen" ) );
+    press( DRAW );
+
     press( DONE );
     EXPECT( says( "2 parts" ) && silent( "drawing" ) );
     press( DRAW );

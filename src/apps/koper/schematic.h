@@ -196,6 +196,7 @@ struct Schematic {
     std::vector<Spot> no_connects;
     std::vector<Point> bus_entries; // Both ends of each entry.
     std::vector<Label> labels;
+    std::vector<Spot> flags; // Signs that give a line its net class.
     std::vector<Point> sheet_pins;
     std::vector<Sheet> sheets;
     Uses uses; // Only filled by the first sheet of a KiCad 6 project.

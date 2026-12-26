@@ -331,13 +331,14 @@ void refresh() {
     if ( state->places.size() == 1 ) state->uses = sheet->uses;
     state->tidy = tidy_texts( *sheet );
     state->parts = part_count( *sheet );
+    const size_t parts = state->sheet->symbols.size();
     state->sheet = std::move( sheet );
     state->circuit = std::make_unique<Circuit>( *state->sheet );
     state->line = state->label = NOTHING; // Their places in the file are old.
     state->findings.clear();
     state->finding = -1;
     state->checked = false;
-    if ( state->selected >= int( state->sheet->symbols.size() ) ) state->selected = NO_OWNER;
+    if ( state->sheet->symbols.size() != parts ) state->selected = NO_OWNER; // The parts have other numbers now.
 }
 
 
@@ -655,7 +656,7 @@ bool snap( Point p, Knot& at ) {
     for ( const auto& t : state->circuit->terminals ) {
         const Point place = point( t.at );
         const float away = std::hypot( place.x - p.x, place.y - p.y );
-        if ( t.kind == Circuit::Kind::NoConnect || away >= nearest ) continue;
+        if ( t.kind == Circuit::Kind::NoConnect || t.kind == Circuit::Kind::Flag || away >= nearest ) continue;
         nearest = away;
         at = t.at;
     }

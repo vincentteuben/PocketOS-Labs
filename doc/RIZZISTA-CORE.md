@@ -25,6 +25,8 @@ An action is a function of `Project` (`project.h`) that changes something.
   from before the action are old.
 - **After, refused:** the function returns a sentence for the user, in English.
   Nothing changed, not one byte.
+- **Always:** what is connected is what KiCad finds: things connect at the ends of a
+  line, only a name connects halfway, and only a bus entry connects to a bus.
 - **Always:** the changed file can be read by RIZZISTA. Every item that the action
   does not name keeps its bytes. Connections change only as in the table.
 
@@ -35,17 +37,17 @@ An action is a function of `Project` (`project.h`) that changes something.
 | `change` | Name or value of a part, with all its units | None |
 | `place_part` | New part at a place, with the next free name, and its drawing in the file. `index` is its number, always the last | A pin connects to what it stands on. A part with two pins on one line comes to stand in that line |
 | `move_part` | Moves a part; its lines, labels and signs go along. By nothing: no step | None, except that a loose pin connects to what it lands on, and a loose part can come to stand in a line |
-| `turn_part` | A quarter to the left, or a mirror image left to right | None |
+| `turn_part` | A quarter to the left, or a mirror image left to right. Names on its pins turn to where they read well | None |
 | `remove_part` | Takes away a part and its "not connected" signs. Lines stay | Only the pins of the part are gone |
-| `draw_line` | New line between two places. A pin that has a line already can be joined anywhere on that line | The two nets become one |
+| `draw_line` | New line between two places. A pin that has a line already can be joined anywhere on that line. Refused on a bus, and when the two are connected already | The two nets become one |
 | `remove_line` | One line up to the next pin, dot or label | May fall apart there |
 | `put_label` | Name on a line or a pin | Lines with the same name connect |
-| `rename_label`, `remove_label` | That label only | As the names say |
+| `rename_label`, `remove_label` | That label only. `source` must be of a local or global label | As the names say |
 | `undo` | Back to the exact bytes before the last action; returns what to tell the user | As before |
 | `redo` | The exact bytes again, until a new action | As before |
 
-`remark()` can have a sentence after `change` and `place_part`, for example that a
-part on another sheet changed too.
+`remark()` can have a sentence after `change`, `place_part` and `put_label`, for example
+that a part on another sheet changed too, or that there was little room for a name.
 
 Two things joined on purpose, such as a line from +5V to GND, are allowed: judging
 that is for the electrical check.

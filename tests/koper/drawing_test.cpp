@@ -339,6 +339,156 @@ void test_labels() {
 
 
 // Draws at random and checks each step against what it promised.
+// The same board after the text of the file was changed by hand.
+Board edited( const Board& b, const std::string& extra ) {
+    auto text = b.text();
+    const size_t end = text.find( "(sheet_instances" );
+    text.insert( end == std::string::npos ? text.rfind( ')' ) : end, extra + "\n  " );
+    return Board( text );
+}
+
+std::string at_text( Knot k ) { return millimetres( k.x ) + " " + millimetres( k.y ); }
+
+std::string wire_text( const char* kind, Knot a, Knot b ) {
+    return std::string( "(" ) + kind + " (pts (xy " + at_text( a ) + ") (xy " + at_text( b ) + ")) (stroke (width 0) (type default)) (uuid 11111111-0000-4000-8000-" +
+        std::to_string( 100000000000LL + a.x + b.y ) + "))";
+}
+
+Knot steps( Knot k, int x, int y ) { return { k.x + x * GRID, k.y + y * GRID }; }
+
+// A name on a pin turns along with the part, and stays off it.
+void test_label_turns() {
+    for ( const int version : VERSIONS )
+        for ( const char* side : { "R1.1", "R1.2" } ) {
+            Board b( empty_of( version ) );
+            EXPECT( b.own( "R", 40, 40 ).empty() );
+            EXPECT( b.project.put_label( b.here, b.here, b.pin( side ), "LONGNAME" ).empty() && b.read() );
+            for ( const Project::Turn turn : { Project::Turn::Left, Project::Turn::Left, Project::Turn::Mirror, Project::Turn::Left, Project::Turn::Left } ) {
+                EXPECT( b.project.turn_part( b.here, b.here, 0, turn ).empty() && b.read() );
+                EXPECT( b.sheet.labels.size() == 1 && knot( b.sheet.labels[0] ) == b.pin( side ) );
+                EXPECT( !b.sheet.labels[0].box.overlaps( b.sheet.symbols[0].body ) );
+            }
+            EXPECT( b.undo_all() == b.start );
+        }
+}
+
+// Only an entry connects to a bus.
+void test_bus() {
+    Board plain( empty_of( 20230121 ) );
+    plain.own( "R", 40, 40 );
+    plain.own( "R", 60, 40 );
+    const Knot a = plain.pin( "R1.1" ), c = plain.pin( "R2.1" );
+    Board b = edited( plain, wire_text( "bus", a, c ) );
+    EXPECT( b.nets() == plain.nets() );
+    const auto text = b.text();
+    EXPECT( b.line( "R1.1", "R2.1" ).find( "bus" ) != std::string::npos );
+    EXPECT( b.line( "R1.2", "R2.1" ).find( "bus" ) != std::string::npos && b.text() == text );
+}
+
+// A pin halfway a line without a dot is not connected, and moving keeps it so.
+void test_no_dot() {
+    Board plain( empty_of( 20230121 ) );
+    plain.own( "R", 40, 40 );
+    const Knot pin = plain.pin( "R1.1" );
+    const bool upright = plain.pin( "R1.2" ).x == pin.x;
+    const Knot a = upright ? steps( pin, -8, 0 ) : steps( pin, 0, -8 ), c = upright ? steps( pin, 8, 0 ) : steps( pin, 0, 8 );
+
+    const auto apart = [&]( const Board& b ) {
+        const Circuit circuit( b.sheet );
+        const auto nets = circuit.nets();
+        std::set<int> all( nets.begin(), nets.end() );
+        return all.size() == nets.size();
+    };
+    const std::string name = "(label \"A\" (at " + at_text( a ) + " 0) (effects (font (size 1.27 1.27))) (uuid 22222222-0000-4000-8000-000000000001))";
+    Board b = edited( plain, wire_text( "wire", a, c ) + name );
+    EXPECT( apart( b ) );
+    if ( b.project.move_part( b.here, b.here, 0, { -6 * GRID, 12 * GRID } ).empty() ) EXPECT( b.read() && apart( b ) );
+
+    Board dotted = edited( plain, wire_text( "wire", a, c ) + name + "(junction (at " + at_text( pin ) + ") (diameter 0) (color 0 0 0 0) (uuid 22222222-0000-4000-8000-000000000002))" );
+    EXPECT( apart( dotted ) ); // KiCad 7 agrees: a line must end at its dot.
+    EXPECT( dotted.project.move_part( dotted.here, dotted.here, 0, { -6 * GRID, 12 * GRID } ).find( "KiCad does not connect" ) == 0 );
+
+    // A name on that place does connect.
+    Board named = edited( plain, wire_text( "wire", a, c ) + replaced( name, at_text( a ), at_text( pin ) ) );
+    EXPECT( !apart( named ) );
+    EXPECT( named.project.move_part( named.here, named.here, 0, { -6 * GRID, 12 * GRID } ).empty() && named.read() && !apart( named ) );
+}
+
+// A class sign on a pin goes along with the part.
+void test_class_sign() {
+    Board plain( empty_of( 20230121 ) );
+    plain.own( "R", 40, 40 );
+    Board b = edited( plain, "(netclass_flag \"\" (length 2.54) (shape round) (at " + at_text( plain.pin( "R1.1" ) ) +
+        " 0) (effects (font (size 1.27 1.27))) (uuid 33333333-0000-4000-8000-000000000001) (property \"Netclass\" \"Fast\" (at " + at_text( plain.pin( "R1.1" ) ) +
+        " 0) (effects (font (size 1.27 1.27)))))" );
+    EXPECT( b.sheet.flags.size() == 1 );
+    EXPECT( b.project.move_part( b.here, b.here, 0, { 10 * GRID, 4 * GRID } ).empty() && b.read() );
+    EXPECT( b.sheet.flags.size() == 1 && knot( b.sheet.flags[0] ) == b.pin( "R1.1" ) );
+    EXPECT( b.text().find( "\"Fast\" (at " + at_text( b.pin( "R1.1" ) ) ) != std::string::npos );
+    EXPECT( b.undo_all() == b.start );
+}
+
+// The page numbers of a global label go along with it.
+void test_label_fields() {
+    Board plain( empty_of( 20230121 ) );
+    plain.own( "R", 40, 40 );
+    const Knot pin = plain.pin( "R1.1" ), field = steps( pin, 5, 3 );
+    Board b = edited( plain, "(global_label \"BUS\" (shape input) (at " + at_text( pin ) +
+        " 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid 44444444-0000-4000-8000-000000000001) (property \"Intersheetrefs\" \"${INTERSHEET_REFS}\" (at " +
+        at_text( field ) + " 0) (effects (font (size 1.27 1.27)) hide)))" );
+    EXPECT( b.project.move_part( b.here, b.here, 0, { 10 * GRID, 4 * GRID } ).empty() && b.read() );
+    EXPECT( knot( b.sheet.labels[0] ) == b.pin( "R1.1" ) );
+    EXPECT( b.text().find( "REFS}\" (at " + at_text( steps( field, 10, 4 ) ) ) != std::string::npos );
+    EXPECT( b.undo_all() == b.start );
+}
+
+// Connected is connected, from whichever end; and only names are names.
+void test_twice() {
+    Board b( empty_of( 20230121 ) );
+    b.own( "R", 40, 40 );
+    b.own( "R", 60, 40 );
+    EXPECT( b.line( "R1.1", "R2.1" ).empty() );
+    const auto text = b.text();
+    EXPECT( b.line( "R1.1", "R2.1" ) == "These two are already connected" );
+    EXPECT( b.line( "R2.1", "R1.1" ) == "These two are already connected" && b.text() == text );
+
+    for ( const size_t source : { b.sheet.symbols[0].source, Circuit( b.sheet ).lines[0].source, size_t( 0 ), text.size() + 9 } ) {
+        EXPECT( !b.project.remove_label( b.here, b.here, source ).empty() );
+        EXPECT( !b.project.rename_label( b.here, b.here, source, "X" ).empty() && b.text() == text );
+    }
+}
+
+// A name without room is still placed, but the user hears it.
+void test_crowded() {
+    Board b( empty_of( 20230121 ) );
+    b.own( "R", 40, 40 );
+    const Knot pin = b.pin( "R1.1" );
+    std::string walls;
+    for ( const int d : { 1, 2 } ) {
+        walls += wire_text( "wire", steps( pin, -9, -d ), steps( pin, 9, -d ) ) + wire_text( "wire", steps( pin, -9, d ), steps( pin, 9, d ) );
+        walls += wire_text( "wire", steps( pin, -d, -9 ), steps( pin, -d, 9 ) ) + wire_text( "wire", steps( pin, d, -9 ), steps( pin, d, 9 ) );
+    }
+    Board tight = edited( b, walls );
+    EXPECT( tight.project.put_label( tight.here, tight.here, pin, "LONGNAME" ).empty() );
+    EXPECT( tight.project.remark().find( "little room" ) != std::string::npos );
+}
+
+// KiCad 6 keeps names in the first sheet. A copied sheet file has parts with the
+// same identity, and those entries stay.
+void test_copied_sheet() {
+    Board b( empty_of( 20211123 ) );
+    b.own( "R", 40, 40 );
+    const auto text = b.text();
+    const size_t at = text.find( "(path \"/", text.find( "(symbol_instances" ) ) + 7;
+    const std::string id = text.substr( at + 1, 36 );
+    const std::string other = "(path \"/55555555-0000-4000-8000-000000000001/" + id + "\" (reference \"R7\") (unit 1) (value \"R\") (footprint \"\"))";
+    Board copy( replaced( text, "(symbol_instances", "(symbol_instances\n    " + other ) );
+    EXPECT( copy.part( "R1" ) == 0 );
+    EXPECT( copy.project.remove_part( copy.here, copy.here, 0 ).empty() );
+    const auto after = copy.text();
+    EXPECT( after.find( other ) != std::string::npos && after.find( "(path \"/" + id ) == std::string::npos );
+}
+
 struct Random {
     uint32_t dice;
     int refused = 0, done = 0, texts = 0;
@@ -388,6 +538,11 @@ struct Random {
             what = "move " + b.sheet.symbols[size_t( i )].reference;
             // A loose pin may land on something. Then it connects, or the part stands in the line.
             for ( const auto& p : b.sheet.symbols[size_t( i )].pins ) same = same && !nets.count( { b.sheet.symbols[size_t( i )].reference + "." + p.number } );
+            const Circuit circuit( b.sheet );
+            const auto numbers = circuit.nets();
+            for ( size_t t = 0; t < numbers.size(); ++t )
+                if ( b.sheet.symbols[size_t( i )].power && circuit.terminals[t].kind == Circuit::Kind::Pin && circuit.terminals[t].symbol == i )
+                    same = std::count( numbers.begin(), numbers.end(), numbers[t] ) > 1;
             error = b.project.move_part( b.here, b.here, i, { ( 1 + roll( 20 ) ) * ( roll( 2 ) ? GRID : -GRID ), ( roll( 41 ) - 20 ) * GRID } );
         } else if ( action < 82 ) {
             const int i = roll( parts );
@@ -485,6 +640,14 @@ void test_drawing() {
     test_in_line();
     test_refusals();
     test_labels();
+    test_label_turns();
+    test_bus();
+    test_no_dot();
+    test_class_sign();
+    test_label_fields();
+    test_twice();
+    test_crowded();
+    test_copied_sheet();
     test_random();
 }
 

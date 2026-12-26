@@ -78,6 +78,60 @@ std::vector<Knot> pins_of( const Schematic& sheet, int index ) {
     return result;
 }
 
+// The letters of a name: how long, how high, and where they are now.
+struct Letters {
+    float length = 0;
+    float height = 1.27f;
+    bool boxed = false; // A global or hierarchical label stands on its place, others above it.
+    Box own;
+};
+
+// How much the letters would stand on at an angle.
+int trouble( const Schematic& sheet, Knot at, const Letters& l, int angle ) {
+    const Point p = point( at );
+    const float length = l.length * 1.1f + ( l.boxed ? 2 * l.height : 0 );
+    const float low = l.boxed ? l.height * 0.8f : l.height * 1.4f, high = l.boxed ? l.height * 0.8f : -0.2f;
+    const Box box = angle == 0 ? Box{ p.x + 0.2f, p.y - low, p.x + length, p.y + high } : angle == 180 ? Box{ p.x - length, p.y - low, p.x - 0.2f, p.y + high }
+        : angle == 90 ? Box{ p.x - low, p.y - length, p.x + high, p.y - 0.2f } : Box{ p.x - low, p.y + 0.2f, p.x + high, p.y + length };
+    int number = 0;
+    for ( const auto& line : sheet.lines ) {
+        if ( line.role == Role::Label ) continue;
+        Box place;
+        place.add( line.a );
+        place.add( line.b );
+        number += place.grown( 0.01f ).overlaps( box );
+    }
+    for ( const auto& t : sheet.texts ) {
+        const Point c = t.box().center();
+        number += t.box().overlaps( box ) && !( t.role == Role::Label && l.own.contains( c ) );
+    }
+    for ( const auto& s : sheet.symbols ) number += !s.body.empty() && s.body.overlaps( box );
+    return number;
+}
+
+// The angle that reads best for a name, or -1 when there is nothing to name.
+// The letters run away from a pin, and along a line.
+int best_angle( const Schematic& sheet, const Circuit& circuit, Knot at, const Letters& letters ) {
+    int angle = -1;
+    for ( const auto& l : circuit.lines ) {
+        if ( l.bus || !Circuit::on_line( l, at ) ) continue;
+        const bool end = l.a == at || l.b == at;
+        const Knot other = l.a == at ? l.b : l.a;
+        if ( l.a.y == l.b.y ) angle = end && other.x < at.x ? 180 : 0;
+        else angle = end && other.y > at.y ? 270 : 90;
+        if ( letters.boxed && end ) angle = ( angle + 180 ) % 360;
+        break;
+    }
+    for ( const auto& t : circuit.terminals )
+        if ( t.at == at && t.kind == Circuit::Kind::Pin && angle < 0 ) angle = t.in.x > 0 ? 180 : t.in.x < 0 ? 0 : t.in.y > 0 ? 90 : 270;
+    if ( angle < 0 ) return angle;
+
+    int least = trouble( sheet, at, letters, angle );
+    for ( const int way : { ( angle + 180 ) % 360, 0, 90, 180, 270 } )
+        if ( const int number = trouble( sheet, at, letters, way ); number < least ) least = number, angle = way;
+    return angle;
+}
+
 } // namespace
 
 
@@ -199,11 +253,47 @@ public:
 
         for ( const auto& t : circuit.terminals )
             if ( t.moved ) {
-                const Node at = item_at( root, t.source ).find( "at" );
-                edits.push_back( { at.at( 1 ).position(), at.at( 2 ).end() - at.at( 1 ).position(), at_text( t.at ) } );
+                const Node item = item_at( root, t.source );
+                const Knot from = knot( { item.find( "at" ).value( 1 ), item.find( "at" ).value( 2 ) } );
+                const auto place = [&]( Node at ) {
+                    const Knot k = knot( { at.value( 1 ), at.value( 2 ) } );
+                    if ( at.at( 2 ) ) edits.push_back( { at.at( 1 ).position(), at.at( 2 ).end() - at.at( 1 ).position(), at_text( { k.x + t.at.x - from.x, k.y + t.at.y - from.y } ) } );
+                };
+                place( item.find( "at" ) );
+                for ( Node p = item.first(); p; p = p.next() )
+                    if ( p.name() == "property" ) place( p.find( "at" ) );
             }
 
         if ( !fresh.empty() ) edits.push_back( behind( root, fresh ) );
+        apply( here_.file, std::move( edits ) );
+    }
+
+    // Names that went along with a part turn to where they read well.
+    void place_labels( const std::vector<Knot>& places, bool turned ) {
+        Schematic sheet;
+        Tree tree;
+        if ( !reason.empty() || !load( sheet ) || !parse( here_.file, tree ) ) return;
+        const Circuit circuit( sheet );
+        std::vector<Edit> edits;
+        for ( const auto& l : sheet.labels ) {
+            if ( std::find( places.begin(), places.end(), knot( l ) ) == places.end() || l.box.empty() ) continue;
+            const Node item = item_at( tree.root(), l.source ), at = item.find( "at" ), effects = item.find( "effects" ), old = effects.find( "justify" );
+            const int now = ( int( std::lround( at.value( 3 ) ) ) % 360 + 360 ) % 360;
+            Letters letters;
+            letters.length = std::max( l.box.width(), l.box.height() );
+            letters.height = std::min( l.box.width(), l.box.height() );
+            letters.boxed = l.kind != "label";
+            letters.own = l.box.grown( 0.1f );
+            if ( !turned && !trouble( sheet, knot( l ), letters, now ) ) continue;
+            const int angle = best_angle( sheet, circuit, knot( l ), letters );
+            if ( angle < 0 || angle == now || !effects ) continue;
+
+            const bool bottom = old ? old.flag( "bottom" ) : !letters.boxed;
+            const std::string side = std::string( "(justify " ) + ( angle >= 180 ? "right" : "left" ) + ( bottom ? " bottom" : "" ) + ")";
+            edits.push_back( { at.position(), at.end() - at.position(), "(at " + at_text( knot( l ) ) + " " + std::to_string( angle ) + ")" } );
+            if ( old ) edits.push_back( { old.position(), old.end() - old.position(), side } );
+            else edits.push_back( { ( effects.find( "font" ) ? effects.find( "font" ) : effects.first() ).end(), 0, " " + side } );
+        }
         apply( here_.file, std::move( edits ) );
     }
 
@@ -496,7 +586,9 @@ std::string Project::place_part( const Place& first, const Place& here, const st
     if ( !error.empty() ) return error;
     draft.write( circuit );
     draft.place_fields( fresh );
-    const auto result = draft.commit( before, 0, circuit.cut ? 1 : 0, names[0][0] == '#' ? known( "Value" ) + " is gone again" : names[0] + " is gone again" );
+    int lands = 0; // Pins that may join a net.
+    for ( const Knot k : pins_of( sheet, fresh ) ) lands += Circuit( sheet ).lands( k, { fresh } );
+    const auto result = draft.commit( before, lands, circuit.cut ? 1 : 0, names[0][0] == '#' ? known( "Value" ) + " is gone again" : names[0] + " is gone again" );
     if ( result.empty() ) {
         index = fresh;
         if ( !walk.complete && prefix[0] != '#' ) remark_ = "Not all sheets are open, " + names[0] + " can be in use there";
@@ -582,6 +674,7 @@ std::string Project::shift_part( const Place& first, const Place& here, int inde
     const auto error = circuit.follow( index, pins_of( old, index ), part.body );
     if ( !error.empty() ) return error;
     draft.write( circuit );
+    draft.place_labels( pins_of( sheet, index ), turn != nullptr );
     for ( const int i : group )
         if ( turn ) draft.place_fields( i );
 
@@ -597,12 +690,10 @@ std::string Project::shift_part( const Place& first, const Place& here, int inde
         for ( const int n : before ) there += n == net;
         Knot at;
         const bool loose = there == 1 && was.line_at( point( from[i] ), 0.001f, at ) < 0;
-        const bool terminal = std::any_of( was.terminals.begin(), was.terminals.end(), [&]( const Circuit::Terminal& t ) {
-            return t.at == to[i] && std::find( group.begin(), group.end(), t.symbol ) == group.end();
-        } );
-        lands += loose && ( terminal || was.line_at( point( to[i] ), 0.001f, at ) >= 0 );
+        lands += loose && was.lands( to[i], group );
     }
-    return draft.commit( before, circuit.cut ? 2 : lands, circuit.cut ? 1 : 0,
+    const bool in_line = circuit.cut && !turn; // Turning a part connects nothing.
+    return draft.commit( before, in_line ? 2 : lands, in_line ? 1 : 0,
         ( part.power ? part.value : part.reference ) + ( turn ? " is turned back" : " is back in its place" ) );
 }
 
@@ -617,6 +708,9 @@ std::string Project::turn_part( const Place& first, const Place& here, int index
 
 std::string Project::remove_part( const Place& first, const Place& here, int index ) {
     Draft draft( *this, first, here );
+    Walk walk( *this );
+    if ( draft.reason.empty() ) walk.visit( first );
+    if ( !walk.problem.empty() ) return walk.problem;
     Schematic old;
     Tree tree;
     if ( !draft.reason.empty() || !draft.load( old ) || !draft.parse( here.file, tree ) ) return draft.reason;
@@ -636,10 +730,14 @@ std::string Project::remove_part( const Place& first, const Place& here, int ind
     Tree main;
     if ( !draft.parse( first.file, main ) ) return draft.reason;
     std::vector<Draft::Edit> entries;
-    const std::string end = "/" + uuid;
+    std::set<std::string> uses;
+    for ( const auto& visit : walk.visits ) {
+        const size_t below = visit.path.find( '/', 1 );
+        if ( visit.file == here.file ) uses.insert( ( below == std::string::npos ? "" : visit.path.substr( below ) ) + "/" + uuid );
+    }
     for ( Node path = main.root().find( "symbol_instances" ).first(); path; path = path.next() ) {
         const auto name = path.name() == "path" ? path.word( 1 ) : std::string_view();
-        if ( !uuid.empty() && name.size() >= end.size() && name.substr( name.size() - end.size() ) == end ) entries.push_back( draft.without( first.file, path ) );
+        if ( !uuid.empty() && uses.count( std::string( name ) ) ) entries.push_back( draft.without( first.file, path ) );
     }
     if ( !entries.empty() ) draft.apply( first.file, std::move( entries ) );
 
@@ -648,7 +746,17 @@ std::string Project::remove_part( const Place& first, const Place& here, int ind
     Circuit circuit( sheet );
     circuit.tidy( { pins.begin(), pins.end() } );
     draft.write( circuit );
-    return draft.commit( {}, 0, 0, ( part.power ? part.value : part.reference ) + " is back" );
+
+    // Everything but this part keeps its connections.
+    const Circuit was( old );
+    const auto nets = was.nets();
+    std::vector<int> before;
+    for ( size_t i = 0; i < nets.size(); ++i ) {
+        const auto& t = was.terminals[i];
+        const bool sign = t.kind == Circuit::Kind::NoConnect && std::find( pins.begin(), pins.end(), t.at ) != pins.end();
+        if ( t.symbol != index && !sign ) before.push_back( nets[i] );
+    }
+    return draft.commit( before, 0, 0, ( part.power ? part.value : part.reference ) + " is back" );
 }
 
 
@@ -671,9 +779,10 @@ std::string Project::remove_line( const Place& first, const Place& here, size_t 
     Circuit circuit( sheet );
     for ( size_t i = 0; i < circuit.lines.size(); ++i )
         if ( circuit.lines[i].source == source ) {
+            const auto before = circuit.nets();
             circuit.remove( int( i ) );
             draft.write( circuit );
-            return draft.commit( {}, 0, 0, "The line is back" );
+            return draft.commit( before, 0, int( before.size() ), "The line is back" );
         }
     return "The line is not in the file any more";
 }
@@ -694,6 +803,14 @@ std::string label_text( const std::string& name ) {
     return escaped( result );
 }
 
+// A name that this app can change, at this place in the file.
+Node label_at( Node root, size_t source ) {
+    const Node item = item_at( root, source );
+    return item.name() == "label" || item.name() == "global_label" ? item : Node{};
+}
+
+constexpr const char* NO_LABEL = "The name is not in the file any more";
+
 } // namespace
 
 std::string Project::put_label( const Place& first, const Place& here, Knot at, const std::string& name ) {
@@ -704,48 +821,20 @@ std::string Project::put_label( const Place& first, const Place& here, Knot at, 
     Tree tree;
     if ( !draft.reason.empty() || !draft.load( sheet ) || !draft.parse( here.file, tree ) ) return draft.reason;
 
-    // The letters run away from a pin, and along a line.
     const Circuit circuit( sheet );
-    int angle = -1;
-    for ( const auto& l : circuit.lines ) {
-        if ( l.bus || !Circuit::on_line( l, at ) ) continue;
-        const bool end = l.a == at || l.b == at;
-        const Knot other = l.a == at ? l.b : l.a;
-        if ( l.a.y == l.b.y ) angle = end && other.x < at.x ? 180 : 0;
-        else angle = end && other.y > at.y ? 270 : 90;
-        break;
-    }
-    for ( const auto& t : circuit.terminals ) {
-        if ( t.at != at ) continue;
-        if ( t.kind == Circuit::Kind::Label ) return "This place has a name already";
-        if ( t.kind == Circuit::Kind::Pin && angle < 0 ) angle = t.in.x > 0 ? 180 : t.in.x < 0 ? 0 : t.in.y > 0 ? 90 : 270;
-    }
+    for ( const auto& t : circuit.terminals )
+        if ( t.at == at && t.kind == Circuit::Kind::Label ) return "This place has a name already";
+    Letters letters;
+    letters.length = text_width( name ) * letters.height;
+    const int angle = best_angle( sheet, circuit, at, letters );
     if ( angle < 0 ) return "A name belongs on a line or a pin";
-
-    // Another way when the letters would stand on something.
-    const auto trouble = [&]( int way ) {
-        const float length = text_width( name ) * 1.27f * 1.1f;
-        const Point p = point( at );
-        const Box box = way == 0 ? Box{ p.x + 0.2f, p.y - 1.8f, p.x + length, p.y - 0.2f } : way == 180 ? Box{ p.x - length, p.y - 1.8f, p.x - 0.2f, p.y - 0.2f }
-            : way == 90 ? Box{ p.x - 1.8f, p.y - length, p.x - 0.2f, p.y - 0.2f } : Box{ p.x - 1.8f, p.y + 0.2f, p.x - 0.2f, p.y + length };
-        int number = 0;
-        for ( const auto& l : sheet.lines ) {
-            Box line;
-            line.add( l.a );
-            line.add( l.b );
-            number += line.grown( 0.01f ).overlaps( box );
-        }
-        for ( const auto& t : sheet.texts ) number += t.box().overlaps( box );
-        for ( const auto& s : sheet.symbols ) number += !s.body.empty() && s.body.overlaps( box );
-        return number;
-    };
-    int least = trouble( angle );
-    for ( const int way : { ( angle + 180 ) % 360, 0, 90, 180, 270 } )
-        if ( const int number = trouble( way ); number < least ) least = number, angle = way;
+    const bool crowded = trouble( sheet, at, letters, angle ) > 0;
 
     draft.apply( here.file, { Draft::behind( tree.root(), { "(label \"" + label_text( name ) + "\" (at " + at_text( at ) + " " + std::to_string( angle ) +
         ") (effects (font (size 1.27 1.27)) (justify " + ( angle >= 180 ? "right" : "left" ) + " bottom)) (uuid " + new_uuid( version_of( tree.root() ) ) + "))" } ) } );
-    return draft.commit( {}, 0, 0, "The name " + name + " is gone again" );
+    const auto result = draft.commit( {}, 0, 0, "The name " + name + " is gone again" );
+    if ( result.empty() && crowded ) remark_ = "There is little room, so " + name + " stands on something";
+    return result;
 }
 
 std::string Project::rename_label( const Place& first, const Place& here, size_t source, const std::string& name ) {
@@ -754,7 +843,8 @@ std::string Project::rename_label( const Place& first, const Place& here, size_t
     Draft draft( *this, first, here );
     Tree tree;
     if ( !draft.reason.empty() || !draft.parse( here.file, tree ) ) return draft.reason;
-    const Node item = item_at( tree.root(), source ), text = item.at( 1 ), next = item.at( 2 );
+    const Node item = label_at( tree.root(), source ), text = item.at( 1 ), next = item.at( 2 );
+    if ( !item ) return NO_LABEL;
     if ( !text.quoted() || !next ) return FORM;
 
     // The text in the file can be longer than what it says, because of its signs.
@@ -771,8 +861,8 @@ std::string Project::remove_label( const Place& first, const Place& here, size_t
     Draft draft( *this, first, here );
     Tree tree;
     if ( !draft.reason.empty() || !draft.parse( here.file, tree ) ) return draft.reason;
-    const Node item = item_at( tree.root(), source );
-    if ( !item ) return "The name is not in the file any more";
+    const Node item = label_at( tree.root(), source );
+    if ( !item ) return NO_LABEL;
     int ignored = 0;
     const std::string old = printable( item.word( 1 ), ignored );
     draft.apply( here.file, { draft.without( here.file, item ) } );

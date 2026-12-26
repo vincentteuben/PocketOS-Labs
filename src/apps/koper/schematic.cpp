@@ -1062,6 +1062,8 @@ void Builder::element( Node item ) {
     } else if ( name == "label" || name == "global_label" || name == "hierarchical_label" ) {
         label( item );
     } else if ( name == "netclass_flag" || name == "directive_label" ) {
+        const Node at = item.find( "at" );
+        out_.flags.push_back( { { at.value( 1 ), at.value( 2 ) }, item.position() } );
         flag( item );
     } else if ( name == "symbol" ) {
         symbol( item );

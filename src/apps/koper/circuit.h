@@ -66,7 +66,7 @@ public:
         bool gone = false;
     };
 
-    enum class Kind : uint8_t { Pin, SheetPin, BusEntry, Label, NoConnect };
+    enum class Kind : uint8_t { Pin, SheetPin, BusEntry, Label, Flag, NoConnect };
 
     // Something that a line can end at.
     struct Terminal {
@@ -106,9 +106,15 @@ public:
     // The line below a place, or -1. (at) becomes the nearest point on it.
     int line_at( Point p, float reach, Knot& at ) const;
 
+    // Something would connect to a line or a pin at this place. The pins of the
+    // parts in (group) do not count.
+    bool lands( Knot at, const std::vector<int>& group ) const;
+
     static bool on_line( const Line& line, Knot at );
 
-    // For each terminal the number of its net. A sign for "not connected" has -1.
+    // For each terminal the number of its net, by the rules of KiCad: things
+    // connect at the ends of a line, only a name connects halfway, and only an
+    // entry connects to a bus. A sign for "not connected" has -1.
     std::vector<int> nets() const;
 
     // How many nets of (before) came apart, and how many joined.
