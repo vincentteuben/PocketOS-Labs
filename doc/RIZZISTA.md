@@ -114,6 +114,9 @@ About the electrical check:
 - A line to a bus without a name is always reported, by KiCad only now and then.
 - A project with more than 500,000 lines, pins, names and members of buses together is
   not checked, and the app says so. The largest KiCad demo stays far below that.
+- A pin without a connection inside, in a jumper group, stays apart here; KiCad joins it.
+- A drawing with more than 10,000 pins in jumper groups loses its jumpers; the sheet then
+  says that not all is shown.
 - The list holds 2,000 errors and 2,000 warnings, and says how many are left out.
 - A name of a sheet pin that also joins a global name in a bus, and names that only
   meet through a sheet, are read in different ways by KiCad itself, depending on the
