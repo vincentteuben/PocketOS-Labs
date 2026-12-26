@@ -53,6 +53,34 @@ Two things joined on purpose, such as a line from +5V to GND, are allowed: judgi
 that is for the electrical check. It does not call that a fault either, just as KiCad;
 it does tell when a line has two names.
 
+## Actions on a board
+
+An action is a function of `BoardEdit` (`board_edit.h`). It works on a `Desk`: one state
+of a board with its text, its copper and its faults, which never changes.
+
+- **Before:** the desk has the text that `Project::read()` gives for that file.
+- **After, done:** an empty text. `desk()` is the new state, the project has the same
+  text, and there is one step more for `undo( Kind::Board )`. `remark()` can tell what else
+  the user has to know.
+- **After, refused:** a sentence for the user. Nothing changed.
+- **Always:** no fault in the new state that was not in the old one, except open
+  connections, loose ends and copper areas that have to be filled again. Only
+  `catch_up()` may bring other faults, because the schematic asks for that.
+
+| Action | What it changes |
+| --- | --- |
+| `draw_track` | Tracks from one place to another on one layer, around everything of another net |
+| `place_via` | A hole through the board, on copper of its own net |
+| `move_part`, `turn_part` | A part, with the tracks that hang on it |
+| `remove_run` | A track up to the next pad, via or junction |
+| `remove_via`, `remove_part` | That one; tracks stay |
+| `resize` | A board whose edge is a plain rectangle; the corner at the left top stays |
+| `catch_up` | What `follow_schematic()` says is needed |
+
+`netlist_of()` reads a project, `make_board()` turns that into the text of a new board, and
+`follow_schematic()` compares it with a board. `grip_at()` says what a finger means,
+`run_of()` which tracks belong together, and `Copper::airwires()` what is still open.
+
 ## What a screen can ask
 
 - **To draw:** `Schematic::load()` gives `areas`, `lines`, `dots` and `texts` in

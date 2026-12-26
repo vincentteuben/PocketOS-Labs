@@ -227,7 +227,8 @@ int at_random( BoardEdit& edit, Project& project, unsigned seed, int steps, int&
         else if ( what == 9 && !board.tracks.empty() ) {
             const auto& t = board.tracks[size_t( roll( board.tracks.size() ) )];
             error = edit.place_via( t.net, roll( 2 ) ? t.a : t.b );
-        } else continue;
+        } else if ( what == 8 && step % 7 == 0 && !board.parts.empty() ) error = edit.remove_part( roll( board.parts.size() ) );
+        else continue;
 
         if ( !error.empty() ) {
             ++refused;

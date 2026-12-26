@@ -81,6 +81,7 @@ public:
     std::string place_via( int net, Point at );
     std::string remove_run( int track );
     std::string remove_via( int via );
+    std::string remove_part( int part );             // Its tracks stay.
     std::string resize( float width, float height );  // Of a plain rectangle; its corner at the left top stays.
 
     const DeskPointer& desk() const { return desk_; }

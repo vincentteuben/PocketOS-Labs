@@ -58,7 +58,7 @@ public:
     // For drawing: the edge of the page with dots every 2.54 mm, a line and a
     // box that stand out, and a part on its way to another place.
     void draw_paper( PocketOSAppContext& c, const Box& page ) const;
-    void draw_line( PocketOSAppContext& c, Point a, Point b, uint16_t color ) const { line( c, a, b, 5, color ); }
+    void draw_line( PocketOSAppContext& c, Point a, Point b, uint16_t color, int width = 5 ) const { line( c, a, b, width, color ); }
     void draw_box( PocketOSAppContext& c, const Box& box, uint16_t color ) const;
     void draw_ghost( PocketOSAppContext& c, const Schematic& schematic, int symbol, Point shift, uint16_t color ) const;
 

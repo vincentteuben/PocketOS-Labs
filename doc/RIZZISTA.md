@@ -1,8 +1,8 @@
 # RIZZISTA
 
 RIZZISTA (called Koper before) shows KiCad schematics on PocketOS, changes the
-names and values of parts, draws, checks the circuit, and shows printed circuit
-boards. This is round 4. Drawing a board comes in round 5.
+names and values of parts, draws, checks the circuit, and makes and draws printed
+circuit boards. This is round 5.
 
 ## Contract of a change
 
@@ -32,7 +32,13 @@ The [contract of the core](RIZZISTA-CORE.md) has the details per action.
 | `src/apps/koper/board` | Turns a board file into layers, pads, parts and nets, in millimetres |
 | `src/apps/koper/ink` | Draws shapes and letters into a mask and lays it over a picture |
 | `src/apps/koper/board_view` | The picture of a board, from the front or from the back |
-| `src/apps/koper/board_screen` | The screen for a board: layers, properties and touches |
+| `src/apps/koper/board_screen` | The screen for a board: layers, properties, tools and touches |
+| `src/apps/koper/rules` | Distances and widths of a project, from its `.kicad_pro` file |
+| `src/apps/koper/copper` | What touches, what is too close and what is not connected on a board |
+| `src/apps/koper/router` | Finds a way for a track around everything of another net |
+| `src/apps/koper/board_edit` | The drawing actions on a board, each checked before it counts |
+| `src/apps/koper/packages` | Our own packages: pads and outlines of parts, made from their measures |
+| `src/apps/koper/make_board` | A new board from a schematic, and a board that follows its schematic |
 | `src/apps/koper/widgets` | Buttons and cards that the sheet and the board share |
 | `src/apps/koper/files.h` | The only door to the outside; each host fills it in |
 | `src/koper_host` | Virtual PocketOS device for the browser, Linux and the tests |
@@ -94,6 +100,25 @@ app uses the public app interface and the public system font only.
 - **A layer is a mask first.** Copper is full of shapes that overlap; in a mask they
   become one, so a half transparent layer has one colour everywhere.
 
+- **A board change is checked before it counts.** The new text is read again and all
+  distances are measured again. A change that brings a new fault is refused, with the
+  name of what is in the way. A fault that was there already stays the business of the
+  user, and so do connections that are still open.
+- **A part takes its tracks along.** The tracks on a part that moves go, and come back
+  in another way. When there is no way, the part moves and the app tells how many
+  connections are open again.
+- **A tap from pad to pad is enough.** The router looks for the way with 45 degree
+  corners. A corner on an empty place leads it by hand. It draws one connection at a
+  time; it does not fill a whole board by itself.
+- **No via in a pad on the surface**, because the solder would run away through it.
+- **A new board is a start.** Every part stands in rows, each near what it connects to,
+  with an edge around them. Moving the parts to a good place is the work of the user.
+- **Own packages.** The pads come from public measures of the parts, not from the
+  library of KiCad. A part whose package the app does not know gets a usual one with as
+  many pins, and the app names it, so that the user looks at it before ordering.
+- **The names of the nets stay.** When a board follows its schematic, a net that has the
+  same pads keeps the name that the board gave it.
+
 ## Known limits
 
 About the electrical check:
@@ -128,7 +153,24 @@ About the electrical check:
 
 About boards:
 
-- A board can be viewed, not changed or checked.
+- Parts cannot go to the back, turn less than a quarter, or get another package. Texts
+  and drawings on a board cannot change, and copper areas cannot be drawn or filled:
+  after a change KiCad fills them with the key B, and the app says so.
+- Bent tracks and pairs of tracks cannot be drawn. A via always goes through the whole
+  board, and tracks are drawn on the front and the back only.
+- The check knows the distances, widths and holes, parts in each other's way, the edge,
+  and open connections. It does not check prints, solder mask, own rules in a
+  `.kicad_dru` file, texts of copper, or the copper ring of a pad. It says "no errors"
+  about what it checked, not about what a factory wants.
+- Very short tracks can get the warning "ends on nothing" in KiCad and not here, or
+  the other way around. On 4 of 17 demo boards the check differs in one or two places.
+- A track that is locked, and a part with a copper area, a text box or a picture of its
+  own, can only be moved in KiCad.
+- A new board has at most 1,000 parts. Parts with the same name are refused.
+- The settings of a project come from the `.kicad_pro` file with the same name as the
+  board, when it is opened together with it. Otherwise the rules of a new KiCad project
+  count, and a new track is 0.5 mm wide.
+- A part without pins, such as a logo, does not go to the board, except for a hole.
 - Not shown, but counted on the information card: keep-out areas, tables, pictures,
   barcodes, text in frames, and drawings on the layers for solder mask and paste.
 - Drawn in a simpler way, and counted there too: hatched areas have only their edge,
@@ -161,8 +203,8 @@ About schematics:
 - The text field of PocketOS takes ASCII, up to 127 letters. A longer text cannot
   be changed. An old text with other letters is offered without them (10µ as 10u);
   it only changes when the user changes it.
-- After a new name, KiCad's board still has the old one until "Update PCB from
-  Schematic" is done in KiCad.
+- After a new name, the board still has the old one until it is updated: press Board in
+  the app, or do "Update PCB from Schematic" in KiCad.
 - A project that contains itself, or has more than 2,000 sheets or 100,000 parts
   with repeats counted, can be viewed and not changed.
 - A sheet that was a project of its own before still looks like a main sheet when it
@@ -170,7 +212,8 @@ About schematics:
   name. A KiCad 6 file has no trace of the other project.
 - In the Linux window, the question about unsaved changes stays behind an open
   PocketOS panel, and closing while typing drops that one text.
-- Footprints and other fields cannot change yet. New parts have no footprint.
+- Footprints and other fields cannot change yet. New parts have no footprint
+  in the schematic; a new board gives them a usual one.
 - A dot halfway an unbroken line does not connect in KiCad 7, though it looks so. KiCad
   itself never writes that. The app then refuses to move the part on that dot.
 - A name exactly where two lines cross belongs to one of them, and only KiCad knows
@@ -236,6 +279,20 @@ On 26 December 2026, with KiCad 10.0.9:
   boards were compared with what KiCad reads: no differences.
 - The example board, made by `tools/draw_example_board.py`, passes the design rules
   check of KiCad without an error and matches the example schematic.
+
+KiCad 10.0.9 also judged the drawing of boards, on the same day:
+
+- `tests/koper/kicad_drc_test.py` compares the check of 17 demo boards. In 13 both find
+  the same faults at the same places; the other 4 differ in one or two places.
+- `tests/koper/kicad_edit_test.py` changes those boards at random: tracks, vias, moves,
+  turns and deletions. KiCad then finds what RIZZISTA finds, apart from the differences
+  above.
+- `tests/koper/kicad_make_test.py` makes a board of each demo schematic. KiCad
+  finds every part and every connection of the schematic on it and nothing too close.
+
+`board_edit_test.cpp` and `make_board_test.cpp` do the same without KiCad: known tracks,
+a wall to go around, changes at random with undo to the first byte, every package, and
+the example from schematic to a board without a fault.
 
 Changed schematics in the form of KiCad 8, 9 and 10 were only checked by RIZZISTA's own
 tests.

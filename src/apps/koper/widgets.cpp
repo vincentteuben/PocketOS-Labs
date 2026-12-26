@@ -13,14 +13,38 @@ bool wide( PocketOSAppContext& c ) {
     return c.width() > c.height();
 }
 
-Button tool( PocketOSAppContext& c, int index ) {
+int toolbar( PocketOSAppContext& c, int total ) {
+    return wide( c ) ? 0 : TOOLBAR + ( total > ONE_ROW ? TOOLBAR_ROW : 0 );
+}
+
+Button tool( PocketOSAppContext& c, int index, int total ) {
     if ( wide( c ) ) {
-        const int step = ( c.height() - HEADER - MARGIN ) / BUTTONS;
+        const int step = ( c.height() - HEADER - MARGIN ) / total;
         return { c.width() - SIDEBAR + 8, HEADER + 8 + index * step, SIDEBAR - 16, step - 10 };
     }
 
-    const int step = ( c.width() - 2 * MARGIN + 10 ) / BUTTONS;
-    return { MARGIN + index * step, c.height() - TOOLBAR + 14, step - 10, TOOLBAR - 28 };
+    const int row = total > ONE_ROW ? ( total + 1 ) / 2 : total;
+    const int step = ( c.width() - 2 * MARGIN + 10 ) / row;
+    return { MARGIN + index % row * step, c.height() - toolbar( c, total ) + 14 + index / row * TOOLBAR_ROW, step - 10, TOOLBAR - 28 };
+}
+
+static Button header_button( PocketOSAppContext& c, int index ) {
+    return { c.width() - MARGIN - BACK_WIDTH - index * ( BACK_WIDTH + 10 ), 8, BACK_WIDTH, HEADER - 20 };
+}
+
+void draw_changes( PocketOSAppContext& c, const Changes& changes ) {
+    const auto keep = header_button( c, 0 ), revert = header_button( c, 1 ), again = header_button( c, 2 );
+    if ( changes.unsaved ) c.gui_button( keep.x, keep.y, keep.w, keep.h, changes.saving ? "..." : "Save", false, !changes.saving );
+    if ( changes.undo ) c.gui_button( revert.x, revert.y, revert.w, revert.h, "Undo" );
+    if ( changes.redo ) c.gui_button( again.x, again.y, again.w, again.h, "Redo" );
+}
+
+// Only a button that is there does something, so a second tap on Undo cannot become Save.
+Press changes_at( PocketOSAppContext& c, const Changes& changes, int x ) {
+    if ( !changes.any() ) return Press::None;
+    if ( x >= header_button( c, 0 ).x - 5 ) return Press::Save;
+    if ( x >= header_button( c, 1 ).x - 5 ) return Press::Undo;
+    return changes.redo && x >= header_button( c, 2 ).x - 5 ? Press::Redo : Press::None;
 }
 
 std::string fitted( PocketOSAppContext& c, std::string value, Size size, int width ) {
@@ -86,6 +110,23 @@ int card( PocketOSAppContext& c, const Canvas& area, const std::string& title, c
     int line = y + 56;
     for ( const auto& row : above ) c.text( x, line, Size::Small, c.theme_color( Color::Text ), row.c_str() ), line += ROW;
     for ( const auto& row : below ) c.text( x, line, Size::Small, c.theme_color( Color::TextMuted ), row.c_str() ), line += ROW;
+    return height;
+}
+
+Button card_button( PocketOSAppContext& c, const Canvas& area, int index, int total, int at_least ) {
+    const int bottom = area.y + area.h - 8;
+    if ( wide( c ) ) return { area.x + area.w - MARGIN - ( total - index ) * ( at_least + 14 ), bottom - 92, at_least, 64 };
+
+    const int w = ( area.w - 2 * MARGIN - 14 * ( total + 1 ) ) / total;
+    return { area.x + MARGIN + 14 + index * ( w + 14 ), bottom - 78, w, 64 };
+}
+
+int card_with_buttons( PocketOSAppContext& c, const Canvas& area, const std::string& title, const std::string& second, const std::string& third,
+    const std::vector<const char*>& labels, int at_least ) {
+    const int total = int( labels.size() );
+    const bool side = wide( c );
+    const int height = card( c, area, title, second, third, c.theme_color( Color::AccentBright ), CARD + ( total && !side ? CARD_BUTTONS : 0 ), side ? total * ( at_least + 14 ) : 0 );
+    for ( int i = 0; i < total; ++i ) panel_button( c, card_button( c, area, i, total, at_least ), labels[size_t( i )] );
     return height;
 }
 

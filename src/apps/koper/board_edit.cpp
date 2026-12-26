@@ -325,6 +325,13 @@ std::string BoardEdit::remove_via( int via ) {
 }
 
 
+std::string BoardEdit::remove_part( int index ) {
+    const auto& part = desk_->board().parts[size_t( index )];
+    if ( part.locked ) return part.reference + " is locked in KiCad";
+    return commit( { without( part.source ) }, part.reference + " is back" );
+}
+
+
 // A track that begins at the part, up to where it ends.
 struct BoardEdit::Lead {
     std::vector<int> tracks;

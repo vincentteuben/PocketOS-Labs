@@ -54,15 +54,20 @@ uint16_t BoardView::color_of( const Board& board, int number ) {
     return rgb( 130, 200, 170 );
 }
 
-void BoardView::open( const Board& board ) {
+void BoardView::change( const Board& board ) {
     size_ = board.size.empty() ? board.extent : board.size;
     // A plug can stick out over the edge.
     if ( !board.size.empty() )
         for ( const auto& part : board.parts )
             if ( !part.box.empty() && part.box.overlaps( board.size ) ) size_.add( part.box );
     if ( size_.empty() ) size_ = { 0, 0, 100, 80 };
-    back_ = false;
     drawn_.clear();
+}
+
+void BoardView::open( const Board& board ) {
+    change( board );
+    back_ = false;
+    upper = -1;
     view.limit( DEEPEST, LARGEST, MARGIN_MM );
 
     // The drawings for the factory and the copper inside start off, they would
@@ -167,11 +172,12 @@ void BoardView::render( PocketOSAppContext& c, const Board& board, const Spotlig
     for ( size_t i = 0; i < board.layers.size(); ++i )
         if ( board.layers[i].kind == LayerKind::Copper && visible[i] ) copper.push_back( int( i ) );
     if ( !back_ ) std::reverse( copper.begin(), copper.end() );
+    if ( const auto top = std::find( copper.begin(), copper.end(), upper ); top != copper.end() ) std::rotate( top, top + 1, copper.end() );
     const auto part_of_pad = []( const auto& shape ) { return shape.part != NO_OWNER; };
     for ( const int number : copper ) {
         const auto& layer = board.layers[size_t( number )];
         const uint16_t color = color_of( board, number );
-        const bool near = layer.name == ( back_ ? "B.Cu" : "F.Cu" );
+        const bool near = upper >= 0 ? number == upper : layer.name == ( back_ ? "B.Cu" : "F.Cu" );
         ink_.clear();
         for ( const auto& f : layer.fills )
             if ( f.zone ) put( board, f );
@@ -262,7 +268,7 @@ void BoardView::draw( PocketOSAppContext& c, const Board& board, const Spotlight
     const auto& area = view.canvas();
     if ( area.w <= 0 || area.h <= 0 ) return;
     const Point middle = view.to_sheet( 0, 0 );
-    std::vector<float> now{ middle.x, middle.y, view.scale(), float( area.x ), float( area.y ), float( area.w ), float( area.h ), float( back_ ), float( choice.pad ), float( choice.net ), float( c.theme_color( Color::Background ) ) };
+    std::vector<float> now{ middle.x, middle.y, view.scale(), float( area.x ), float( area.y ), float( area.w ), float( area.h ), float( back_ ), float( choice.pad ), float( choice.net ), float( upper ), float( c.theme_color( Color::Background ) ) };
     for ( const bool on : visible ) now.push_back( float( on ) );
     if ( now != drawn_ ) {
         render( c, board, choice );

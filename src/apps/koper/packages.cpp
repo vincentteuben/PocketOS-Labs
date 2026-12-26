@@ -302,7 +302,9 @@ Package package_for( const std::string& wanted, const std::string& part, const s
     const size_t colon = wanted.find( ':' );
     if ( colon != wanted.npos ) {
         Maker m;
-        if ( by_name( m, wanted.substr( colon + 1 ), pins ) ) {
+        // Every pin needs its pad, whatever the name promises.
+        const auto has_pad = [&]( const std::string& pin ) { return std::any_of( m.p.pads.begin(), m.p.pads.end(), [&]( const PackagePad& pad ) { return pad.number == pin; } ); };
+        if ( by_name( m, wanted.substr( colon + 1 ), pins ) && std::all_of( pins.begin(), pins.end(), has_pad ) ) {
             m.p.name = wanted;
             return m.done();
         }

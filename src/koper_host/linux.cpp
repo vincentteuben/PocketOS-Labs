@@ -50,7 +50,7 @@ std::string read( const fs::path& path ) {
 }
 
 void add( const fs::path& path ) {
-    if ( path.extension() != ".kicad_sch" && path.extension() != ".kicad_pcb" ) return;
+    if ( path.extension() != ".kicad_sch" && path.extension() != ".kicad_pcb" && path.extension() != ".kicad_pro" ) return;
     const auto name = path.filename().string();
     sources[name] = { path, read( path ) };
     koper_host::add_file( name, sources[name].content );

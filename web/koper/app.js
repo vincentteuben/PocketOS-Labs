@@ -4,7 +4,7 @@
 "use strict";
 
 (async () => {
-    const VERSION = "RIZZISTA 0.4.0";
+    const VERSION = "RIZZISTA 0.5.0";
     const MAX_FILE = 16 * 1024 * 1024;
     const $ = id => document.getElementById(id);
     const canvas = $("screen"), picker = $("files");
@@ -162,7 +162,7 @@
             const read = [];
             let skipped = "";
             for (const file of files) {
-                if (files.length > 1 && !/\.kicad_(sch|pcb)$/i.test(file.name)) continue;
+                if (files.length > 1 && !/\.kicad_(sch|pcb|pro)$/i.test(file.name)) continue;
                 if (file.size > MAX_FILE) {
                     // One board that is too large must not stop the rest of its project.
                     if (files.length === 1) throw Error(file.name + " is larger than 16 MB.");
@@ -254,7 +254,7 @@
     // Returns where the files went. Throws with a readable reason.
     async function store(files) {
         const single = files.length === 1 && !inClaude;
-        const name = single ? files[0].name : files[0].name.replace(/\.kicad_sch$/i, "") + ".zip";
+        const name = single ? files[0].name : files[0].name.replace(/\.kicad_(sch|pcb)$/i, "") + ".zip";
         const blob = single ? new Blob([files[0].bytes]) : zip(files);
 
         if (inClaude) {

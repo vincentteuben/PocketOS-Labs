@@ -65,12 +65,27 @@ const shots = process.argv[2];
         return now;
     }
 
-    for (const [shape, viewport] of [["wide", {width: 1280, height: 760}], ["phone", {width: 412, height: 860}]]) {
+    // A part of a board that this app made, and where its pads are.
+    function pads(text) {
+        const all = {};
+        for (const part of text.split(/\n\s*\(footprint /).slice(1)) {
+            const [, x, y] = part.match(/\(at ([-\d.]+) ([-\d.]+)/), name = part.match(/reference "([^"]+)"/i)?.[1] || part.match(/"Reference" "([^"]+)"/)[1];
+            for (const [, number, dx, dy] of part.matchAll(/\(pad "([^"]+)" \w+ \w+ \(at ([-\d.]+) ([-\d.]+)/g)) all[name + "." + number] = [+x + +dx, +y + +dy];
+        }
+        return all;
+    }
+
+    async function route(shape, viewport) {
         const page = await open(viewport);
         const [w, h] = page.size;
         const wide = w > h;
-        const tool = i => wide ? [w - 68, 72 + 8 + i * Math.floor((h - 90) / 6) + 47]
-            : [18 + i * Math.floor((w - 26) / 6) + 50, h - 46];
+        // More than six buttons stand in two rows below a tall screen.
+        const button_of = total => i => {
+            if (wide) return [w - 68, 72 + 8 + i * Math.floor((h - 90) / total) + Math.floor((h - 90) / total) / 2 - 5];
+            const row = total > 6 ? Math.ceil(total / 2) : total, step = Math.floor((w - 26) / row);
+            return [18 + i % row * step + step / 2 - 5, h - (total > 6 && i < row ? 120 : 46)];
+        };
+        const drawing_tool = button_of(6), tool = button_of(7), board_tool = button_of(8);
 
         let seen = await check(page, shape + "-welcome", null, "Start");
         await tap(page, w / 2, h / 2 + 163);
@@ -144,20 +159,20 @@ const shots = process.argv[2];
         await page.keyboard.press("Enter");
         await page.waitForTimeout(600);
         seen = await check(page, shape + "-new-drawing", seen, "drawing.kicad_sch, 0 parts, drawing");
-        await tap(page, ...tool(0));
+        await tap(page, ...drawing_tool(0));
         seen = await check(page, shape + "-part-list", seen, "Choose a part");
         await tap(page, 200, 118);
         await tap(page, cx - 100, cy - 100);
         seen = await check(page, shape + "-first-part", seen, "1 part, chosen R1");
-        await tap(page, ...tool(0));
+        await tap(page, ...drawing_tool(0));
         await tap(page, 200, 118);
         await tap(page, cx + 100, cy);
-        await tap(page, ...tool(1));
+        await tap(page, ...drawing_tool(1));
         await tap(page, cx - 100, cy - 54);
         seen = await check(page, shape + "-line-begun", seen, "Tap the next pin");
         await tap(page, cx + 100, cy - 46);
         seen = await check(page, shape + "-line-drawn", seen, "2 parts, drawing");
-        await tap(page, ...tool(1));
+        await tap(page, ...drawing_tool(1));
         const grip = await at(page, cx + 100, cy), goal = await at(page, cx + 180, cy + 60);
         await page.mouse.move(...grip);
         await page.mouse.down();
@@ -179,8 +194,8 @@ const shots = process.argv[2];
 
         // Change a value and a name, save, and compare the file byte for byte.
         await send([{name: "lights.kicad_sch", mimeType: "", buffer: schematic}]);
-        const part = wide ? [451, 247] : [229, h / 2 - 169];
-        const button = i => wide ? [w - 136 - 18 - (2 - i) * 204 + 95, h - 68] : [w * (0.28 + 0.45 * i), h - 92 - 50];
+        const part = wide ? [451, 247] : [229, h / 2 - 206];
+        const button = i => wide ? [w - 136 - 18 - (2 - i) * 204 + 95, h - 68] : [w * (0.28 + 0.45 * i), h - 166 - 50];
         await tap(page, ...part);
         seen = await check(page, shape + "-choose", seen, "chosen R1 330");
         await tap(page, ...button(0));
@@ -230,19 +245,19 @@ const shots = process.argv[2];
         await tap(page, w / 2, h / 2 + 247);
         seen = await check(page, shape + "-board", seen, "board of 56 x 42 mm, 11 parts, from the front, 4 of 7 layers on");
         const front = seen;
-        await tap(page, ...tool(5));
+        await tap(page, ...board_tool(5));
         seen = await check(page, shape + "-board-back", seen, "from the back");
-        await tap(page, ...tool(5));
-        if (!wide) await tap(page, ...tool(4));
+        await tap(page, ...board_tool(5));
+        if (!wide) await tap(page, ...board_tool(4));
         await page.waitForTimeout(600);
-        await tap(page, wide ? w - 300 : 200, wide ? 146 : h - 92 - 7 * 50 - 16 - 48 + 48 + 25);
+        await tap(page, wide ? w - 300 : 200, wide ? 146 : h - 166 - 7 * 50 - 16 - 48 + 48 + 25);
         seen = await check(page, shape + "-board-layer", front, "3 of 7 layers on");
-        await tap(page, wide ? w - 300 : 200, wide ? 146 : h - 92 - 7 * 50 - 16 - 48 + 48 + 25);
-        if (!wide) await tap(page, ...tool(4));
-        await tap(page, ...tool(2));
+        await tap(page, wide ? w - 300 : 200, wide ? 146 : h - 166 - 7 * 50 - 16 - 48 + 48 + 25);
+        if (!wide) await tap(page, ...board_tool(4));
+        await tap(page, ...board_tool(2));
         await page.waitForTimeout(600);
         assert.equal(await picture(page), front, "the board looks as before");
-        await tap(page, wide ? (w - 436) / 2 : w / 2, wide ? h * 0.55 : 72 + (h - 164) / 2);
+        await tap(page, wide ? (w - 436) / 2 : w / 2, wide ? h * 0.55 : 72 + (h - 238) / 2);
         seen = await check(page, shape + "-board-net", front, "chosen Net GND");
         const [bx, by] = await at(page, w * 0.3, h * 0.5);
         await touch("touchStart", [{x: bx - 20, y: by, id: 1}, {x: bx + 20, y: by, id: 2}]);
@@ -261,8 +276,80 @@ const shots = process.argv[2];
         assert.deepEqual(page.requests.filter(url => !url.startsWith("file:") && !url.startsWith("data:")), [],
             "nothing goes over the network");
         console.log("PASS", shape + "-no-network");
+
+        // From a schematic to its board: every part is there, one is moved, and tracks are
+        // drawn on both sides.
+        await send([{name: "lights.kicad_sch", mimeType: "", buffer: schematic}]);
+        await tap(page, ...tool(6));
+        seen = await check(page, shape + "-new-board", null, "drawing on the Front: 16 connections open");
+        const save_board = async () => {
+            const download = page.waitForEvent("download", {timeout: 5000});
+            await tap(page, w - 74, 34);
+            const file = await download;
+            assert.equal(file.suggestedFilename(), "lights.kicad_pcb");
+            return fs.readFileSync(await file.path(), "utf8");
+        };
+        const first = await save_board(), places = pads(first);
+        assert.equal(Object.keys(places).length, 24);
+        await tap(page, ...board_tool(2)); // The panel with the layers, closed on both shapes.
+        if (!wide) await tap(page, ...board_tool(2));
+        await tap(page, ...board_tool(6));
+        await page.waitForTimeout(600);
+        const edge = first.match(/\(gr_rect \(start ([-\d.]+) ([-\d.]+)\) \(end ([-\d.]+) ([-\d.]+)\)/).slice(1).map(Number);
+        const room = [w - (wide ? 136 : 0), h - 132 - (wide ? 0 : 166)];
+        const scale = Math.min(room[0] / (edge[2] - edge[0] + 4), room[1] / (edge[3] - edge[1] + 4));
+        const spot = ([x, y]) => [room[0] / 2 + (x - (edge[0] + edge[2]) / 2) * scale, 132 + room[1] / 2 + (y - (edge[1] + edge[3]) / 2) * scale];
+        const pull = async (a, b) => {
+            const from = await at(page, ...a), to = await at(page, ...b);
+            await page.mouse.move(...from);
+            await page.mouse.down();
+            await page.mouse.move(...to, {steps: 10});
+            await page.waitForTimeout(100);
+            await check(page, shape + "-board-part-dragged");
+            await page.mouse.up();
+            await page.waitForTimeout(700);
+        };
+        const middle = [(places["R1.1"][0] + places["R1.2"][0]) / 2, places["R1.1"][1]];
+        await pull(spot(middle), spot([middle[0], middle[1] - 1.5]));
+        seen = await check(page, shape + "-board-part-moved", null, "chosen Name R1");
+        await tap(page, w - 74 - 122, 34);
+        seen = await check(page, shape + "-board-undo", null, "Undone: R1 is back where it was");
+        await tap(page, ...board_tool(0));
+        await tap(page, ...spot(places["R1.1"]));
+        seen = await check(page, shape + "-track-begun", null, "drawing on the Front: Tap the next pad");
+        await tap(page, ...spot(places["R2.1"]));
+        seen = await check(page, shape + "-track-drawn", null, "Tap the pad or track where it starts");
+        await tap(page, ...spot(places["R1.2"]));
+        await tap(page, ...spot([places["R1.2"][0] + 2, places["R1.2"][1] + 4]));
+        await tap(page, ...board_tool(1));
+        seen = await check(page, shape + "-via", null, "drawing on the Back: Tap the next pad");
+        await tap(page, ...spot(places["D1.2"]));
+        seen = await check(page, shape + "-track-back", null, "drawing on the Back: Tap the pad or track where it starts");
+        await tap(page, ...board_tool(0));
+        await tap(page, ...spot([places["R1.1"][0], places["R1.1"][1] + 3]));
+        seen = await check(page, shape + "-track-chosen", null, "chosen track");
+        await tap(page, ...board_tool(3));
+        seen = await check(page, shape + "-board-check", null, "Check found: 0 errors, 0 warnings, 14 open");
+        await tap(page, 200, 118);
+        seen = await check(page, shape + "-board-fault", null, "Open: Not connected yet, ");
+        await tap(page, 70, 34);
+        await tap(page, w - 74, 34);
+        const second = await save_board();
+        assert.equal((second.match(/\(via /g) || []).length, 1);
+        assert(second.includes('(layer "B.Cu") (net ') && second.length > first.length, "the tracks are in the file");
+        if (shots) fs.writeFileSync(path.join(shots, shape + ".kicad_pcb"), second);
+        console.log("PASS", shape + "-board-saved");
+
+        // The settings of a project come along, and tell how wide a track has to be.
+        await send([{name: "lights.kicad_pcb", mimeType: "", buffer: Buffer.from(second)}, {name: "lights.kicad_pro", mimeType: "",
+            buffer: Buffer.from('{"board":{"design_settings":{"rules":{"min_track_width":0.7}}}}')}]);
+        await tap(page, ...board_tool(6));
+        seen = await check(page, shape + "-board-rules", null, "error");
+
+        assert.deepEqual(page.requests.filter(url => !url.startsWith("file:") && !url.startsWith("data:")), [], "nothing goes over the network");
         await page.context().close();
     }
+    await Promise.all([route("wide", {width: 1280, height: 760}), route("phone", {width: 412, height: 860})]);
 
     // On claude.ai the page may only offer some kinds of files: a zip there.
     for (const answer of ["saved", "declined"]) {

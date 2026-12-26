@@ -58,8 +58,9 @@ public:
     // Forgets every change and every file.
     void clear() { *this = {}; }
 
-    // Adds a file that the host does not have, such as the example.
-    void offer( const std::string& name, std::string content );
+    // Adds a file that the host does not have, such as the example. A new file (unsaved)
+    // still has to be stored.
+    void offer( const std::string& name, std::string content, bool unsaved = false );
 
     // The file with its changes.
     bool read( const std::string& name, std::string& content ) const;

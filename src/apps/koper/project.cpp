@@ -36,8 +36,8 @@ std::string base_name( const std::string& path ) {
     return slash == std::string::npos ? path : path.substr( slash + 1 );
 }
 
-void Project::offer( const std::string& name, std::string content ) {
-    documents_[name] = { content, content };
+void Project::offer( const std::string& name, std::string content, bool unsaved ) {
+    documents_[name] = { unsaved ? std::string() : content, content };
 }
 
 bool Project::read( const std::string& name, std::string& content ) const {

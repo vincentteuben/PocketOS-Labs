@@ -53,6 +53,7 @@ struct BoardFault {
     Point at;
     std::string detail;
     size_t one = 0, other = 0; // What it is about, as places in the file.
+    Point to{};                // The other end of a connection that is missing.
 };
 
 // A connection that still has to be made.

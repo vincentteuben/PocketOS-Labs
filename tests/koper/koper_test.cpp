@@ -24,6 +24,7 @@
 #include "test.h"
 #include "../../src/apps/koper/circuit.h"
 #include "../../src/apps/koper/koper.h"
+#include "../../src/apps/koper/make_board.h"
 #include "../../src/apps/koper/layout.h"
 #include "../../src/koper_host/host.h"
 #include "pocketos/platform.h"
@@ -559,9 +560,14 @@ bool says( const char* words ) {
 
 bool silent( const char* words ) { return situation().find( words ) == std::string::npos; }
 
-// The buttons beside a wide screen: Open, minus, Fit, plus, Check, Draw. While
-// drawing: Part, Line, Label, minus, plus, Done.
-void press( int index ) { tap( 1212, 127 + index * 105 ); }
+// The buttons beside a wide screen: Open, minus, Fit, plus, Check, Draw, Board. While
+// drawing: Part, Line, Label, minus, plus, Done. Those of a board are in board_screen.cpp.
+void press( int index ) {
+    const auto now = situation();
+    const int total = now.find( ", board" ) != std::string::npos ? 8 : now.find( ", drawing: " ) != std::string::npos ? 6 : 7;
+    const int step = ( 720 - 72 - 18 ) / total;
+    tap( 1212, 80 + index * step + ( step - 10 ) / 2 );
+}
 
 int open_all( const char* folder ) {
     int files = 0;
@@ -1043,6 +1049,116 @@ void test_app_board() {
     EXPECT( says( "Choose a sheet or board, 3 files" ) );
 }
 
+// From a schematic to a board: make it, drag, draw, go to the other side, check, save.
+void test_app_board_draw() {
+    enum { TRACK, SIDE, LAYERS, CHECK, MINUS, PLUS, FIT, DONE };
+    constexpr int BOARD = 6, HEADER_ROW = 30, UNDO = 1080, SAVE = 1206;
+    std::vector<ProjectFile> files;
+    koper_host::clear_files();
+    koper_host::add_file( "lights.kicad_sch", example_file( "lights.kicad_sch" ) );
+    koper_host::publish_files();
+    run( 400 );
+    press( BOARD );
+    run( 800 );
+    EXPECT( says( "lights.kicad_pcb, board of 36 x 40 mm, 11 parts" ) && says( "drawing on the Front: 16 connections open" ) && says( "message: A new board with every part" ) && unsaved() );
+    tap( 300, 650 ); // Puts the message away.
+    EXPECT( silent( "message" ) );
+    press( LAYERS );
+    press( FIT );
+    run( 800 );
+
+    // Every place on the screen comes from the board, so this test survives another layout.
+    const std::string sheet_text = example_file( "lights.kicad_sch" );
+    Schematic top;
+    top.load( sheet_text );
+    std::string remark;
+    const auto desk = std::make_shared<Desk>();
+    desk->open( make_board( netlist_of( Project(), { "lights.kicad_sch", "/" + top.uuid } ), remark ), {} );
+    const auto& board = desk->board();
+    const float scale = std::min( ( 1144 - 0.0f ) / ( board.size.width() + 4 ), ( 720 - 132.0f ) / ( board.size.height() + 4 ) );
+    const auto touch = [&]( Point p, bool pull = false, Point to = {} ) {
+        const auto x = [&]( float v ) { return int( 572 + ( v - board.size.center().x ) * scale ); };
+        const auto y = [&]( float v ) { return int( 426 + ( v - board.size.center().y ) * scale ); };
+        if ( pull ) drag( x( p.x ), y( p.y ), x( to.x ), y( to.y ) );
+        else tap( x( p.x ), y( p.y ) );
+    };
+    const auto pad = [&]( const char* part, const char* number ) {
+        for ( const auto& p : board.pads )
+            if ( board.parts[size_t( p.part )].reference == part && p.number == number ) return p.at;
+        return Point{};
+    };
+
+    // One track from pad to pad.
+    press( TRACK );
+    EXPECT( says( "Tap the pad or track where it starts" ) );
+    touch( pad( "R1", "1" ) );
+    EXPECT( says( "Tap the next pad" ) );
+    touch( pad( "R2", "1" ) );
+    EXPECT( says( "Tap the pad or track where it starts" ) && silent( "message" ) );
+    // Not to another net.
+    touch( pad( "R1", "2" ) );
+    touch( pad( "R2", "2" ) );
+    EXPECT( says( "message: Not to here" ) );
+    // A corner on an empty place, then through the board and on at the back.
+    const Point corner{ pad( "R1", "2" ).x + 2, pad( "R1", "2" ).y + 4 };
+    touch( corner );
+    EXPECT( says( "drawing on the Front: Tap the next pad" ) && silent( "message" ) );
+    press( SIDE );
+    EXPECT( says( "drawing on the Back: Tap the next pad" ) && silent( "message" ) );
+    touch( pad( "D1", "2" ) );
+    EXPECT( says( "drawing on the Back: Tap the pad or track where it starts" ) && silent( "message" ) );
+
+    // The hand: a track, and a part that takes its tracks along.
+    press( TRACK );
+    EXPECT( says( "14 connections open" ) );
+    touch( { pad( "R1", "1" ).x, pad( "R1", "1" ).y + 3 } );
+    EXPECT( says( "chosen track" ) );
+    const Point r1 = [&] {
+        for ( const auto& p : board.parts )
+            if ( p.reference == "R1" ) return p.box.center();
+        return Point{};
+    }();
+    touch( r1, true, { r1.x, r1.y - 1.5f } );
+    EXPECT( says( "chosen Name R1" ) && silent( "message" ) );
+    tap( UNDO, HEADER_ROW );
+    EXPECT( says( "Undone: R1 is back where it was" ) );
+
+    press( CHECK );
+    EXPECT( says( "Check found: 0 errors, 0 warnings, 14 open" ) );
+    tap( 300, 118 );
+    EXPECT( says( "Open: Not connected yet, " ) );
+    press( CHECK );
+    tap( 60, HEADER_ROW );
+    EXPECT( says( "Check found" ) );
+    tap( SAVE, HEADER_ROW );
+    EXPECT( silent( "Check found" ) );
+
+    // All steps back give the first board.
+    for ( int i = 0; i < 20 && silent( "16 connections open" ); ++i ) tap( UNDO, HEADER_ROW );
+    tap( 1000, 650 );
+    press( FIT );
+    run( 800 );
+    tap( 1000, 400 );
+    EXPECT( says( "16 connections open" ) );
+
+    tap( SAVE, HEADER_ROW );
+    EXPECT( koper_host::take_save( files ) && files.size() == 1 && files[0].name == "lights.kicad_pcb" );
+    koper_host::finish_save( true, "" );
+    run( 200 );
+    EXPECT( says( "message: Saved: lights.kicad_pcb" ) && !unsaved() );
+
+    // Back: the tools, the board, the sheet. A change there comes back as an offer.
+    tap( 60, HEADER_ROW );
+    EXPECT( silent( "drawing" ) );
+    tap( 60, HEADER_ROW );
+    EXPECT( says( "lights.kicad_sch, 11 parts" ) );
+    press( BOARD );
+    EXPECT( silent( "question" ) && silent( "message" ) );
+    tap( 640, HEADER_ROW );
+    EXPECT( says( "information" ) );
+    tap( 60, HEADER_ROW );
+}
+
 void test_app( const char* folder ) {
     EXPECT( koper_host::start( 1280, 720 ) );
     run( 6000 );
@@ -1161,6 +1277,7 @@ void test_app( const char* folder ) {
     test_app_draw();
     test_app_check();
     test_app_board();
+    test_app_board_draw();
 
     if ( !folder ) return;
     const int files = open_all( folder );
@@ -1358,6 +1475,7 @@ int main( int argc, char** argv ) {
     test_electrical();
     test_board();
     test_board_edit();
+    test_make_board();
     test_app( argc > 1 ? argv[1] : nullptr );
 
     std::printf( "RIZZISTA tests: %d checks, %d failed\n", checks, failures );

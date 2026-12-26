@@ -38,11 +38,15 @@ public:
     View view; // Its places are those of the screen: from the back, left is right.
 
     void open( const Board& board );
+    void change( const Board& board ); // The same board after a change.
     void resize( Canvas canvas );
     void fit( bool at_once = false );
 
     bool back() const { return back_; }
     void flip();
+
+    // The copper layer that lies over the others, or -1 for the near side.
+    int upper = -1;
 
     // One entry for each layer of the board.
     std::vector<bool> visible;

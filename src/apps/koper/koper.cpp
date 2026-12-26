@@ -28,6 +28,7 @@
 #include "erc.h"
 #include "board_screen.h"
 #include "files.h"
+#include "make_board.h"
 #include "project.h"
 #include "view.h"
 #include "walk.h"
@@ -43,7 +44,6 @@ namespace pocketos::koper {
 
 namespace {
 
-constexpr int CARD_BUTTONS = 76; // Extra height for the buttons on a tall screen.
 constexpr int EDIT_WIDTH = 190;
 constexpr int DRAW_WIDTH = 124; // The same while drawing, for more buttons.
 constexpr int HINT = 40;        // Height of the line of help while drawing.
@@ -52,28 +52,20 @@ constexpr const char* SAVE_FIRST = "Save or undo your changes first";
 
 enum class Screen : uint8_t { Welcome, List, Sheet, Parts, Faults, Board };
 
-enum class Action : uint8_t { Open, Minus, Fit, Plus, Check, Draw, Part, Line, Label, Done };
-constexpr Action VIEW_ACTIONS[BUTTONS] = { Action::Open, Action::Minus, Action::Fit, Action::Plus, Action::Check, Action::Draw };
-constexpr Action DRAW_ACTIONS[BUTTONS] = { Action::Part, Action::Line, Action::Label, Action::Minus, Action::Plus, Action::Done };
+enum class Action : uint8_t { Open, Minus, Fit, Plus, Check, Draw, Part, Line, Label, Done, Board };
+constexpr Action VIEW_ACTIONS[] = { Action::Open, Action::Minus, Action::Fit, Action::Plus, Action::Check, Action::Draw, Action::Board };
+constexpr Action DRAW_ACTIONS[] = { Action::Part, Action::Line, Action::Label, Action::Minus, Action::Plus, Action::Done };
 
 // What a tap on the sheet does while drawing.
 enum class Tool : uint8_t { Hand, Part, Line, Label };
 
 // What the text field is for.
-enum class Typing : uint8_t { Name, Value, NewLabel, Label, NewDrawing };
+enum class Typing : uint8_t { Name, Value, NewLabel, Label, NewDrawing, BoardSize };
 
 constexpr size_t NOTHING = size_t( -1 );
 
 // What waits behind the question about unsaved changes.
 enum class Next : uint8_t { None, Open, Leave, Close };
-
-// A message that stays until the next tap.
-struct Notice {
-    std::string title;
-    std::string second;
-    std::string third;
-    bool warning = false;
-};
 
 // Something that Check found, in the circuit or in the drawing.
 struct Found {
@@ -109,6 +101,7 @@ struct State {
     bool dragging = false;
     bool example = false;
     bool from_list = false; // The first sheet was chosen in the list.
+    bool from_sheet = false; // The board was opened there.
     std::string message; // Why a file did not open.
     Notice notice;
     int card_height = 0; // As it was drawn last, 0 without a card.
@@ -145,8 +138,11 @@ std::unique_ptr<State> state;
 bool close_now = false; // The host may close the program.
 
 
+const Action* actions() { return state->drawing ? DRAW_ACTIONS : VIEW_ACTIONS; }
+int button_count() { return int( state->drawing ? std::size( DRAW_ACTIONS ) : std::size( VIEW_ACTIONS ) ); }
+
 Canvas canvas( PocketOSAppContext& c ) {
-    return { 0, HEADER, c.width() - ( wide( c ) ? SIDEBAR : 0 ), c.height() - HEADER - ( wide( c ) ? 0 : TOOLBAR ) };
+    return { 0, HEADER, c.width() - ( wide( c ) ? SIDEBAR : 0 ), c.height() - HEADER - toolbar( c, button_count() ) };
 }
 
 
@@ -158,12 +154,6 @@ Button back_button( PocketOSAppContext& c ) {
 Button welcome_button( PocketOSAppContext& c, int index ) {
     const int w = std::min( 420, c.width() - 2 * MARGIN );
     return { ( c.width() - w ) / 2, c.height() / 2 - 40 + index * 84, w, 70 };
-}
-
-// At the right of the header: 0 is Save, 1 is Undo, 2 is Redo. They keep their places, so
-// a second tap never lands on another button.
-Button header_button( PocketOSAppContext& c, int index ) {
-    return { c.width() - MARGIN - BACK_WIDTH - index * ( BACK_WIDTH + 10 ), 8, BACK_WIDTH, HEADER - 20 };
 }
 
 bool can_edit() {
@@ -190,12 +180,7 @@ int part_card_height( PocketOSAppContext& c ) {
 }
 
 Button card_button( PocketOSAppContext& c, int index ) {
-    const auto area = canvas( c );
-    const int bottom = area.y + area.h - 8, number = int( card_actions().size() ), width = card_button_width();
-    if ( wide( c ) ) return { area.w - MARGIN - ( number - index ) * ( width + 14 ), bottom - 92, width, 64 };
-
-    const int w = ( area.w - 2 * MARGIN - 14 * ( number + 1 ) ) / number;
-    return { MARGIN + 14 + index * ( w + 14 ), bottom - 78, w, 64 };
+    return card_button( c, canvas( c ), index, int( card_actions().size() ), card_button_width() );
 }
 
 // The question about unsaved changes: Save, Do not save, Stay here.
@@ -297,18 +282,30 @@ bool show( std::vector<Place> trail, bool example = false ) {
     return true;
 }
 
+std::string beside( const std::string& name, const char* end ) { return name.substr( 0, name.rfind( '.' ) ) + end; }
+
 // Opens a board. On failure everything stays as it was.
-bool show_board( const std::string& name, bool example = false ) {
-    std::string content;
+bool show_board( const std::string& name, bool example = false, bool draw = false ) {
+    std::string content, settings;
     const char* error = nullptr;
     if ( example != state->example ) state->project.clear();
-    if ( example ) state->project.offer( name, example_file( name ) );
+    if ( example && !state->project.read( name, content ) ) state->project.offer( name, example_file( name ) );
     state->example = example;
+    Rules rules;
+    if ( !example && state->project.read( beside( name, ".kicad_pro" ), settings ) ) rules.load( settings );
     if ( !state->project.read( name, content ) ) error = "is not among the opened files";
-    if ( !error ) error = state->board.open( std::move( content ), example ? "Example: blinking lights" : name );
+    if ( !error ) error = state->board.open( std::move( content ), name, example ? "Example: blinking lights" : name, rules, draw );
     if ( error ) {
         state->message = name + ": " + error;
         return false;
+    }
+
+    // The schematic with the same name tells what has to be on the board.
+    const auto sheet = beside( name, ".kicad_sch" );
+    Schematic top;
+    if ( state->project.read( sheet, content ) && !top.load( std::move( content ) ) ) {
+        const Place first{ sheet, "/" + top.uuid };
+        if ( state->project.closed( sheet ).empty() ) state->board.compare_with( netlist_of( state->project, first ) );
     }
     state->screen = Screen::Board;
     state->message.clear();
@@ -316,7 +313,34 @@ bool show_board( const std::string& name, bool example = false ) {
     return true;
 }
 
+// From the sheet to its board. Makes one when there is none.
+void go_to_board() {
+    const auto first = state->places.front();
+    const auto reason = state->project.closed( first.file );
+    if ( !reason.empty() ) {
+        state->notice = { "No board from here", reason, {}, true };
+        return;
+    }
+    const auto name = beside( first.file, ".kicad_pcb" );
+    std::string content, remark;
+    bool fresh = false;
+    if ( !state->project.read( name, content ) && !state->example ) {
+        const auto netlist = netlist_of( state->project, first );
+        if ( !netlist.problem.empty() ) {
+            state->notice = { "No board from here", netlist.problem, {}, true };
+            return;
+        }
+        state->project.offer( name, make_board( netlist, remark ), true );
+        fresh = true;
+    }
+    if ( !show_board( name, state->example, fresh ) ) return;
+    state->from_sheet = true;
+    if ( fresh ) state->board.tell( { "A new board with every part", remark.empty() ? "The thin lines show what still has to be connected" : remark, "Drag the parts to a good place, then press Track", false } );
+    else state->board.offer_update();
+}
+
 bool show_file( const std::string& name ) {
+    state->from_sheet = false;
     return is_board( name ) ? show_board( name ) : show( { { name, {} } } );
 }
 
@@ -353,6 +377,15 @@ bool has_unsaved() {
     return !state->project.unsaved().empty();
 }
 
+Changes changes_of( Project::Kind kind ) {
+    return { state->project.can_undo( kind ), state->project.can_redo( kind ), has_unsaved(), !state->saving.empty() };
+}
+
+void tell( Notice notice ) {
+    if ( state->screen == Screen::Board ) state->board.tell( std::move( notice ) );
+    else state->notice = std::move( notice );
+}
+
 void save() {
     if ( !state->saving.empty() ) return;
     state->saving = state->project.unsaved();
@@ -371,9 +404,9 @@ void follow_save() {
         state->project.saved( state->saving );
         std::string names;
         for ( const auto& file : state->saving ) names += ( names.empty() ? "" : ", " ) + file.name;
-        state->notice = { "Saved", names, words, false };
+        tell( { "Saved", names, words, false } );
     } else {
-        state->notice = { "Not saved", words.empty() ? "The device did not answer" : words, "Your changes are still here", true };
+        tell( { "Not saved", words.empty() ? "The device did not answer" : words, "Your changes are still here", true } );
     }
     state->saving.clear();
 }
@@ -464,6 +497,10 @@ void finish_edit( std::string text ) {
     const size_t begin = text.find_first_not_of( ' ' );
     text = begin == std::string::npos ? "" : text.substr( begin, text.find_last_not_of( ' ' ) - begin + 1 );
     if ( state->typing == Typing::NewDrawing ) return new_drawing( text );
+    if ( state->typing == Typing::BoardSize ) {
+        if ( !same ) state->board.resize( state->project, text );
+        return;
+    }
     if ( same ) return;
 
     const auto &first = state->places.front(), &here = state->places.back();
@@ -543,6 +580,12 @@ void back() {
     if ( state->screen == Screen::Sheet && state->drawing && state->places.size() < 2 ) {
         state->drawing = false;
         let_loose();
+        return;
+    }
+
+    if ( state->screen == Screen::Board && state->from_sheet ) {
+        state->screen = Screen::Sheet;
+        state->message.clear();
         return;
     }
 
@@ -665,8 +708,6 @@ void press_check() {
     if ( !state->findings.empty() ) state->screen = Screen::Faults;
 }
 
-const Action* actions() { return state->drawing ? DRAW_ACTIONS : VIEW_ACTIONS; }
-
 void choose_tool( Tool tool ) {
     let_loose();
     state->tool = state->tool == tool && tool != Tool::Part ? Tool::Hand : tool;
@@ -675,7 +716,7 @@ void choose_tool( Tool tool ) {
 void press_tool( PocketOSAppContext& c, Action action ) {
     const auto area = canvas( c );
     const float x = float( area.x ) + float( area.w ) / 2, y = float( area.y ) + float( area.h ) / 2;
-    state->pressed = int( std::find( actions(), actions() + BUTTONS, action ) - actions() );
+    state->pressed = int( std::find( actions(), actions() + button_count(), action ) - actions() );
     state->pressed_at = c.millis();
 
     // Another action than Check puts its result away.
@@ -703,6 +744,7 @@ void press_tool( PocketOSAppContext& c, Action action ) {
         break;
     case Action::Line: choose_tool( Tool::Line ); break;
     case Action::Label: choose_tool( Tool::Label ); break;
+    case Action::Board: go_to_board(); break;
     case Action::Done:
         let_loose();
         state->drawing = false;
@@ -893,11 +935,10 @@ void message_card( PocketOSAppContext& c, const Canvas& area ) {
 // The card of what is chosen, with its buttons.
 void choice_card( PocketOSAppContext& c, const Canvas& area, const std::string& title, const std::string& second, const std::string& third ) {
     const auto buttons = card_actions();
-    state->card_height = card( c, area, title, second, third, c.theme_color( Color::AccentBright ), part_card_height( c ),
-        wide( c ) ? int( buttons.size() ) * ( card_button_width() + 14 ) : 0 );
-    for ( size_t i = 0; i < buttons.size(); ++i ) {
+    std::vector<const char*> labels;
+    for ( const auto button : buttons ) {
         const char* label = "";
-        switch ( buttons[i] ) {
+        switch ( button ) {
         case CardAction::Value: label = state->drawing ? "Value" : "Edit value"; break;
         case CardAction::Name: label = state->drawing ? "Name" : "Edit name"; break;
         case CardAction::Turn: label = "Turn"; break;
@@ -905,8 +946,9 @@ void choice_card( PocketOSAppContext& c, const Canvas& area, const std::string& 
         case CardAction::Delete: label = "Delete"; break;
         case CardAction::Rename: label = "Rename"; break;
         }
-        panel_button( c, card_button( c, int( i ) ), label );
+        labels.push_back( label );
     }
+    state->card_height = card_with_buttons( c, area, title, second, third, labels, card_button_width() );
 }
 
 void draw_cards( PocketOSAppContext& c ) {
@@ -980,6 +1022,7 @@ void draw_edit( PocketOSAppContext& c ) {
     case Typing::NewLabel: title = "Name of this line"; break;
     case Typing::Label: title = "New name of this line"; break;
     case Typing::NewDrawing: title = "Name of the new drawing"; break;
+    case Typing::BoardSize: title = "Width x height of the board in mm"; break;
     }
     constexpr int KEYBOARD_TOP = 56;
 
@@ -1048,7 +1091,7 @@ void draw_sheet( PocketOSAppContext& c ) {
     // Header and toolbar cover what the sheet drew outside its canvas.
     c.fill_rect( 0, 0, c.width(), HEADER, 0, background );
     if ( wide( c ) ) c.fill_rect( area.w, HEADER, SIDEBAR, area.h, 0, background );
-    else c.fill_rect( 0, area.y + area.h, c.width(), TOOLBAR, 0, background );
+    else c.fill_rect( 0, area.y + area.h, c.width(), toolbar( c, button_count() ), 0, background );
     c.fill_rect( 0, HEADER - 2, c.width(), 2, 0, c.theme_color( Color::Surface ) );
 
     const auto button = back_button( c );
@@ -1056,18 +1099,13 @@ void draw_sheet( PocketOSAppContext& c ) {
     const int x = button.x + button.w + 16;
 
     // After a change Undo and Save take the place of the number of parts.
-    const bool changes = state->project.can_undo() || state->project.can_redo() || has_unsaved();
+    const auto changes = changes_of( Project::Kind::Sheets );
     const std::string parts = incomplete() ? "Not all shown" : count( state->parts, "part", "parts" );
-    const int parts_width = changes ? ( state->project.can_redo() ? 3 : 2 ) * ( BACK_WIDTH + 10 ) - 10 : c.text_width( parts.c_str(), Size::Small );
+    const int parts_width = changes.any() ? changes.width() : c.text_width( parts.c_str(), Size::Small );
     const std::string title = fitted( c, title_of( state->places.back() ), Size::Normal, c.width() - x - parts_width - 2 * MARGIN );
     c.text( x, ( HEADER - c.text_height( Size::Normal ) ) / 2, Size::Normal, c.theme_color( Color::Text ), title.c_str() );
-    if ( changes ) {
-        const auto keep = header_button( c, 0 ), revert = header_button( c, 1 );
-        if ( has_unsaved() )
-            c.gui_button( keep.x, keep.y, keep.w, keep.h, state->saving.empty() ? "Save" : "...", false, state->saving.empty() );
-        if ( state->project.can_undo() ) c.gui_button( revert.x, revert.y, revert.w, revert.h, "Undo" );
-        const auto again = header_button( c, 2 );
-        if ( state->project.can_redo() ) c.gui_button( again.x, again.y, again.w, again.h, "Redo" );
+    if ( changes.any() ) {
+        draw_changes( c, changes );
     } else {
         c.text( c.width() - MARGIN - parts_width, ( HEADER - c.text_height( Size::Small ) ) / 2, Size::Small,
             incomplete() ? WARNING : c.theme_color( Color::TextMuted ), parts.c_str() );
@@ -1080,10 +1118,10 @@ void draw_sheet( PocketOSAppContext& c ) {
     }
     draw_cards( c );
 
-    constexpr const char* LABELS[] = { "Open", "", "Fit", "", "Check", "Draw", "Part", "Line", "Label", "Done" };
+    constexpr const char* LABELS[] = { "Open", "", "Fit", "", "Check", "Draw", "Part", "Line", "Label", "Done", "Board" };
     const bool lit = state->pressed >= 0 && c.millis() - state->pressed_at < PRESS_MS;
-    for ( int i = 0; i < BUTTONS; ++i ) {
-        const auto b = tool( c, i );
+    for ( int i = 0; i < button_count(); ++i ) {
+        const auto b = tool( c, i, button_count() );
         const Action action = actions()[i];
         const bool active = action == Action::Check ? state->finding >= 0 : ( action == Action::Part && state->tool == Tool::Part ) ||
             ( action == Action::Line && state->tool == Tool::Line ) || ( action == Action::Label && state->tool == Tool::Label );
@@ -1185,8 +1223,8 @@ void update( PocketOSAppContext& c ) {
     case Screen::Faults: draw_faults( c ); break;
     case Screen::Sheet: draw_sheet( c ); break;
     case Screen::Board:
-        state->board.draw( c );
-        message_card( c, canvas( c ) );
+        state->board.draw( c, changes_of( Project::Kind::Board ) );
+        message_card( c, { 0, 0, c.width(), c.height() } );
         break;
     }
     if ( state->next != Next::None ) draw_question( c );
@@ -1269,8 +1307,8 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     const bool noticed = !state->notice.title.empty();
     state->notice = {};
 
-    for ( int i = 0; i < BUTTONS; ++i )
-        if ( tool( c, i ).contains( e.x, e.y ) ) {
+    for ( int i = 0; i < button_count(); ++i )
+        if ( tool( c, i, button_count() ).contains( e.x, e.y ) ) {
             press_tool( c, actions()[i] );
             return true;
         }
@@ -1278,13 +1316,10 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     if ( e.y < HEADER ) {
         if ( e.x < MARGIN + BACK_WIDTH + 8 ) {
             back();
-        } else if ( state->project.can_redo() && e.x >= header_button( c, 2 ).x - 5 && e.x < header_button( c, 1 ).x - 5 ) {
-            redo();
-        } else if ( ( state->project.can_undo() || state->project.can_redo() || has_unsaved() ) && e.x >= header_button( c, 1 ).x - 5 ) {
-            // Only a button that is there does something, so a second tap on
-            // Undo cannot become Save.
-            if ( e.x >= header_button( c, 0 ).x - 5 ) save();
-            else undo();
+        } else if ( const auto press = changes_at( c, changes_of( Project::Kind::Sheets ), e.x ); press != Press::None ) {
+            if ( press == Press::Save ) save();
+            if ( press == Press::Undo ) undo();
+            if ( press == Press::Redo ) redo();
         } else {
             state->information = !state->information;
             let_loose();
@@ -1344,9 +1379,11 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 
     if ( state->screen == Screen::Sheet ) return sheet_event( c, e );
     if ( state->screen == Screen::Board ) {
-        switch ( state->board.event( c, e ) ) {
+        switch ( state->board.event( c, e, state->project, changes_of( Project::Kind::Board ) ) ) {
         case BoardScreen::Wish::Open: open_files(); break;
         case BoardScreen::Wish::Back: back(); break;
+        case BoardScreen::Wish::Save: save(); break;
+        case BoardScreen::Wish::Size: begin_typing( c, Typing::BoardSize, state->board.size_text(), "50 x 40" ); break;
         case BoardScreen::Wish::None: return state->board.used();
         }
         return true;
@@ -1398,7 +1435,7 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         return true;
     }
     if ( welcome_button( c, 3 ).contains( e.x, e.y ) ) {
-        if ( show_board( "blinking-lights.kicad_pcb", true ) ) state->from_list = false;
+        if ( show_board( "blinking-lights.kicad_pcb", true ) ) state->from_list = state->from_sheet = false;
         return true;
     }
     return false;
@@ -1481,7 +1518,7 @@ void ignore_touch() {
 PocketOSApp pocket_os_koper_app() {
     PocketOSApp app{};
     std::memcpy( app.id, "RIZZISTA", 9 );
-    app.description = "Draw KiCad schematics and look at boards";
+    app.description = "Draw KiCad schematics and boards";
     app.icon = pocket_os_icon( PocketOSIcon::Registry );
     app.init = pocketos::koper::init;
     app.update = pocketos::koper::update;

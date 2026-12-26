@@ -404,7 +404,9 @@ std::vector<Airwire> Copper::airwires() const {
     }
 
     std::vector<Airwire> result;
-    for ( auto& [net, ends] : nets ) {
+    for ( auto& entry : nets ) {
+        const int net = entry.first;
+        auto& ends = entry.second;
         std::set<int> wanted;
         for ( const auto& e : ends ) {
             if ( items[size_t( e.item )].kind != Kind::Area && items[size_t( e.item )].kind != Kind::Figure ) wanted.insert( groups_[size_t( e.item )] );
@@ -632,11 +634,12 @@ Copper::Result Copper::check() const {
         add( { rule, true, c.at, detail, a.source, b.source } );
     }
 
+    const auto of_net = [&]( int net ) { return net == NO_NET ? std::string() : "Net " + board_.nets[size_t( net )] + ": "; };
     for ( const auto& t : board_.tracks )
-        if ( t.width < rules_.track - SAME ) add( { BoardRule::Thin, true, { ( t.a.x + t.b.x ) / 2, ( t.a.y + t.b.y ) / 2 }, number( t.width ) + ", at least " + number( rules_.track ) + " mm", t.source, 0 } );
+        if ( t.width < rules_.track - SAME ) add( { BoardRule::Thin, true, { ( t.a.x + t.b.x ) / 2, ( t.a.y + t.b.y ) / 2 }, of_net( t.net ) + number( t.width ) + ", at least " + number( rules_.track ) + " mm", t.source, 0 } );
     for ( const auto& v : board_.vias ) {
-        if ( v.size < rules_.via - SAME ) add( { BoardRule::ViaSmall, true, v.at, number( v.size ) + ", at least " + number( rules_.via ) + " mm", v.source, 0 } );
-        if ( ( v.size - v.drill ) / 2 < rules_.ring - SAME ) add( { BoardRule::RingThin, true, v.at, number( ( v.size - v.drill ) / 2 ) + ", at least " + number( rules_.ring ) + " mm", v.source, 0 } );
+        if ( v.size < rules_.via - SAME ) add( { BoardRule::ViaSmall, true, v.at, of_net( v.net ) + number( v.size ) + ", at least " + number( rules_.via ) + " mm", v.source, 0 } );
+        if ( ( v.size - v.drill ) / 2 < rules_.ring - SAME ) add( { BoardRule::RingThin, true, v.at, of_net( v.net ) + number( ( v.size - v.drill ) / 2 ) + ", at least " + number( rules_.ring ) + " mm", v.source, 0 } );
     }
     for ( const auto& h : board_.holes )
         if ( h.drill.width < rules_.hole - SAME ) add( { BoardRule::HoleSmall, true, h.drill.a, number( h.drill.width ) + ", at least " + number( rules_.hole ) + " mm", h.source, 0 } );
@@ -644,8 +647,17 @@ Copper::Result Copper::check() const {
     courtyards( add );
     if ( board_.outline.empty() ) add( { BoardRule::NoEdge, true, board_.extent.empty() ? Point{} : board_.extent.center(), "Its lines on Edge.Cuts do not close", 0, 0 } );
 
+    std::map<size_t, int> by_source;
+    for ( size_t i = 0; i < items.size(); ++i )
+        if ( items[i].kind != Kind::Hole ) by_source.insert( { items[i].source, int( i ) } );
+    const auto words = [&]( size_t source ) {
+        const auto found = by_source.find( source );
+        if ( found == by_source.end() ) return std::string( "copper" );
+        const auto& item = items[size_t( found->second )];
+        return item.kind == Kind::Track ? "a track" : item.kind == Kind::Via ? "a via" : item.kind == Kind::Area ? "a copper area" : name( found->second );
+    };
     for ( const auto& w : airwires() )
-        add( { BoardRule::Open, true, w.a, board_.nets[size_t( w.net )], w.one, w.other } );
+        add( { BoardRule::Open, true, w.a, words( w.one ) + " to " + words( w.other ) + ", net " + board_.nets[size_t( w.net )], w.one, w.other, w.b } );
 
     // An end needs something of its own net below it.
     for ( size_t i = 0; i < items.size(); ++i ) {

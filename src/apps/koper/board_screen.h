@@ -7,24 +7,29 @@
 //
 //  PocketOS Labs - RIZZISTA - screen for a board
 //
-//     +---------------------------+---------+----+
-//     | Back  title               |    size      |
-//     |                           | Layers  |Open|
-//     |          board            | F.Cu  o | -  |  the panel is beside a wide
-//     |                           | B.Cu  o | Fit|  screen and over the foot of
-//     |                           |---------| +  |  a tall one
-//     |                           | U1      |Lay.|
-//     |                           | ...     |Flip|
-//     +---------------------------+---------+----+
+//     +---------------------------+---------+-----+
+//     | Back  title               | Undo   Save   |
+//     | hint           [ 0.5 mm ] | Layers  |Track|  the line of help is there
+//     |                           | F.Cu  o |Front|  while drawing; the panel is
+//     |          board            | B.Cu  o | Lay.|  beside a wide screen and
+//     |                           |---------|Check|  over the foot of a tall one
+//     |                           | U1      | ... |
+//     | card with the choice      | ...     | Done|
+//     +---------------------------+---------+-----+
+//
+//  A track goes from copper to copper of the same net: tap where it starts, tap
+//  corners on empty places when it needs them, and tap where it ends. Via takes it
+//  to the other side.
 //
 
 #pragma once
 
 // Includes
 #include "board_view.h"
+#include "make_board.h"
 #include "widgets.h"
 
-#include <memory>
+#include <optional>
 #include <string>
 
 namespace pocketos::koper {
@@ -32,23 +37,41 @@ namespace pocketos::koper {
 class BoardScreen {
 public:
     // What the app has to do after a touch.
-    enum class Wish : uint8_t { None, Open, Back };
+    enum class Wish : uint8_t { None, Open, Back, Save, Size };
 
     // Null, or a readable reason why this is no board.
-    const char* open( std::string content, std::string title );
+    // (file) is its name in the project, (draw) begins with the tools for drawing.
+    const char* open( std::string content, std::string file, std::string title, const Rules& rules, bool draw );
 
-    void draw( PocketOSAppContext& c );
-    Wish event( PocketOSAppContext& c, const PocketOSEvent& e );
+    // The schematic of this board. offer_update() tells at once when they differ,
+    // otherwise Check does.
+    void compare_with( Netlist netlist ) { netlist_ = std::move( netlist ); }
+    void offer_update();
+
+    void tell( Notice notice ) { notice_ = std::move( notice ); }
+
+    void draw( PocketOSAppContext& c, const Changes& changes );
+    Wish event( PocketOSAppContext& c, const PocketOSEvent& e, Project& project, const Changes& changes );
+
+    // After Wish::Size: what the text field starts with, and what came out of it.
+    std::string size_text() const;
+    void resize( Project& project, const std::string& text );
 
     // True when a key had a meaning here; the last event.
     bool used() const { return used_; }
 
     std::string situation() const;
-    void zoom( float factor, float x, float y ) { picture_.view.zoom( factor, x, y ); }
+    void zoom( float factor, float x, float y ) { held_ = NO_OWNER, picture_.view.zoom( factor, x, y ); }
     void pan( float dx, float dy ) { picture_.view.pan( dx, dy ); }
 
 private:
-    enum class Tool : uint8_t { Open, Minus, Fit, Plus, Layers, Flip };
+    enum class Action : uint8_t { Open, Minus, Fit, Plus, Layers, Flip, Check, Draw, Track, Side, Done };
+    static const Action VIEW_ACTIONS[], DRAW_ACTIONS[];
+    static constexpr int TOTAL = 8; // Buttons, in both.
+
+    // The buttons on the card.
+    enum class CardAction : uint8_t { Turn, Delete, Size, Update, Later };
+
     struct Row {
         std::string name;
         std::string value;
@@ -58,20 +81,63 @@ private:
     Canvas area( PocketOSAppContext& c ) const;  // Of the picture.
     Canvas panel( PocketOSAppContext& c ) const; // Empty when it is closed.
     Canvas list( PocketOSAppContext& c ) const;  // The layers on the panel.
+    Button chip( PocketOSAppContext& c ) const;  // For the width of a new track.
     std::vector<Row> properties() const;
     std::vector<Row> lines( PocketOSAppContext& c ) const;
     std::string size() const;
+    std::string hint() const;
     bool incomplete() const;
-    bool has_choice() const { return choice_.part != NO_OWNER || choice_.net != NO_NET; }
+    const Board& board() const { return desk_->board(); }
+    bool has_choice() const { return choice_.part != NO_OWNER || choice_.net != NO_NET || track_ >= 0 || via_ >= 0; }
+    bool carded( PocketOSAppContext& c ) const;  // The choice has a card.
+    const Action* actions() const { return drawing_ ? DRAW_ACTIONS : VIEW_ACTIONS; }
+    std::vector<CardAction> card_actions( PocketOSAppContext& c ) const;
+    static int card_width( size_t buttons ) { return buttons > 1 ? 130 : 170; }
+    const char* layer_word() const;              // Front or Back, of the new track.
 
     void draw_panel( PocketOSAppContext& c );
     void draw_card( PocketOSAppContext& c );
-    void press( PocketOSAppContext& c, int index );
+    void draw_work( PocketOSAppContext& c );     // What drawing adds to the picture.
+    void draw_faults( PocketOSAppContext& c );
+    void press( PocketOSAppContext& c, Action action, Project& project );
+    void press_card( CardAction action, Project& project );
     void tap( Point p );
+    void tap_track( Point p, Project& project );
+    void press_side( Project& project );
     void scroll( PocketOSAppContext& c, float by );
+    void let_loose();
+    void choose_width();
+    void start_drawing();
+    void go_on( const std::string& net, Point at, uint64_t layers );
 
-    std::unique_ptr<Board> board_;
+    // After a change, also one by Undo. (error) is why there was none.
+    bool changed( const char* title, const BoardEdit& edit, const std::string& error );
+    void renew( DeskPointer desk );
+    void step_back( Project& project, bool again );
+
+    // Checking.
+    struct Found {
+        std::string title, detail;
+        const char* kind = "";
+        Point at;
+        bool update = false; // The line about the schematic.
+        bool wire = false;   // A connection that is missing, up to (to).
+        Point to{};
+    };
+    void check();
+    void show_fault( int index );
+    Follow difference() const { return netlist_ && netlist_->problem.empty() ? follow_schematic( *desk_, *netlist_ ) : Follow(); }
+    static std::string in_words( const Follow& follow );
+
+    float new_width( int net ) const;
+    float grid() const { return picture_.view.scale() > 40 ? 0.1f : 0.5f; }
+    Point on_grid( Point p ) const;
+    Point dragged( const PocketOSEvent& e ) const;
+
+    DeskPointer desk_;
+    std::string file_;
     std::string title_;
+    std::optional<Netlist> netlist_;
     BoardView picture_;
     std::vector<int> listed_; // The layers that have something on them.
     Spotlight choice_;
@@ -84,6 +150,30 @@ private:
     enum class Drag : uint8_t { None, Picture, List } drag_ = Drag::None;
     int pressed_ = -1;
     uint32_t pressed_at_ = 0;
+    Notice notice_;
+    std::optional<Follow> offer_;
+
+    // Drawing.
+    bool drawing_ = false;
+    bool tracking_ = false;   // The tool for tracks, otherwise the hand.
+    int layer_ = 0;           // Of the next track.
+    float width_ = 0;         // That the user chose, or zero.
+    bool started_ = false;    // The track has its first end.
+    Grip start_;
+    std::vector<Airwire> open_; // Connections that still have to be made.
+    int track_ = -1, via_ = -1; // The chosen one.
+    int held_ = NO_OWNER;     // The part under the finger.
+    int touch_x_ = 0, touch_y_ = 0;
+    Point shift_;
+
+    // What Check found.
+    std::vector<Found> found_;
+    std::string summary_;
+    bool listing_ = false;
+    bool clean_ = false;      // Nothing was found, and the card says so.
+    int finding_ = -1;
+    PocketOSListViewState fault_list_;
+    PocketOSListViewLayout fault_layout_;
 };
 
 } // namespace pocketos::koper
