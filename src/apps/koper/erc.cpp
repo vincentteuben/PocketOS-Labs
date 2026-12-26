@@ -82,6 +82,14 @@ public:
         return result;
     }
 
+    // Where the group begins. A brace after ~ _ ^ or $ is about the looks of a name,
+    // as in "I2C_{SYS}{SDA SCL}".
+    static size_t start( const std::string& name ) {
+        size_t open = name.find( '{' );
+        while ( open != name.npos && open && std::string_view( "~_^$" ).find( name[open - 1] ) != std::string_view::npos ) open = name.find( '{', open + 1 );
+        return open;
+    }
+
 private:
     static bool number( std::string_view text, int& value ) {
         if ( text.empty() || text.size() > 6 || text.find_first_not_of( "0123456789" ) != text.npos ) return false;
@@ -103,8 +111,8 @@ private:
 
     // NAME{A B C[0..3]}; the members of a group with a name are called NAME.A.
     bool group( const std::string& name, const std::string& before, std::vector<std::string>& result, int depth ) const {
-        const size_t open = name.find( '{' );
-        if ( depth > 4 || open == name.npos || name.back() != '}' || ( open && ( name[open - 1] == '~' || name[open - 1] == '_' || name[open - 1] == '^' || name[open - 1] == '$' ) ) ) return false;
+        const size_t open = start( name );
+        if ( depth > 4 || open == name.npos || name.back() != '}' ) return false;
         const std::string prefix = open ? before + name.substr( 0, open ) + "." : before;
         const std::string inside = name.substr( open + 1, name.size() - open - 2 );
 
@@ -340,9 +348,9 @@ void Check::bus( Page& page ) {
         if ( names.empty() ) continue;
 
         Named named;
-        named.vector = text.find( '{' ) == text.npos;
+        named.vector = Members::start( text ) == text.npos;
         named.terminal = i;
-        const size_t prefix = named.vector || text.front() == '{' ? 0 : text.find( '{' ) + 1;
+        const size_t prefix = named.vector || text.front() == '{' ? 0 : Members::start( text ) + 1;
         for ( const auto& member : names ) {
             named.plain.push_back( member.substr( prefix ) );
             if ( p ) {
@@ -407,14 +415,16 @@ void Check::connect() {
     }
     const Members members( aliases_ );
     for ( const auto& [number, piece] : pieces_ ) {
-        if ( piece.sheet_pins.empty() ) continue;
-        const auto& path = piece.sheet_pins[0].page->place.path;
+        const size_t ways = piece.sheet_pins.size() +
+            size_t( std::count_if( piece.labels.begin(), piece.labels.end(), []( const Item& l ) { return l.label->kind != "label"; } ) );
+        if ( !ways ) continue;
+        const auto& path = ( piece.sheet_pins.empty() ? piece.labels : piece.sheet_pins )[0].page->place.path;
         std::set<std::string> lines;
         for ( const auto* items : { &piece.labels, &piece.sheet_pins } )
             for ( const auto& item : *items )
                 for ( auto& member : members.of( unescape( item.label ? item.label->name : item.sheet_pin->name ) ) ) lines.insert( std::move( member ) );
         for ( const auto& line : lines )
-            if ( const auto known = names_.find( own( path, line ) ); known != names_.end() ) sheet_pins[groups_.root( known->second )] += piece.sheet_pins.size();
+            if ( const auto known = names_.find( own( path, line ) ); known != names_.end() ) sheet_pins[groups_.root( known->second )] += ways;
     }
     for ( auto& [number, piece] : pieces_ ) piece.named_here = pins[groups_.root( number )] > 0 || sheet_pins[groups_.root( number )] > 1;
 
