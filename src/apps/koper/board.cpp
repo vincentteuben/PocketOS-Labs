@@ -185,6 +185,8 @@ private:
 
     Board& out_;
     int part_ = NO_OWNER;
+    size_t source_ = 0; // Of the item that is being read.
+    float clearance_ = 0;
     bool old_areas_ = false;
     Node root_;
     bool tracks_found_ = false;
@@ -373,6 +375,7 @@ size_t Board::Reader::add( Target target, Stroke stroke ) {
     if ( far( stroke.a ) || far( stroke.b ) || !( stroke.width >= 0 && stroke.width < FAR_AWAY ) ) return missing( "items far away" ), size_t( -1 );
     if ( ++strokes_ > MAX_STROKES ) return missing( "lines beyond the limit" ), size_t( -1 );
     stroke.part = part_;
+    stroke.source = source_;
     target.layer->strokes.push_back( stroke );
     Box box;
     box.add( stroke.a );
@@ -392,6 +395,8 @@ size_t Board::Reader::add( Target target, const std::vector<Point>& outline, int
     fill.net = net;
     fill.part = part_;
     fill.zone = zone;
+    fill.clearance = zone ? clearance_ : 0;
+    fill.source = source_;
     for ( const auto& p : outline ) {
         if ( far( p ) ) return missing( "items far away" ), size_t( -1 );
         fill.box.add( p );
@@ -555,6 +560,8 @@ void Board::Reader::pad( Node item, const Turn& turn ) {
     pad.function = printable( unescape( item.find( "pinfunction" ).word( 1 ) ), out_.lost_letters );
     pad.part = part_;
     pad.net = net( item );
+    pad.source = source_ = item.position();
+    if ( const Node own = item.find( "clearance" ); own && own.value( 1 ) > 0 ) pad.clearance = own.value( 1 );
     pad.at = turn( point( at ) );
 
     // The angle in the file already has that of the part in it.
@@ -593,7 +600,7 @@ void Board::Reader::pad( Node item, const Turn& turn ) {
     if ( pad.through ) {
         const float width = std::min( hole.x, hole.y );
         const Point end{ ( hole.x - width ) / 2, ( hole.y - width ) / 2 };
-        out_.holes.push_back( { { place( { -end.x, -end.y } ), place( end ), width, pad.net, part_ }, plated, false } );
+        out_.holes.push_back( { { place( { -end.x, -end.y } ), place( end ), width, pad.net, part_, source_ }, plated, false, source_ } );
         Box box;
         box.add( pad.at );
         body_.add( box.grown( width / 2 ) );
@@ -735,6 +742,17 @@ void Board::Reader::footprint( Node item ) {
         if ( n.text() == "dnp" ) part.dnp = true;
     }
 
+    part.source = item.position();
+    part.path = item.find( "path" ).word( 1 );
+    part.locked = item.flag( "locked" );
+    for ( Node group = item.find( "net_tie_pad_groups" ).at( 1 ); group; group = group.next() ) {
+        part.ties.emplace_back( 1 );
+        for ( const char c : group.text() )
+            if ( c == ',' ) part.ties.back().emplace_back();
+            else if ( c != ' ' ) part.ties.back().back() += c;
+    }
+    const float own = item.find( "clearance" ).value( 1 );
+
     part_ = int( out_.parts.size() );
     courtyard_ = body_ = {};
     fields_.clear();
@@ -749,6 +767,8 @@ void Board::Reader::footprint( Node item ) {
     const size_t before = out_.pads.size();
     for ( Node n = item.first(); n; n = n.next() ) {
         const auto name = n.name();
+        source_ = n.position();
+        if ( name == "zone" || name == "dimension" ) out_.parts.back().own_areas = true;
         if ( name == "pad" ) pad( n, turn );
         else if ( name == "fp_text" ) text( n, n.word( 2 ), turn );
         else if ( name == "property" ) {
@@ -764,6 +784,8 @@ void Board::Reader::footprint( Node item ) {
 
     auto& done = out_.parts.back();
     done.pads = int( out_.pads.size() - before );
+    for ( size_t i = before; i < out_.pads.size() && own > 0; ++i )
+        if ( out_.pads[i].clearance < 0 ) out_.pads[i].clearance = own;
     done.box = courtyard_.empty() ? body_ : courtyard_;
     part_ = NO_OWNER;
     fields_.clear();
@@ -771,6 +793,8 @@ void Board::Reader::footprint( Node item ) {
 
 void Board::Reader::zone( Node item ) {
     if ( item.find( "keepout" ) ) return missing( "keep-out areas" );
+    ++out_.areas;
+    clearance_ = std::max( 0.0f, item.find( "connect_pads" ).find( "clearance" ).value( 1 ) );
     const int owner = part_;
     part_ = NO_OWNER; // Copper of the board, also when a part brings it.
     const int number = net( item );
@@ -801,12 +825,12 @@ void Board::Reader::via( Node item ) {
     const float size = item.find( "size" ).value( 1 ), drill = item.find( "drill" ).value( 1 );
     auto layers = copper_of( item.find( "layers" ) );
     const Stroke dot{ at, at, size, number, NO_OWNER };
-    ++out_.vias;
     if ( layers.empty() ) return;
     // The file only names the first and the last layer.
     const int first = layers.front(), last = layers.back();
     layers.clear();
     for ( int layer = first; layer <= last; ++layer ) layers.push_back( layer );
+    out_.vias.push_back( { at, size, drill, first, last, number, item.flag( "locked" ), source_ } );
     layers = without_unused( item, std::move( layers ), at, size / 2 );
     const Node stack = item.find( "padstack" );
     if ( int( layers.size() ) == out_.copper && !stack ) add( { &out_.through, -1 }, dot );
@@ -818,7 +842,7 @@ void Board::Reader::via( Node item ) {
                 if ( n.name() == "layer" && ( n.word( 1 ) == out_.layers[size_t( layer )].name || ( n.word( 1 ) == "Inner" && starts( out_.layers[size_t( layer )].name, "In" ) ) ) && n.find( "size" ) ) own.width = n.find( "size" ).value( 1 );
             add( { &out_.layers[size_t( layer )], layer }, own );
         }
-    if ( drill > 0 ) out_.holes.push_back( { { at, at, drill, number, NO_OWNER }, true, true } );
+    if ( drill > 0 ) out_.holes.push_back( { { at, at, drill, number, NO_OWNER, source_ }, true, true, source_ } );
 }
 
 
@@ -887,6 +911,7 @@ void Board::Reader::read( Node root ) {
     read_layers( root.find( "layers" ) );
     for ( Node n = root.first(); n; n = n.next() ) {
         const auto name = n.name();
+        source_ = n.list() ? n.position() : 0;
         if ( name == "net" ) {
             // (net 5 "GND") at the top gives the number its name.
             if ( n.word( 2 ).empty() ) continue;
@@ -894,13 +919,16 @@ void Board::Reader::read( Node root ) {
             net_names_[std::string( n.word( 2 ) )] = net_numbers_[std::string( n.word( 1 ) )] = int( out_.nets.size() ) - 1;
         } else if ( name == "footprint" || name == "module" ) footprint( n );
         else if ( name == "segment" ) {
-            ++out_.tracks;
-            add( target( n.find( "layer" ).word( 1 ) ), { point( n.find( "start" ) ), point( n.find( "end" ) ), n.find( "width" ).value( 1 ), net( n ), NO_OWNER } );
+            const auto place = target( n.find( "layer" ).word( 1 ) );
+            const Track t{ point( n.find( "start" ) ), point( n.find( "end" ) ), n.find( "width" ).value( 1 ), place.number, net( n ), false, n.flag( "locked" ), source_ };
+            if ( add( place, { t.a, t.b, t.width, t.net, NO_OWNER } ) != size_t( -1 ) ) out_.tracks.push_back( t );
         } else if ( name == "arc" ) {
-            ++out_.tracks;
+            const auto place = target( n.find( "layer" ).word( 1 ) );
+            const Track t{ point( n.find( "start" ) ), point( n.find( "end" ) ), n.find( "width" ).value( 1 ), place.number, net( n ), true, n.flag( "locked" ), source_ };
             std::vector<Point> p;
-            arc( point( n.find( "start" ) ), point( n.find( "mid" ) ), point( n.find( "end" ) ), p );
-            path( target( n.find( "layer" ).word( 1 ) ), p, n.find( "width" ).value( 1 ), net( n ) );
+            arc( t.a, point( n.find( "mid" ) ), t.b, p );
+            path( place, p, t.width, t.net );
+            if ( place.layer && !far( t.a ) && !far( t.b ) ) out_.tracks.push_back( t );
         } else if ( name == "via" ) via( n );
         else if ( name == "zone" ) zone( n );
         else if ( name == "gr_text" ) text( n, n.word( 1 ), Turn() );

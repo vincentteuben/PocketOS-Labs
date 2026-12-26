@@ -36,6 +36,7 @@ struct Stroke {
     float width = 0;
     int net = NO_NET;
     int part = NO_OWNER;
+    size_t source = 0;  // Where its item begins in the file.
 };
 
 struct Fill {
@@ -45,6 +46,8 @@ struct Fill {
     int net = NO_NET;
     int part = NO_OWNER;
     bool zone = false;  // A copper area, which lies below the tracks.
+    float clearance = 0; // What a copper area asks for itself.
+    size_t source = 0;
 };
 
 struct BoardText {
@@ -75,6 +78,27 @@ struct Hole {
     Stroke drill;       // A dot, or a line for a slot.
     bool plated = true;
     bool via = false;
+    size_t source = 0;  // Of its pad or via.
+};
+
+struct Track {
+    Point a, b;
+    float width = 0;
+    int layer = 0;      // In Board::layers.
+    int net = NO_NET;
+    bool curved = false;
+    bool locked = false;
+    size_t source = 0;
+};
+
+struct Via {
+    Point at;
+    float size = 0;
+    float drill = 0;
+    int first = 0, last = 0; // Layers.
+    int net = NO_NET;
+    bool locked = false;
+    size_t source = 0;
 };
 
 struct Pad {
@@ -84,6 +108,8 @@ struct Pad {
     int net = NO_NET;
     Point at;
     bool through = false;
+    float clearance = -1;    // Its own, or that of its part; below zero without.
+    size_t source = 0;
     std::vector<std::pair<int, size_t>> fills;   // Layer (through_ is -1) and place in it.
     std::vector<std::pair<int, size_t>> strokes;
 };
@@ -100,6 +126,11 @@ struct Part {
     int pads = 0;
     Box box;
     std::string kind;        // SMD, through-hole or empty.
+    std::string path;        // Which part of the schematic it is, or empty.
+    std::vector<std::vector<std::string>> ties; // Pads that may touch each other.
+    bool locked = false;
+    bool own_areas = false;  // Holds things with places of the board instead of its own.
+    size_t source = 0;
 };
 
 class Board {
@@ -110,6 +141,8 @@ public:
     std::vector<BoardLayer> layers; // In the order of the file: copper first, from the top.
     BoardLayer through;             // The copper of plated holes and vias.
     std::vector<Hole> holes;
+    std::vector<Track> tracks;
+    std::vector<Via> vias;
     std::vector<Pad> pads;
     std::vector<Part> parts;
     std::vector<std::string> nets;  // By number of this program; 0 is no net.
@@ -124,12 +157,11 @@ public:
     std::string company;
     float thickness = 0;    // Of the board, in millimetres.
     int copper = 0;         // Number of copper layers.
-    int tracks = 0;
-    int vias = 0;
     int placed = 0;         // Parts that connect; a hole for a screw or a logo is none.
     std::map<std::string, int> not_shown;
     int lost_letters = 0;
     bool newer_format = false;
+    size_t areas = 0;       // Copper areas, filled or not.
 
     int layer( std::string_view name ) const; // -1 when there is none.
 

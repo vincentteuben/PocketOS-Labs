@@ -230,7 +230,7 @@ void BoardScreen::draw_card( PocketOSAppContext& c ) {
         for ( const auto& [what, amount] : b.not_shown ) missing += ( missing.empty() ? "Not shown: " : ", " ) + what + " (" + std::to_string( amount ) + ")";
         if ( !missing.empty() ) add( missing );
         if ( b.lost_letters ) add( count( b.lost_letters, "letter", "letters" ) + " shown as a question mark" );
-        if ( third.empty() ) add( count( b.tracks, "track", "tracks" ) + " and " + count( b.vias, "via", "vias" ) + ". The solder mask is not drawn" );
+        if ( third.empty() ) add( count( int( b.tracks.size() ), "track", "tracks" ) + " and " + count( int( b.vias.size() ), "via", "vias" ) + ". The solder mask is not drawn" );
         card_height_ = card( c, place, b.title.empty() ? title_ : b.title, second, third, incomplete() ? WARNING : accent );
     } else if ( has_choice() && !( wide( c ) && layers_open_ == 1 ) ) {
         if ( choice_.part != NO_OWNER ) {

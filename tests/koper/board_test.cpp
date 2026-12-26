@@ -6,6 +6,7 @@
 #include "test.h"
 
 #include "../../src/apps/koper/board.h"
+#include "../../src/apps/koper/copper.h"
 #include "../../src/apps/koper/ink.h"
 
 #include <algorithm>
@@ -102,7 +103,7 @@ void test_board() {
         "(zone (net 1) (layer \"B.Cu\") (min_thickness 0.2) (filled_polygon (layer \"B.Cu\") (pts (xy 1 1) (xy 39 1) (xy 39 5) (xy 1 5))))";
     EXPECT( b.load( board_of( part + rest ) ) == nullptr );
     EXPECT( near( b.size.width(), 40 ) && near( b.size.height(), 20 ) && b.outline.size() == 1 );
-    EXPECT( b.copper == 3 && b.tracks == 1 && b.vias == 2 && b.placed == 1 && b.not_shown.empty() );
+    EXPECT( b.copper == 3 && b.tracks.size() == 1 && b.vias.size() == 2 && b.placed == 1 && b.not_shown.empty() );
     EXPECT( b.layers[size_t( b.layer( "B.Cu" ) )].title == "Below" );
     EXPECT( b.parts.size() == 1 && b.parts[0].reference == "R1" && b.parts[0].value == "10k" && b.parts[0].pads == 2 );
     // A part turns to the left, so its first pad is below the middle.
@@ -191,5 +192,21 @@ int write_board_box( const char* file ) {
     Board board;
     if ( board.load( content_of( file ) ) ) return 1;
     std::printf( "%.5f %.5f %.5f %.5f\n", double( board.size.x0 ), double( board.size.y0 ), double( board.size.width() ), double( board.size.height() ) );
+    return 0;
+}
+
+// The check of a board, for kicad_drc_test.py. Everything is named by its place in the file.
+int check_board( const char* file, const char* project ) {
+    Board board;
+    if ( const char* error = board.load( content_of( file ) ) ) {
+        std::printf( "problem\t%s\n", error );
+        return 1;
+    }
+    Rules rules;
+    if ( project ) rules.load( content_of( project ) );
+    const Copper copper( board, rules );
+    const auto result = copper.check();
+    std::printf( "result\t%d\t%d\t%d\t%d\n", result.errors, result.warnings, result.left_out, result.complete );
+    for ( const auto& f : result.faults ) std::printf( "fault\t%d\t%zu\t%zu\t%.4f\t%.4f\t%s\n", int( f.rule ), f.one, f.other, double( f.at.x ), double( f.at.y ), f.detail.c_str() );
     return 0;
 }
