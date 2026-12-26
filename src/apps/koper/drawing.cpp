@@ -155,12 +155,7 @@ public:
         return ( files_[file] = std::move( document ) ).current;
     }
 
-    // One piece of text for another; all places count in the text as it is.
-    struct Edit {
-        size_t at = 0;
-        size_t length = 0;
-        std::string text;
-    };
+    using Edit = Project::Edit; // All places count in the text as it is.
 
     void apply( const std::string& file, std::vector<Edit> edits ) {
         text( file );
@@ -429,8 +424,7 @@ public:
 
         step_.description = undone;
         for ( auto& [file, document] : files_ ) project_.documents_[file] = std::move( document );
-        project_.steps_.push_back( std::move( step_ ) );
-        project_.undone_.clear();
+        project_.add( std::move( step_ ), Project::Kind::Sheets );
         project_.remark_.clear();
         return {};
     }

@@ -115,11 +115,19 @@ public:
     // the file, are about to go. Filled areas make room by themselves.
     std::string blocked( const Fresh& fresh, const std::set<size_t>& ignored = {} ) const;
 
+    // The item that is most in the way, or -1. Only looks for sides, so for a
+    // path that began in a free place.
+    int obstacle( const Fresh& fresh, const std::set<size_t>& ignored = {} ) const;
+
+    // Puts a new track down, for what comes after it. Only for obstacle() and blocked().
+    void lay( const Fresh& fresh );
+
     // Everything within (reach) of a line.
     void around( const Piece& piece, float reach, const std::function<void( int )>& found ) const;
 
     float between( const Item& a, const Item& b ) const;
 
+    const Board& board() const { return board_; }
     uint64_t bit( int layer ) const;    // Of a layer in Board::layers; zero when it is no copper.
     uint64_t all_layers() const { return all_; }
     std::string name( int item ) const; // In words, such as "pad 2 of R3".
@@ -147,6 +155,7 @@ private:
     const Rules& rules_;
     std::vector<int> bits_; // Of each layer of the board, -1 for no copper.
     uint64_t all_ = 0;
+    float widest_ = 0; // The most that any item asks for.
     struct Area {
         int item;
         const Fill* fill;

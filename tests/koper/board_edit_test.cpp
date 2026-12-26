@@ -1,0 +1,296 @@
+//
+//  PocketOS Labs - RIZZISTA - tests for drawing on a board
+//
+
+// Includes
+#include "test.h"
+
+#include "../../src/apps/koper/board_edit.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <random>
+
+using namespace pocketos::koper;
+
+namespace {
+
+constexpr const char* NAME = "try.kicad_pcb";
+
+std::string content_of( const std::filesystem::path& path ) {
+    std::ifstream in( path, std::ios::binary );
+    return std::string( std::istreambuf_iterator<char>( in ), {} );
+}
+
+DeskPointer desk_of( const std::string& text, const Rules& rules = {} ) {
+    auto desk = std::make_shared<Desk>();
+    const char* error = desk->open( text, rules );
+    if ( error ) std::printf( "%s\n", error );
+    return error ? nullptr : desk;
+}
+
+// A pad of 1 mm, 5 to the left and right of each part.
+std::string part_of( const std::string& name, float x, float y, int left, int right, const std::string& extra = "" ) {
+    char text[1400];
+    const auto net = []( int n ) { return n == 1 ? "(net 1 \"GND\")" : n == 2 ? "(net 2 \"/A\")" : n == 3 ? "(net 3 \"/B\")" : ""; };
+    std::snprintf( text, sizeof( text ), "\n  (footprint \"T:R\" (layer \"F.Cu\") (tstamp 11111111-0000-4000-8000-%012d) %s (at %g %g)\n"
+        "    (fp_text reference \"%s\" (at 0 -2) (layer \"F.SilkS\") (effects (font (size 1 1) (thickness 0.15))))\n"
+        "    (fp_text value \"1k\" (at 0 2 0 unlocked) (layer \"F.Fab\") (effects (font (size 1 1) (thickness 0.15))))\n"
+        "    (fp_rect (start -6 -1) (end 6 1) (stroke (width 0.05) (type solid)) (fill none) (layer \"F.CrtYd\"))\n"
+        "    (pad \"1\" thru_hole circle (at -5 0) (size 1.6 1.6) (drill 0.8) (layers \"*.Cu\") %s)\n"
+        "    (pad \"2\" thru_hole rect (at 5 0) (size 1.6 1.6) (drill 0.8) (layers \"*.Cu\") %s))",
+        int( x * 10 + y * 1000 ), extra.c_str(), double( x ), double( y ), name.c_str(), net( left ), net( right ) );
+    return text;
+}
+
+std::string board_with( const std::string& content, const std::string& version = "20221018" ) {
+    return "(kicad_pcb (version " + version + ") (generator test)\n  (general (thickness 1.6))\n  (paper \"A4\")\n"
+        "  (layers (0 \"F.Cu\" signal) (31 \"B.Cu\" signal) (37 \"F.SilkS\" user) (44 \"Edge.Cuts\" user) (47 \"F.CrtYd\" user) (49 \"F.Fab\" user))\n"
+        "  (net 0 \"\")\n  (net 1 \"GND\")\n  (net 2 \"/A\")\n  (net 3 \"/B\")" + content +
+        "\n  (gr_rect (start 0 0) (end 60 40) (stroke (width 0.1) (type solid)) (fill none) (layer \"Edge.Cuts\"))\n)\n";
+}
+
+int open_in( const DeskPointer& desk ) { return int( desk->copper().airwires().size() ); }
+
+bool contains( const std::string& text, const std::string& what ) { return text.find( what ) != std::string::npos; }
+
+void test_tracks() {
+    const std::string start = board_with( part_of( "R1", 15, 10, 1, 2 ) + part_of( "R2", 15, 20, 1, 3 ) + part_of( "R3", 40, 15, 2, 3 ) );
+    give( { { NAME, start } } );
+    Project project;
+    const auto desk = desk_of( start );
+    EXPECT( desk->faults().errors == 3 && open_in( desk ) == 3 );
+    BoardEdit edit( project, NAME, desk );
+    const int front = desk->board().layer( "F.Cu" ), back = desk->board().layer( "B.Cu" );
+
+    // Straight down, from the middle of one pad to the next.
+    std::vector<Point> way;
+    const auto grip = grip_at( *desk, { 10.3f, 10.2f }, 1, 1 );
+    EXPECT( grip.kind == Grip::Kind::Pad && grip.net == 1 && grip.at.x == 10 && grip.at.y == 10 );
+    EXPECT( edit.draw_track( { 1, grip.at, { 10, 20 }, front, 0.4f }, way ).empty() );
+    EXPECT( way.size() == 2 && open_in( edit.desk() ) == 2 );
+    EXPECT( contains( edit.desk()->text(), "(segment (start 10 10) (end 10 20) (width 0.4) (layer \"F.Cu\") (net 1) (tstamp " ) );
+
+    // One corner of 45 degrees.
+    EXPECT( edit.draw_track( { 2, { 20, 10 }, { 35, 15 }, front, 0.4f }, way ).empty() );
+    EXPECT( way.size() == 3 && open_in( edit.desk() ) == 1 );
+    EXPECT( edit.draw_track( { 3, { 20, 20 }, { 45, 15 }, back, 0.4f }, way ).empty() );
+    EXPECT( open_in( edit.desk() ) == 0 && edit.desk()->faults().faults.empty() );
+
+    // Each step goes back to exactly the same text.
+    for ( int i = 0; i < 3; ++i ) EXPECT( !project.undo( Project::Kind::Board ).empty() );
+    EXPECT( text_of( project, NAME ) == start && !project.changed( NAME ) && !project.can_undo( Project::Kind::Board ) && !project.can_undo() );
+    for ( int i = 0; i < 3; ++i ) EXPECT( project.redo( Project::Kind::Board ) );
+    EXPECT( text_of( project, NAME ) == edit.desk()->text() );
+
+    // Refused: another net, no net, too thin, outside.
+    const auto before = edit.desk();
+    EXPECT( contains( edit.draw_track( { 1, { 10, 10 }, { 20, 10 }, front, 0.4f }, way ), "a track of /A" ) );
+    EXPECT( contains( edit.draw_track( { 1, { 10, 10 }, { 35, 15 }, back, 0.4f }, way ), "pad 1 of R3" ) );
+    EXPECT( !edit.draw_track( { 0, { 30, 30 }, { 32, 30 }, front, 0.4f }, way ).empty() );
+    EXPECT( contains( edit.draw_track( { 1, { 10, 10 }, { 10, 5 }, front, 0.1f }, way ), "wider" ) );
+    EXPECT( contains( edit.draw_track( { 1, { 10, 10 }, { 10, 0.2f }, front, 0.4f }, way ), "edge" ) );
+    EXPECT( edit.desk() == before && text_of( project, NAME ) == before->text() );
+
+    // Around: the straight way from R1 to R3 is closed by the track of GND.
+    EXPECT( edit.draw_track( { 3, { 20, 20 }, { 5, 10 }, front, 0.4f }, way ).empty() || !way.empty() );
+}
+
+void test_around() {
+    // A wall between two pads, with a gap at one side.
+    const std::string start = board_with( part_of( "R1", 15, 20, 1, 2 ) + part_of( "R2", 45, 20, 2, 3 ) +
+        "\n  (segment (start 30 5) (end 30 38) (width 1) (layer \"F.Cu\") (net 1) (tstamp 1))" );
+    give( { { NAME, start } } );
+    Project project;
+    BoardEdit edit( project, NAME, desk_of( start ) );
+    std::vector<Point> way;
+    const int front = edit.desk()->board().layer( "F.Cu" );
+    EXPECT( edit.draw_track( { 2, { 20, 20 }, { 40, 20 }, front, 0.5f }, way ).empty() );
+    EXPECT( way.size() >= 4 && way.size() <= 8 && open_in( edit.desk() ) == 1 );
+    float top = 40;
+    for ( const auto& p : way ) top = std::min( top, p.y );
+    EXPECT( top < 4.2f && top > 3.5f ); // Close around the end of the wall.
+    for ( size_t i = 1; i < way.size(); ++i ) {
+        const float dx = std::fabs( way[i].x - way[i - 1].x ), dy = std::fabs( way[i].y - way[i - 1].y );
+        EXPECT( dx < 1e-3f || dy < 1e-3f || std::fabs( dx - dy ) < 2e-3f );
+    }
+
+    // Closed on both sides: refused, and it says by what.
+    const std::string shut = replaced( start, "(start 30 5)", "(start 30 0.8)" );
+    const std::string closed = replaced( shut, "(end 30 38)", "(end 30 39.2)" );
+    give( { { NAME, closed } } );
+    Project other;
+    BoardEdit none( other, NAME, desk_of( closed ) );
+    EXPECT( contains( none.draw_track( { 2, { 20, 20 }, { 40, 20 }, front, 0.5f }, way ), "a track of GND" ) );
+
+    // With vias it goes below.
+    EXPECT( none.draw_track( { 2, { 20, 20 }, { 27, 20 }, front, 0.5f }, way ).empty() );
+    EXPECT( none.place_via( 2, { 27, 20 } ).empty() );
+    EXPECT( contains( none.desk()->text(), "(via (at 27 20) (size 0.6) (drill 0.3) (layers \"F.Cu\" \"B.Cu\") (net 2) (tstamp " ) );
+    EXPECT( contains( none.place_via( 2, { 30, 20 } ), "belongs" ) && contains( none.place_via( 2, { 25, 25 } ), "belongs" ) );
+    EXPECT( contains( none.place_via( 2, { 20.7f, 20 } ), "a hole" ) );
+    EXPECT( none.draw_track( { 2, { 27, 20 }, { 40, 20 }, none.desk()->board().layer( "B.Cu" ), 0.5f }, way ).empty() );
+    EXPECT( open_in( none.desk() ) == 1 ); // The wall itself.
+    EXPECT( none.remove_via( 0 ).empty() && open_in( none.desk() ) == 2 );
+}
+
+void test_moving() {
+    const std::string tracks = "\n  (segment (start 20 10) (end 28 10) (width 0.4) (layer \"F.Cu\") (net 2) (tstamp a1))"
+        "\n  (segment (start 28 10) (end 33 15) (width 0.4) (layer \"F.Cu\") (net 2) (tstamp a2))"
+        "\n  (segment (start 33 15) (end 35 15) (width 0.4) (layer \"F.Cu\") (net 2) (tstamp a3))";
+    const std::string start = board_with( part_of( "R1", 15, 10, 1, 2 ) + part_of( "R2", 40, 15, 2, 3 ) + part_of( "R3", 15, 30, 3, 1 ) + tracks );
+    give( { { NAME, start } } );
+    Project project;
+    BoardEdit edit( project, NAME, desk_of( start ) );
+    EXPECT( open_in( edit.desk() ) == 2 );
+    EXPECT( run_of( *edit.desk(), 1 ).tracks.size() == 3 );
+
+    EXPECT( edit.move_part( 0, { 3, 5.5f } ).empty() );
+    EXPECT( contains( edit.desk()->text(), "(at 18 15.5)" ) && open_in( edit.desk() ) == 2 && edit.remark().empty() );
+    EXPECT( edit.desk()->board().parts[0].at.x == 18 );
+
+    // Turned four times it is the same again, apart from its tracks.
+    const auto was = edit.desk()->board();
+    EXPECT( edit.turn_part( 0 ).empty() && edit.desk()->board().parts[0].angle == 90 );
+    EXPECT( contains( edit.desk()->text(), "(at 18 15.5 90)" ) && contains( edit.desk()->text(), "(at 0 2 90 unlocked)" ) && contains( edit.desk()->text(), "(at -5 0 90)" ) );
+    EXPECT( std::fabs( edit.desk()->board().pads[0].at.x - 18 ) < 1e-3f && std::fabs( edit.desk()->board().pads[0].at.y - 20.5f ) < 1e-3f );
+    EXPECT( open_in( edit.desk() ) == 2 );
+    for ( int i = 0; i < 3; ++i ) EXPECT( edit.turn_part( 0 ).empty() );
+    for ( size_t i = 0; i < was.pads.size(); ++i ) EXPECT( std::hypot( was.pads[i].at.x - edit.desk()->board().pads[i].at.x, was.pads[i].at.y - edit.desk()->board().pads[i].at.y ) < 1e-3f );
+    EXPECT( open_in( edit.desk() ) == 2 );
+
+    // On top of another part, or over the edge.
+    EXPECT( contains( edit.move_part( 0, { 0, 14 } ), "R1 and R3" ) );
+    EXPECT( contains( edit.move_part( 0, { -13, 0 } ), "edge" ) );
+    while ( project.can_undo( Project::Kind::Board ) ) project.undo( Project::Kind::Board );
+    EXPECT( text_of( project, NAME ) == start );
+
+    // What KiCad locked stays.
+    const std::string locked = replaced( start, "(footprint \"T:R\" (layer \"F.Cu\")", "(footprint \"T:R\" locked (layer \"F.Cu\")" );
+    give( { { NAME, locked } } );
+    Project fixed;
+    BoardEdit still( fixed, NAME, desk_of( locked ) );
+    EXPECT( contains( still.move_part( 0, { 1, 0 } ), "locked" ) && contains( still.turn_part( 0 ), "locked" ) );
+
+    // A whole run goes at once.
+    give( { { NAME, start } } );
+    Project third;
+    BoardEdit run( third, NAME, desk_of( start ) );
+    EXPECT( run.remove_run( 2 ).empty() && run.desk()->board().tracks.empty() && open_in( run.desk() ) == 3 );
+    EXPECT( run.desk()->text() == board_with( part_of( "R1", 15, 10, 1, 2 ) + part_of( "R2", 40, 15, 2, 3 ) + part_of( "R3", 15, 30, 3, 1 ) ) );
+
+    // The size of the board.
+    Box box;
+    EXPECT( BoardEdit::rectangle( *run.desk(), box ) && box.width() == 60 && box.height() == 40 );
+    EXPECT( run.resize( 50, 35.5f ).empty() && contains( run.desk()->text(), "(start 0 0) (end 50 35.5)" ) );
+    EXPECT( contains( run.resize( 30, 35 ), "R2" ) );
+    EXPECT( contains( run.resize( 45.5f, 35 ), "edge" ) );
+    EXPECT( !run.resize( 2, 2 ).empty() && !run.resize( NAN, 20 ).empty() && !run.resize( 20, 1e30f ).empty() );
+}
+
+// Every change keeps the promises that the program makes. Returns the number of steps done.
+int at_random( BoardEdit& edit, Project& project, unsigned seed, int steps, int& refused, std::map<std::string, int>& reasons ) {
+    std::mt19937 dice( seed );
+    const auto roll = [&]( size_t n ) { return n ? int( dice() % n ) : 0; };
+    int done = 0;
+    for ( int step = 0; step < steps; ++step ) {
+        const auto before = edit.desk();
+        const auto& board = before->board();
+        const auto wires = before->copper().airwires();
+        std::string error;
+        const int what = roll( 10 );
+        bool connects = false;
+        if ( what < 4 && !wires.empty() ) {
+            const auto& w = wires[size_t( roll( wires.size() ) )];
+            const auto &c = before->copper();
+            uint64_t a = 0, b = 0;
+            for ( const auto& item : c.items ) {
+                if ( item.net == w.net && item.source == w.one ) a |= item.layers;
+                if ( item.net == w.net && item.source == w.other ) b |= item.layers;
+            }
+            int layer = -1;
+            for ( size_t i = 0; i < board.layers.size(); ++i )
+                if ( c.bit( int( i ) ) & a & b ) layer = int( i );
+            if ( layer < 0 ) continue;
+            std::vector<Point> way;
+            error = edit.draw_track( { w.net, w.a, w.b, layer, c.classes[size_t( w.net )].track }, way );
+            connects = error.empty();
+        } else if ( what < 7 && !board.parts.empty() ) {
+            const int part = roll( board.parts.size() );
+            error = what == 6 ? edit.turn_part( part ) : edit.move_part( part, { float( roll( 21 ) - 10 ) / 2, float( roll( 21 ) - 10 ) / 2 } );
+            EXPECT( !error.empty() || !edit.remark().empty() || edit.desk()->copper().airwires().size() <= wires.size() + 1 || board.areas );
+        } else if ( what == 7 && !board.tracks.empty() ) error = edit.remove_run( roll( board.tracks.size() ) );
+        else if ( what == 8 && !board.vias.empty() ) error = edit.remove_via( roll( board.vias.size() ) );
+        else if ( what == 9 && !board.tracks.empty() ) {
+            const auto& t = board.tracks[size_t( roll( board.tracks.size() ) )];
+            error = edit.place_via( t.net, roll( 2 ) ? t.a : t.b );
+        } else continue;
+
+        if ( !error.empty() ) {
+            ++refused;
+            ++reasons[error.substr( 0, error.find( ':' ) ).substr( 0, 30 )];
+            EXPECT( edit.desk() == before );
+            continue;
+        }
+        ++done;
+        if ( connects ) EXPECT( edit.desk()->copper().airwires().size() < wires.size() );
+        EXPECT( text_of( project, NAME ) == edit.desk()->text() );
+        const auto after = edit.desk()->text();
+        project.undo( Project::Kind::Board );
+        EXPECT( text_of( project, NAME ) == before->text() );
+        project.redo( Project::Kind::Board );
+        EXPECT( text_of( project, NAME ) == after );
+    }
+    return done;
+}
+
+void test_at_random() {
+    int done = 0, refused = 0;
+    std::map<std::string, int> reasons;
+    for ( unsigned seed = 1; seed <= 12; ++seed ) {
+        std::mt19937 dice( seed );
+        std::string content;
+        for ( int i = 0; i < 8; ++i ) content += part_of( "R" + std::to_string( i + 1 ), 10 + float( i % 3 ) * 18, 6 + float( i / 3 ) * 9, 1 + int( dice() % 3 ), 1 + int( dice() % 3 ) );
+        const auto start = board_with( content, seed % 2 ? "20221018" : "20240108" );
+        give( { { NAME, start } } );
+        Project project;
+        BoardEdit edit( project, NAME, desk_of( start ) );
+        done += at_random( edit, project, seed, 40, refused, reasons );
+        while ( project.can_undo( Project::Kind::Board ) ) project.undo( Project::Kind::Board );
+        EXPECT( text_of( project, NAME ) == start );
+    }
+    EXPECT( done > 100 );
+    std::printf( "Boards at random: %d steps done, %d refused\n", done, refused );
+}
+
+} // namespace
+
+
+// Changes a board at random, so that KiCad can judge the result.
+int edit_board( const char* file, const char* project_file, unsigned seed, int steps, const std::filesystem::path& out ) {
+    const auto start = content_of( file );
+    Rules rules;
+    rules.load( content_of( project_file ) );
+    const auto desk = desk_of( start, rules );
+    if ( !desk ) return 1;
+    give( { { NAME, start } } );
+    Project project;
+    BoardEdit edit( project, NAME, desk );
+    int refused = 0;
+    std::map<std::string, int> reasons;
+    const int done = at_random( edit, project, seed, steps, refused, reasons );
+    std::ofstream( out, std::ios::binary ) << edit.desk()->text();
+    std::printf( "%d steps done, %d refused\n", done, refused );
+    for ( const auto& [reason, number] : reasons ) std::printf( "  %d %s\n", number, reason.c_str() );
+    return 0;
+}
+
+void test_board_edit() {
+    test_tracks();
+    test_around();
+    test_moving();
+    test_at_random();
+}

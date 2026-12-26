@@ -96,19 +96,34 @@ public:
     // What else changed with the last change, in words, or empty.
     const std::string& remark() const { return remark_; }
 
+    // A board and the schematic are different files, so each has its own steps
+    // back: undoing a line on the sheet leaves the board alone.
+    enum class Kind : uint8_t { Sheets, Board };
+
     // Takes back the last change and says which. Empty when there is none.
-    std::string undo();
-    bool can_undo() const { return !steps_.empty(); }
+    std::string undo( Kind kind = Kind::Sheets );
+    bool can_undo( Kind kind = Kind::Sheets ) const { return !history( kind ).steps.empty(); }
 
     // Does again what undo() took back, until something new changes.
-    bool redo();
-    bool can_redo() const { return !undone_.empty(); }
+    bool redo( Kind kind = Kind::Sheets );
+    bool can_redo( Kind kind = Kind::Sheets ) const { return !history( kind ).undone.empty(); }
 
     bool changed( const std::string& name ) const;
     std::vector<ProjectFile> unsaved() const;
 
     // The host stored exactly these texts.
     void saved( const std::vector<ProjectFile>& files );
+
+    // One piece of a file for another.
+    struct Edit {
+        size_t at = 0;
+        size_t length = 0;
+        std::string text;
+    };
+
+    // Changes a board as one step. All places count in the text as it is now.
+    // (undone) says what undo() did. The caller has checked the result.
+    std::string change_board( const std::string& file, std::vector<Edit> edits, const std::string& undone );
 
 private:
     friend class Draft; // Collects one change, in drawing.cpp.
@@ -130,11 +145,18 @@ private:
         std::string description;
     };
 
+    struct History {
+        std::vector<Step> steps;
+        std::vector<Step> undone;
+    };
+    History& history( Kind kind ) { return histories_[size_t( kind )]; }
+    const History& history( Kind kind ) const { return histories_[size_t( kind )]; }
+    void add( Step step, Kind kind );
+
     std::string shift_part( const Place& first, const Place& here, int index, Knot by, const Turn* turn );
 
     std::map<std::string, Document> documents_;
-    std::vector<Step> steps_;
-    std::vector<Step> undone_;
+    History histories_[2];
     std::string remark_;
 };
 

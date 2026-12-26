@@ -1,0 +1,488 @@
+//
+//  PocketOS Labs - RIZZISTA - drawing on a board
+//
+
+// Includes
+#include "board_edit.h"
+#include "walk.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <random>
+
+namespace pocketos::koper {
+
+namespace {
+
+constexpr const char* FORM = "The file does not have the expected form";
+constexpr float NEAR = 0.01f;      // Two ends at one place.
+constexpr size_t LOST = size_t( -1 );
+
+float distance( Point a, Point b ) { return std::hypot( a.x - b.x, a.y - b.y ); }
+
+// Millimetres as KiCad writes them, without zeros at the end.
+std::string number( double value ) {
+    char text[40];
+    std::snprintf( text, sizeof( text ), "%.6f", value );
+    std::string result = text;
+    while ( result.back() == '0' ) result.pop_back();
+    if ( result.back() == '.' ) result.pop_back();
+    return result == "-0" ? "0" : result;
+}
+
+// Our own places are sums of floats, so only a tenth of a micrometre counts.
+std::string place( Point p ) { return number( std::round( double( p.x ) * 1e4 ) / 1e4 ) + " " + number( std::round( double( p.y ) * 1e4 ) / 1e4 ); }
+
+double exact( std::string_view word ) { return std::strtod( std::string( word ).c_str(), nullptr ); }
+
+// The list that begins at (source), also inside another one.
+Node list_at( Node list, size_t source ) {
+    for ( Node item = list.first(); item; item = item.next() ) {
+        if ( !item.list() || item.end() <= source ) continue;
+        if ( item.position() == source ) return item;
+        return item.position() < source ? list_at( item, source ) : Node{};
+    }
+    return {};
+}
+
+int version_of( Node root ) { return std::atoi( std::string( root.find( "version" ).word( 1 ) ).c_str() ); }
+
+std::string identity( int version ) {
+    static std::mt19937 dice( std::random_device{}() );
+    constexpr char DIGITS[] = "0123456789abcdef";
+    std::string id;
+    for ( const char c : std::string( "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx" ) )
+        id += c == 'x' ? DIGITS[dice() % 16] : c == 'y' ? DIGITS[8 + dice() % 4] : c;
+    return version >= 20231120 ? "(uuid \"" + id + "\")" : "(tstamp " + id + ")";
+}
+
+// What copper of one net hangs at a place, apart from track (own).
+struct Around {
+    std::vector<int> tracks; // With an end there.
+    bool stop = false;       // A pad, a via, or a track that goes on.
+    int pad = -1;
+};
+
+Around look( const Desk& desk, int own, Point at ) {
+    const auto& copper = desk.copper();
+    const auto& board = desk.board();
+    const auto& t = board.tracks[size_t( own )];
+    Around result;
+    copper.around( { at, at, 0, 0, copper.bit( t.layer ) }, NEAR, [&]( int k ) {
+        const auto& q = copper.pieces[size_t( k )];
+        const auto& item = copper.items[size_t( q.item )];
+        if ( item.net != t.net || !( q.layers & copper.bit( t.layer ) ) ) return;
+        if ( item.kind == Copper::Kind::Hole || item.kind == Copper::Kind::Edge || item.kind == Copper::Kind::Area ) return;
+        if ( item.kind == Copper::Kind::Track && item.index == own ) return;
+        if ( Copper::distance( { at, at, 0, 0, 0 }, q ) > NEAR ) return;
+        if ( item.kind != Copper::Kind::Track ) {
+            result.stop = true;
+            if ( item.kind == Copper::Kind::Pad ) result.pad = item.index;
+            return;
+        }
+        const auto& other = board.tracks[size_t( item.index )];
+        if ( distance( other.a, at ) > NEAR && distance( other.b, at ) > NEAR ) result.stop = true;
+        else if ( std::find( result.tracks.begin(), result.tracks.end(), item.index ) == result.tracks.end() ) result.tracks.push_back( item.index );
+    } );
+    // A pad can be a filled shape without a side nearby.
+    for ( size_t i = 0; i < board.pads.size() && !result.stop; ++i ) {
+        const auto& pad = board.pads[i];
+        if ( pad.net != t.net || distance( pad.at, at ) > 50 ) continue;
+        for ( const auto& [layer, fill] : pad.fills )
+            if ( ( layer < 0 || layer == t.layer ) && board.inside( ( layer < 0 ? board.through : board.layers[size_t( layer )] ).fills[fill], at ) ) result.stop = true, result.pad = int( i );
+    }
+    return result;
+}
+
+// Follows the tracks from (track) over its end at (at). Returns the last place.
+Point follow( const Desk& desk, int track, Point at, std::vector<int>& found, Around& last ) {
+    const auto& tracks = desk.board().tracks;
+    for ( ;; ) {
+        last = look( desk, track, at );
+        if ( last.stop || last.tracks.size() != 1 ) return at;
+        track = last.tracks[0];
+        if ( std::find( found.begin(), found.end(), track ) != found.end() ) return at;
+        found.push_back( track );
+        const auto& t = tracks[size_t( track )];
+        at = distance( t.a, at ) <= distance( t.b, at ) ? t.b : t.a;
+    }
+}
+
+} // namespace
+
+
+const char* Desk::open( std::string text, const Rules& rules ) {
+    text_ = std::move( text );
+    rules_ = rules;
+    return board_.load( text_ );
+}
+
+const Copper& Desk::copper() const {
+    if ( !copper_ ) copper_ = std::make_unique<Copper>( board_, rules_ );
+    return *copper_;
+}
+
+const Copper::Result& Desk::faults() const {
+    if ( !faults_ ) faults_ = copper().check();
+    return *faults_;
+}
+
+Run run_of( const Desk& desk, int track ) {
+    Run run;
+    run.tracks.push_back( track );
+    const auto& t = desk.board().tracks[size_t( track )];
+    Around last;
+    follow( desk, track, t.a, run.tracks, last );
+    follow( desk, track, t.b, run.tracks, last );
+    for ( const int i : run.tracks ) run.length += distance( desk.board().tracks[size_t( i )].a, desk.board().tracks[size_t( i )].b );
+    return run;
+}
+
+Grip grip_at( const Desk& desk, Point p, float reach, uint64_t layers ) {
+    const auto& copper = desk.copper();
+    const auto& board = desk.board();
+    Grip grip;
+    float nearest = reach;
+    // A pad or via goes before a track, because a track ends in its middle.
+    const auto take = [&]( Grip::Kind kind, const Copper::Item& item, float away ) {
+        const bool better = kind != Grip::Kind::Track && grip.kind == Grip::Kind::Track;
+        const bool worse = kind == Grip::Kind::Track && grip.kind != Grip::Kind::Track && grip.kind != Grip::Kind::Nothing;
+        if ( worse || ( !better && away >= nearest ) ) return;
+        nearest = away;
+        grip = { kind, item.index, item.net, item.at, item.layers };
+    };
+    copper.around( { p, p, 0, 0, layers }, reach, [&]( int k ) {
+        const auto& q = copper.pieces[size_t( k )];
+        const auto& item = copper.items[size_t( q.item )];
+        if ( !( q.layers & layers ) || item.index < 0 ) return;
+        const float away = std::max( 0.0f, Copper::distance( { p, p, 0, 0, 0 }, q ) );
+        if ( away >= reach ) return;
+        if ( item.kind == Copper::Kind::Pad ) take( Grip::Kind::Pad, item, away + distance( item.at, p ) * 1e-3f );
+        if ( item.kind == Copper::Kind::Via ) take( Grip::Kind::Via, item, away + distance( item.at, p ) * 1e-3f );
+        if ( item.kind == Copper::Kind::Track ) take( Grip::Kind::Track, item, away + distance( { ( q.a.x + q.b.x ) / 2, ( q.a.y + q.b.y ) / 2 }, p ) * 1e-5f );
+    } );
+    for ( size_t i = 0; i < copper.items.size(); ++i ) {
+        const auto& item = copper.items[i];
+        if ( item.kind != Copper::Kind::Pad || !( item.layers & layers ) || distance( item.at, p ) > 50 ) continue;
+        for ( const auto& [layer, fill] : board.pads[size_t( item.index )].fills )
+            if ( board.inside( ( layer < 0 ? board.through : board.layers[size_t( layer )] ).fills[fill], p ) ) take( Grip::Kind::Pad, item, distance( item.at, p ) * 1e-3f );
+    }
+    if ( grip.kind == Grip::Kind::Track ) {
+        // On the middle of the track, and at its end when that is close.
+        const auto& t = board.tracks[size_t( grip.index )];
+        const float dx = t.b.x - t.a.x, dy = t.b.y - t.a.y, length = dx * dx + dy * dy;
+        const float at = length > 0 ? std::clamp( ( ( p.x - t.a.x ) * dx + ( p.y - t.a.y ) * dy ) / length, 0.0f, 1.0f ) : 0;
+        grip.at = { t.a.x + at * dx, t.a.y + at * dy };
+        const Point end = distance( t.a, grip.at ) < distance( t.b, grip.at ) ? t.a : t.b;
+        if ( t.curved || distance( end, grip.at ) < std::max( reach, t.width ) ) grip.at = end;
+    }
+    return grip;
+}
+
+
+BoardEdit::BoardEdit( Project& project, std::string file, DeskPointer desk ) : project_( project ), file_( std::move( file ) ), desk_( std::move( desk ) ) {
+    tree_.parse( desk_->text() );
+}
+
+// The words for a net, as other copper of this file has them.
+std::string BoardEdit::net_text( int net ) const {
+    const auto& board = desk_->board();
+    size_t source = 0;
+    for ( const auto& p : board.pads )
+        if ( p.net == net ) source = p.source;
+    for ( const auto& t : board.tracks )
+        if ( t.net == net ) source = t.source;
+    for ( const auto& v : board.vias )
+        if ( v.net == net ) source = v.source;
+    const Node known = list_at( tree_.root(), source ).find( "net" ), first = known.at( 1 );
+    if ( !source || !first ) return {};
+    return first.quoted() ? "(net \"" + escaped( std::string( first.text() ) ) + "\")" : "(net " + std::string( first.text() ) + ")";
+}
+
+std::string BoardEdit::segment( Point a, Point b, float width, int layer, int net ) const {
+    return "(segment (start " + place( a ) + ") (end " + place( b ) + ") (width " + number( std::round( double( width ) * 1e4 ) / 1e4 ) + ") (layer \"" + desk_->board().layers[size_t( layer )].name + "\") " +
+        net_text( net ) + " " + identity( version_of( tree_.root() ) ) + ")";
+}
+
+// New copper comes behind the last track, or else behind the drawings.
+Project::Edit BoardEdit::behind( const std::vector<std::string>& items ) const {
+    Node track, last;
+    for ( Node item = tree_.root().first(); item; item = item.next() ) {
+        const auto name = item.name();
+        if ( name == "segment" || name == "arc" || name == "via" ) track = item;
+        if ( item.list() && name != "zone" && name != "group" && name != "generated" && name != "embedded_fonts" && name != "embedded_files" ) last = item;
+    }
+    Project::Edit edit{ ( track ? track : last ).end(), 0, "" };
+    for ( const auto& item : items ) edit.text += ( version_of( tree_.root() ) >= 20240000 ? "\n\t" : "\n  " ) + item;
+    return edit;
+}
+
+// Takes a whole item away, with the empty line it would leave.
+Project::Edit BoardEdit::without( size_t source ) const {
+    const auto& text = desk_->text();
+    const Node item = list_at( tree_.root(), source );
+    size_t begin = source;
+    while ( begin && ( text[begin - 1] == ' ' || text[begin - 1] == '\t' ) ) --begin;
+    if ( begin && text[begin - 1] == '\n' ) --begin;
+    if ( begin && text[begin - 1] == '\r' ) --begin;
+    return { begin, item ? item.end() - begin : 0, "" };
+}
+
+std::string BoardEdit::commit( std::vector<Project::Edit> edits, const std::string& undone ) {
+    remark_.clear();
+    std::stable_sort( edits.begin(), edits.end(), []( const auto& a, const auto& b ) { return a.at < b.at; } );
+    std::string text;
+    size_t done = 0;
+    for ( const auto& e : edits ) {
+        if ( e.at < done || e.at + e.length > desk_->text().size() ) return FORM;
+        text.append( desk_->text(), done, e.at - done );
+        text += e.text;
+        done = e.at + e.length;
+    }
+    text.append( desk_->text(), done, std::string::npos );
+
+    auto next = std::make_shared<Desk>();
+    if ( const char* error = next->open( std::move( text ), desk_->rules() ) ) return error;
+
+    // Where something of the new text was before.
+    const auto old = [&]( size_t at ) {
+        size_t begin = 0, here = 0; // The same place in the old and in the new text.
+        for ( const auto& e : edits ) {
+            if ( at < here + ( e.at - begin ) ) break;
+            here += e.at - begin;
+            if ( at < here + e.text.size() ) return LOST;
+            here += e.text.size();
+            begin = e.at + e.length;
+        }
+        return begin + ( at - here );
+    };
+    using Key = std::tuple<BoardRule, size_t, size_t>;
+    std::map<Key, int> known;
+    const auto key = []( BoardRule rule, size_t one, size_t other ) { return Key{ rule, std::min( one, other ), std::max( one, other ) }; };
+    const auto counts = []( const BoardFault& f ) { return f.rule != BoardRule::Open && f.rule != BoardRule::LooseEnd && f.rule != BoardRule::OldArea; };
+    int areas = 0;
+    for ( const auto& f : desk_->faults().faults ) {
+        if ( counts( f ) ) ++known[key( f.rule, f.one, f.other )];
+        areas -= f.rule == BoardRule::OldArea;
+    }
+    for ( const auto& f : next->faults().faults ) {
+        areas += f.rule == BoardRule::OldArea;
+        if ( counts( f ) && --known[key( f.rule, f.one ? old( f.one ) : 0, f.other ? old( f.other ) : 0 )] < 0 ) return std::string( describe( f.rule ) ) + ( f.detail.empty() ? "" : ": " + f.detail );
+    }
+
+    if ( const auto error = project_.change_board( file_, std::move( edits ), undone ); !error.empty() ) return error;
+    if ( areas > 0 ) remark_ = "A copper area must be filled again; KiCad does that with the key B";
+    desk_ = std::move( next );
+    tree_.parse( desk_->text() );
+    return {};
+}
+
+
+std::string BoardEdit::draw_track( const Trip& trip, std::vector<Point>& way ) {
+    if ( trip.net == NO_NET ) return "It has no net, so nothing belongs there";
+    if ( trip.width < desk_->rules().track - 0.0008f ) return "The rules of this board ask for a wider track";
+    const auto found = find_way( desk_->copper(), trip );
+    if ( found.points.empty() ) return found.problem.empty() ? "There is no way" : "There is no way around " + found.problem;
+    std::vector<std::string> items;
+    for ( size_t i = 1; i < found.points.size(); ++i ) items.push_back( segment( found.points[i - 1], found.points[i], trip.width, trip.layer, trip.net ) );
+    const auto name = desk_->board().nets[size_t( trip.net )];
+    if ( const auto error = commit( { behind( items ) }, "The new track of " + name + " is gone" ); !error.empty() ) return error;
+    way = found.points;
+    return {};
+}
+
+std::string BoardEdit::place_via( int net, Point at ) {
+    if ( net == NO_NET ) return "It has no net, so nothing belongs there";
+    if ( desk_->board().copper < 2 ) return "This board has copper on one side only";
+    // KiCad gives a via that stands alone in a copper area the net of that area.
+    if ( const auto grip = grip_at( *desk_, at, NEAR, desk_->copper().all_layers() ); grip.net != net || grip.kind == Grip::Kind::Nothing ) return "A via belongs on a track of its own net";
+    const auto& c = desk_->copper().classes[size_t( net )];
+    const Copper::Fresh fresh{ { at, at, c.via / 2, 0, desk_->copper().all_layers() }, net, c.drill, -1 };
+    if ( const auto name = desk_->copper().blocked( fresh ); !name.empty() ) return "No room for a via, too close to " + name;
+    const std::string item = "(via (at " + place( at ) + ") (size " + number( std::round( double( c.via ) * 1e4 ) / 1e4 ) + ") (drill " + number( std::round( double( c.drill ) * 1e4 ) / 1e4 ) + ") (layers \"F.Cu\" \"B.Cu\") " + net_text( net ) + " " +
+        identity( version_of( tree_.root() ) ) + ")";
+    return commit( { behind( { item } ) }, "The new via of " + desk_->board().nets[size_t( net )] + " is gone" );
+}
+
+std::string BoardEdit::remove_run( int track ) {
+    const auto& tracks = desk_->board().tracks;
+    std::vector<Project::Edit> edits;
+    for ( const int i : run_of( *desk_, track ).tracks ) {
+        if ( tracks[size_t( i )].locked ) return "This track is locked in KiCad";
+        edits.push_back( without( tracks[size_t( i )].source ) );
+    }
+    const int net = tracks[size_t( track )].net;
+    return commit( std::move( edits ), "The track" + ( net == NO_NET ? "" : " of " + desk_->board().nets[size_t( net )] ) + " is back" );
+}
+
+std::string BoardEdit::remove_via( int via ) {
+    const auto& v = desk_->board().vias[size_t( via )];
+    if ( v.locked ) return "This via is locked in KiCad";
+    return commit( { without( v.source ) }, "The via" + ( v.net == NO_NET ? "" : " of " + desk_->board().nets[size_t( v.net )] ) + " is back" );
+}
+
+
+// A track that begins at the part, up to where it ends.
+struct BoardEdit::Lead {
+    std::vector<int> tracks;
+    Point near, far;      // (near) is on the part.
+    bool far_moves = false; // The other end is on the same part.
+    bool loose = false;     // The other end is on nothing.
+};
+
+std::string BoardEdit::move_part( int part, Point by ) { return shift( part, by, false ); }
+std::string BoardEdit::turn_part( int part ) { return shift( part, {}, true ); }
+
+std::string BoardEdit::shift( int index, Point by, bool turn ) {
+    const DeskPointer before = desk_;
+    const auto& board = before->board();
+    const auto& part = board.parts[size_t( index )];
+    if ( part.locked ) return part.reference + " is locked in KiCad";
+    if ( part.own_areas ) return part.reference + " has a copper area of its own, so only KiCad can move it";
+    const Node item = list_at( tree_.root(), part.source ), at = item.find( "at" );
+    if ( !at.at( 2 ) ) return FORM;
+
+    std::vector<Project::Edit> edits;
+    const auto angled = [&]( Node place, bool always ) {
+        // The angle stands behind x and y, and can be left out when it is zero.
+        const Node angle = place.at( 3 );
+        const bool there = angle && !angle.text().empty() && ( std::isdigit( uint8_t( angle.text()[0] ) ) || angle.text()[0] == '-' || angle.text()[0] == '.' );
+        double value = std::fmod( ( there ? exact( angle.text() ) : 0 ) + 90, 360 );
+        const std::string text = number( value );
+        if ( there ) edits.push_back( { angle.position(), angle.text().size(), text } );
+        else if ( value != 0 || always ) edits.push_back( { place.at( 2 ).position() + place.at( 2 ).text().size(), 0, " " + text } );
+    };
+    if ( by.x != 0 || by.y != 0 )
+        for ( const int axis : { 1, 2 } ) {
+            const Node n = at.at( size_t( axis ) );
+            edits.push_back( { n.position(), n.text().size(), number( exact( n.text() ) + std::round( double( axis == 1 ? by.x : by.y ) * 1e4 ) / 1e4 ) } );
+        }
+    if ( turn ) {
+        angled( at, false );
+        for ( Node n = item.first(); n; n = n.next() ) {
+            const auto name = n.name();
+            if ( name == "fp_text_box" || name == "table" || name == "image" ) return part.reference + " has a text box or a picture, so only KiCad can turn it";
+            if ( name == "pad" || name == "fp_text" || name == "property" )
+                if ( const Node place = n.find( "at" ); place.at( 2 ) ) angled( place, name != "pad" );
+        }
+    }
+    const auto moved = [&]( Point p ) {
+        if ( !turn ) return Point{ p.x + by.x, p.y + by.y };
+        const Point away{ p.x - part.at.x, p.y - part.at.y };
+        return Point{ part.at.x + away.y, part.at.y - away.x };
+    };
+
+    // The tracks that hang on this part go, and come back in another way.
+    std::vector<Lead> leads;
+    std::set<int> used;
+    for ( size_t i = 0; i < board.tracks.size(); ++i ) {
+        const auto& t = board.tracks[i];
+        if ( t.net == NO_NET || used.count( int( i ) ) || !part.box.grown( 2 ).overlaps( Box{ std::min( t.a.x, t.b.x ), std::min( t.a.y, t.b.y ), std::max( t.a.x, t.b.x ), std::max( t.a.y, t.b.y ) } ) ) continue;
+        for ( const bool second : { false, true } ) {
+            const Point near = second ? t.b : t.a;
+            const auto there = look( *before, int( i ), near );
+            if ( there.pad < 0 || board.pads[size_t( there.pad )].part != index ) continue;
+            Lead lead;
+            lead.tracks.push_back( int( i ) );
+            lead.near = near;
+            Around last;
+            lead.far = follow( *before, int( i ), second ? t.a : t.b, lead.tracks, last );
+            lead.far_moves = last.pad >= 0 && board.pads[size_t( last.pad )].part == index;
+            lead.loose = !last.stop && last.tracks.empty();
+            for ( const int k : lead.tracks ) {
+                if ( board.tracks[size_t( k )].locked ) return "A track on " + part.reference + " is locked in KiCad";
+                used.insert( k );
+            }
+            leads.push_back( std::move( lead ) );
+            break;
+        }
+    }
+    for ( const int i : used ) edits.push_back( without( board.tracks[size_t( i )].source ) );
+    const std::string undone = part.reference + " is back where it was";
+    const std::vector<Project::Edit> bare = edits;
+
+    // First without its tracks: does the part itself have room there?
+    std::string text = before->text();
+    std::stable_sort( edits.begin(), edits.end(), []( const auto& a, const auto& b ) { return a.at > b.at; } );
+    for ( const auto& e : edits ) text.replace( e.at, e.length, e.text );
+    Desk trial;
+    if ( const char* error = trial.open( std::move( text ), before->rules() ) ) return error;
+
+    std::sort( leads.begin(), leads.end(), [&]( const Lead& a, const Lead& b ) { return distance( moved( a.near ), a.far ) < distance( moved( b.near ), b.far ); } );
+    std::vector<std::string> fresh;
+    int open = 0;
+    Copper copper( trial.board(), trial.rules() );
+    for ( const auto& lead : leads ) {
+        if ( lead.loose ) continue;
+        const auto& t = board.tracks[size_t( lead.tracks[0] )];
+        const Point to = lead.far_moves ? moved( lead.far ) : lead.far;
+        const auto& name = board.nets[size_t( t.net )];
+        const auto& nets = trial.board().nets;
+        const auto net = std::find( nets.begin(), nets.end(), name );
+        if ( net == nets.end() ) return FORM;
+        const Trip trip{ int( net - nets.begin() ), moved( lead.near ), to, t.layer, t.width };
+        const auto way = find_way( copper, trip );
+        if ( way.points.empty() && distance( trip.from, trip.to ) > NEAR ) ++open;
+        for ( size_t i = 1; i < way.points.size(); ++i ) {
+            copper.lay( { { way.points[i - 1], way.points[i], t.width / 2, 0, copper.bit( t.layer ) }, trip.net, 0, -1 } );
+            fresh.push_back( segment( way.points[i - 1], way.points[i], t.width, t.layer, t.net ) );
+        }
+    }
+    edits = bare;
+    if ( !fresh.empty() ) {
+        // Behind a track that stays, so that both pieces of text do not overlap.
+        auto last = behind( fresh );
+        std::sort( edits.begin(), edits.end(), []( const auto& a, const auto& b ) { return a.at < b.at; } );
+        for ( const auto& e : edits )
+            if ( e.length && last.at >= e.at && last.at <= e.at + e.length ) last.at = e.at + e.length;
+        edits.push_back( last );
+    }
+    std::string error = commit( edits, undone );
+    if ( !error.empty() && !fresh.empty() ) {
+        // Rather without tracks than not at all.
+        open = int( leads.size() );
+        error = commit( bare, undone );
+    }
+    if ( error.empty() && open ) remark_ = ( open == 1 ? "1 connection is" : std::to_string( open ) + " connections are" ) + std::string( " open again, there was no way for " ) + ( open == 1 ? "it" : "them" ) + ( remark_.empty() ? "" : ". " + remark_ );
+    return error;
+}
+
+
+bool BoardEdit::rectangle( const Desk& desk, Box& box ) {
+    const auto& board = desk.board();
+    const int edge = board.layer( "Edge.Cuts" );
+    if ( edge < 0 || board.layers[size_t( edge )].strokes.size() != 4 ) return false;
+    const auto& strokes = board.layers[size_t( edge )].strokes;
+    for ( const auto& s : strokes )
+        if ( s.source != strokes[0].source || s.part != NO_OWNER || ( s.a.x != s.b.x && s.a.y != s.b.y ) ) return false;
+    box = board.size;
+    return !box.empty();
+}
+
+std::string BoardEdit::resize( float width, float height ) {
+    Box box;
+    if ( !rectangle( *desk_, box ) ) return "Only a plain rectangle can get another size here";
+    if ( !( width >= 5 && height >= 5 && width <= 1000 && height <= 1000 ) ) return "Between 5 and 1000 mm, please";
+    const auto& board = desk_->board();
+    const Box next{ box.x0, box.y0, box.x0 + width, box.y0 + height };
+    const auto outside = [&]( Point p ) { return box.contains( p ) && !next.contains( p ); };
+    for ( const auto& p : board.pads )
+        if ( outside( p.at ) ) return "Then " + ( p.part == NO_OWNER ? std::string( "a pad" ) : board.parts[size_t( p.part )].reference ) + " would be outside the board";
+    for ( const auto& t : board.tracks )
+        if ( outside( t.a ) || outside( t.b ) ) return "Then a track would be outside the board";
+    for ( const auto& v : board.vias )
+        if ( outside( v.at ) ) return "Then a via would be outside the board";
+
+    const Node item = list_at( tree_.root(), board.layers[size_t( board.layer( "Edge.Cuts" ) )].strokes[0].source );
+    const Node start = item.find( "start" ), end = item.find( "end" );
+    if ( item.name() != "gr_rect" || !start.at( 2 ) || !end.at( 2 ) ) return "Only a plain rectangle can get another size here";
+    const double x = std::min( exact( start.word( 1 ) ), exact( end.word( 1 ) ) ), y = std::min( exact( start.word( 2 ) ), exact( end.word( 2 ) ) );
+    const auto pair = []( const char* name, double x, double y ) { return std::string( "(" ) + name + " " + number( x ) + " " + number( y ) + ")"; };
+    return commit( { { start.position(), start.end() - start.position(), pair( "start", x, y ) },
+        { end.position(), end.end() - end.position(), pair( "end", x + std::round( double( width ) * 1e3 ) / 1e3, y + std::round( double( height ) * 1e3 ) / 1e3 ) } }, "The board has its old size again" );
+}
+
+} // namespace pocketos::koper

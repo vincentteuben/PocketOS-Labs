@@ -42,4 +42,9 @@ int write_drawings( const std::filesystem::path& out, int number );
 // Every layer of a board as a picture and all pads as text, for kicad_board_test.py.
 int write_board( const char* file, float x, float y, float scale, int width, int height, const std::filesystem::path& out );
 int write_board_box( const char* file ); // Where its edge begins, and its size.
+
+// Drawing on a board: tracks, vias, moving parts, and at random.
+void test_board_edit();
+int edit_board( const char* file, const char* project, unsigned seed, int steps, const std::filesystem::path& out );
+
 int check_board( const char* file, const char* project ); // (project) can be null.

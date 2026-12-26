@@ -207,8 +207,7 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
     step.description = field == Field::Name ? text + " is called " + old_name + " again"
                                             : old_name + " is " + old_text + " again";
     for ( auto& [file, document] : next ) documents_[file] = std::move( document );
-    steps_.push_back( std::move( step ) );
-    undone_.clear();
+    add( std::move( step ), Kind::Sheets );
 
     // Be open about what changed outside the picture.
     if ( field == Field::Value ) {
@@ -236,25 +235,54 @@ std::string Project::change( const Place& first, const Place& here, const Symbol
     return {};
 }
 
-std::string Project::undo() {
-    if ( steps_.empty() ) return {};
+void Project::add( Step step, Kind kind ) {
+    history( kind ).steps.push_back( std::move( step ) );
+    history( kind ).undone.clear();
+}
 
-    undone_.push_back( std::move( steps_.back() ) );
-    steps_.pop_back();
+std::string Project::change_board( const std::string& file, std::vector<Edit> edits, const std::string& undone ) {
+    Document document;
+    const auto open = documents_.find( file );
+    if ( open != documents_.end() ) document = open->second;
+    else if ( read_project_file( file, document.stored ) ) document.current = document.stored;
+    else return file + " is not among the opened files";
+
+    Step step;
+    step.description = undone;
+    // From the end to the start, so earlier places stay where they are.
+    std::stable_sort( edits.begin(), edits.end(), []( const Edit& a, const Edit& b ) { return a.at > b.at; } );
+    for ( const auto& edit : edits ) {
+        if ( edit.at > document.current.size() || edit.length > document.current.size() - edit.at ) return "The file does not have the expected form";
+        step.splices.push_back( { file, edit.at, document.current.substr( edit.at, edit.length ), edit.text } );
+        document.current.replace( edit.at, edit.length, edit.text );
+    }
+    documents_[file] = std::move( document );
+    add( std::move( step ), Kind::Board );
     remark_.clear();
-    const Step& step = undone_.back();
+    return {};
+}
+
+std::string Project::undo( Kind kind ) {
+    auto& [steps, undone] = history( kind );
+    if ( steps.empty() ) return {};
+
+    undone.push_back( std::move( steps.back() ) );
+    steps.pop_back();
+    remark_.clear();
+    const Step& step = undone.back();
     for ( auto it = step.splices.rbegin(); it != step.splices.rend(); ++it )
         documents_[it->file].current.replace( it->at, it->after.size(), it->before );
     return step.description;
 }
 
-bool Project::redo() {
-    if ( undone_.empty() ) return false;
+bool Project::redo( Kind kind ) {
+    auto& [steps, undone] = history( kind );
+    if ( undone.empty() ) return false;
 
-    steps_.push_back( std::move( undone_.back() ) );
-    undone_.pop_back();
+    steps.push_back( std::move( undone.back() ) );
+    undone.pop_back();
     remark_.clear();
-    for ( const auto& splice : steps_.back().splices )
+    for ( const auto& splice : steps.back().splices )
         documents_[splice.file].current.replace( splice.at, splice.before.size(), splice.after );
     return true;
 }

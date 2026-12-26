@@ -162,6 +162,8 @@ Copper::Copper( const Board& board, const Rules& rules ) : board_( board ), rule
         if ( layer.kind == LayerKind::Edge )
             for ( const auto& s : layer.strokes ) put( { s.a, s.b, 0, add( Kind::Edge, 0, NO_NET, s.part, all_, s.source, s.a ), all_ } );
     seen_.assign( pieces.size(), 0 );
+    widest_ = rules.clearance;
+    for ( const auto& item : items ) widest_ = std::max( widest_, item.clearance );
 }
 
 uint64_t Copper::bit( int layer ) const {
@@ -289,6 +291,8 @@ void Copper::find_contacts() const {
             if ( distance < c.distance ) c.distance = distance, c.at = at;
         }
     };
+    // Below zero: these two never matter to each other.
+    const auto one_net = []( const Item& a, const Item& b ) { return a.net != NO_NET && a.net == b.net && a.kind != Kind::Edge && b.kind != Kind::Edge; };
     const auto needed = [&]( const Item& a, const Item& b ) {
         const bool holes = a.kind == Kind::Hole || b.kind == Kind::Hole, edge = a.kind == Kind::Edge || b.kind == Kind::Edge;
         if ( holes && edge ) return -1.0f;
@@ -315,9 +319,9 @@ void Copper::find_contacts() const {
             if ( room < 0 ) return;
             Point at;
             const float d = distance( p, q, &at );
-            if ( room == 0 ) {
+            if ( one_net( a, b ) && !( a.kind == Kind::Hole && b.kind == Kind::Hole ) ) {
                 if ( d <= SAME ) note( p.item, q.item, d, at, true );
-            } else if ( d < room - ( curved( a ) || curved( b ) ? ROUND : SAME ) ) note( p.item, q.item, d, at, false );
+            } else if ( d < room - ( curved( a ) || curved( b ) ? ROUND : SAME ) || d < -SAME ) note( p.item, q.item, d, at, false );
         } );
         if ( looks > MAX_LOOKS ) complete_ = false;
     }
@@ -358,7 +362,7 @@ void Copper::find_contacts() const {
         for ( size_t i = 0; i < near.size(); ++i )
             if ( in[i] ) {
                 const float room = needed( own, items[size_t( near[i].item )] );
-                if ( room >= 0 ) note( area.item, near[i].item, -near[i].radius, near[i].at, room == 0 );
+                if ( room >= 0 ) note( area.item, near[i].item, -near[i].radius, near[i].at, one_net( own, items[size_t( near[i].item )] ) );
             }
         if ( looks > MAX_LOOKS ) {
             complete_ = false;
@@ -439,11 +443,10 @@ std::vector<Airwire> Copper::airwires() const {
 }
 
 
-std::string Copper::blocked( const Fresh& fresh, const std::set<size_t>& ignored ) const {
+int Copper::obstacle( const Fresh& fresh, const std::set<size_t>& ignored ) const {
     const auto& p = fresh.piece;
     const float own = fresh.clearance >= 0 ? fresh.clearance : classes[size_t( fresh.net )].clearance;
-    float widest = std::max( { own, rules_.clearance, rules_.edge, rules_.hole_to_copper, rules_.hole_to_hole } );
-    for ( const auto& c : classes ) widest = std::max( widest, c.clearance );
+    const float widest = std::max( { own, widest_, rules_.edge, rules_.hole_to_copper, rules_.hole_to_hole } );
     Item a;
     a.kind = fresh.drill > 0 ? Kind::Via : Kind::Track;
     a.net = fresh.net;
@@ -452,7 +455,7 @@ std::string Copper::blocked( const Fresh& fresh, const std::set<size_t>& ignored
 
     int worst = -1;
     float least = 0;
-    around( p, widest + 1, [&]( int k ) { // Pads can ask for more than a class does.
+    around( p, widest, [&]( int k ) {
         const auto& q = pieces[size_t( k )];
         const auto& b = items[size_t( q.item )];
         if ( b.kind == Kind::Area || !( p.layers & q.layers ) || ignored.count( b.source ) ) return;
@@ -466,14 +469,38 @@ std::string Copper::blocked( const Fresh& fresh, const std::set<size_t>& ignored
             if ( b.kind == Kind::Hole ) missing = std::max( missing, rules_.hole_to_hole - bare );
             else if ( !same && b.kind != Kind::Edge ) missing = std::max( missing, rules_.hole_to_copper - bare );
         }
-        if ( missing > SAME && missing > least ) least = missing, worst = q.item;
+        if ( missing <= SAME ) return;
+        // The copper around a hole says more than the hole itself.
+        const bool hole = b.kind == Kind::Hole, before = worst >= 0 && items[size_t( worst )].kind == Kind::Hole;
+        if ( worst < 0 || ( hole == before ? missing > least : before ) ) least = missing, worst = q.item;
     } );
-    if ( worst >= 0 ) return name( worst );
+    return worst;
+}
+
+void Copper::lay( const Fresh& fresh ) {
+    Item item;
+    item.kind = Kind::Track;
+    item.net = fresh.net;
+    item.layers = fresh.piece.layers;
+    item.clearance = fresh.clearance >= 0 ? fresh.clearance : classes[size_t( fresh.net )].clearance;
+    item.source = size_t( -1 );
+    item.at = fresh.piece.a;
+    items.push_back( item );
+    Piece piece = fresh.piece;
+    piece.item = int( items.size() ) - 1;
+    widest_ = std::max( widest_, item.clearance );
+    put( piece );
+    seen_.push_back( 0 );
+}
+
+std::string Copper::blocked( const Fresh& fresh, const std::set<size_t>& ignored ) const {
+    if ( const int item = obstacle( fresh, ignored ); item >= 0 ) return name( item );
+    const auto& p = fresh.piece;
 
     // In the middle of a figure there is no side nearby.
     for ( const auto& area : areas_ ) {
         const auto& b = items[size_t( area.item )];
-        if ( b.kind == Kind::Area || !( b.layers & p.layers ) || ( a.net != NO_NET && a.net == b.net ) || ignored.count( b.source ) ) continue;
+        if ( b.kind == Kind::Area || !( b.layers & p.layers ) || ( fresh.net != NO_NET && fresh.net == b.net ) || ignored.count( b.source ) ) continue;
         if ( board_.inside( *area.fill, p.a ) || board_.inside( *area.fill, p.b ) ) return name( area.item );
     }
     return {};

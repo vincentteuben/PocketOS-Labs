@@ -64,6 +64,7 @@ def judge(board):
     if run.returncode:
         return ["FAIL " + run.stdout + run.stderr]
     known = identities(board.read_text(encoding="utf8", errors="replace"))
+    here = set(known.values())
 
     theirs, ours, words = collections.defaultdict(set), collections.defaultdict(set), {}
     for fault in report["violations"] + report["unconnected_items"]:
@@ -71,6 +72,8 @@ def judge(board):
         if rule is None:
             continue
         pair = frozenset(i["uuid"].lower() for i in fault["items"])
+        if fault["type"] == "clearance" and not pair <= here:
+            continue  # A teardrop that KiCad made again while reading.
         theirs[rule].add(pair)
         words[rule, pair] = fault["type"] + " " + fault["description"] + " | " + " | ".join(f"{i['description']} {i['pos']['x']:.2f} {i['pos']['y']:.2f}" for i in fault["items"])
     old = set()
@@ -117,7 +120,7 @@ def main():
     failed = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         for file, result in zip(files, pool.map(judge, files)):
-            failed += result[0].startswith("FAIL")
+            failed += not result[0].startswith("PASS")
             print(f"{file.name}: " + "\n    ".join(result), flush=True)
     print(f"{len(files)} boards, {failed} failed")
     sys.exit(1 if failed else 0)

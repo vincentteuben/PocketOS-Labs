@@ -1,0 +1,110 @@
+//
+//  ####  ### ##### ##### ###  #### #####  ###
+//  #   #  #     #     #   #  #       #   #   #
+//  ####   #    #     #    #   ###    #   #####
+//  #  #   #   #     #     #      #   #   #   #
+//  #   # ### ##### ##### ### ####    #   #   #
+//
+//  PocketOS Labs - RIZZISTA - drawing on a board
+//
+//  Each action works on the text of the file. The result is read and checked
+//  again, and only when it has no fault that was not there before it takes the
+//  place of the file.
+//
+//     Desk -> BoardEdit -> pieces of text -> Desk -> compare the faults -> Project
+//
+
+#pragma once
+
+// Includes
+#include "copper.h"
+#include "project.h"
+#include "router.h"
+
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace pocketos::koper {
+
+// One board as it is now: its text, what is on it and what is wrong with it.
+class Desk {
+public:
+    // Null, or a readable reason why this is no board.
+    const char* open( std::string text, const Rules& rules );
+
+    const Board& board() const { return board_; }
+    const Rules& rules() const { return rules_; }
+    const std::string& text() const { return text_; }
+    const Copper& copper() const;
+    const Copper::Result& faults() const;
+
+private:
+    std::string text_;
+    Board board_;
+    Rules rules_;
+    mutable std::unique_ptr<Copper> copper_; // Made when something asks for it.
+    mutable std::optional<Copper::Result> faults_;
+};
+
+using DeskPointer = std::shared_ptr<const Desk>;
+
+// Tracks up to the next pad, via or junction.
+struct Run {
+    std::vector<int> tracks; // In Board::tracks.
+    float length = 0;
+};
+Run run_of( const Desk& desk, int track );
+
+// What a finger means that wants to connect something.
+struct Grip {
+    enum class Kind : uint8_t { Nothing, Pad, Via, Track } kind = Kind::Nothing;
+    int index = -1;   // In the list of the board.
+    int net = NO_NET;
+    Point at;         // Where a track begins or ends there.
+    uint64_t layers = 0;
+};
+// Only copper of these layers (bits of Copper), and not farther than (reach).
+Grip grip_at( const Desk& desk, Point p, float reach, uint64_t layers );
+
+class BoardEdit {
+public:
+    BoardEdit( Project& project, std::string file, DeskPointer desk );
+
+    // Each returns an empty text, or a readable reason; then nothing changed.
+    // After a change desk() is the new board.
+    std::string move_part( int part, Point by );
+    std::string turn_part( int part );                // A quarter to the left.
+    std::string draw_track( const Trip& trip, std::vector<Point>& way );
+    std::string place_via( int net, Point at );
+    std::string remove_run( int track );
+    std::string remove_via( int via );
+    std::string resize( float width, float height );  // Of a plain rectangle; its corner at the left top stays.
+
+    const DeskPointer& desk() const { return desk_; }
+
+    // What the user has to know about the change, or empty.
+    const std::string& remark() const { return remark_; }
+
+    // The width and height of the edge, when it is a plain rectangle.
+    static bool rectangle( const Desk& desk, Box& box );
+
+private:
+    struct Lead;
+    std::string shift( int part, Point by, bool turn );
+    std::string commit( std::vector<Project::Edit> edits, const std::string& undone );
+    std::string net_text( int net ) const;
+    std::string segment( Point a, Point b, float width, int layer, int net ) const;
+    Project::Edit behind( const std::vector<std::string>& items ) const;
+    Project::Edit without( size_t source ) const;
+
+    Project& project_;
+    std::string file_;
+    DeskPointer desk_;
+    Tree tree_;
+    std::string remark_;
+};
+
+} // namespace pocketos::koper

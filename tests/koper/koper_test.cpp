@@ -1329,6 +1329,7 @@ int main( int argc, char** argv ) {
     if ( argc == 4 && mode == "--check" ) return check_project( argv[2], argv[3] );
     if ( argc == 3 && mode == "--board-box" ) return write_board_box( argv[2] );
     if ( ( argc == 3 || argc == 4 ) && mode == "--check-board" ) return check_board( argv[2], argc == 4 ? argv[3] : nullptr );
+    if ( argc == 7 && mode == "--edit-board" ) return edit_board( argv[2], argv[3], unsigned( std::atoi( argv[4] ) ), std::atoi( argv[5] ), argv[6] ) || failures;
     if ( argc == 9 && mode == "--board" )
         return write_board( argv[2], float( std::atof( argv[3] ) ), float( std::atof( argv[4] ) ), float( std::atof( argv[5] ) ), std::atoi( argv[6] ), std::atoi( argv[7] ), argv[8] );
     if ( argc == 4 && mode == "--draw" ) return write_drawings( argv[2], std::atoi( argv[3] ) ) || failures;
@@ -1343,6 +1344,7 @@ int main( int argc, char** argv ) {
     test_drawing();
     test_electrical();
     test_board();
+    test_board_edit();
     test_app( argc > 1 ? argv[1] : nullptr );
 
     std::printf( "RIZZISTA tests: %d checks, %d failed\n", checks, failures );
