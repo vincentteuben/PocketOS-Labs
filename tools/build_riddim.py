@@ -87,7 +87,10 @@ def main():
         run(program)
         return
 
-    objects = compile_sources("em++", flags, sources + [host / "browser.cpp"], BUILD / "web-objects", core)
+    # Browser exports run serially on one JS thread; use the V2 single-thread
+    # publication path rather than native shared-memory atomics.
+    web_flags = flags + ["-DPOCKETOS_WASM_AUDIO"]
+    objects = compile_sources("em++", web_flags, sources + [host / "browser.cpp"], BUILD / "web-objects", core)
     web = BUILD / "web"
     web.mkdir(exist_ok=True)
     run("em++", "-O2", *objects, "--no-entry", "-sMODULARIZE=1", "-sEXPORT_NAME=createRiddim",
