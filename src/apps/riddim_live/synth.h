@@ -161,7 +161,8 @@ public:
     void reset() {
         tracks_ = {};
         count_ = 4;
-        constexpr uint16_t pattern[] = { 0x1111, 0x1010, 0x4444, 0xAAAA };
+        // Vincent's iPad groove: quarter kick, clap 1/9, offbeat open hat, all closed hats.
+        constexpr uint16_t pattern[] = { 0x1111, 0x0101, 0x4444, 0xFFFF };
 
         for ( unsigned i = 0; i < count_; ++i ) {
             tracks_[i].patch = tracks_[i].smooth = drum_patch( i );

@@ -45,6 +45,8 @@ const server = http.createServer((req,res)=>{
             await page.mouse.up();await page.waitForTimeout(190);
         };
         assert.equal((await read()).tracks,4);
+        assert.equal((await read()).view,3);
+        assert.deepEqual(await page.evaluate(()=>[0,1,2,3].map(i=>riddimNative.steps(i))),[0x1111,0x0101,0x4444,0xffff]);
         const screenshot=async(name)=>page.locator("#screen").screenshot({path:path.resolve(__dirname,"../build/"+name)});
         const light=await screenshot("riddim-native-light.png");
         await tap(865,30);
@@ -59,8 +61,14 @@ const server = http.createServer((req,res)=>{
             const data=new Uint8Array(a.fftSize);a.getByteTimeDomainData(data);
             return data.some(v=>Math.abs(v-128)>3);
         });
+        await tap(253,263);
+        assert.equal(await page.evaluate(()=>riddimNative.steps(1)),0x0103);
         await tap(580,76);
         assert.equal((await read()).selected,2);
+        await tap(493,510);
+        assert.equal((await read()).view,0);
+        assert((await read()).playing);
+        await screenshot("riddim-native-synth.png");
         const before=await page.evaluate(()=>riddimNative.value(2,15));
         const from=await point(774,280),to=await point(744,280);
         await page.mouse.move(from.x,from.y);await page.mouse.down();await page.waitForTimeout(90);
@@ -78,6 +86,10 @@ const server = http.createServer((req,res)=>{
         assert((await read()).playing);
         await tap(350,510);await tap(510,451);
         assert.equal((await read()).tracks,5);
+        assert((await read()).playing);
+        await tap(493,510);
+        assert.equal((await read()).view,3);
+        assert.equal(await page.evaluate(()=>riddimNative.steps(1)),0x0103);
         assert((await read()).playing);
         await tap(365,30);
         assert(!(await read()).playing);

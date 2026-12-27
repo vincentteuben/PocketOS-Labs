@@ -28,7 +28,7 @@
         ["Open hi-hat", {frequency:4100,ratio:1.41,fm:2.1,fmColor:1,mix:.12,noise:.72,attack:2,decay:380,cutoff:6400,highpass:1,level:.45,gate:420,pan:.24}],
         ["Closed hi-hat", {frequency:5600,ratio:1.73,fm:2.4,fmColor:1,noise:.8,attack:1,decay:68,cutoff:6800,highpass:1,level:.42,gate:80,pan:-.22}]
     ];
-    const defaultSteps = [[0,4,8,12],[4,12],[2,6,10,14],[1,3,5,7,9,11,13,15]];
+    const defaultSteps = [[0,4,8,12],[0,8],[2,6,10,14],Array.from({length:16},(_,i)=>i)];
     function drumPatch(index) { return patch(drum[index][1]); }
     function initial() {
         return drum.map(([name],i)=>({name,patch:drumPatch(i),steps:Array.from({length:16},(_,s)=>defaultSteps[i].includes(s)),mute:false}));

@@ -26,7 +26,7 @@ static double rms( const std::vector<int16_t>& samples ) {
 int main() {
     Engine e;
     assert( e.count() == 4 && e.bpm() == 132 );
-    constexpr uint16_t masks[] = { 0x1111, 0x1010, 0x4444, 0xAAAA };
+    constexpr uint16_t masks[] = { 0x1111, 0x0101, 0x4444, 0xFFFF };
     std::vector<int16_t> drums_pcm[4];
 
     for ( unsigned i = 0; i < 4; ++i ) {

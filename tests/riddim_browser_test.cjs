@@ -34,7 +34,7 @@ const server=http.createServer((req,res)=>{
         });
         await page.goto("http://127.0.0.1:"+server.address().port+"/riddim/");
         assert.equal(await page.locator(".track").count(),4);
-        assert.equal(await page.locator(".pad.on").count(),18);
+        assert.equal(await page.locator(".pad.on").count(),26);
         await page.getByRole("button",{name:"Play",exact:false}).first().click();
         await page.waitForFunction(()=>document.querySelector("#status").textContent.startsWith("Playing"));
         await page.waitForFunction(()=>document.querySelector(".playhead"));

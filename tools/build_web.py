@@ -79,7 +79,8 @@ def main():
     for name in ("index.html", "style.css", "audio.js", "iwad.js", "app.js", "manifest.webmanifest"):
         shutil.copyfile(ROOT / "web" / name, output / name)
 
-    shutil.copytree(ROOT / "web/riddim", output / "riddim", dirs_exist_ok=True)
+    shutil.copytree(ROOT / "web/riddim", output / "riddim-prototype", dirs_exist_ok=True)
+    shutil.copytree(ROOT / "web/riddim-entry", output / "riddim", dirs_exist_ok=True)
     stage_shareware(output)
 
     # Distribute the complete corresponding engine and Core source alongside

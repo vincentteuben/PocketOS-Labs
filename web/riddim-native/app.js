@@ -119,7 +119,8 @@
             step:wasm._riddim_playhead(), selected:wasm._riddim_selected(), tracks:wasm._riddim_tracks(),
             view:wasm._riddim_view(), frames:wasm._riddim_frames(), blocks, underruns} : null,
         value: (track,param) => wasm?._riddim_value(track,param),
-        preset: track => wasm?._riddim_preset(track)
+        preset: track => wasm?._riddim_preset(track),
+        steps: track => wasm?._riddim_steps(track)
     };
 
     createRiddim().then(module => {

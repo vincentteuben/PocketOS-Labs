@@ -17,7 +17,7 @@ const signatures=[];
 for(const rate of [44100,48000]) {
     const initial=D.initial();
     assert.deepEqual(initial.map(t=>t.name),["Kick","Clap","Open hi-hat","Closed hi-hat"]);
-    assert(initial.every(t=>t.steps.some(Boolean)));
+    assert.deepEqual(initial.map(t=>t.steps.reduce((mask,on,i)=>mask+(on?1<<i:0),0)),[0x1111,0x0101,0x4444,0xffff]);
     const chunks=[];
     for(let i=0;i<4;i++){
         const e=new D.Engine(rate);e.trigger(i);

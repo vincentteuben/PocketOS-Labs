@@ -58,7 +58,10 @@ static void screenshot( const char* name ) {
 int main() {
     assert( start() );
     tick( 230 );
-    assert( ready() && frames() > 0 );
+    assert( ready() && frames() > 0 && view() == 3 );
+    constexpr uint16_t masks[] = { 0x1111, 0x0101, 0x4444, 0xffff };
+    for ( unsigned i = 0; i < 4; ++i ) assert( state().track( i ).steps == masks[i] );
+    assert( state().bpm() == 132 && !state().playing() );
 
     // Show exact native RGB565 frames in both theme states.
     screenshot( "build/riddim/theme-a.ppm" );
@@ -80,8 +83,14 @@ int main() {
     }
     assert( audible );
 
+    // Pattern, instrument editor and bank share one live engine.
+    tap( 253, 263 ); // Clap step 2
+    assert( state().playing() && state().track( 1 ).steps == ( masks[1] ^ 2 ) );
     tap( 580, 76 );
     assert( selected() == 2 );
+    tap( 493, 510 );
+    assert( state().playing() && view() == 0 && selected() == 2 );
+    screenshot( "build/riddim/theme-synth.ppm" );
     const float cutoff = state().track( 2 ).patch[Cutoff];
     drag( 774, 280, -30 );
     assert( state().playing() && state().track( 2 ).patch[Cutoff] < cutoff );
@@ -99,6 +108,12 @@ int main() {
     assert( view() == 3 );
     tap( 207, 204 );
     assert( state().track( 4 ).steps & 1 );
+    tap( 75, 450 ); // Previous track page also selects its first instrument.
+    assert( selected() == 0 && state().track( 1 ).steps == ( masks[1] ^ 2 ) );
+    tap( 493, 510 );
+    assert( view() == 0 && state().playing() );
+    tap( 493, 510 );
+    assert( view() == 3 && state().playing() );
     tap( 366, 30 );
     assert( !state().playing() );
 

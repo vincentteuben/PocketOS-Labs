@@ -36,7 +36,7 @@ struct Target { PocketGUIRect bounds; int action; };
 
 Engine engine;
 unsigned channel = 0, track_page = 0, preset_page = 0;
-View mode = Synth;
+View mode = Pattern, workspace = Pattern;
 bool stream = false;
 std::array<PocketGUIKnob, ParameterCount> knobs;
 char displays[ParameterCount][24]{};
@@ -147,6 +147,7 @@ void knob( PocketOSAppContext& c, Param p, PocketGUIRect bounds, const char* nam
 void change_view( View next ) {
     for ( auto& k : knobs ) k.cancel();
     mode = next;
+    if ( next == Pattern || next == Synth ) workspace = next;
 }
 
 void select_channel( unsigned i ) {
@@ -165,9 +166,10 @@ void set_preset( int p ) {
 
 void header( PocketOSAppContext& c ) {
     button( c, { 8, 8, 66, 42 }, "HOME", Home );
-    label( c, { 83, 8, 208, 42 }, "RIDDIM / SYNTH", NORMAL );
+    constexpr const char* titles[] = { "RIDDIM / SYNTH", "RIDDIM / MORE", "RIDDIM / BANK", "RIDDIM / PATTERN" };
+    label( c, { 83, 8, 208, 42 }, titles[mode], NORMAL );
     if ( engine.playing() )
-        label( c, { 220, 8, 76, 42 }, "LIVE", SMALL, true, c.rgb565( 0, 170, 80 ) );
+        label( c, { 253, 8, 42, 42 }, "LIVE", SMALL, true, c.rgb565( 0, 170, 80 ) );
     button( c, { 301, 8, 130, 42 }, engine.playing() ? "STOP" : "PLAY", Play, engine.playing() );
     button( c, { 440, 8, 48, 42 }, "-", BpmDown );
     char bpm[24];
@@ -339,9 +341,9 @@ void pattern( PocketOSAppContext& c ) {
 }
 
 void footer( PocketOSAppContext& c ) {
-    button( c, { 8, 486, 260, 46 }, engine.track( channel ).name(), OpenPresets, mode == Presets );
-    button( c, { 278, 486, 136, 46 }, mode == More ? "SYNTH" : "MORE", OpenMore, mode == More );
-    button( c, { 424, 486, 144, 46 }, mode == Pattern ? "SYNTH" : "PATTERN", OpenPattern, mode == Pattern );
+    button( c, { 8, 486, 260, 46 }, "BANK", OpenPresets, mode == Presets );
+    button( c, { 278, 486, 136, 46 }, mode == More ? "BACK" : "MORE", OpenMore, mode == More );
+    button( c, { 424, 486, 144, 46 }, workspace == Pattern ? "SYNTH" : "PATTERN", OpenPattern, mode == Pattern );
     button( c, { 578, 486, 120, 46 }, "INIT", Init );
     button( c, { 708, 486, 244, 46 }, "AUDITION", Audition, true );
 }
@@ -406,17 +408,17 @@ bool action( PocketOSAppContext& c, int a ) {
         if ( !stream ) stream = c.stream_pcm( pcm, nullptr );
         if ( stream ) engine.trigger( channel );
         break;
-    case OpenMore: change_view( mode == More ? Synth : More ); break;
-    case OpenPresets: change_view( mode == Presets ? Synth : Presets ); break;
-    case OpenPattern: change_view( mode == Pattern ? Synth : Pattern ); break;
+    case OpenMore: change_view( mode == More ? workspace : More ); break;
+    case OpenPresets: change_view( mode == Presets ? workspace : Presets ); break;
+    case OpenPattern: change_view( workspace == Pattern ? Synth : Pattern ); break;
     case Close: change_view( Synth ); break;
     case Previous:
         if ( mode == Presets ) { if ( preset_page ) --preset_page; }
-        else if ( track_page ) --track_page;
+        else if ( track_page ) select_channel( ( track_page - 1 ) * 4 );
         break;
     case Next:
         if ( mode == Presets ) { if ( preset_page < 16 ) ++preset_page; }
-        else if ( ( track_page + 1 ) * 4 < engine.count() ) ++track_page;
+        else if ( ( track_page + 1 ) * 4 < engine.count() ) select_channel( ( track_page + 1 ) * 4 );
         break;
     case Add:
         if ( engine.add() ) select_channel( engine.count() - 1 );

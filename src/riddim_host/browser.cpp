@@ -24,6 +24,10 @@ EMSCRIPTEN_KEEPALIVE int riddim_playhead() { return riddim_live::state().step();
 EMSCRIPTEN_KEEPALIVE unsigned riddim_selected() { return riddim_live::selected(); }
 EMSCRIPTEN_KEEPALIVE unsigned riddim_tracks() { return riddim_live::state().count(); }
 EMSCRIPTEN_KEEPALIVE int riddim_view() { return riddim_live::view(); }
+EMSCRIPTEN_KEEPALIVE int riddim_steps( unsigned track ) {
+    const auto& engine = riddim_live::state();
+    return track < engine.count() ? engine.track( track ).steps : -1;
+}
 EMSCRIPTEN_KEEPALIVE float riddim_value( unsigned track, unsigned param ) {
     const auto& engine = riddim_live::state();
     if ( track >= engine.count() || param >= riddim_live::ParameterCount ) return -1;

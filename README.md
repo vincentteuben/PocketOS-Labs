@@ -291,11 +291,11 @@ demo and layout. User files stay in browser memory and Save downloads them.
 
 ## Experiment — RIDDIM Live Synth
 
-[Open RIDDIM on iPad](https://vincentteuben.github.io/PocketOS-Labs/riddim/) after Pages deploys. Original four-drum demo; shared editable FM128 bank; audio-thread synthesis with live editing. See [RIDDIM Live Synth](doc/RIDDIM-LIVE.md). The native RC1 is not changed.
+[Open the earlier web prototype](https://vincentteuben.github.io/PocketOS-Labs/riddim-prototype/) after Pages deploys. Four-drum demo; shared editable FM128 bank; audio-thread synthesis with live editing. See [RIDDIM Live Synth](doc/RIDDIM-LIVE.md). The native RC1 is not changed.
 
 ### RIDDIM native PocketGUI
 
-[Native RIDDIM on iPad](https://vincentteuben.github.io/PocketOS-Labs/riddim-native/) after Pages publishes. Pinned RC1 Core, genuine PocketGUI light/dark, native C++ FM128/drum synth and PCM16 contract; the earlier browser prototype remains available. See [RIDDIM Native](doc/RIDDIM-NATIVE.md).
+[RIDDIM on iPad](https://vincentteuben.github.io/PocketOS-Labs/riddim/) after Pages publishes (native PocketGUI; direct /riddim-native/ also works). The default 132 BPM sequencer opens with Vincent’s four-drum groove and switches into the synth/bank/modulation workspaces live. Pinned RC1 Core, genuine PocketGUI light/dark, native C++ FM128/drum synth and PCM16 contract; the earlier browser prototype remains available. See [RIDDIM Native](doc/RIDDIM-NATIVE.md).
 
 ## Registry lifetime experiment
 
