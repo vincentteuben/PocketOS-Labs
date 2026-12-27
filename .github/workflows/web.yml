@@ -53,6 +53,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake libsdl2-dev libpng-dev libjpeg-dev pkg-config
           sh build.sh neverball-web
+          sh build.sh neverball-fenix-web
       - name: Upload Neverball executable for diagnostic reproduction
         uses: actions/upload-artifact@v4
         with:
@@ -68,6 +69,7 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.49.1
           npx playwright install --with-deps webkit chromium
           node tests/neverball/browser.cjs
+          node tests/neverball/fenix_browser.cjs
           BROWSER=webkit node tests/riddim_browser_test.cjs
           node tests/riddim_native_web_test.cjs
           node tests/koper/studio_web_test.cjs

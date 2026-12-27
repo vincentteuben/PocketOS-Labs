@@ -41,6 +41,9 @@ case "${1:-fast}" in
         node tests/radio_admin_test.mjs
         node tests/fortress_test.mjs
         ;;
+    neverball-fenix-web)
+        python3 tools/neverball/fenix/build.py
+        ;;
     neverball-web)
         shift
         python3 tools/neverball/build.py "$@"
@@ -116,7 +119,7 @@ case "${1:-fast}" in
         exec pio run -e raith_linux -t pocketos_run
         ;;
     *)
-        echo "Usage: sh build.sh {fast|neverball-web|riddim-fast|riddim-web|rizzista-fast|rizzista-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
+        echo "Usage: sh build.sh {fast|neverball-web|neverball-fenix-web|riddim-fast|riddim-web|rizzista-fast|rizzista-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
         exit 2
         ;;
 esac
