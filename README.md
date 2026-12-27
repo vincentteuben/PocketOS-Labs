@@ -153,6 +153,8 @@ app context. Core sources are never patched.
 
 ## Sprint journal
 
+- [2026-12-27 — DOOM: Plug & Play / FM128 BOOST](journal/2026-12-27_doom-plug-play_journal.md) — sprint crown and fictional office journal; [verified acceptance card](journal/2026-12-27_doom-plug-play_acceptance.md).
+
 - [2026-12-26 — FIRST CONTACT II: Het tweede telefoontje](journal/2026-12-26_first-contact-ii_journal.md) — sprint crown and office journal; [verified acceptance card](journal/2026-12-26_first-contact-ii_acceptance.md), [permanent public evidence](doc/benchmarks/2026-12-26-first-contact-ii/).
 
 - [2026-12-26 — FIRST CONTACT: Hallo daar!](journal/2026-12-26_first-contact_journal.md) — sprint crown and office journal; [verified acceptance card](journal/2026-12-26_first-contact_acceptance.md), [permanent original CI evidence](doc/benchmarks/2026-12-26-first-contact/).

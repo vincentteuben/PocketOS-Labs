@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title description">
+  <title id="title">PocketOS Labs — DOOM Plug &amp; Play sprint crown</title>
+  <desc id="description">An original red, gold and green pixel crown for FM128 BOOST, one-click DOOM shareware and the verified local cache. Owner accepted 27 December 2026.</desc>
+  <defs>
+    <radialGradient id="bg" cx=".5" cy=".4" r=".8">
+      <stop stop-color="#293b3e"/><stop offset=".55" stop-color="#142128"/><stop offset="1" stop-color="#080c12"/>
+    </radialGradient>
+    <linearGradient id="red" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#ffab98"/><stop offset=".38" stop-color="#ed695f"/><stop offset="1" stop-color="#a43c45"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#fff1bf"/><stop offset=".46" stop-color="#e6b95d"/><stop offset="1" stop-color="#916329"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#b2f3c4"/><stop offset=".4" stop-color="#65c89a"/><stop offset="1" stop-color="#23765a"/>
+    </linearGradient>
+    <linearGradient id="scope" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#243b3d"/><stop offset="1" stop-color="#0e171c"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#ffde88" stop-opacity=".21"/><stop offset="1" stop-color="#ffde88" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#71949a" stroke-opacity=".11"/>
+    </pattern>
+    <pattern id="scan" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 0H8" stroke="#c9f3c4" stroke-opacity=".08"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="1200" fill="url(#bg)"/>
+  <rect x="34" y="34" width="1132" height="1132" rx="8" fill="none" stroke="#bd9b61" stroke-width="2"/>
+  <rect x="46" y="46" width="1108" height="1108" rx="4" fill="none" stroke="#bd9b61" stroke-opacity=".34"/>
+  <path d="M34 140V34H140 M1060 34H1166V140 M34 1060V1166H140 M1060 1166H1166V1060" fill="none" stroke="#e4c78b" stroke-width="4"/>
+  <circle cx="600" cy="480" r="360" fill="url(#aura)"/>
+  <circle cx="600" cy="480" r="314" fill="url(#grid)" stroke="#bfa678" stroke-opacity=".3"/>
+  <circle cx="600" cy="480" r="340" fill="none" stroke="#bfa678" stroke-opacity=".5" stroke-dasharray="3 12"/>
+
+  <g text-anchor="middle" font-family="DejaVu Sans">
+    <text x="600" y="108" font-size="27" letter-spacing="9" font-weight="bold" fill="#efe9d3">POCKETOS LABS</text>
+    <text x="600" y="147" font-size="16" letter-spacing="4.3" fill="#c7d4ca">SPRINT CROWN • 27 DEC 2026</text>
+  </g>
+
+  <!-- Original stepped three-module crown: oscillator, play, local cache. -->
+  <g fill="#070e12" transform="translate(0 13)" opacity=".8">
+    <path d="M150 345H256V387H298V429H340V471H382V513H424V704H220V649H180V572H150Z"/>
+    <path d="M404 389H450V342H497V295H544V246H656V295H703V342H750V389H796V704H404Z"/>
+    <path d="M776 513H818V471H860V429H902V387H944V345H1050V572H1020V649H980V704H776Z"/>
+  </g>
+  <path d="M150 345H256V387H298V429H340V471H382V513H424V704H220V649H180V572H150Z" fill="url(#red)" stroke="#ffb5a2" stroke-width="2.5"/>
+  <path d="M776 513H818V471H860V429H902V387H944V345H1050V572H1020V649H980V704H776Z" fill="url(#green)" stroke="#b8f5ce" stroke-width="2.5"/>
+  <path d="M404 389H450V342H497V295H544V246H656V295H703V342H750V389H796V704H404Z" fill="url(#gold)" stroke="#fff1c1" stroke-width="3"/>
+
+  <!-- Left microchip / FM oscillator. An invented waveform, not a score. -->
+  <g transform="translate(206 440)">
+    <g fill="#f3c7b2">
+      <rect x="-12" y="16" width="16" height="10" rx="2"/><rect x="-12" y="39" width="16" height="10" rx="2"/>
+      <rect x="-12" y="62" width="16" height="10" rx="2"/><rect x="-12" y="85" width="16" height="10" rx="2"/>
+      <rect x="158" y="16" width="16" height="10" rx="2"/><rect x="158" y="39" width="16" height="10" rx="2"/>
+      <rect x="158" y="62" width="16" height="10" rx="2"/><rect x="158" y="85" width="16" height="10" rx="2"/>
+    </g>
+    <rect width="162" height="111" rx="12" fill="#161c22" stroke="#ffc2a3" stroke-width="2.5"/>
+    <rect x="11" y="12" width="140" height="87" rx="5" fill="#10171c" stroke="#b46b62"/>
+    <rect x="17" y="19" width="128" height="50" fill="url(#scan)"/>
+    <path d="M18 45H32L42 25L55 65L68 35L81 55L94 21L109 64L120 45H145" fill="none" stroke="#ffbf9b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="81" y="88" text-anchor="middle" font-family="DejaVu Sans Mono" font-size="17" font-weight="bold" fill="#ffb6a2">FM128</text>
+  </g>
+  <path d="M191 370H242V402H286 M233 605V644H348V674" fill="none" stroke="#ffd0bc" stroke-opacity=".7" stroke-width="3"/>
+  <g text-anchor="middle" font-family="DejaVu Sans" fill="#371820">
+    <text x="289" y="583" font-size="21" font-weight="bold">175 KLANKEN</text>
+    <text x="289" y="609" font-size="15" font-weight="bold">+9.54 dB</text>
+  </g>
+
+  <!-- Center: press play, protected by a broad copper circuit. -->
+  <g>
+    <rect x="444" y="365" width="312" height="250" rx="27" fill="#785119" opacity=".23"/>
+    <rect x="435" y="355" width="330" height="250" rx="26" fill="#101d22" stroke="#fff1c4" stroke-width="3.5"/>
+    <rect x="449" y="369" width="302" height="222" rx="18" fill="url(#scope)" stroke="#6c8c89" stroke-width="1.5"/>
+    <rect x="464" y="386" width="272" height="18" rx="9" fill="#74a698" opacity=".25"/>
+    <rect x="476" y="418" width="248" height="150" rx="12" fill="#142429" stroke="#b1bea5" stroke-opacity=".48"/>
+    <circle cx="600" cy="493" r="58" fill="#f2ca78" stroke="#fff0b8" stroke-width="4"/>
+    <path d="M585 461L635 493L585 525Z" fill="#18292c"/>
+    <circle cx="600" cy="580" r="4" fill="#f1ca73"/>
+    <path d="M600 605V649H574M600 649H626" stroke="#e0b968" stroke-width="4" fill="none"/>
+    <text x="600" y="326" font-size="19" fill="#442e17" font-family="DejaVu Sans" letter-spacing="3.5" text-anchor="middle" font-weight="bold">ONE TAP</text>
+  </g>
+
+  <!-- Right: local cache with atomic verified bytes, not a game asset. -->
+  <g transform="translate(846 442)">
+    <rect x="0" y="0" width="155" height="114" rx="12" fill="#142c2b" stroke="#c0f1d0" stroke-width="2.5"/>
+    <rect x="13" y="13" width="129" height="88" rx="6" fill="#142127" stroke="#5aa88c"/>
+    <g fill="#67d1a1">
+      <rect x="25" y="24" width="105" height="16" rx="4"/>
+      <rect x="25" y="47" width="105" height="16" rx="4"/>
+      <rect x="25" y="70" width="105" height="16" rx="4"/>
+    </g>
+    <g fill="#17392e"><circle cx="119" cy="32" r="3.5"/><circle cx="119" cy="55" r="3.5"/><circle cx="119" cy="78" r="3.5"/></g>
+    <circle cx="130" cy="97" r="27" fill="#d0edb8" stroke="#e9ffe1" stroke-width="2"/>
+    <path d="M118 97L126 105L143 88" fill="none" stroke="#215940" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M1009 370H958V402H914 M962 605V644H850V674" fill="none" stroke="#d7fcd8" stroke-opacity=".8" stroke-width="3"/>
+  <g text-anchor="middle" font-family="DejaVu Sans" fill="#173d30">
+    <text x="921" y="583" font-size="20" font-weight="bold">LOCAL CACHE</text>
+    <text x="921" y="609" font-size="15" font-weight="bold">SHA-256 PASS</text>
+  </g>
+
+  <!-- Polished RGB base and certification marker. -->
+  <rect x="210" y="694" width="780" height="68" rx="11" fill="#080d11" opacity=".8"/>
+  <rect x="210" y="685" width="780" height="68" rx="11" fill="url(#gold)" stroke="#ffe8aa" stroke-width="2.3"/>
+  <rect x="224" y="698" width="752" height="42" rx="6" fill="#122027"/>
+  <g>
+    <rect x="249" y="709" width="56" height="20" rx="3" fill="#f0756a"/>
+    <rect x="314" y="709" width="56" height="20" rx="3" fill="#eac577"/>
+    <rect x="379" y="709" width="56" height="20" rx="3" fill="#72d2a3"/>
+    <rect x="765" y="709" width="56" height="20" rx="3" fill="#72d2a3"/>
+    <rect x="830" y="709" width="56" height="20" rx="3" fill="#eac577"/>
+    <rect x="895" y="709" width="56" height="20" rx="3" fill="#f0756a"/>
+  </g>
+  <rect x="482" y="702" width="236" height="34" rx="6" fill="#284438" stroke="#8bd6a7"/>
+  <path d="M501 718L510 727L527 710" fill="none" stroke="#b1f1b6" stroke-width="4" stroke-linecap="round"/>
+  <text x="617" y="726" text-anchor="middle" font-family="DejaVu Sans Mono" font-size="16" font-weight="bold" letter-spacing="1" fill="#d0f0c1">OWNER PASS</text>
+
+  <g text-anchor="middle" font-family="DejaVu Sans">
+    <text x="600" y="796" font-size="16" fill="#cdc8a6" letter-spacing="2">128 FM • 47 DRUMS • ONE DOWNLOAD</text>
+    <path d="M340 819H860" stroke="#ac976a" stroke-opacity=".65"/>
+    <text x="600" y="850" font-size="17" fill="#a9deb8" font-family="DejaVu Sans Mono" letter-spacing="2">FAST / WEBKIT / ACCEPTED</text>
+  </g>
+  <g text-anchor="middle" font-family="Bebas Neue">
+    <text x="600" y="950" font-size="100" letter-spacing="2.2" fill="#f5ecd7">DOOM: PLUG &amp; PLAY</text>
+    <text x="600" y="1010" font-size="51" letter-spacing="7" fill="#f2c56e">FM128 BOOST</text>
+  </g>
+  <g text-anchor="middle" font-family="DejaVu Sans">
+    <text x="600" y="1057" font-size="16" letter-spacing="4" fill="#c6d6c6">ELINE × SID</text>
+    <circle cx="566" cy="1091" r="8" fill="#f0756a"/>
+    <circle cx="600" cy="1091" r="8" fill="#eac577"/>
+    <circle cx="634" cy="1091" r="8" fill="#72d2a3"/>
+    <text x="600" y="1132" font-size="14" letter-spacing="2.4" fill="#e6ddc9">ONE OS — ONE STYLE — EVERY DEVICE</text>
+  </g>
+</svg>
