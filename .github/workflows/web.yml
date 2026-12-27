@@ -19,8 +19,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Native adapter FAST
         run: sh build.sh fast
-      - name: RIZZISTA FAST (Dushi regression and Studio)
-        run: CXX=g++ sh build.sh rizzista-fast
       - name: RIDDIM native PocketGUI FAST
         run: CXX=g++ sh build.sh riddim-fast
       - name: Web audio and input checks
@@ -34,15 +32,6 @@ jobs:
         with:
           version: 3.1.74
           actions-cache-folder: emsdk-cache
-      - name: Build pinned Core and external engine for WASM
-        run: python3 tools/build_web.py
-      - name: Build RIZZISTA with pinned Core and FENIX
-        run: |
-          sh build.sh rizzista-web
-          mkdir -p build/web/rizzista
-          cp build/koper/web/studio.html build/web/rizzista/index.html
-          cp build/koper/web/index.html build/web/rizzista/classic.html
-          cp build/koper/web/LICENSE build/koper/web/NOTICE.md build/web/rizzista/
       - name: Build RIDDIM native WASM
         run: |
           sh build.sh riddim-web
@@ -59,6 +48,17 @@ jobs:
           npx playwright install --with-deps webkit chromium
           BROWSER=webkit node tests/riddim_browser_test.cjs
           node tests/riddim_native_web_test.cjs
+      - name: RIZZISTA FAST (Dushi regression and Studio)
+        run: CXX=g++ sh build.sh rizzista-fast
+      - name: Build pinned Core and external engine for WASM
+        run: python3 tools/build_web.py
+      - name: Build RIZZISTA with pinned Core and FENIX
+        run: |
+          sh build.sh rizzista-web
+          mkdir -p build/web/rizzista
+          cp build/koper/web/studio.html build/web/rizzista/index.html
+          cp build/koper/web/index.html build/web/rizzista/classic.html
+          cp build/koper/web/LICENSE build/koper/web/NOTICE.md build/web/rizzista/
       - name: Build Neverball with bundled level data
         run: |
           sudo apt-get update

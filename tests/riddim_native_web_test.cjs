@@ -105,14 +105,39 @@ const server = http.createServer((req,res)=>{
         await page.setViewportSize({width:820,height:1180});
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         assert.deepEqual(errors,[]);
+        console.log("RIDDIM tablet WebKit PASS: touch-release, native PCM signal, live edits, themes and portrait");
+        await page.close();
         const desktop=await browser.newPage({viewport:{width:1180,height:820}});
+        const desktopErrors=[];desktop.on("pageerror",e=>desktopErrors.push(e.message));
+        await desktop.addInitScript(()=>{
+            const AC=globalThis.AudioContext||globalThis.webkitAudioContext;
+            const original=AC.prototype.createGain;
+            AC.prototype.createGain=function(...args){
+                const bus=original.apply(this,args);
+                const analyser=this.createAnalyser();
+                bus.connect(analyser);
+                globalThis.nativeTest={analyser,ctx:this};
+                return bus;
+            };
+        });
         await desktop.goto("http://127.0.0.1:"+server.address().port+"/");
         await desktop.waitForFunction(()=>riddimNative.state()?.ready);
+        await desktop.waitForTimeout(1000);
+        // Verify the visible recovery button, then the native PLAY control.
+        await desktop.locator("#audio").click();
+        await desktop.waitForFunction(()=>riddimNative.state()?.audioState==="running" && riddimNative.state()?.driver==="buffer" && riddimNative.state()?.blocks>0);
         const box=await desktop.locator("#screen").boundingBox();
         await desktop.mouse.move(box.x+365*box.width/960,box.y+30*box.height/540);
         await desktop.mouse.down();await desktop.waitForTimeout(80);await desktop.mouse.up();
-        await desktop.waitForFunction(()=>riddimNative.state()?.playing && riddimNative.state()?.driver==="worklet" && riddimNative.state()?.nativePeak>.003);
+        await desktop.waitForFunction(()=>riddimNative.state()?.playing && riddimNative.state()?.nativePeak>.003);
+        await desktop.waitForFunction(()=>{
+            const a=globalThis.nativeTest?.analyser;
+            if(!a)return false;
+            const data=new Uint8Array(a.fftSize);a.getByteTimeDomainData(data);
+            return data.some(v=>Math.abs(v-128)>3);
+        });
+        assert.deepEqual(desktopErrors,[]);
         await desktop.close();
-        console.log("RIDDIM native WebKit PASS: tablet touch-release/scheduled PCM and desktop worklet, retry, real native signal, themes, live touch knob and presets, fifth instrument, portrait viewport");
+        console.log("RIDDIM native WebKit PASS: tablet and desktop scheduled PCM, real output bus signal, native touch edits and retry");
     }finally{await browser.close();server.close();}
 })().catch(err=>{console.error(err);server.close();process.exitCode=1;});

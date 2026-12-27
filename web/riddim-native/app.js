@@ -12,7 +12,7 @@
 
     let wasm, epoch, lastFrame = -1, pointer = null, ctx, node, bus, mediaDestination;
     let audioPending = false, driver = "", output = "speaker";
-    let directAdapter = null, directTimer = null, preferTouch = false;
+    let directAdapter = null, directTimer = null;
     let underruns = 0, blocks = 0, nativePeak = 0, lastPull = 0, lastStatus = 0, graphSince = 0;
     const audioButton = document.getElementById("audio"), routeButton = document.getElementById("route");
     const media = document.getElementById("mediaOutput");
@@ -108,7 +108,7 @@
         audioPending = true;
         const current = ctx;
         try {
-            await current.audioWorklet.addModule("pcm-worklet.js?v=audio3");
+            await current.audioWorklet.addModule("pcm-worklet.js?v=audio3b");
             if (current !== ctx || driver) return;
             const next = new AudioWorkletNode(current, "pocketos-pcm", {
                 numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2]
@@ -170,8 +170,7 @@
         } catch (_) { speaker(); }
     }
 
-    function unlock(retry = false, touch = false) {
-        preferTouch ||= touch;
+    function unlock(retry = false) {
         if (!wasm) return;
         try {
             if (!ctx || ctx.state === "closed") {
@@ -192,12 +191,14 @@
                 graphSince = performance.now();
             }
             resume();
-            // Touch input selects the normal Web Audio buffer-source route
-            // even if a WebKit viewer misreports navigator.maxTouchPoints.
-            if (!driver && (preferTouch || navigator.maxTouchPoints > 0 || !ctx.audioWorklet || retry)) {
-                direct();
-            } else if (!driver && ctx.audioWorklet) {
-                void worklet();
+            // Use the same verified buffer-source path on every browser.
+            // AudioWorklet remains a fallback if buffer creation is unavailable.
+            if (!driver) {
+                try { direct(); }
+                catch (e) {
+                    if (ctx.audioWorklet) void worklet();
+                    else throw e;
+                }
             } else if (retry && driver === "worklet" &&
                 (!lastPull || performance.now() - lastPull > 1500)) {
                 direct();
@@ -220,7 +221,6 @@
     screen.addEventListener("pointerdown", ev => {
         if (!wasm || pointer !== null) return;
         ev.preventDefault();
-        preferTouch ||= ev.pointerType === "touch";
         pointer = ev.pointerId;
         screen.setPointerCapture(pointer);
         place(ev,true);
@@ -233,10 +233,10 @@
             place(ev,false);
             pointer = null;
             // pointerdown on a touch screen is not Safari user activation.
-            unlock(false, ev.pointerType === "touch");
+            unlock();
         }
     });
-    screen.addEventListener("touchend", () => unlock(false, true), {passive:true});
+    screen.addEventListener("touchend", () => unlock(), {passive:true});
     screen.addEventListener("click", () => unlock());
     screen.addEventListener("pointercancel", () => {
         if (wasm) wasm._riddim_cancel();
