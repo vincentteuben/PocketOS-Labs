@@ -60,6 +60,13 @@ edit(path, "return new GEGLTexture(name, size, single_channel);", """return new 
     case video::EDT_SOFTWARE:
         return new video::CFenixTexture(name.c_str(), {size,size});""")
 # Shared CPU rasterizer, using its own prefixed entry points.
+# GL4ES's header automatically mangles gl* on Emscripten. The adapter has
+# its own nbgl* prefix: use a disposable header copy without that mangle.
+# Never touch the accepted Neverball header or adapter.
+headers = stk / "fenix-headers"
+shutil.copytree(gl / "include", headers, dirs_exist_ok=True)
+edit(headers / "GL/gl.h", '#if defined(USE_MGL_NAMESPACE)\n#include "gl_mangle.h"\n#endif',
+     '// FENIX supplies its own prefixed GL declarations via gl_names.h.')
 p = irr / "CMakeLists.txt"
 with p.open("a") as out:
     out.write(f'''
@@ -68,8 +75,15 @@ target_sources(stkirrlicht PRIVATE
     source/Irrlicht/CFenixDriver.cpp
     "{nb}/adapter.cpp"
     "{generated}/fenix3d.cpp")
-target_include_directories(stkirrlicht PRIVATE "{nb}" "{generated}" "{gl}/include")
-set_property(TARGET stkirrlicht PROPERTY CXX_STANDARD 17)
+target_include_directories(stkirrlicht PRIVATE "{nb}" "{generated}" "{headers}")
+# The pinned Irrlicht CMakeLists sets -std=gnu++0x in CMAKE_CXX_FLAGS.
+# A target CXX_STANDARD alone can be omitted by CMake when the compiler
+# already defaults to C++17. Append the flag explicitly at source level.
+set_source_files_properties(
+    source/Irrlicht/CFenixDriver.cpp
+    "{nb}/adapter.cpp"
+    "{generated}/fenix3d.cpp"
+    PROPERTIES COMPILE_FLAGS "-std=c++17")
 ''')
 # GE includes the driver header; avoid requiring C++17 in upstream GE.
 h = dst / "CFenixDriver.h"

@@ -38,8 +38,23 @@ rsync -a --delete --exclude=.git "$STK_CODE/" "$game/"
 # No game data is needed to compile.
 mkdir -p "$game/data"
 python3 tools/supertuxkart/overlay.py "$game" "$ROOT" "$FENIX" "$GL_HEADERS"
-emcmake cmake -S "$game" -B "$OUT/game-build" -DCMAKE_BUILD_TYPE=Release \
+emcmake cmake -S "$game" -B "$OUT/game-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
     -DSTK_WASM_PREFIX="$OUT/deps" -DNO_SHADERC=on -DCHECK_ASSETS=off
+# Fail early if upstream CMake overrides the adapter's required language level.
+python3 - "$OUT/game-build/compile_commands.json" <<'PYTHON'
+import json, shlex, sys
+from pathlib import Path
+entries = json.load(open(sys.argv[1]))
+for name in ("CFenixDriver.cpp", "adapter.cpp", "fenix3d.cpp"):
+    matches = [e for e in entries if Path(e["file"]).name == name and
+               "stkirrlicht" in e.get("command", " ".join(e.get("arguments", [])))]
+    assert len(matches) == 1, (name, len(matches))
+    e = matches[0]
+    flags = e.get("arguments") or shlex.split(e["command"])
+    standards = [f for f in flags if f.startswith("-std=")]
+    assert standards and standards[-1] in ("-std=c++17", "-std=gnu++17"), (name, standards)
+    print("FAST compile standard:", name, standards[-1], flush=True)
+PYTHON
 cmake --build "$OUT/game-build" --target supertuxkart -j "${JOBS:-4}"
 test -s "$OUT/game-build/bin/supertuxkart.wasm"
 test -s "$OUT/game-build/bin/supertuxkart.js"
