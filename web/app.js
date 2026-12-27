@@ -61,7 +61,7 @@ function updateAudioDiagnostic() {
     if (!$("audioDiagnostic").hidden) {
         $("audioDiagnostic").textContent = "Audio " + d.state + " / " + d.route +
             " · signaal " + (d.testPeak * 100).toFixed(0) + "% · FX " + d.effects +
-            " · muziek " + d.songs + " · stemmen " + d.notes +
+            " · " + (d.instrumentBank || "legacy") + " · muziek " + d.songs + " · stemmen " + d.notes +
             (d.error ? " · " + d.error : "");
     }
 }

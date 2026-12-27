@@ -87,11 +87,171 @@
         return { notes, duration: Math.max(0.1, time) };
     }
 
+    // Original two-operator FM patches in General MIDI program order.
+    // Ratio, modulation index, attack/decay (s), sustain, release (s),
+    // relative level, and the fraction of modulation retained at sustain.
+    // No proprietary OPL ROM, instrument definitions or score data.
+    const FM_PATCHES = [
+        // Pianos: bright attack, rapidly softening harmonics.
+        [1,3.8,.003,.48,.22,.19,.91,.17], [1,5.6,.002,.32,.24,.14,.83,.26],
+        [2,3.3,.005,.54,.32,.24,.84,.38], [1,2.1,.008,.37,.31,.23,.90,.28],
+        [1,1.8,.006,.65,.37,.22,.91,.22], [3,2.7,.005,.58,.31,.24,.76,.34],
+        [3,4.2,.002,.16,.12,.08,.71,.44], [2,5.4,.001,.12,.21,.08,.76,.57],
+        // Chromatic percussion: inharmonic bell and mallet spectra.
+        [3.5,2.2,.001,.36,.04,.16,.72,.10], [4.1,3.0,.001,.22,.03,.20,.70,.11],
+        [2.76,3.2,.004,1.0,.12,.5,.75,.19], [1.01,2.5,.008,.65,.17,.35,.77,.31],
+        [1,1.6,.002,.24,.08,.09,.9,.13], [2,1.8,.001,.16,.04,.06,.87,.16],
+        [3.46,4.5,.002,.95,.09,.40,.65,.28], [2,3.1,.003,.32,.18,.19,.8,.42],
+        // Organs: strong sustained body and gated release.
+        [2,1.7,.007,.13,.86,.06,.88,.90], [1,4.2,.002,.13,.76,.08,.76,.82],
+        [3,1.5,.007,.20,.91,.08,.83,.98], [1,1.4,.02,.22,.88,.12,.82,.87],
+        [2,2.6,.009,.12,.86,.07,.87,.90], [1,2.4,.012,.22,.88,.13,.83,.86],
+        [1,3.4,.025,.18,.76,.16,.78,.85], [2,3.0,.006,.18,.73,.11,.80,.85],
+        // Guitars: defined picking transient, warm or aggressive decay.
+        [2,2.5,.002,.28,.13,.10,.95,.23], [2,4.3,.002,.23,.18,.11,.87,.38],
+        [1,2.0,.004,.40,.35,.15,.87,.43], [2,3.4,.002,.32,.29,.12,.84,.48],
+        [2,4.8,.001,.10,.14,.05,.80,.36], [1,5.2,.003,.17,.68,.09,.78,.74],
+        [1,7.0,.003,.16,.77,.11,.75,.85], [3,3.7,.001,.52,.11,.16,.72,.18],
+        // Bass: weight, restrained upper registers, distinct plucked attack.
+        [1,2.9,.003,.20,.40,.10,1.08,.38], [1,2.3,.004,.22,.74,.12,1.04,.46],
+        [2,3.1,.005,.32,.57,.13,1.01,.50], [1,1.7,.015,.29,.67,.15,1.02,.52],
+        [2,5.5,.001,.12,.35,.09,.92,.35], [3,4.1,.002,.16,.27,.11,.91,.42],
+        [1,3.7,.002,.20,.74,.09,1.02,.67], [2,2.6,.006,.25,.82,.12,.97,.72],
+        // Strings: bows, plucks, harp and timpani.
+        [2,2.7,.035,.23,.75,.17,.74,.62], [1,2.2,.046,.30,.78,.24,.77,.65],
+        [1,1.8,.052,.35,.82,.23,.83,.58], [1,1.4,.045,.30,.82,.20,.95,.52],
+        [2,3.0,.06,.28,.76,.21,.76,.68], [2,2.8,.002,.25,.07,.09,.86,.18],
+        [1,1.9,.002,.64,.14,.32,.88,.22], [1.49,2.6,.001,.30,.12,.15,1.0,.15],
+        // Ensembles: slower onset for sustained textures, punchy hit.
+        [2,2.1,.06,.42,.80,.28,.77,.72], [1,1.9,.10,.40,.88,.45,.73,.62],
+        [1,3.2,.026,.26,.81,.17,.79,.78], [2,3.9,.04,.30,.72,.25,.74,.72],
+        [2,1.2,.07,.26,.81,.25,.83,.61], [3,1.4,.035,.30,.78,.25,.79,.72],
+        [1,2.9,.018,.25,.74,.20,.78,.62], [1,5.5,.001,.28,.10,.12,.94,.36],
+        // Brass: modulation blooms during the attack.
+        [1,4.5,.018,.19,.78,.09,.84,.73], [1,3.3,.026,.25,.80,.12,.91,.76],
+        [1,2.7,.029,.25,.83,.14,.97,.72], [2,3.0,.009,.16,.71,.09,.84,.62],
+        [1,2.0,.038,.29,.83,.17,.89,.73], [1,4.4,.017,.24,.79,.12,.85,.82],
+        [1,5.2,.01,.23,.72,.16,.81,.85], [2,3.6,.014,.26,.74,.15,.85,.79],
+        // Reeds: rich, predominantly odd harmonic spectra.
+        [2,2.5,.013,.21,.86,.11,.86,.76], [2,3.3,.017,.23,.83,.13,.84,.77],
+        [1,2.8,.02,.27,.80,.12,.88,.70], [1,2.5,.028,.29,.83,.17,.92,.76],
+        [2,4.0,.015,.24,.76,.13,.78,.74], [2,3.5,.022,.28,.80,.18,.8,.77],
+        [1,2.9,.025,.29,.78,.16,.89,.78], [2,1.95,.016,.20,.85,.12,.89,.80],
+        // Pipes: restrained modulation and soft breath-like onset.
+        [2,.65,.026,.24,.85,.11,.69,.65], [2,1.1,.022,.25,.85,.12,.80,.61],
+        [2,1.45,.013,.18,.81,.09,.82,.62], [1,.75,.010,.20,.79,.13,.81,.52],
+        [2,2.3,.04,.27,.76,.17,.74,.54], [3,1.25,.027,.2,.76,.14,.77,.53],
+        [2,.35,.028,.22,.83,.14,.72,.60], [1,.4,.022,.16,.82,.12,.77,.65],
+        // Synth leads: FM chip bite without band-unlimited square/saw waves.
+        [2,2.9,.004,.15,.90,.06,.80,.94], [1,5.4,.004,.20,.87,.07,.78,.94],
+        [1,2.1,.008,.18,.84,.13,.88,.81], [3,3.2,.003,.14,.72,.08,.76,.71],
+        [2,1.5,.03,.25,.80,.18,.79,.78], [1,7.2,.004,.20,.87,.1,.76,.91],
+        [2,4.1,.017,.31,.80,.19,.77,.82], [1,3.6,.007,.23,.79,.1,.88,.84],
+        // Pads: slow attack/release and different spectral motion.
+        [3,1.5,.16,.40,.82,.42,.67,.73], [1,2.5,.18,.54,.88,.42,.72,.56],
+        [2,.9,.12,.38,.84,.38,.78,.64], [3.5,2.4,.10,.62,.75,.46,.66,.72],
+        [2,1.8,.20,.46,.82,.44,.72,.62], [1,1.6,.14,.51,.79,.35,.77,.71],
+        [2.01,2.0,.21,.54,.83,.46,.71,.78], [3,2.7,.13,.42,.75,.38,.65,.70],
+        // Effects: sweeping and bell-like synthetic timbres.
+        [3.01,2.8,.08,.44,.61,.35,.68,.47], [4.2,3.5,.035,.63,.58,.41,.66,.65],
+        [2.7,3.0,.05,.56,.67,.36,.73,.62], [5.1,2.6,.008,.52,.48,.38,.63,.35],
+        [3,4.6,.06,.34,.65,.22,.68,.74], [1.41,1.8,.16,.46,.72,.38,.73,.56],
+        [2,5.5,.15,.51,.79,.32,.65,.83], [4,4.4,.04,.41,.61,.28,.66,.64],
+        // Ethnic: plucked, struck and reedy voices.
+        [2,4.0,.002,.54,.18,.21,.82,.40], [3,3.5,.001,.30,.14,.10,.83,.38],
+        [2,3.2,.003,.34,.16,.16,.85,.28], [3,4.8,.002,.22,.13,.10,.78,.40],
+        [2.4,2.5,.003,.63,.15,.29,.76,.18], [2,4.2,.035,.32,.82,.17,.80,.83],
+        [1,3.1,.018,.31,.84,.19,.81,.78], [2,4.8,.016,.24,.81,.15,.77,.75],
+        // Percussive melodic patches.
+        [2.76,4.4,.001,.36,.04,.22,.69,.12], [1.49,3.8,.001,.16,.04,.12,.91,.14],
+        [3.02,4.7,.001,.37,.03,.19,.76,.10], [1.33,2.5,.001,.21,.08,.13,.94,.15],
+        [1.42,3.0,.001,.19,.05,.1,.95,.12], [1,6.0,.001,.12,.05,.07,.86,.12],
+        [4,3.5,.002,.14,.10,.08,.69,.23], [3.1,5.0,.08,.35,.22,.27,.67,.37],
+        // Miscellaneous effects, still fully synthetic.
+        [2.4,6.0,.008,.14,.16,.07,.66,.44], [5.1,1.7,.045,.21,.42,.2,.68,.65],
+        [3.8,4.0,.17,.35,.48,.35,.65,.58], [6.9,2.7,.025,.15,.25,.12,.65,.36],
+        [2,5.5,.002,.12,.25,.10,.75,.72], [3.1,3.2,.045,.40,.70,.23,.70,.72],
+        [4.6,4.8,.015,.21,.30,.14,.71,.48], [1.5,7.2,.001,.10,.02,.09,.84,.12]
+    ];
+
+    function fmPatch(program) {
+        return FM_PATCHES[clamp(program | 0, 0, 127)];
+    }
+
+    // General MIDI percussion voices; pitch, duration and noise proportion.
+    // The short buffers are generated on demand, never loaded as samples.
+    const DRUMS = [
+        ["kick",53,.24,.10], ["kick",65,.19,.07], ["click",780,.065,.30],
+        ["snare",185,.19,.78], ["clap",700,.17,.95], ["snare",225,.16,.85],
+        ["tom",105,.29,.14], ["hat",7400,.075,.65], ["tom",125,.26,.16],
+        ["hat",6300,.13,.72], ["tom",145,.24,.18], ["hat",6800,.39,.70],
+        ["tom",165,.23,.18], ["tom",196,.21,.17], ["metal",4100,.68,.74],
+        ["tom",234,.20,.15], ["metal",5100,.56,.55], ["metal",950,.25,.26],
+        ["click",3300,.18,.42], ["metal",2900,.58,.79], ["metal",2800,.31,.18],
+        ["metal",4900,.37,.80], ["metal",1350,.23,.22], ["metal",6500,.51,.70],
+        ["metal",4600,.47,.45], ["tom",420,.13,.16], ["tom",305,.17,.20],
+        ["tom",385,.12,.12], ["tom",340,.18,.16], ["tom",260,.20,.16],
+        ["tom",820,.14,.20], ["tom",640,.20,.24], ["click",3000,.23,.86],
+        ["click",4200,.12,.76], ["metal",2100,.29,.27], ["metal",1750,.33,.23],
+        ["hat",5200,.19,.88], ["hat",7600,.16,.96], ["click",2100,.11,.07],
+        ["click",1600,.29,.11], ["clap",3200,.12,.86], ["clap",2200,.19,.91],
+        ["click",2500,.065,.24], ["click",2000,.073,.22], ["click",1700,.085,.24],
+        ["metal",3100,.07,.07], ["metal",2800,.41,.07]
+    ];
+
+    function drumPCM(note, rate) {
+        const [kind, hz, duration, mix] = DRUMS[clamp((note | 0) - 35, 0, 46)];
+        const pcm = new Float32Array(Math.ceil(duration * rate));
+        let phase = 0, low = 0, old = 0, peak = 0;
+        let seed = (note + 1) * 0x45d9f3b | 0;
+        const alpha = 1 - Math.exp(-2 * Math.PI * Math.min(hz, 6500) / rate);
+        for (let i = 0; i < pcm.length; i++) {
+            const t = i / rate, x = t / duration;
+            seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+            const noise = (seed >>> 0) / 2147483648 - 1;
+            low += alpha * (noise - low);
+            const high = noise - low, snap = noise - old;
+            old = noise;
+            const pitch = hz * (1 + (kind === "kick" ? 2.8 : .27) * Math.exp(-t * 65));
+            phase += 2 * Math.PI * Math.min(pitch, rate * .2) / rate;
+            let body = Math.sin(phase), grit = low;
+            if (kind === "snare") grit = .65 * high + .35 * low;
+            if (kind === "hat" || kind === "metal") {
+                body = Math.sin(phase + 2.1 * Math.sin(phase * 1.41)) * Math.sin(phase * .73);
+                grit = .65 * high + .35 * snap;
+            }
+            if (kind === "clap") {
+                body = 0;
+                grit = high * (.35 + .65 * Math.exp(-((t * 95) % 1) * 5));
+            }
+            if (kind === "click") grit = snap;
+            const attack = Math.min(1, t / .0015);
+            const envelope = attack * Math.exp(-x * (kind === "kick" ? 5 : 6.5)) * Math.min(1, (1-x) * 12);
+            const y = envelope * (body * (1-mix) + grit * mix);
+            pcm[i] = y;
+            peak = Math.max(peak, Math.abs(y));
+        }
+        // Identical nominal peak across drums; velocity controls loudness.
+        if (peak) for (let i = 0; i < pcm.length; i++) pcm[i] *= .88 / peak;
+        return pcm;
+    }
+
+    function envelope(param, start, duration, attack, decay, release, peak, sustain) {
+        const rise = Math.min(attack, duration * .5);
+        const fall = Math.min(decay, Math.max(0, duration - rise));
+        param.setValueAtTime(0, start);
+        param.linearRampToValueAtTime(peak, start + rise);
+        param.linearRampToValueAtTime(peak * sustain, start + rise + fall);
+        param.setValueAtTime(peak * sustain, start + duration);
+        param.linearRampToValueAtTime(0, start + duration + release);
+    }
+
     class LabAudio {
         constructor() {
             this.ctx = null;
             this.effects = new Map();
             this.buffers = new Map();
+            this.drums = new Map();
             this.song = null;
             this.playing = false;
             this.voices = new Set();
@@ -139,9 +299,6 @@
             } else this.master.connect(this.output);
             this.output.connect(this.ctx.destination);
 
-            this.noise = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate / 4), this.ctx.sampleRate);
-            const pcm = this.noise.getChannelData(0);
-            for (let i = 0; i < pcm.length; i++) pcm[i] = Math.random() * 2 - 1;
         }
 
         choosePlaybackSession() {
@@ -289,7 +446,7 @@
             return {
                 state: this.ctx ? this.ctx.state : "not started",
                 route: this.route, muted: this.muted,
-                peak: this.signalPeak, testPeak: this.testPeak,
+                peak: this.signalPeak, testPeak: this.testPeak, instrumentBank: "FM128",
                 effects: this.effectsStarted, songs: this.songsRegistered,
                 notes: this.notesStarted, error: this.lastError
             };
@@ -349,33 +506,72 @@
         }
 
         note(voice, when, length) {
-            if (this.voices.size >= 48) return;
+            if (this.voices.size >= 48 || !Number.isFinite(length) || length <= 0) return;
             const ctx = this.ctx, gain = ctx.createGain();
-            let source;
-            if (voice.percussion) {
-                source = ctx.createBufferSource();
-                source.buffer = this.noise;
-                source.playbackRate.value = voice.note > 60 ? 2 : 1;
-                length = Math.min(length, 0.13);
-            } else {
-                source = ctx.createOscillator();
-                source.type = ["triangle", "sine", "sawtooth", "square"][Math.floor(voice.program / 8) % 4];
-                source.frequency.value = 440 * Math.pow(2, (voice.note - 69) / 12);
-            }
-            const amplitude = 0.075 * voice.velocity / 127 * voice.volume / 127;
-            gain.gain.setValueAtTime(0, when);
-            gain.gain.linearRampToValueAtTime(amplitude, when + Math.min(0.009, length / 3));
-            gain.gain.setValueAtTime(amplitude * 0.72, when + Math.max(0.012, length - 0.015));
-            gain.gain.linearRampToValueAtTime(0, when + length + 0.025);
-
-            source.connect(gain);
             const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-            if (pan) { pan.pan.value = (voice.pan - 64) / 64; gain.connect(pan); pan.connect(this.music); }
-            else gain.connect(this.music);
-            this.voices.add(source);
-            source.onended = () => this.voices.delete(source);
-            source.start(when);
-            source.stop(when + length + 0.03);
+            const nodes = [gain];
+            const sources = [];
+            const amplitude = .105 * Math.pow(clamp(voice.velocity / 127, 0, 1), 1.4) *
+                clamp(voice.volume / 127, 0, 1);
+
+            let end;
+            if (voice.percussion) {
+                const key = clamp(voice.note | 0, 35, 81);
+                if (!this.drums.has(key)) {
+                    const pcm = drumPCM(key, ctx.sampleRate);
+                    const buffer = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
+                    buffer.getChannelData(0).set(pcm);
+                    this.drums.set(key, buffer);
+                }
+                const source = ctx.createBufferSource();
+                source.buffer = this.drums.get(key);
+                source.connect(gain);
+                gain.gain.setValueAtTime(amplitude * 1.12, when);
+                end = when + source.buffer.duration;
+                sources.push(source);
+            } else {
+                const [ratio, index, attack, decay, sustain, release, level, color] = fmPatch(voice.program);
+                const carrier = ctx.createOscillator(), modulator = ctx.createOscillator();
+                const depth = ctx.createGain();
+                const hz = 440 * Math.pow(2, (clamp(voice.note, 0, 127) - 69) / 12);
+                const modHz = Math.min(hz * ratio, ctx.sampleRate * .20);
+                const excursion = Math.max(0, Math.min(modHz * index, ctx.sampleRate * .43 - hz - modHz));
+                carrier.type = modulator.type = "sine";
+                carrier.frequency.value = hz;
+                modulator.frequency.value = modHz;
+
+                // Audio-rate frequency modulation, with a second envelope for
+                // the changing spectrum (bright attack, mellow sustain).
+                modulator.connect(depth);
+                depth.connect(carrier.frequency);
+                carrier.connect(gain);
+                envelope(depth.gain, when, length, attack, decay, release, excursion, color);
+                envelope(gain.gain, when, length, attack, decay, release, amplitude * level, sustain);
+                end = when + length + release;
+                sources.push(carrier, modulator);
+                nodes.push(depth);
+            }
+
+            if (pan) {
+                pan.pan.value = clamp((voice.pan - 64) / 64, -1, 1);
+                gain.connect(pan); pan.connect(this.music);
+                nodes.push(pan);
+            } else gain.connect(this.music);
+
+            // One logical voice (not one oscillator) counts towards polyphony.
+            // Stop every operator together on pause, track change or HOME.
+            const active = {stop: () => {
+                for (const source of sources) { try { source.stop(); } catch {} }
+            }};
+            this.voices.add(active);
+            sources[0].onended = () => {
+                this.voices.delete(active);
+                for (const node of [...sources, ...nodes]) node.disconnect();
+            };
+            for (const source of sources) {
+                source.start(when);
+                source.stop(end + .005);
+            }
             this.notesStarted++;
         }
 
@@ -435,6 +631,6 @@
         musicPlaying() { return this.playing || !!this.paused; }
     }
 
-    if (typeof module !== "undefined" && module.exports) module.exports = {decodeEffect, decodeMus, LabAudio};
+    if (typeof module !== "undefined" && module.exports) module.exports = {decodeEffect, decodeMus, LabAudio, fmPatch, drumPCM};
     else root.LabAudio = LabAudio;
 })(globalThis);

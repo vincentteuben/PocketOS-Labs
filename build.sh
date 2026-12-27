@@ -25,6 +25,7 @@ case "${1:-fast}" in
             node tests/first_contact_test.cjs --schema-only
             node tests/todo_mesh_test.cjs --schema-only
         fi
+        node tests/web_audio_test.cjs
         node tests/permanent_contact_test.mjs
         node tests/radio_admin_test.mjs
         node tests/fortress_test.mjs

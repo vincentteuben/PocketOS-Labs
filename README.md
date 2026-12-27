@@ -88,8 +88,11 @@ into WebAssembly memory, never uploaded or persisted by the site.
 Multitouch, keyboard, measured framebuffer presentation FPS, and WebAudio
 are provided by browser adapters. Exact engine sound-effect samples and
 the user-supplied MUS score are played from the WAD. Music uses a generic
-WebAudio synthesizer with approximate instrument timbres, not an original
-OPL emulator; pitch bends and MIDI-only WADs are not yet supported.
+two-operator WebAudio FM synth (FM128): 128 original GM-ordered patches,
+independent amplitude/modulation envelopes, and 47 synthesized drum voices.
+The 48-voice limit counts logical notes, not FM operators. It is inspired by
+classic FM cards, not an exact OPL emulator or a proprietary instrument bank.
+Pitch bends and MIDI-only WADs are not yet supported.
 The browser pauses rendering when hidden; audio must be activated by touch
 on iOS. Start or **Test geluid** resumes WebAudio during the actual trusted
 tap, selects the playback audio session where supported, and plays a brief
@@ -106,6 +109,7 @@ Build with a clean Emscripten 3.1.74 environment:
 ```sh
 python3 tools/build_web.py
 node tests/web_audio_test.cjs
+node tests/web_fm_test.cjs  # Playwright WebKit, synthetic notes only
 python3 -m http.server 8080 --directory build/web
 ```
 

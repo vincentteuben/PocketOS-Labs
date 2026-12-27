@@ -3,6 +3,10 @@ const path = require("node:path");
 const http = require("node:http");
 const fs = require("node:fs");
 const {webkit} = require("playwright");
+const {execFileSync} = require("node:child_process");
+
+// Verify the actual FM graph independently of the game/WAD.
+execFileSync(process.execPath, [path.join(__dirname, "web_fm_test.cjs")], {stdio: "inherit"});
 
 (async () => {
     const root = path.resolve(__dirname, "../build/web");
