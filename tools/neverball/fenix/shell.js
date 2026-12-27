@@ -30,8 +30,34 @@
     const originalFilesystem=Neverball.initFilesystem;
     Neverball.initFilesystem=async function() {
         console.log('PocketOS FENIX: mounting saved data');
-        await originalFilesystem.call(this);
-        console.log('PocketOS FENIX: saved data ready');
+        const fs=this._module.FS, idb=this._module.IDBFS;
+        const remote=idb.getRemoteSet;
+        // An IndexedDB open/cursor may never call back (WebKit private mode
+        // or blocked storage). Bound the remote read before reconciliation.
+        // Ignore late callbacks, so no restore can overwrite session data.
+        if(typeof remote==='function')idb.getRemoteSet=(mount,callback)=>{
+            let settled=false;
+            const finish=(...result)=>{
+                if(settled)return;
+                settled=true;clearTimeout(timer);callback(...result);
+            };
+            const timer=setTimeout(()=>finish(Error('Save storage timed out')),4000);
+            try{remote.call(idb,mount,finish);}catch(error){finish(error);}
+        };
+        try {
+            await originalFilesystem.call(this);
+            window.neverballSaveMode='persistent';
+            console.log('PocketOS FENIX: saved data ready');
+        } catch(error) {
+            // The underlying /neverball directory is MEMFS. Never delete or
+            // write the blocked database; continue with a session-only mount.
+            if(!fs.analyzePath('/neverball').exists)fs.mkdir('/neverball');
+            else if(fs.lookupPath('/neverball',{follow_mount:false}).node.mounted)fs.unmount('/neverball');
+            window.neverballSaveMode='session';
+            console.warn('PocketOS FENIX: save storage unavailable; session only',error);
+        } finally {
+            idb.getRemoteSet=remote;
+        }
     };
     Neverball.prepareApp=function() {
         if(preparing)return preparing;
@@ -83,6 +109,7 @@
             if (!Neverball._module) throw Error('Game runtime did not load');
             console.log('PocketOS FENIX: entering game');
             Neverball.run();
+            if(window.neverballSaveMode==='session')status.textContent='Session only · saves unavailable';
         } catch (error) {
             Neverball.setStatusText('Unable to start: ' + error.message);
             console.error(error);
@@ -168,7 +195,7 @@
                 status.textContent='Starting Silk…';
                 shell=await createNeverballSilk();
                 if(!shell._nb_shell_start())throw Error('Silk boot failed');
-                status.textContent='';
+                status.textContent=window.neverballSaveMode==='session'?'Session only · saves unavailable':'';
             }
             if(id!==generation||!Neverball.isRunning)return;
             Neverball.pauseOnPointerRelease=false;

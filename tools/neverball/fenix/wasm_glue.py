@@ -24,7 +24,16 @@ def patch_glue(directory):
         text = path.read_text()
         if text.count(old) != 1:
             raise RuntimeError(f"Unexpected Emscripten instantiation glue: {name}")
-        path.write_text(text.replace(old, new))
+        text = text.replace(old, new)
+        if name == "neverball.js":
+            # Neverball's offline build disables its native fetch feature.
+            # Emscripten's unused download cache nevertheless opens IndexedDB
+            # as a mandatory run dependency. WebKit may never answer.
+            cache = 'Fetch.init();'
+            if text.count(cache) != 1:
+                raise RuntimeError("Unexpected Emscripten fetch bootstrap")
+            text = text.replace(cache, 'Fetch.xhrs=new HandleAllocator;Fetch.dbInstance=false;')
+        path.write_text(text)
 
 
 if __name__ == "__main__":

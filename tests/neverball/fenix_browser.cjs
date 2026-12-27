@@ -40,6 +40,19 @@ const fs = require('node:fs');
             if(navigator.storage)Object.defineProperty(navigator.storage,'persist',{
                 configurable:true,value:()=>{window.persistRequests++;return new Promise(()=>{});}
             });
+            // The offline build must not wait for Emscripten's unused
+            // fetch cache, even when its IndexedDB open never completes.
+            window.fetchCacheRequests=0;
+            if(window.indexedDB) {
+                const open=IDBFactory.prototype.open;
+                IDBFactory.prototype.open=function(name,...args) {
+                    if(name==='emscripten_filesystem') {
+                        window.fetchCacheRequests++;
+                        return {};
+                    }
+                    return open.call(this,name,...args);
+                };
+            }
             HTMLCanvasElement.prototype.getContext=function(kind,...args){
                 if(String(kind).toLowerCase().includes('webgl')){window.gpuRequests++;throw Error('GPU context forbidden');}
                 return original.call(this,kind,...args);
@@ -70,6 +83,8 @@ const fs = require('node:fs');
             throw error;
         }
         assert.equal(await page.evaluate(()=>window.persistRequests),0,'Startup does not request persistent storage permission');
+        assert.equal(await page.evaluate(()=>window.fetchCacheRequests),0,'Offline runtime does not open the unused fetch cache');
+        assert(['persistent','session'].includes(await page.evaluate(()=>window.neverballSaveMode)),'Save mode explicitly selected');
         await page.waitForFunction(() => {
             const c = document.querySelector('#canvas');
             return c && c.width > 0 && c.height > 0 && Neverball._module.fenixStats?.frames>=3 && Neverball._module.fenixStats?.triangles>10;
