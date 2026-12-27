@@ -17,14 +17,13 @@ assert.deepEqual(parseManifest({path: "demo/fixture.wad"}), {path: "demo/fixture
 (async () => {
     const entries = new Map(), requests = [];
     let offline = false, corrupt = false, removed = false;
-    const cache = {
-        match: async key => entries.get(key)?.clone(),
-        put: async (key, response) => entries.set(key, response.clone()),
+    const store = {
+        get: async key => entries.get(key),
+        put: async (key, record) => entries.set(key, record),
         delete: async key => entries.delete(key)
     };
     const env = {
         crypto: webcrypto,
-        caches: {open: async name => {assert.equal(name,CACHE); return cache;}},
         fetch: async url => {
             requests.push(url);
             if (offline) throw Error("offline");
@@ -35,43 +34,44 @@ assert.deepEqual(parseManifest({path: "demo/fixture.wad"}), {path: "demo/fixture
             throw Error("Unexpected URL " + url);
         }
     };
-    const discovered = await discover(base,env);
+    const discovered = await discover(base,env,store);
     assert.deepEqual(discovered,config);
-    const first = await load(discovered,base,env);
+    const first = await load(discovered,base,env,store);
     assert.equal(first.cached,true);
     assert.equal(first.source,"network");
     assert.deepEqual(new Uint8Array(await first.blob.arrayBuffer()),data);
-    assert(entries.has(wadUrl) && entries.has(manifestUrl));
+    assert(entries.has(manifestUrl));
+    assert.deepEqual(entries.get(manifestUrl).manifest,config);
 
     offline = true;
-    const fallback = await discover(base,env);
+    const fallback = await discover(base,env,store);
     assert.deepEqual(fallback,config);
-    const second = await load(fallback,base,env);
+    const second = await load(fallback,base,env,store);
     assert.equal(second.source,"cache");
     assert.equal(requests.filter(url => url === wadUrl).length,1);
     offline = false;
-    entries.set(wadUrl,new Response(new Uint8Array(data.length)));
-    const repaired = await load(config,base,env);
+    entries.set(manifestUrl,{manifest:config,data:new ArrayBuffer(data.length)});
+    const repaired = await load(config,base,env,store);
     assert.equal(repaired.source,"network");
     assert.equal(requests.filter(url => url === wadUrl).length,2);
-    entries.delete(wadUrl);
+    entries.delete(manifestUrl);
     corrupt = true;
-    await assert.rejects(load(config,base,env), /checksum/);
-    assert(!entries.has(wadUrl));
+    await assert.rejects(load(config,base,env,store), /checksum/);
+    assert(!entries.has(manifestUrl));
     corrupt = false;
 
-    const denied = {...env, caches:{open:async()=>{throw Error("denied")}}};
-    const playable = await load(config,base,denied);
+    const denied = {...store, get:async()=>{throw Error("denied")}, put:async()=>{throw Error("denied")}};
+    const playable = await load(config,base,env,denied);
     assert.equal(playable.cached,false);
     assert.equal(playable.blob.size,data.length);
-    const quota = {...env,caches:{open:async()=>({...cache,put:async()=>{throw Error("quota")}})}};
-    assert.equal((await load(config,base,quota)).cached,false);
+    const quota = {...store,put:async()=>{throw Error("quota")}};
+    assert.equal((await load(config,base,env,quota)).cached,false);
 
     const before = entries.size;
-    const legacy = await load({path:"demo/fixture.wad"},base,env);
+    const legacy = await load({path:"demo/fixture.wad"},base,env,store);
     assert.equal(legacy.cached,false);
     assert.equal(entries.size,before);
     removed = true;
-    assert.equal(await discover(base,env),null);
+    assert.equal(await discover(base,env,store),null);
     console.log("IWAD cache FAST: pinned hash, one download, reload, corruption repair, quota fallback, legacy and offline PASS");
 })().catch(error => {console.error(error); process.exitCode = 1;});

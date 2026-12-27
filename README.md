@@ -85,7 +85,7 @@ and a virtual display; no change to PocketOS main or the RAITH targets is
 necessary. Open the Labs Pages deployment in Safari and tap **Start met geluid**.
 The original maintainer-supplied DOOM shareware v1.8 IWAD is automatically
 selected and preloaded; its pinned SHA-256 is checked before caching in
-browser Cache Storage. On subsequent visits it is read from the local cache.
+a single atomic IndexedDB record. On subsequent visits it is read from the local cache.
 Choose another authorized DOOM / DOOM II IWAD in Files at any time before
 starting, or switch back to shareware. Your own file is read into WebAssembly
 memory, never uploaded or persistently cached by the site.

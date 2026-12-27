@@ -43,10 +43,19 @@ execFileSync(process.execPath, [path.join(__dirname, "web_fm_test.cjs")], {stdio
         assert.equal(wadRequests, 1);
         assert(!(await page.locator("#start").isDisabled()));
         // The entire page is still served; both data endpoints are unavailable.
-        // Reload must find the verified default in browser Cache Storage.
+        // Reload must find the verified default in browser IndexedDB storage.
         rejectWad = true; rejectManifest = true;
         await page.reload();
-        await page.waitForFunction(() => document.querySelector("#fileName").textContent.includes("lokaal gecachet"));
+        try {
+            await page.waitForFunction(() => document.querySelector("#fileName").textContent.includes("lokaal gecachet"));
+        } catch (error) {
+            console.error("Cache reload diagnostic", await page.evaluate(async () => ({
+                fileName: document.querySelector("#fileName").textContent,
+                hasManifest: !!defaultWad, loadFailed: defaultFailed,
+                saved: !!(await WadCache.createStore(globalThis).get(new URL("default-iwad.json", document.baseURI).href).catch(() => null))
+            })), {wadRequests, errors});
+            throw error;
+        }
         assert.equal(wadRequests, 1);
         if (process.env.WAD_PATH) {
             await page.locator("#wad").setInputFiles(process.env.WAD_PATH);
