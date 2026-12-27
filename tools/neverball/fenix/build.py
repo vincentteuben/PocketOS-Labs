@@ -80,6 +80,7 @@ static void step(void *data)""")
           #fenix-status {color:white}
         </style></head>''')
         page=base.replace(page,"</body>",'<script src="silk.js"></script><script src="shell.js"></script></body>')
+        page=base.replace(page, '<script async src="neverball.js"', '<script defer src="neverball.js"')
         p.write_text(page)
     # The upstream desktop shader calls are excluded from this Emscripten target.
     # All used fixed-function symbols have a unique prefix to prevent WebGL fallback.

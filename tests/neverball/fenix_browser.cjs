@@ -49,13 +49,13 @@ const fs = require('node:fs');
         page.on('console', msg => { logs.push(msg.text()); console.log('Browser:',msg.text()); });
         const external = [];
         page.on('pageerror', err => { errors.push(err.message); console.error('Page error:',err.message); });
-        await page.route('**/*', route => {
-            if (!route.request().url().startsWith(base)) {
-                external.push(route.request().url());
-                return route.abort();
-            }
-            return route.continue();
+        page.on('request',req=>{
+            if(!req.url().startsWith(base))external.push(req.url());
         });
+        page.on('requestfailed',req=>console.error('Request failed:',req.url(),req.failure()?.errorText));
+        // Do not intercept same-origin data/WASM responses: WebKit's
+        // request interception can stall large downloads. Block only external.
+        await page.route(url=>!url.href.startsWith(base),route=>route.abort());
         await page.goto(base + 'neverball-fenix/');
         await page.locator('#run-button').waitFor();
         await page.waitForFunction(() => !document.querySelector('#run-button').disabled);

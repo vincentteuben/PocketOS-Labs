@@ -23,7 +23,15 @@ jobs:
         if: "github.event.head_commit.message == 'Neverball FENIX: replay browser acceptance on Ubuntu 24.04'"
         run: |
           git fetch --depth=1 origin c83ab339931ad9f291550142f3b4b609bbeabf8f
-          git diff --exit-code FETCH_HEAD HEAD -- tools/neverball ":(exclude)tools/neverball/fenix/shell.js"
+          git diff --exit-code FETCH_HEAD HEAD -- tools/neverball ":(exclude)tools/neverball/fenix/shell.js" ":(exclude)tools/neverball/fenix/build.py"
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import subprocess
+          path="tools/neverball/fenix/build.py"
+          original=subprocess.check_output(["git","show","FETCH_HEAD:"+path]).decode()
+          line='        page=base.replace(page, \'<script async src="neverball.js"\', \'<script defer src="neverball.js"\')\n'
+          assert Path(path).read_text()==original.replace("        p.write_text(page)\n",line+"        p.write_text(page)\n")
+          PYTHON
       - uses: actions/download-artifact@v4
         if: "github.event.head_commit.message == 'Neverball FENIX: replay browser acceptance on Ubuntu 24.04'"
         with:
@@ -38,14 +46,25 @@ jobs:
           python3 - <<'PYTHON'
           from pathlib import Path
           import zipfile
-          dst=Path("build/web/neverball-fenix/neverball-source.zip")
+          directory=Path("build/web/neverball-fenix")
+          html=directory/"index.html"
+          old='<script async src="neverball.js"'
+          new='<script defer src="neverball.js"'
+          assert html.read_text().count(old)==1
+          html.write_text(html.read_text().replace(old,new))
+          dst=directory/"neverball-source.zip"
           tmp=dst.with_suffix(".tmp")
-          entry="labs/tools/neverball/fenix/shell.js"
+          replacements={
+              "labs/tools/neverball/fenix/shell.js":Path("tools/neverball/fenix/shell.js"),
+              "labs/tools/neverball/fenix/build.py":Path("tools/neverball/fenix/build.py"),
+              "neverball/js/index.html":html,
+          }
           with zipfile.ZipFile(dst) as src,zipfile.ZipFile(tmp,"w",zipfile.ZIP_DEFLATED) as out:
               for item in src.infolist():
-                  if item.filename != entry:
+                  if item.filename not in replacements:
                       out.writestr(item,src.read(item))
-              out.write("tools/neverball/fenix/shell.js",entry)
+              for entry,path in replacements.items():
+                  out.write(path,entry)
           tmp.replace(dst)
           PYTHON
       - uses: mymindstorm/setup-emsdk@v14

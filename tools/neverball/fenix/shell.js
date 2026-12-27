@@ -6,6 +6,64 @@
     // Use one guarded launch path for clicks, keyboard activation and touch.
     const play = Neverball._runButton;
     let launching = false;
+    let preparing = null;
+    // Safari/WebKit can stall the generated Emscripten fetch/streaming
+    // loader. Supply its documented preloaded package and wasmBinary hooks
+    // using ordinary ArrayBuffer downloads, with explicit network errors.
+    function binary(file,progress) {
+        return new Promise((resolve,reject) => {
+            const req=new XMLHttpRequest();
+            req.open('GET',new URL(file,document.baseURI).href);
+            req.responseType='arraybuffer';
+            req.timeout=90000;
+            req.onprogress=e=>{if(progress&&e.lengthComputable)progress(e.loaded/e.total);};
+            req.onload=()=>{
+                if(req.status===200&&req.response?.byteLength)resolve(req.response);
+                else reject(Error(file+' HTTP '+req.status));
+            };
+            req.onerror=()=>reject(Error('Network error: '+file));
+            req.ontimeout=()=>reject(Error('Download timed out: '+file));
+            req.onabort=()=>reject(Error('Download cancelled: '+file));
+            req.send();
+        });
+    }
+    const originalFilesystem=Neverball.initFilesystem;
+    Neverball.initFilesystem=async function() {
+        console.log('PocketOS FENIX: mounting saved data');
+        await originalFilesystem.call(this);
+        console.log('PocketOS FENIX: saved data ready');
+    };
+    Neverball.prepareApp=function() {
+        if(preparing)return preparing;
+        preparing=(async()=>{
+            this.setProgress(0);
+            this.setStatusText('Downloading FENIX and level data…');
+            let [data,wasm]=await Promise.all([
+                binary('neverball.data',p=>this.setProgress(p*.9)),
+                binary('neverball.wasm')
+            ]);
+            console.log('PocketOS FENIX: binary downloads ready',data.byteLength,wasm.byteLength);
+            this.setStatusText('Initializing FENIX…');
+            await this.initRuntime(config=>Neverball_createEmscriptenModule({
+                ...config,
+                wasmBinary:new Uint8Array(wasm),
+                getPreloadedPackage:(name,size)=>{
+                    if(!name.endsWith('neverball.data')||data.byteLength!==size)
+                        throw Error('Unexpected game data package');
+                    return data;
+                }
+            }));
+            if(!this._module)throw Error('FENIX initialization failed');
+            this.setProgress(1);
+            this.setStatusText('Ready to play.');
+        })().catch(error=>{preparing=null;throw error;});
+        return preparing;
+    };
+    // neverball.js is deferred until this host has installed its replacement
+    // loader. No persistent permission or automatic first-run prompt.
+    Neverball.prepareLauncher=function() {
+        if(!launching&&!Neverball.isRunning)play.disabled=false;
+    };
     async function launch(event) {
         if (play.disabled || launching || Neverball.isRunning) return;
         event.preventDefault();
