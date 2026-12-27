@@ -39,9 +39,9 @@ const fs = require('node:fs');
             };
         });
         const logs = [];
-        page.on('console', msg => logs.push(msg.text()));
+        page.on('console', msg => { logs.push(msg.text()); console.log('Browser:',msg.text()); });
         const external = [];
-        page.on('pageerror', err => errors.push(err.message));
+        page.on('pageerror', err => { errors.push(err.message); console.error('Page error:',err.message); });
         await page.route('**/*', route => {
             if (!route.request().url().startsWith(base)) {
                 external.push(route.request().url());
@@ -60,6 +60,7 @@ const fs = require('node:fs');
             return c && c.width > 0 && c.height > 0 && Neverball._module.fenixStats?.frames>=3 && Neverball._module.fenixStats?.triangles>10;
         }, null, { timeout: 30000 });
         await page.waitForTimeout(1500);
+        console.log('Initial diagnostics',await page.evaluate(()=>Neverball._module.fenixStats));
         assert(logs.some(line => line.includes('PocketOS Labs: level ready')), 'Selected level must load');
         const first = await page.locator('#canvas').screenshot();
         await page.keyboard.press('Enter');
@@ -72,6 +73,7 @@ const fs = require('node:fs');
         assert(first.length > 2000, 'Rendered canvas screenshot must contain image detail');
         assert(second.length > 2000 && !first.equals(second), 'Frame changes after input');
         await page.screenshot({path: 'build/web-neverball-fenix-ipad.png'});
+        console.log('Opening Silk');
         await page.locator('#fenix-home').tap();
         await page.waitForFunction(()=>window.neverballSilk?.visible&&window.neverballSilk.mode===1, null, {timeout:30000});
         const held=await page.evaluate(()=>Neverball._module.fenixStats.frames);
