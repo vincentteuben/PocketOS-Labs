@@ -22,11 +22,14 @@ const files=new Set(["index.html","game.data","assets.js","supertuxkart.js","sup
             const browser=await engine.launch({headless:true});
             const page=await browser.newPage({viewport:{width:1024,height:768},hasTouch:true,isMobile:true});
             const errors=[];
+            const status=()=>page.locator('#status').textContent();
+            const ensure=async()=>assert(!/^(Game failed|Unable to load|Startup failed|Silk unavailable):/.test(await status()),await status());
             page.on("console",m=>console.log(name,m.type(),m.text().slice(0,1000)));
             page.on("pageerror",e=>{errors.push(e.message);console.error(name,e);});
             try{
                 await page.addInitScript(()=>{
                     window.gpuRequests=0;
+                    window.stkFailed=()=>/^(Game failed|Unable to load|Startup failed|Silk unavailable):/.test(document.querySelector('#status')?.textContent||'');
                     for(const proto of [HTMLCanvasElement.prototype,globalThis.OffscreenCanvas?.prototype].filter(Boolean)){
                         const original=proto.getContext;
                         proto.getContext=function(type,...args){
@@ -36,9 +39,11 @@ const files=new Set(["index.html","game.data","assets.js","supertuxkart.js","sup
                     }
                 });
                 await page.goto("http://127.0.0.1:"+server.address().port,{timeout:120000});
-                await page.waitForFunction(()=>!document.querySelector("#start").disabled,{},{timeout:180000});
+                await page.waitForFunction(()=>window.stkFailed()||!document.querySelector("#start").disabled,{},{timeout:180000});
+                await ensure();
                 await page.tap("#start");
-                await page.waitForFunction(()=>Module.stkRaceProof?.active&&Module.stkRaceProof.track==="lighthouse"&&Module.fenixStats?.frames>5&&Module.fenixStats.triangles>100,{},{timeout:180000});
+                await page.waitForFunction(()=>window.stkFailed()||Module.stkRaceProof?.active&&Module.stkRaceProof.track==="lighthouse"&&Module.fenixStats?.frames>5&&Module.fenixStats.triangles>100,{},{timeout:180000});
+                await ensure();
                 const sample=()=>page.evaluate(()=>{
                     const c=Module.canvas, ctx=c.getContext("2d");
                     const data=ctx.getImageData(0,0,c.width,c.height).data;
@@ -74,17 +79,31 @@ const files=new Set(["index.html","game.data","assets.js","supertuxkart.js","sup
                 console.log(name,"FENIX visual proof",{colors:new Set(nextImage.pixels).size,changed,measuredFPS});
                 await page.screenshot({path:"build/stk-"+name+"-race.png"});
                 await page.tap("#home");
-                await page.waitForFunction(()=>window.stkSilk.visible&&window.stkSilk.mode===1,{},{timeout:60000});
+                await page.waitForFunction(()=>window.stkFailed()||window.stkSilk.visible&&window.stkSilk.mode===1,{},{timeout:60000});
+                await ensure();
+                // Require visible, non-blank pixels from the real launcher.
+                await page.waitForFunction(()=>{
+                    const c=document.querySelector("#silk-screen"),d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+                    const colors=new Set();
+                    for(let i=0;i<d.length;i+=64)colors.add((d[i]<<16)|(d[i+1]<<8)|d[i+2]);
+                    return window.stkFailed()||colors.size>20;
+                },{},{timeout:20000});
+                await ensure();
                 const paused=await page.evaluate(()=>({ticks:Module.stkRaceProof.ticks,frames:Module.fenixStats.frames}));
                 await page.waitForTimeout(1200);
                 assert.deepEqual(await page.evaluate(()=>({ticks:Module.stkRaceProof.ticks,frames:Module.fenixStats.frames})),paused);
                 await page.screenshot({path:"build/stk-"+name+"-silk.png"});
                 const tile=await page.evaluate(()=>{const t=window.stkSilk.tile,r=document.querySelector("#silk-screen").getBoundingClientRect();return [r.left+t[0]*r.width/640,r.top+t[1]*r.height/480]});
                 await page.touchscreen.tap(...tile);
-                await page.waitForFunction(old=>!window.stkSilk.visible&&Module.stkRaceProof.ticks>old.ticks&&Module.fenixStats.frames>old.frames,paused,{timeout:60000});
+                await page.waitForFunction(old=>window.stkFailed()||!window.stkSilk.visible&&Module.stkRaceProof.ticks>old.ticks&&Module.fenixStats.frames>old.frames,paused,{timeout:60000});
+                await ensure();
                 assert.equal(await page.evaluate(()=>window.gpuRequests),0);
                 assert.deepEqual(errors,[]);
                 console.log("PASS real STK race, touch displacement, genuine Silk HOME/resume, zero GPU contexts",{name,proof,moved,paused,stats:await page.evaluate(()=>Module.fenixStats)});
+            }catch(e){
+                console.error(name,"acceptance failed",await status().catch(()=>""),errors);
+                await page.screenshot({path:"build/stk-"+name+"-failure.png"}).catch(()=>{});
+                throw e;
             }finally{await browser.close();}
         }
     }finally{server.close();}

@@ -81,6 +81,7 @@ jobs:
           path: |
             build/stk-*-race.png
             build/stk-*-silk.png
+            build/stk-*-failure.png
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:

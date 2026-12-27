@@ -3,13 +3,13 @@
     const canvas=document.querySelector("#canvas"), screen=document.querySelector("#silk-screen");
     const start=document.querySelector("#start"), home=document.querySelector("#home");
     const controls=document.querySelector("#controls"), status=document.querySelector("#status");
-    let running=false, visible=false, pending=false, shell=null, armed=false;
+    let running=false, visible=false, pending=false, shell=null, armed=false, paused=false;
     const Module=window.Module={
         canvas, noInitialRun:true,
         print: msg=>console.log(msg),
         printErr: msg=>console.error(msg),
         onAbort: reason=>{status.textContent="Game failed: "+reason;},
-        onRuntimeInitialized: ()=>{start.disabled=false;start.textContent="Start race";status.textContent="FENIX · Session only";},
+        onRuntimeInitialized: ()=>{start.disabled=false;start.textContent="Start race";status.textContent="FENIX RGB565 · Session only";},
         wgTrackReady: track=>track==="lighthouse"
     };
     const keys=new Map();
@@ -64,29 +64,43 @@
         catch(e){if(e!=="unwind"){status.textContent="Startup failed: "+e.message;console.error(e);}}
     });
     const ctx=screen.getContext("2d",{alpha:false}), image=ctx.createImageData(640,480);
+    function restoreGame(message) {
+        visible=false;screen.hidden=true;canvas.style.visibility="";
+        controls.hidden=false;
+        if(paused){Module._stk_pocketos_resume();paused=false;}
+        canvas.focus();
+        status.textContent=message||"FENIX RGB565 · Session only";
+    }
+    function silkError(e) {
+        console.error(e);shell=null;restoreGame("Silk unavailable: "+e.message);
+    }
     function draw() {
         if(!visible||!shell)return;
-        shell._nb_shell_step();
-        const mode=shell._nb_shell_mode();
-        if(mode===1)armed=true;
-        if(armed&&mode===2) {
-            visible=false;screen.hidden=true;canvas.style.visibility="";
-            controls.hidden=false;Module._stk_pocketos_resume();canvas.focus();return;
-        }
-        const src=shell.HEAPU16, offset=shell._nb_shell_pixels()>>>1, dst=image.data;
-        for(let i=0,j=0;i<640*480;i++,j+=4){const p=src[offset+i];dst[j]=(p>>>11)*255/31;dst[j+1]=((p>>>5)&63)*255/63;dst[j+2]=(p&31)*255/31;dst[j+3]=255;}
-        ctx.putImageData(image,0,0);requestAnimationFrame(draw);
+        try {
+            shell._nb_shell_step();
+            const mode=shell._nb_shell_mode();
+            if(mode===1)armed=true;
+            if(armed&&mode===2){restoreGame();return;}
+            const src=shell.HEAPU16, offset=shell._nb_shell_pixels()>>>1, dst=image.data;
+            if(offset+640*480>src.length)throw Error("Silk framebuffer outside RGB565 heap");
+            for(let i=0,j=0;i<640*480;i++,j+=4){const p=src[offset+i];dst[j]=(p>>>11)*255/31;dst[j+1]=((p>>>5)&63)*255/63;dst[j+2]=(p&31)*255/31;dst[j+3]=255;}
+            ctx.putImageData(image,0,0);requestAnimationFrame(draw);
+        }catch(e){silkError(e);}
     }
     home.addEventListener("click",async()=>{
         if(!running||pending||!Module.stkRaceProof)return;
-        if(visible){shell._nb_shell_home();return;}
+        if(visible){try{shell._nb_shell_home();}catch(e){silkError(e);}return;}
         pending=true;
         try {
-            if(!shell){shell=await createNeverballSilk();if(!shell._nb_shell_start())throw Error("Silk boot failed");}
-            release();Module._stk_pocketos_pause();
+            if(!shell){
+                shell=await createNeverballSilk();
+                if(!shell._nb_shell_start())throw Error("Silk boot failed");
+                if(!(shell.HEAPU16 instanceof Uint16Array))throw Error("Silk RGB565 heap unavailable");
+            }
+            release();Module._stk_pocketos_pause();paused=true;
             visible=true;armed=false;controls.hidden=true;canvas.style.visibility="hidden";screen.hidden=false;
             shell._nb_shell_home();draw();
-        }catch(e){status.textContent="Silk unavailable: "+e.message;console.error(e);}
+        }catch(e){silkError(e);}
         finally{pending=false;}
     });
     function touch(e,down) {
