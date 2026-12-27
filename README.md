@@ -300,3 +300,7 @@ demo and layout. User files stay in browser memory and Save downloads them.
 ## Registry lifetime experiment
 
 See [volatile/persistent Registry](doc/REGISTRY_LIFETIME.md) for the local, opt-in Runtime-on-Demand snapshot backend and cold-boot examples. Core remains frozen.
+
+## Neverball / iPad
+
+[Play Neverball on iPad](https://vincentteuben.github.io/PocketOS-Labs/neverball/) after Pages deploys. An isolated upstream WASM/WebGL build with touch controls, immersive canvas and bundled level data. Silent first release; no FENIX or RC1 modifications. See [Neverball](doc/NEVERBALL.md).

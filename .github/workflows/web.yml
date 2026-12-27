@@ -48,15 +48,21 @@ jobs:
           sh build.sh riddim-web
           mkdir -p build/web/riddim-native
           cp -a build/riddim/web/. build/web/riddim-native/
+      - name: Build Neverball with bundled level data
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake libsdl2-dev libpng-dev libjpeg-dev pkg-config
+          sh build.sh neverball-web
       - name: Upload compiled WASM for diagnostic reproduction
         uses: actions/upload-artifact@v4
         with:
           name: RIZZISTA-compiled-WASM
           path: build/web/rizzista/
-      - name: WebKit WASM smoke test
+      - name: WebKit and Chromium WASM smoke tests
         run: |
           npm install --no-save --no-package-lock playwright@1.49.1
-          npx playwright install --with-deps webkit
+          npx playwright install --with-deps webkit chromium
+          node tests/neverball/browser.cjs
           BROWSER=webkit node tests/riddim_browser_test.cjs
           node tests/riddim_native_web_test.cjs
           node tests/koper/studio_web_test.cjs
