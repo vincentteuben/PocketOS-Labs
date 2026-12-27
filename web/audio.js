@@ -632,5 +632,6 @@
     }
 
     if (typeof module !== "undefined" && module.exports) module.exports = {decodeEffect, decodeMus, LabAudio, fmPatch, drumPCM};
-    else root.LabAudio = LabAudio;
+    else { root.LabAudio = LabAudio; root.PocketOSFmPatch = fmPatch; }
 })(globalThis);
+

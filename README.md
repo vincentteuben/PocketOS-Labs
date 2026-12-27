@@ -273,3 +273,8 @@ demo and layout. User files stay in browser memory and Save downloads them.
   Not a manufacturing/mechanical verification;
   complex outlines, drill cutouts and copper zones may be simplified or omitted.
   No external 3D library/models are downloaded.
+
+
+## Experiment — RIDDIM Live Synth
+
+[Open RIDDIM on iPad](https://vincentteuben.github.io/PocketOS-Labs/riddim/) after Pages deploys. Original four-drum demo; shared editable FM128 bank; audio-thread synthesis with live editing. See [RIDDIM Live Synth](doc/RIDDIM-LIVE.md). The native RC1 is not changed.

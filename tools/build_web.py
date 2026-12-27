@@ -78,6 +78,8 @@ def main():
     for name in ("index.html", "style.css", "audio.js", "app.js", "manifest.webmanifest"):
         shutil.copyfile(ROOT / "web" / name, output / name)
 
+    shutil.copytree(ROOT / "web/riddim", output / "riddim", dirs_exist_ok=True)
+
     # Distribute the complete corresponding engine and Core source alongside
     # the linked GPL browser build, without any user game data.
     with zipfile.ZipFile(output / "source.zip", "w", zipfile.ZIP_DEFLATED) as archive:
@@ -101,3 +103,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
