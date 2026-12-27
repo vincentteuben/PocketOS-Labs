@@ -10,6 +10,31 @@
     overlay.style.pointerEvents='auto';
     home.style.pointerEvents='auto';
     screen.style.zIndex='10';
+    // SDL requests relative mouse mode at the start of a level. On a
+    // touchscreen there is no reason to lock the mouse pointer to the game:
+    // Chrome's lock retargets the HOME tap to the canvas.
+    const touchDevice = navigator.maxTouchPoints > 0;
+    if (touchDevice) {
+        game.requestPointerLock = () => Promise.resolve();
+        game.webkitRequestPointerLock = () => {};
+        Neverball.pauseOnPointerRelease = false;
+        document.addEventListener('pointerlockchange', () => {
+            if (document.pointerLockElement === game) document.exitPointerLock();
+        });
+        document.addEventListener('touchstart', event => {
+            const finger=event.changedTouches[0], rect=home.getBoundingClientRect();
+            if (!Neverball.isRunning || !finger || home.contains(event.target)) return;
+            if (finger.clientX>=rect.left && finger.clientX<=rect.right &&
+                finger.clientY>=rect.top && finger.clientY<=rect.bottom) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                home.click();
+            }
+        }, {capture:true, passive:false});
+    }
+    window.addEventListener('keydown',event=>{
+        if(event.code==='Home'&&Neverball.isRunning){event.preventDefault();home.click();}
+    },true);
     const ctx = screen.getContext('2d',{alpha:false});
     const image = ctx.createImageData(640,480);
     let shell, visible = false, armed = false;
@@ -51,6 +76,8 @@
                 status.textContent='';
             }
             if(id!==generation||!Neverball.isRunning)return;
+            Neverball.pauseOnPointerRelease=false;
+            if (document.pointerLockElement===game) document.exitPointerLock();
             Neverball.pauseEmscriptenLoop();
             visible=true;armed=false;
             shell._nb_shell_home();
