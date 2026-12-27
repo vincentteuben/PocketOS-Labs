@@ -6,6 +6,7 @@ on:
       - 'tools/supertuxkart/assets.py'
       - 'tools/supertuxkart/build-silk.py'
       - 'tools/supertuxkart/race-candidate.sh'
+      - 'tools/supertuxkart/pack-game.py'
       - 'tools/supertuxkart/race-shell.js'
       - 'tools/supertuxkart/race.html'
       - 'tests/supertuxkart/race_browser.cjs'

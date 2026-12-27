@@ -12,8 +12,8 @@ git -C "$POCKETOS_CORE" sparse-checkout add /src/
 python3 tools/supertuxkart/build-silk.py "$ROOT" "$POCKETOS_CORE" "$OUT" "$site"
 cp tools/supertuxkart/race.html "$site/index.html"
 cp "$data/visual-assets-manifest.json" "$site/visual-assets-manifest.json"
+python3 tools/supertuxkart/pack-game.py "$data" "$site"
 cd "$site"
-python3 "$(dirname "$(command -v emcc)")/tools/file_packager.py" game.data --preload "$data@/data" --js-output=assets.js
 test -s game.data
 test -s assets.js
 # A corresponding source bundle for the GPL game and Labs overlay.
