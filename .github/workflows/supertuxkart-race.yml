@@ -1,5 +1,15 @@
 name: SuperTuxKart FENIX race candidate
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/supertuxkart/assets.py'
+      - 'tools/supertuxkart/build-silk.py'
+      - 'tools/supertuxkart/race-candidate.sh'
+      - 'tools/supertuxkart/race-shell.js'
+      - 'tools/supertuxkart/race.html'
+      - 'tests/supertuxkart/race_browser.cjs'
+      - '.github/workflows/supertuxkart-race.yml'
   workflow_run:
     workflows: ['SuperTuxKart code-only WASM']
     types: [completed]
@@ -16,7 +26,7 @@ permissions:
   deployments: read
 jobs:
   race:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -28,15 +38,26 @@ jobs:
           RUN: ${{ github.event.workflow_run.id || inputs.build_run }}
         run: |
           set -eu
+          compiled_paths='tools/supertuxkart/driver tools/supertuxkart/overlay.py tools/supertuxkart/build-game.sh tools/supertuxkart/prepare.sh tools/neverball/fenix/adapter.cpp tools/neverball/fenix/adapter.h tools/neverball/fenix/gl_names.h tools/neverball/fenix/extend.py'
+          if [ -z "${RUN:-}" ]; then
+            # A staging/host fix doesn't require another full STK compile.
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/supertuxkart-upstream.yml/runs?branch=main&status=success&per_page=30" --jq '.workflow_runs[] | [.id,.head_sha] | @tsv' > /tmp/compiled-runs
+            while IFS="$(printf '\t')" read -r candidate candidate_sha; do
+              git fetch --depth=1 origin "$candidate_sha"
+              if git diff --quiet "$candidate_sha" HEAD -- $compiled_paths; then RUN=$candidate; break; fi
+            done < /tmp/compiled-runs
+          fi
+          test -n "${RUN:-}"
           sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)
           test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .conclusion)" = success
           git fetch --depth=1 origin "$sha"
-          git diff --exit-code "$sha" HEAD -- tools/supertuxkart/driver tools/supertuxkart/overlay.py tools/supertuxkart/build-game.sh tools/supertuxkart/prepare.sh
+          git diff --exit-code "$sha" HEAD -- $compiled_paths
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           name: STK-FENIX-code-only-WASM
-          run-id: ${{ github.event.workflow_run.id || inputs.build_run }}
+          run-id: ${{ steps.source.outputs.run }}
           github-token: ${{ github.token }}
           path: build/supertuxkart-driver/race-web
       - uses: mymindstorm/setup-emsdk@v14
@@ -64,47 +85,6 @@ jobs:
         with:
           name: STK-FENIX-playable-candidate
           path: build/supertuxkart-driver/race-web
-      - name: Find current successful Pages baseline
-        id: baseline
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=30" --jq '.[] | [.id,.sha] | @tsv' > /tmp/deployments.tsv
-          while IFS="$(printf '\t')" read -r id sha; do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[0].state')
-            if [ "$state" = success ]; then break; fi
-          done < /tmp/deployments.tsv
-          test "$state" = success
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&per_page=30" --jq '.workflow_runs[] | select(.conclusion=="success" or .id==52183503372) | .id' > /tmp/runs
-          while read -r run; do
-            artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name=="github-pages" and .expired==false) | .id')
-            if [ -n "$artifact" ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; exit 0; fi
-          done < /tmp/runs
-          exit 1
-      - uses: actions/download-artifact@v4
-        with:
-          name: github-pages
-          run-id: ${{ steps.baseline.outputs.run }}
-          github-token: ${{ github.token }}
-          path: previous
-      - name: Publish only browser-verified original race and Silk
-        run: |
-          mkdir -p site
-          tar --extract --file previous/artifact.tar --directory site --no-same-owner --no-same-permissions
-          test -s site/index.html
-          test -s site/neverball-fenix/neverball.wasm
-          test -s site/supertuxkart-fenix-probe/driver-fast.wasm
-          rm -rf site/supertuxkart-fenix-race
-          cp -a build/supertuxkart-driver/race-web site/supertuxkart-fenix-race
-          test -s site/supertuxkart-fenix-race/source.tar.gz
-          test -s site/supertuxkart-fenix-race/asset-licenses.zip
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-    outputs:
-      baseline: ${{ steps.baseline.outputs.sha }}
   deploy-race:
     needs: race
     runs-on: ubuntu-24.04
@@ -113,6 +93,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+      actions: read
       deployments: read
       pages: write
       id-token: write
@@ -120,20 +101,43 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Guard verified baseline and main
+      - uses: actions/checkout@v4
+      - name: Verify that the tested STK inputs still match main
         env:
           GH_TOKEN: ${{ github.token }}
-          BASELINE: ${{ needs.race.outputs.baseline }}
         run: |
-          set -eu
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
-          gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=30" --jq '.[] | [.id,.sha] | @tsv' > /tmp/deployments.tsv
-          while IFS="$(printf '\t')" read -r id sha; do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[0].state')
-            if [ "$state" = success ]; then break; fi
-          done < /tmp/deployments.tsv
-          test "$state" = success
-          test "$sha" = "$BASELINE"
+          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          git fetch --depth=1 origin "$main"
+          git diff --exit-code "$GITHUB_SHA" "$main" -- tools/supertuxkart tests/supertuxkart tools/neverball/fenix .github/workflows/supertuxkart-race.yml
+      - uses: actions/download-artifact@v4
+        with:
+          name: STK-FENIX-playable-candidate
+          path: candidate
+      - name: Find the currently published baseline inside the release lock
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/supertuxkart/pages-baseline.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: ${{ steps.baseline.outputs.run }}
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Overlay only the browser-verified original race and Silk
+        run: |
+          mkdir -p site
+          tar --extract --file previous/artifact.tar --directory site --no-same-owner --no-same-permissions
+          test -s site/index.html
+          test -s site/neverball-fenix/neverball.wasm
+          test -s site/supertuxkart-fenix-probe/driver-fast.wasm
+          rm -rf site/supertuxkart-fenix-race
+          cp -a candidate site/supertuxkart-fenix-race
+          python3 tools/supertuxkart/carry-pages.py link site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          retention-days: 30
+          path: site
       - name: Deploy verified playable candidate
         id: deployment
         uses: actions/deploy-pages@v4

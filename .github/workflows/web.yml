@@ -107,10 +107,11 @@ jobs:
         with:
           name: PocketOS-Labs-WASM
           path: build/web/
-      - name: Package Pages artifact
+      - name: Package browser base (STK is carried forward at deployment)
         if: github.ref == 'refs/heads/main' && github.event.repository.private == false
         uses: actions/upload-pages-artifact@v3
         with:
+          name: labs-pages-base
           path: build/web/
   deploy:
     concurrency:
@@ -121,12 +122,42 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
+      deployments: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: labs-pages-base
+          path: browser-base
+      - name: Select current published Pages baseline inside the release lock
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/supertuxkart/pages-baseline.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: ${{ steps.baseline.outputs.run }}
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Preserve independently browser-verified STK releases
+        run: |
+          mkdir -p site previous-site
+          tar --extract --file browser-base/artifact.tar --directory site --no-same-owner --no-same-permissions
+          tar --extract --file previous/artifact.tar --directory previous-site --no-same-owner --no-same-permissions
+          python3 tools/supertuxkart/carry-pages.py carry previous-site site
+          test -s site/index.html
+          test -s site/neverball-fenix/neverball.wasm
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          retention-days: 30
+          path: site
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
