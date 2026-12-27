@@ -1,7 +1,7 @@
 // Test the real compiled upstream executable through a nested Labs URL.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -9,14 +9,23 @@ const fs = require('node:fs');
     const dir = path.join(__dirname, '../../build/web');
     for (const file of ['neverball.js', 'neverball.wasm', 'neverball.data', 'neverball-source.zip'])
         assert(fs.statSync(path.join(dir, 'neverball', file)).size > 0, file);
-    const server = spawn('python3', ['-m', 'http.server', '8769', '--bind', '127.0.0.1', '--directory', dir], { stdio: 'ignore' });
+    const types = {'.html':'text/html', '.js':'application/javascript', '.wasm':'application/wasm',
+        '.jpg':'image/jpeg', '.svg':'image/svg+xml', '.png':'image/png', '.webmanifest':'application/manifest+json'};
+    const server = http.createServer((req, res) => {
+        let name = new URL(req.url, 'http://localhost').pathname;
+        if (name.endsWith('/')) name += 'index.html';
+        const file = path.resolve(dir, '.' + name);
+        if (!file.startsWith(dir + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+            res.writeHead(404).end(); return;
+        }
+        res.writeHead(200, {'Content-Type': types[path.extname(file)] || 'application/octet-stream',
+            'Content-Length': fs.statSync(file).size});
+        fs.createReadStream(file).pipe(res);
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const base = 'http://127.0.0.1:' + server.address().port + '/';
     let browser;
     try {
-        for (let n = 0; n < 100; ++n) {
-            try { if ((await fetch('http://127.0.0.1:8769/neverball/')).ok) break; }
-            catch {}
-            await new Promise(resolve => setTimeout(resolve, 100));
-        }
         browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
         const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true });
         const page = await context.newPage();
@@ -26,13 +35,13 @@ const fs = require('node:fs');
         const external = [];
         page.on('pageerror', err => errors.push(err.message));
         await page.route('**/*', route => {
-            if (!route.request().url().startsWith('http://127.0.0.1:8769/')) {
+            if (!route.request().url().startsWith(base)) {
                 external.push(route.request().url());
                 return route.abort();
             }
             return route.continue();
         });
-        await page.goto('http://127.0.0.1:8769/neverball/');
+        await page.goto(base + 'neverball/');
         await page.locator('#run-button').waitFor();
         await page.waitForFunction(() => !document.querySelector('#run-button').disabled);
         await page.evaluate(() => { Neverball.arguments = ['--level', 'map-easy/easy.sol']; });
@@ -61,6 +70,6 @@ const fs = require('node:fs');
         console.log('PASS Neverball WASM: bundled level, WebGL canvas, iPad viewport, keyboard/touch, no external requests');
     } finally {
         if (browser) await browser.close();
-        server.kill();
+        server.close();
     }
 })().catch(err => { console.error(err); process.exitCode = 1; });
