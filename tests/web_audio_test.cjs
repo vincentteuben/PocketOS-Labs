@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const {decodeEffect, decodeMus, LabAudio, fmPatch, drumPCM} = require("../web/audio.js");
+const {decodeEffect, decodeMus, LabAudio, fmPatch, drumPCM, peakGuardCurve} = require("../web/audio.js");
 
 // Synthetic fixtures only: test sample and two short isolated exercise notes.
 const sample = new Uint8Array(44);
@@ -113,3 +113,27 @@ assert.equal(audio.drums.size, 1);
 assert.equal(sources.at(-1).buffer, sources.at(-2).buffer);
 audio.stopSong();
 console.log("FM128 FAST: short note, two-operator graph, 48-voice cap, cancellation and drum cache PASS");
+
+// The mobile mix keeps every control at its original range, including zero.
+const mixer = new LabAudio();
+assert.equal(mixer.effectsLevel, 1.5);
+mixer.musicVolume(127);
+assert.equal(mixer.musicLevel, 2.7);
+mixer.musicVolume(0);
+assert.equal(mixer.musicLevel, 0);
+mixer.master = new Node();
+mixer.setSystemVolume(50);
+assert.equal(mixer.master.gain.value, .475);
+mixer.setMuted(true);
+assert.equal(mixer.master.gain.value, 0);
+mixer.setMuted(false);
+assert.equal(mixer.master.gain.value, .475);
+const curve = peakGuardCurve();
+assert.equal(curve[2048], 0);
+for (let i=0; i<curve.length; i++) {
+    assert(Number.isFinite(curve[i]) && Math.abs(curve[i]) <= .941);
+    if (i) assert(curve[i] >= curve[i-1]);
+    const input = 8*i/(curve.length-1)-4;
+    if (Math.abs(input) <= .64) assert(Math.abs(curve[i]-input) < .000001);
+}
+console.log("Mobile mix FAST: 3x music, 1.5x FX, linear low-level signal, bounded peaks and master mute PASS");

@@ -71,7 +71,44 @@ const { chromium, webkit } = require("playwright");
             const sum = ch => stereoPCM.getChannelData(ch).reduce((a,b) => a+b*b, 0);
             if (sum(1) <= .0001 || (stereo.ctx.createStereoPanner && sum(0) > sum(1)*.01))
                 throw Error("stereo routing or short high note");
-            return {count, distinct: distinct.size, min, max};
+            // Exercise the production mixer itself, not just individual
+            // patch oscillators. An isolated soft note models phone playback.
+            async function renderMix({legacy = false, volume = 100, mute = false, stress = false, music = 64} = {}) {
+                const mixed = new LabAudio();
+                mixed.initialize(new Offline(2, Math.ceil(rate * .8), rate));
+                mixed.musicVolume(music);
+                mixed.setSystemVolume(volume);
+                mixed.setMuted(mute);
+                if (legacy) mixed.music.gain.value /= 3;
+                mixed.note({...voice, program: 30, velocity: 62, volume: 88}, .05, .3);
+                if (stress) {
+                    for (let i=0; i<47; i++)
+                        mixed.note({...voice, program: 30, velocity: 127, volume: 127}, .05, .35);
+                    for (let i=0; i<8; i++) {
+                        const osc = mixed.ctx.createOscillator();
+                        osc.frequency.value = 220;
+                        osc.connect(mixed.sfx);
+                        osc.start(.05); osc.stop(.4);
+                    }
+                }
+                const data = await mixed.ctx.startRendering();
+                let peak = 0, energy = 0;
+                for(let ch=0; ch<data.numberOfChannels; ch++)
+                    for(const value of data.getChannelData(ch)) {
+                        if (!Number.isFinite(value)) throw Error("non-finite mix");
+                        peak = Math.max(peak, Math.abs(value)); energy += value*value;
+                    }
+                return {peak, energy};
+            }
+            const old = await renderMix({legacy: true}), boosted = await renderMix();
+            const half = await renderMix({volume: 50}), silent = await renderMix({mute: true, stress: true});
+            const off = await renderMix({music: 0}), loud = await renderMix({stress: true, music: 127});
+            const gainDb = 10*Math.log10(boosted.energy/old.energy);
+            if (!(gainDb > 8 && boosted.peak > .01)) throw Error("insufficient mobile boost: " + gainDb);
+            if (Math.abs(half.peak/boosted.peak - .5) > .005) throw Error("master scaling");
+            if (silent.peak > .00001 || off.peak > .00001) throw Error("mute/zero music");
+            if (loud.peak > .90 || loud.peak < .1) throw Error("bad peak guard: " + loud.peak);
+            return {count, distinct: distinct.size, min, max, gainDb, loudPeak: loud.peak};
         });
         assert.equal(result.count, 175);
         assert(result.distinct >= 124, "melodic spectra/envelopes unexpectedly identical");

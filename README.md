@@ -92,7 +92,9 @@ two-operator WebAudio FM synth (FM128): 128 original GM-ordered patches,
 independent amplitude/modulation envelopes, and 47 synthesized drum voices.
 The 48-voice limit counts logical notes, not FM operators. It is inspired by
 classic FM cards, not an exact OPL emulator or a proprietary instrument bank.
-Pitch bends and MIDI-only WADs are not yet supported.
+Pitch bends and MIDI-only WADs are not yet supported. The mobile mix uses
+3x music and 1.5x effect bus gain, transparent dynamics control and a soft
+peak guard before the PocketOS volume/mute stage.
 The browser pauses rendering when hidden; audio must be activated by touch
 on iOS. Start or **Test geluid** resumes WebAudio during the actual trusted
 tap, selects the playback audio session where supported, and plays a brief

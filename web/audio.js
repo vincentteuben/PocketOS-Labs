@@ -246,6 +246,22 @@
         param.linearRampToValueAtTime(0, start + duration + release);
     }
 
+    const MUSIC_GAIN = 3;
+    const SFX_GAIN = 1.5;
+
+    // Linear below the knee, smoothly bounded above it. The shaper receives
+    // a quarter of the mixed signal, leaving room for simultaneous voices.
+    function peakGuardCurve() {
+        const curve = new Float32Array(4097);
+        for (let i = 0; i < curve.length; i++) {
+            const x = 8 * i / (curve.length - 1) - 4;
+            const a = Math.abs(x), knee = .64, ceiling = .94;
+            curve[i] = Math.sign(x) * (a <= knee ? a :
+                knee + (ceiling - knee) * -Math.expm1(-(a - knee) / (ceiling - knee)));
+        }
+        return curve;
+    }
+
     class LabAudio {
         constructor() {
             this.ctx = null;
@@ -255,8 +271,8 @@
             this.song = null;
             this.playing = false;
             this.voices = new Set();
-            this.musicLevel = 0.6;
-            this.effectsLevel = 1;
+            this.musicLevel = 0.6 * MUSIC_GAIN;
+            this.effectsLevel = SFX_GAIN;
             this.muted = false;
             this.systemVolume = 1;
             this.shellPausedSong = false;
@@ -269,36 +285,52 @@
             this.lastError = "";
         }
 
-        initialize() {
+        initialize(context = null) {
             if (this.ctx) return;
             const AudioContext = root.AudioContext || root.webkitAudioContext;
-            if (!AudioContext) throw new Error("WebAudio ontbreekt");
+            if (!context && !AudioContext) throw new Error("WebAudio ontbreekt");
 
-            this.ctx = new AudioContext();
+            this.ctx = context || new AudioContext();
+            this.mix = this.ctx.createGain();
             this.master = this.ctx.createGain();
             this.master.gain.value = this.muted ? 0 : 0.95 * this.systemVolume;
             this.sfx = this.ctx.createGain();
             this.sfx.gain.value = this.effectsLevel;
-            this.sfx.connect(this.master);
+            this.sfx.connect(this.mix);
             this.music = this.ctx.createGain();
             this.music.gain.value = this.musicLevel;
-            this.music.connect(this.master);
+            this.music.connect(this.mix);
 
-            // Limit summed voices and expose measured digital output, not a
-            // claim that the device's speaker is physically audible.
+            // Preserve a quiet note's gain; control dense passages and sound
+            // effects without allowing summed peaks to hard-clip. Volume and
+            // mute come AFTER dynamics processing, so 50% really is half.
+            let bus = this.mix;
+            if (this.ctx.createDynamicsCompressor) {
+                this.limiter = this.ctx.createDynamicsCompressor();
+                this.limiter.threshold.value = -9;
+                this.limiter.knee.value = 6;
+                this.limiter.ratio.value = 6;
+                this.limiter.attack.value = .003;
+                this.limiter.release.value = .15;
+                bus.connect(this.limiter);
+                bus = this.limiter;
+            }
+            if (this.ctx.createWaveShaper) {
+                const headroom = this.ctx.createGain();
+                headroom.gain.value = .25;
+                const guard = this.ctx.createWaveShaper();
+                guard.curve = peakGuardCurve();
+                bus.connect(headroom); headroom.connect(guard);
+                bus = guard;
+            }
+            bus.connect(this.master);
+
             this.output = this.ctx.createAnalyser();
             this.output.fftSize = 512;
             this.meter = new Float32Array(this.output.fftSize);
             this.byteMeter = new Uint8Array(this.output.fftSize);
-            if (this.ctx.createDynamicsCompressor) {
-                this.limiter = this.ctx.createDynamicsCompressor();
-                this.limiter.threshold.value = -12;
-                this.limiter.ratio.value = 4;
-                this.master.connect(this.limiter);
-                this.limiter.connect(this.output);
-            } else this.master.connect(this.output);
+            this.master.connect(this.output);
             this.output.connect(this.ctx.destination);
-
         }
 
         choosePlaybackSession() {
@@ -359,7 +391,7 @@
             gain.gain.linearRampToValueAtTime(0.16, now + 0.025);
             gain.gain.setValueAtTime(0.16, now + 0.26);
             gain.gain.linearRampToValueAtTime(0, now + 0.32);
-            oscillator.connect(gain); gain.connect(this.master);
+            oscillator.connect(gain); gain.connect(this.mix);
             oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
             oscillator.start(now); oscillator.stop(now + 0.34);
             this.testPeak = 0;
@@ -409,7 +441,7 @@
             oscillator.frequency.value = hz;
             gain.gain.setValueAtTime(0.08, now);
             gain.gain.linearRampToValueAtTime(0, end);
-            oscillator.connect(gain); gain.connect(this.master);
+            oscillator.connect(gain); gain.connect(this.mix);
             oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
             oscillator.start(now); oscillator.stop(end);
         }
@@ -446,7 +478,7 @@
             return {
                 state: this.ctx ? this.ctx.state : "not started",
                 route: this.route, muted: this.muted,
-                peak: this.signalPeak, testPeak: this.testPeak, instrumentBank: "FM128",
+                peak: this.signalPeak, testPeak: this.testPeak, instrumentBank: "FM128 BOOST",
                 effects: this.effectsStarted, songs: this.songsRegistered,
                 notes: this.notesStarted, error: this.lastError
             };
@@ -501,7 +533,7 @@
             if (this.song) this.songsRegistered++;
         }
         musicVolume(volume) {
-            this.musicLevel = clamp(volume / 127, 0, 1) * 0.9;
+            this.musicLevel = clamp(volume / 127, 0, 1) * 0.9 * MUSIC_GAIN;
             if (this.music) this.music.gain.value = this.musicLevel;
         }
 
@@ -631,7 +663,7 @@
         musicPlaying() { return this.playing || !!this.paused; }
     }
 
-    if (typeof module !== "undefined" && module.exports) module.exports = {decodeEffect, decodeMus, LabAudio, fmPatch, drumPCM};
+    if (typeof module !== "undefined" && module.exports) module.exports = {decodeEffect, decodeMus, LabAudio, fmPatch, drumPCM, peakGuardCurve};
     else { root.LabAudio = LabAudio; root.PocketOSFmPatch = fmPatch; }
 })(globalThis);
 
