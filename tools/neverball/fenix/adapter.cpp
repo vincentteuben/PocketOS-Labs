@@ -153,6 +153,19 @@ template<class Index> void draw(GLenum mode,int count,Index index){
 }
 }
 
+#ifdef __EMSCRIPTEN__
+EM_JS(void, present_canvas,(const uint16_t* data,int w,int h,unsigned frame_count,unsigned triangle_count),{
+        const canvas=Module.canvas;
+        const ctx=canvas.getContext("2d",{alpha:false});
+        if(!Module.fenixImage||Module.fenixImage.width!==w||Module.fenixImage.height!==h)
+            Module.fenixImage=ctx.createImageData(w,h);
+        const dst=Module.fenixImage.data,src=HEAPU16,base=data>>>1;
+        for(let i=0,j=0;i<w*h;i++,j+=4){const p=src[base+i];dst[j]=((p>>>11)*255/31)|0;dst[j+1]=(((p>>>5)&63)*255/63)|0;dst[j+2]=((p&31)*255/31)|0;dst[j+3]=255;}
+        ctx.putImageData(Module.fenixImage,0,0);
+        Module.fenixStats={frames:frame_count,triangles:triangle_count,renderer:"FENIX RGB565"};
+    });
+#endif
+
 extern "C" {
 void nb_fenix_reset(){mv={identity()};pr={identity()};tx={identity()};enabled.clear();depth_write=color_write=true;array_buffer=index_buffer=texture=0;matrix=GL_MODELVIEW;}
 const uint16_t* nb_fenix_pixels(){return pixels.data();}
@@ -161,17 +174,7 @@ unsigned nb_fenix_triangles(){return triangles;}
 void nb_fenix_present(){
     triangles=submitted;submitted=0;++frames;
 #ifdef __EMSCRIPTEN__
-    EM_ASM({
-        const canvas=Module.canvas;
-        const ctx=canvas.getContext("2d",{alpha:false});
-        const w=$1,h=$2;
-        if(!Module.fenixImage||Module.fenixImage.width!==w||Module.fenixImage.height!==h)
-            Module.fenixImage=ctx.createImageData(w,h);
-        const dst=Module.fenixImage.data,src=HEAPU16,base=$0>>>1;
-        for(let i=0,j=0;i<w*h;i++,j+=4){const p=src[base+i];dst[j]=((p>>>11)*255/31)|0;dst[j+1]=(((p>>>5)&63)*255/63)|0;dst[j+2]=((p&31)*255/31)|0;dst[j+3]=255;}
-        ctx.putImageData(Module.fenixImage,0,0);
-        Module.fenixStats={frames:$3,triangles:$4,renderer:"FENIX RGB565"};
-    },pixels.data(),width,height,frames,triangles);
+    present_canvas(pixels.data(),width,height,frames,triangles);
 #endif
 }
 void glViewport(GLint,GLint,GLsizei w,GLsizei h){if(w<1||h<1||w>2048||h>2048)return;width=w;height=h;pixels.resize(size_t(w)*h);depths.resize(size_t(w)*h);}

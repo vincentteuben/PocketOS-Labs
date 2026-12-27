@@ -27,7 +27,7 @@ def patch(source):
         code=code[:start]+code[end:]
         start=code.index("    int stereo  =",code.index("int video_mode"))
         end=code.index("        set_window_title(TITLE);",start)
-        code=code[:start]+"""    int hmd=0, buffers=0;
+        code=code[:start]+"""    int hmd=0;
     hmd_free();
     video_quit();
     config_set_d(CONFIG_REFLECTION, 0);
@@ -42,6 +42,9 @@ def patch(source):
         nb_fenix_reset();
 """+code[end:]
         code=code.replace("        SDL_GL_SetSwapInterval(vsync);","")
+        start=code.index("        /* If GL supports multisample")
+        end=code.index("        /* Set up HMD",start)
+        code=code[:start]+code[end:]
         start=code.index("    /* If the mode failed, try it without stereo. */")
         end=code.index("    /* If THAT mode failed, punt. */",start)
         code=code[:start]+code[end:]
@@ -52,11 +55,15 @@ def patch(source):
     if "nb_resume_clock" not in code:
         code=base.replace(code,"static void step(void *data)", """static int reset_game_clock;
 #ifdef __EMSCRIPTEN__
-EMSCRIPTEN_KEEPALIVE void nb_resume_clock(void) { reset_game_clock=1; }
+EMSCRIPTEN_KEEPALIVE void nb_resume_clock(void) { reset_game_clock=1; SDL_FlushEvent(SDL_WINDOWEVENT); }
 #endif
 
 static void step(void *data)""")
         code=base.replace(code,"Uint32 dt = (now - mainloop->now);","Uint32 dt = reset_game_clock ? 0 : (now - mainloop->now);\n        reset_game_clock=0;")
+        # Keep the actual CPU framebuffer fixed; let CSS scale its presentation.
+        start=code.index("    /* Since we are in the browser,")
+        end=code.index("#endif", start)
+        code=code[:start]+"    /* PocketOS FENIX: CSS scales the fixed 640x480 framebuffer. */\n"+code[end:]
         # Prefer shorter frame steps on slow CPU devices.
         code=code.replace("st_timer(0.001f * dt);","st_timer(0.001f * (dt > 100 ? 100 : dt));")
         p.write_text(code)
