@@ -23,14 +23,17 @@ jobs:
         if: "github.event.head_commit.message == 'Neverball FENIX: replay browser acceptance on Ubuntu 24.04'"
         run: |
           git fetch --depth=1 origin c83ab339931ad9f291550142f3b4b609bbeabf8f
-          git diff --exit-code FETCH_HEAD HEAD -- tools/neverball ":(exclude)tools/neverball/fenix/shell.js" ":(exclude)tools/neverball/fenix/build.py"
+          git diff --exit-code FETCH_HEAD HEAD -- tools/neverball ":(exclude)tools/neverball/fenix/shell.js" ":(exclude)tools/neverball/fenix/build.py" ":(exclude)tools/neverball/fenix/wasm_glue.py"
           python3 - <<'PYTHON'
           from pathlib import Path
           import subprocess
           path="tools/neverball/fenix/build.py"
           original=subprocess.check_output(["git","show","FETCH_HEAD:"+path]).decode()
           line='        page=base.replace(page, \'<script async src="neverball.js"\', \'<script defer src="neverball.js"\')\n'
-          assert Path(path).read_text()==original.replace("        p.write_text(page)\n",line+"        p.write_text(page)\n")
+          expected=original.replace("        p.write_text(page)\n",line+"        p.write_text(page)\n")
+          expected=expected.replace("from extend import generate\n","from extend import generate\nfrom wasm_glue import patch_glue\n")
+          expected=expected.replace("    shell(core,work,out)\n","    shell(core,work,out)\n    patch_glue(out)\n")
+          assert Path(path).read_text()==expected
           PYTHON
       - uses: actions/download-artifact@v4
         if: "github.event.head_commit.message == 'Neverball FENIX: replay browser acceptance on Ubuntu 24.04'"
@@ -43,6 +46,7 @@ jobs:
         if: "github.event.head_commit.message == 'Neverball FENIX: replay browser acceptance on Ubuntu 24.04'"
         run: |
           cp tools/neverball/fenix/shell.js build/web/neverball-fenix/shell.js
+          python3 tools/neverball/fenix/wasm_glue.py build/web/neverball-fenix
           python3 - <<'PYTHON'
           from pathlib import Path
           import zipfile
@@ -57,6 +61,7 @@ jobs:
           replacements={
               "labs/tools/neverball/fenix/shell.js":Path("tools/neverball/fenix/shell.js"),
               "labs/tools/neverball/fenix/build.py":Path("tools/neverball/fenix/build.py"),
+              "labs/tools/neverball/fenix/wasm_glue.py":Path("tools/neverball/fenix/wasm_glue.py"),
               "neverball/js/index.html":html,
           }
           with zipfile.ZipFile(dst) as src,zipfile.ZipFile(tmp,"w",zipfile.ZIP_DEFLATED) as out:

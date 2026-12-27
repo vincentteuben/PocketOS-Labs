@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build as base
 from extend import generate
+from wasm_glue import patch_glue
 
 ROOT=base.ROOT
 HERE=Path(__file__).resolve().parent
@@ -140,6 +141,7 @@ def main():
     (out/"packages").mkdir(exist_ok=True)
     (out/"packages/available-packages.txt").write_text("")
     shell(core,work,out)
+    patch_glue(out)
     (out/"NOTICE.txt").write_text(f"Neverball {base.PIN}\nPocketOS RC1 / FENIX / Silk {PIN}\n"
         "CPU-only software rendering; Canvas2D presentation. GL4ES headers only.\n"
         "Labs material extension; no reflection, shadow, HMD, environment mapping or point sprites. Silent build.\n"

@@ -53,9 +53,8 @@ const fs = require('node:fs');
             if(!req.url().startsWith(base))external.push(req.url());
         });
         page.on('requestfailed',req=>console.error('Request failed:',req.url(),req.failure()?.errorText));
-        // Do not intercept same-origin data/WASM responses: WebKit's
-        // request interception can stall large downloads. Block only external.
-        await page.route(url=>!url.href.startsWith(base),route=>route.abort());
+        // Monitor requests without Playwright interception. The local-only
+        // assertion below still fails if any external URL is contacted.
         await page.goto(base + 'neverball-fenix/');
         await page.locator('#run-button').waitFor();
         await page.waitForFunction(() => !document.querySelector('#run-button').disabled);
