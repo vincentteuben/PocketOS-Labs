@@ -10,3 +10,11 @@ canvas{display:block;width:min(100%,calc((100dvh - 106px)*16/9));height:auto;max
 canvas:focus-visible,button:focus-visible{outline:2px solid #2995ee}
 :fullscreen main{padding:0}:fullscreen canvas{width:min(100vw,calc((100dvh - 96px)*16/9))}
 @media (orientation:portrait){canvas{width:100%}}
+
+footer details{flex:0 0 auto;min-width:0}
+footer details[open]{flex:1 1 100%;order:2}
+summary{cursor:pointer;color:#c6e1f4;padding:8px 0;white-space:normal}
+summary:focus-visible{outline:2px solid #2995ee}
+.device-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0}
+.device-controls button{flex:0 0 auto}
+.device-controls output{color:#c6e1f4;flex:1 1 100%;overflow-wrap:anywhere;line-height:1.35}

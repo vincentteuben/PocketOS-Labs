@@ -39,8 +39,8 @@ inline constexpr Control controls[ParameterCount] = {
     { "MIX", 0, 1, .01f, 0 }, { "RATIO", .1f, 8, .01f, 2 }, { "DETUNE", -100, 100, 1, 0 },
     { "FM", 0, 8, .01f, 0 }, { "FM ENV", 0, 1, .01f, .2f }, { "NOISE", 0, 1, .01f, 0 },
     { "PITCH", 0, 48, 1, 0 }, { "P DECAY", 2, 500, 1, 40 },
-    { "A", 1, 1000, 1, 3 }, { "D", 10, 2000, 1, 240 }, { "S", 0, 1, .01f, 0 },
-    { "R", 10, 2000, 1, 80 }, { "CUTOFF", 60, 18000, 1, 12000 }, { "RESO", 0, .92f, .01f, 0 },
+    { "A", 0, 5000, 1, 3 }, { "D", 0, 5000, 1, 240 }, { "S", 0, 1, .01f, 0 },
+    { "R", 0, 5000, 1, 80 }, { "CUTOFF", 20, 20000, 1, 12000 }, { "RESO", 0, 1, .01f, 0 },
     { "HP", 0, 1, .01f, 0 }, { "DRIVE", 0, 8, .01f, 0 }, { "LFO Hz", .1f, 20, .1f, 2 },
     { "LFO ST", 0, 2, .01f, 0 }, { "BURSTS", 1, 5, 1, 1 }, { "RATE", 6, 120, 1, 75 },
     { "LEVEL", 0, 1, .01f, .75f }, { "PAN", -1, 1, .01f, 0 }, { "NOTE", 0, 127, 1, 60 },
@@ -54,7 +54,7 @@ inline float clamp( float x, float lo, float hi ) {
 struct Patch {
     std::array<float, ParameterCount> v{};
 
-    Patch() {
+    constexpr Patch() {
         for ( unsigned i = 0; i < ParameterCount; ++i ) v[i] = controls[i].initial;
     }
 
@@ -154,6 +154,96 @@ struct Track {
 };
 
 
+// Shared DSP for the Live compatibility engine and the unified V2 instrument runtime.
+// Smooth the control block and prepare stable SVF coefficients at device rate.
+inline void prepare_track( Track& t, size_t frames, uint32_t rate = RATE ) {
+    const float slew = 1 - expf( -float( frames ) / ( rate * .012f ) );
+
+    for ( unsigned j = 0; j < ParameterCount; ++j ) {
+        if ( j == WaveA || j == WaveB || j == Bursts || j == Note || j == Pitched )
+            t.smooth.v[j] = t.patch.v[j];
+        else
+            t.smooth.v[j] += ( t.patch.v[j] - t.smooth.v[j] ) * slew;
+    }
+
+    const float g = tanf( PI * std::min( t.smooth[Cutoff], rate * .42f ) / rate );
+    t.k = 2 - 1.9f * t.smooth[Resonance];
+    t.a1 = 1 / ( 1 + g * ( g + t.k ) );
+    t.a2 = g * t.a1;
+    t.a3 = g * t.a2;
+}
+
+
+inline void release_voice( Voice& v ) {
+    v.releasing = true;
+    v.released = 0;
+    v.release_level = v.env;
+}
+
+inline float sample_voice( Track& t, Voice& v, uint32_t rate = RATE ) {
+    const float DT = 1.0f / rate;
+    const auto& p = t.smooth;
+    const float a = p[Attack] * .001f, d = p[Decay] * .001f;
+
+    if ( !v.releasing && v.age >= v.gate ) release_voice( v );
+
+    if ( v.releasing ) {
+        const float r = p[Release] * .001f;
+        // The original V2 UI permits instantaneous ADSR segments.
+        // Release=0 terminates without a division by zero or stale sample.
+        if ( r <= 0 ) { v.env = 0; v.active = false; return 0; }
+        v.env = v.release_level * std::max( 0.0f, 1 - v.released / r );
+        v.released += DT;
+        if ( v.env <= 0 ) { v.active = false; return 0; }
+    } else {
+        // Zero attack skips directly into decay; zero decay steps to sustain.
+        if ( v.age < a ) v.env = v.age / a;
+        else {
+            const float tail = d > 0 ? std::max( 0.0f, 1 - ( v.age - a ) / d ) : 0;
+            v.env = p[Sustain] + ( 1 - p[Sustain] ) * tail * tail;
+        }
+    }
+
+    const float base = p[Pitched] ? v.midi_hz : p[Frequency];
+    const float bend = p[Pitch] * expf( -v.age / ( p[PitchDecay] * .001f ) )
+        + p[LfoDepth] * sinf( 2 * PI * v.age * p[LfoRate] );
+    const float hz = base * exp2f( bend / 12 );
+    const float da = clamp( hz * DT, .00001f, .42f );
+    const float db = clamp( hz * p[Ratio] * exp2f( p[Detune] / 1200 ) * DT, .00001f, .42f );
+    const float fm_tail = d > 0 ? expf( -v.age / d ) : 0;
+    const float color = p[FMColor] + ( 1 - p[FMColor] ) * fm_tail;
+    const float mod = p[FM] * color * sinf( 2 * PI * v.phase_b );
+    const float osc_a = oscillator( unsigned( p[WaveA] ), v.phase, da, mod );
+    const float osc_b = oscillator( unsigned( p[WaveB] ), v.phase_b, db );
+    v.phase += da;
+    v.phase_b += db;
+    if ( v.phase >= 1 ) v.phase -= 1;
+    if ( v.phase_b >= 1 ) v.phase_b -= 1;
+
+    v.noise ^= v.noise << 13;
+    v.noise ^= v.noise >> 17;
+    v.noise ^= v.noise << 5;
+    const float noise = float( v.noise ) / 2147483648.0f - 1;
+    const float tick = v.age * p[BurstRate];
+    const float burst = p[Bursts] > 1 && tick < p[Bursts]
+        ? .2f + .8f * expf( -5 * ( tick - floorf( tick ) ) ) : 1;
+    const float raw = ( osc_a * ( 1 - p[Mix] ) + osc_b * p[Mix] ) * ( 1 - p[Noise] )
+        + noise * p[Noise] * burst;
+
+    // Bounded trapezoidal state-variable LP/HP filter.
+    const float v3 = raw - v.ic2;
+    const float v1 = t.a1 * v.ic1 + t.a2 * v3;
+    const float v2 = v.ic2 + t.a2 * v.ic1 + t.a3 * v3;
+    v.ic1 = 2 * v1 - v.ic1;
+    v.ic2 = 2 * v2 - v.ic2;
+    const float hp = raw - t.k * v1 - v2;
+    const float x = ( v2 * ( 1 - p[Highpass] ) + hp * p[Highpass] ) * ( 1 + p[Drive] );
+
+    v.age += DT;
+    return x / ( 1 + fabsf( x ) ) * v.env * p[Level];
+}
+
+
 class Engine {
 public:
     Engine() { reset(); }
@@ -228,7 +318,7 @@ public:
         step_ = -1;
         for ( auto& t : tracks_ )
             for ( auto& v : t.voices )
-                if ( v.active && !v.releasing ) release( v );
+                if ( v.active && !v.releasing ) release_voice( v );
     }
 
     void trigger( unsigned i ) {
@@ -252,23 +342,7 @@ public:
     // UI and PCM pull run serially in the Labs host. No lock or heap allocation.
     void render( int16_t* out, size_t frames ) {
         if ( !out || frames > 256 ) return;
-        const float slew = 1 - expf( -float( frames ) / ( RATE * .012f ) );
-
-        for ( unsigned i = 0; i < count_; ++i ) {
-            auto& t = tracks_[i];
-
-            for ( unsigned j = 0; j < ParameterCount; ++j ) {
-                if ( j == WaveA || j == WaveB || j == Bursts || j == Note || j == Pitched )
-                    t.smooth.v[j] = t.patch.v[j];
-                else t.smooth.v[j] += ( t.patch.v[j] - t.smooth.v[j] ) * slew;
-            }
-
-            const float g = tanf( PI * std::min( t.smooth[Cutoff], RATE * .42f ) / RATE );
-            t.k = 2 - 1.9f * t.smooth[Resonance];
-            t.a1 = 1 / ( 1 + g * ( g + t.k ) );
-            t.a2 = g * t.a1;
-            t.a3 = g * t.a2;
-        }
+        for ( unsigned i = 0; i < count_; ++i ) prepare_track( tracks_[i], frames );
 
         peak_ *= .94f;
 
@@ -290,7 +364,7 @@ public:
                 auto& t = tracks_[i];
                 float sum = 0;
 
-                for ( auto& v : t.voices ) if ( v.active ) sum += sample( t, v );
+                for ( auto& v : t.voices ) if ( v.active ) sum += sample_voice( t, v );
                 if ( t.muted ) continue;
 
                 l += sum * sqrtf( ( 1 - t.smooth[Pan] ) * .5f );
@@ -308,66 +382,6 @@ public:
     }
 
 private:
-    static void release( Voice& v ) {
-        v.releasing = true;
-        v.released = 0;
-        v.release_level = v.env;
-    }
-
-    static float sample( Track& t, Voice& v ) {
-        constexpr float DT = 1.0f / RATE;
-        const auto& p = t.smooth;
-        const float a = p[Attack] * .001f, d = p[Decay] * .001f;
-
-        if ( !v.releasing && v.age >= v.gate ) release( v );
-
-        if ( v.releasing ) {
-            v.env = v.release_level * std::max( 0.0f, 1 - v.released / ( p[Release] * .001f ) );
-            v.released += DT;
-            if ( v.env <= 0 ) { v.active = false; return 0; }
-        } else {
-            const float tail = std::max( 0.0f, 1 - ( v.age - a ) / d );
-            v.env = v.age < a ? v.age / a : p[Sustain] + ( 1 - p[Sustain] ) * tail * tail;
-        }
-
-        const float base = p[Pitched] ? v.midi_hz : p[Frequency];
-        const float bend = p[Pitch] * expf( -v.age / ( p[PitchDecay] * .001f ) )
-            + p[LfoDepth] * sinf( 2 * PI * v.age * p[LfoRate] );
-        const float hz = base * exp2f( bend / 12 );
-        const float da = clamp( hz * DT, .00001f, .42f );
-        const float db = clamp( hz * p[Ratio] * exp2f( p[Detune] / 1200 ) * DT, .00001f, .42f );
-        const float color = p[FMColor] + ( 1 - p[FMColor] ) * expf( -v.age / d );
-        const float mod = p[FM] * color * sinf( 2 * PI * v.phase_b );
-        const float osc_a = oscillator( unsigned( p[WaveA] ), v.phase, da, mod );
-        const float osc_b = oscillator( unsigned( p[WaveB] ), v.phase_b, db );
-        v.phase += da;
-        v.phase_b += db;
-        if ( v.phase >= 1 ) v.phase -= 1;
-        if ( v.phase_b >= 1 ) v.phase_b -= 1;
-
-        v.noise ^= v.noise << 13;
-        v.noise ^= v.noise >> 17;
-        v.noise ^= v.noise << 5;
-        const float noise = float( v.noise ) / 2147483648.0f - 1;
-        const float tick = v.age * p[BurstRate];
-        const float burst = p[Bursts] > 1 && tick < p[Bursts]
-            ? .2f + .8f * expf( -5 * ( tick - floorf( tick ) ) ) : 1;
-        const float raw = ( osc_a * ( 1 - p[Mix] ) + osc_b * p[Mix] ) * ( 1 - p[Noise] )
-            + noise * p[Noise] * burst;
-
-        // Bounded trapezoidal state-variable LP/HP filter.
-        const float v3 = raw - v.ic2;
-        const float v1 = t.a1 * v.ic1 + t.a2 * v3;
-        const float v2 = v.ic2 + t.a2 * v.ic1 + t.a3 * v3;
-        v.ic1 = 2 * v1 - v.ic1;
-        v.ic2 = 2 * v2 - v.ic2;
-        const float hp = raw - t.k * v1 - v2;
-        const float x = ( v2 * ( 1 - p[Highpass] ) + hp * p[Highpass] ) * ( 1 + p[Drive] );
-
-        v.age += DT;
-        return x / ( 1 + fabsf( x ) ) * v.env * p[Level];
-    }
-
     std::array<Track, MAX_TRACKS> tracks_{};
     unsigned count_ = 4;
     int step_ = -1, bpm_ = 132;

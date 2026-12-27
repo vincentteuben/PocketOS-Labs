@@ -153,12 +153,6 @@ app context. Core sources are never patched.
 
 ## Sprint journal
 
-
-- [2026-12-27 — FORTRESS: De deur van de kluis](journal/2026-12-27_fortress_journal.md) — iPad acceptance, private secure browser controller, third crown.
-- [2026-12-27 — RADIO ADMIN: Frank, draai de squelch omlaag](journal/2026-12-27_radio-admin_journal.md) — remote node-to-node admin, second crown.
-- [2026-12-27 — PERMANENT CONTACT: Het licht blijft branden](journal/2026-12-27_permanent-contact_journal.md) — hosted entry, first crown.
-  [Contact Trilogy acceptance card](journal/2026-12-27_contact-trilogy_acceptance.md) · [verified evidence closeout](doc/benchmarks/2026-12-27-fortress-ipad/).
-
 - [2026-12-27 — DOOM: Plug & Play / FM128 BOOST](journal/2026-12-27_doom-plug-play_journal.md) — sprint crown and fictional office journal; [verified acceptance card](journal/2026-12-27_doom-plug-play_acceptance.md).
 
 - [2026-12-26 — FIRST CONTACT II: Het tweede telefoontje](journal/2026-12-26_first-contact-ii_journal.md) — sprint crown and office journal; [verified acceptance card](journal/2026-12-26_first-contact-ii_acceptance.md), [permanent public evidence](doc/benchmarks/2026-12-26-first-contact-ii/).
@@ -299,14 +293,10 @@ demo and layout. User files stay in browser memory and Save downloads them.
 
 [Open the earlier web prototype](https://vincentteuben.github.io/PocketOS-Labs/riddim-prototype/) after Pages deploys. Four-drum demo; shared editable FM128 bank; audio-thread synthesis with live editing. See [RIDDIM Live Synth](doc/RIDDIM-LIVE.md). The native RC1 is not changed.
 
-### RIDDIM native PocketGUI
+### RIDDIM Studio — native PocketGUI
 
-[RIDDIM on iPad](https://vincentteuben.github.io/PocketOS-Labs/riddim/) after Pages publishes (native PocketGUI; direct /riddim-native/ also works). The default 132 BPM sequencer opens with Vincent’s four-drum groove and switches into the synth/bank/modulation workspaces live. Pinned RC1 Core, genuine PocketGUI light/dark, native C++ FM128/drum synth and PCM16 contract; the earlier browser prototype remains available. See [RIDDIM Native](doc/RIDDIM-NATIVE.md).
+[RIDDIM on iPad](https://vincentteuben.github.io/PocketOS-Labs/riddim/) after Pages publishes (native PocketGUI; direct /riddim-native/ also works). The default 132 BPM sequencer opens with Vincent’s four-drum groove. One V2 SongStore and ContinuousPlayer power the new synth, bank, sampler, keys, mixer, arrangement and local project workspaces, with live editing and the verified Audio 3 browser transport. Pinned Core, genuine PocketGUI light/dark, 22 editable design screens, native C++ FM128/drum synth and PCM16 contract; old V2 projects open in Labs and the earlier browser prototype remains available. See [RIDDIM Native](doc/RIDDIM-NATIVE.md).
 
 ## Registry lifetime experiment
 
 See [volatile/persistent Registry](doc/REGISTRY_LIFETIME.md) for the local, opt-in Runtime-on-Demand snapshot backend and cold-boot examples. Core remains frozen.
-
-## Neverball / iPad
-
-[Play Neverball on iPad](https://vincentteuben.github.io/PocketOS-Labs/neverball/) after Pages deploys. An isolated upstream WASM/WebGL build with touch controls, immersive canvas and bundled level data. Silent first release; no FENIX or RC1 modifications. See [Neverball](doc/NEVERBALL.md).

@@ -6,14 +6,14 @@
 
 // Includes
 #include "pocketos/app.h"
-#include "synth.h"
+#include "studio.h"
 
 namespace riddim_live {
 
 PocketOSApp descriptor();
 
 // Read-only diagnostics used by the virtual device and FAST.
-const Engine& state();
+const Studio& state();
 unsigned selected();
 int view();
 bool attached();

@@ -1,6 +1,6 @@
 //
 //  PocketOS Labs - RIDDIM virtual RAITH device
-//  One native display, one touchscreen, one PCM pull contract.
+//  One native display, one touchscreen, bounded storage and PCM contracts.
 //
 
 // Includes
@@ -29,6 +29,62 @@ bool startup_launched = false;
 void ( *render )( void*, int16_t*, size_t ) = nullptr;
 void* render_user = nullptr;
 
+std::array<uint8_t, PROJECT_CAPACITY> project_bytes{};
+std::array<uint8_t, SAMPLE_CAPACITY> sample_bytes{};
+struct File {
+    uint8_t* data;
+    size_t capacity, size = 0;
+    uint32_t revision = 0;
+};
+std::array<File, 2> files{{ { project_bytes.data(), project_bytes.size() },
+    { sample_bytes.data(), sample_bytes.size() } }};
+
+bool microphone_enabled = false;
+void ( *receive )( void*, const int16_t*, size_t, uint32_t ) = nullptr;
+void* receive_user = nullptr;
+uint32_t received_frames = 0, capture_rate = 0;
+
+File* file( FileSlot slot ) {
+    const auto index = unsigned( slot );
+    return index < files.size() ? &files[index] : nullptr;
+}
+
+bool path_slot( const char* path, FileSlot& slot ) {
+    if ( !path ) return false;
+    if ( std::strcmp( path, "apps/riddim-v2.project" ) == 0 ) slot = FileSlot::Project;
+    else if ( std::strcmp( path, "apps/riddim-sample.wav" ) == 0 ) slot = FileSlot::Sample;
+    else return false;
+    return true;
+}
+
+bool storage_read( void*, const char* path, void* output, size_t capacity, size_t* size ) {
+    if ( size ) *size = 0;
+    FileSlot slot{};
+    if ( !size || !output || !path_slot( path, slot ) ) return false;
+    const auto* entry = file( slot );
+    if ( !entry || !entry->size || entry->size > capacity ) return false;
+    std::memcpy( output, entry->data, entry->size );
+    *size = entry->size;
+    return true;
+}
+
+bool storage_write( void*, const char* path, const void* data, size_t size ) {
+    FileSlot slot{};
+    return path_slot( path, slot ) && write_file( slot, data, size );
+}
+
+bool capture( void*, void ( *callback )( void*, const int16_t*, size_t, uint32_t ), void* user ) {
+    // Detachment is synchronous, including after permission is revoked.
+    if ( callback && !microphone_enabled ) return false;
+    receive = callback;
+    receive_user = callback ? user : nullptr;
+    if ( callback ) {
+        received_frames = 0;
+        capture_rate = 0;
+    }
+    return true;
+}
+
 struct Finger { int x = 0, y = 0; bool down = false; };
 Finger finger;
 std::array<Finger, MAX_INPUT> input{};
@@ -39,6 +95,7 @@ bool init( void*, PocketOSPlatformState* state ) {
     state->touch_ready = true;
     state->buttons_ready = true;
     state->audio_ready = true;
+    state->storage_ready = true;
     return true;
 }
 
@@ -111,6 +168,9 @@ bool start() {
     p.video_blit_rgb565 = blit;
     p.audio_stream_pcm_s16 = stream;
     p.audio_volume = set_volume;
+    p.storage_read = storage_read;
+    p.storage_write = storage_write;
+    p.audio_capture_pcm_s16 = capture;
 
     os = std::make_unique<PocketOS>( p );
     if ( !os->init() ) return false;
@@ -155,6 +215,57 @@ void cancel() {
 const uint16_t* pixels() { return presented.data(); }
 uint32_t frames() { return frame_count; }
 bool ready() { return os && riddim_live::attached(); }
+
+bool write_file( FileSlot slot, const void* data, size_t size ) {
+    auto* entry = file( slot );
+    if ( !entry || !data || !size || size > entry->capacity ) return false;
+    std::memmove( entry->data, data, size );
+    entry->size = size;
+    ++entry->revision;
+    return true;
+}
+
+const uint8_t* file_data( FileSlot slot ) {
+    const auto* entry = file( slot );
+    return entry && entry->size ? entry->data : nullptr;
+}
+
+size_t file_size( FileSlot slot ) {
+    const auto* entry = file( slot );
+    return entry ? entry->size : 0;
+}
+
+size_t file_capacity( FileSlot slot ) {
+    const auto* entry = file( slot );
+    return entry ? entry->capacity : 0;
+}
+
+uint32_t file_revision( FileSlot slot ) {
+    const auto* entry = file( slot );
+    return entry ? entry->revision : 0;
+}
+
+void capture_enable( bool enabled ) {
+    microphone_enabled = enabled;
+    if ( !enabled ) {
+        receive = nullptr;
+        receive_user = nullptr;
+    }
+}
+
+bool capture_enabled() { return microphone_enabled; }
+bool capture_active() { return receive != nullptr; }
+uint32_t capture_frames() { return received_frames; }
+
+bool capture_feed( const int16_t* samples, size_t frames, uint32_t rate ) {
+    if ( !microphone_enabled || !receive || !samples || !frames || frames > 32768 ||
+        rate < 8000 || rate > 192000 || ( capture_rate && rate != capture_rate ) ) return false;
+    capture_rate = rate;
+    // Capture callback consumes borrowed, mono PCM16 samples synchronously.
+    receive( receive_user, samples, frames, rate );
+    received_frames += uint32_t( frames );
+    return true;
+}
 
 const int16_t* pull() {
     audio.fill( 0 );

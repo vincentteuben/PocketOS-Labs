@@ -13,11 +13,24 @@ const server = http.createServer((req,res)=>{
     res.setHeader("Content-Type",types[path.extname(file)]||"application/octet-stream");res.end(fs.readFileSync(file));
 });
 
+// User-owned test PCM; no external assets, no microphone permission required.
+function monoWav() {
+    const n=400,b=Buffer.alloc(44+n*2);
+    b.write("RIFF",0);b.writeUInt32LE(b.length-8,4);b.write("WAVEfmt ",8);
+    b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);
+    b.writeUInt32LE(16000,24);b.writeUInt32LE(32000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);
+    b.write("data",36);b.writeUInt32LE(n*2,40);
+    for(let i=0;i<n;i++)b.writeInt16LE(i%32<16?800:-800,44+i*2);
+    return b;
+}
+const legacy=Buffer.from([...fs.readFileSync(path.join(__dirname,"fixtures/riddim_v2_project_v1.h"),"utf8")
+    .matchAll(/0x([0-9a-f]{2})/g)].map(m=>Number.parseInt(m[1],16)));
+
 (async()=>{
     await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
     const browser=await webkit.launch();
     try {
-        const page=await browser.newPage({viewport:{width:1180,height:820},hasTouch:true});
+        const page=await browser.newPage({viewport:{width:1180,height:820},hasTouch:true,acceptDownloads:true});
         const errors=[];page.on("pageerror",e=>errors.push(e.message));
         await page.addInitScript(()=>{
             // Observe the mixed signal at the actual output bus. This works
@@ -100,12 +113,81 @@ const server = http.createServer((req,res)=>{
         assert.equal((await read()).view,3);
         assert.equal(await page.evaluate(()=>riddimNative.steps(1)),0x0103);
         assert((await read()).playing);
+        const workspace=async(x,y,id)=>{
+            if((await read()).view!==1)await tap(350,510);
+            await page.waitForFunction(()=>riddimNative.state()?.view===1);
+            await tap(x,y);
+            await page.waitForFunction(v=>riddimNative.state()?.view===v,id);
+        };
+        await workspace(130,332,6); // Mixer while playback continues.
+        assert((await read()).playing);
+        await screenshot("riddim-native-mixer.png");
         await tap(365,30);
         assert(!(await read()).playing);
+        await workspace(829,230,5);
+        await screenshot("riddim-native-keys.png");
+        await workspace(363,332,7);
+        await screenshot("riddim-native-arrangement.png");
+        await workspace(596,332,8);
+        await screenshot("riddim-native-project.png");
+        const rev=(await read()).projectRevision;
+        await tap(245,402); // Native SAVE PROJECT -> local browser file slot.
+        await page.waitForFunction(r=>riddimNative.state()?.projectBytes>100&&riddimNative.state().projectRevision>r,rev);
+        const projectKey="pocketos.riddim-studio.project.v1";
+        const sampleKey="pocketos.riddim-studio.sample.v1";
+        await page.waitForFunction(k=>!!localStorage.getItem(k),projectKey);
+        const saved=Buffer.from(await page.evaluate(k=>localStorage.getItem(k),projectKey),"base64");
+        assert.equal(saved.toString("ascii",0,4),"RV2P");
+        assert.equal(saved.readUInt16LE(4),2); // extended Live synth payload
+
+        // The WebKit file bridge imports and exports actual device bytes.
+        await page.locator("#deviceTools summary").click();
+        const exportProject=page.waitForEvent("download");
+        await page.locator("#exportProject").click();
+        const exported=await exportProject;
+        assert.equal(exported.suggestedFilename(),"riddim-v2.project");
+        assert.deepEqual(fs.readFileSync(await exported.path()),saved);
+        const wav=monoWav();
+        await page.locator("#sampleFile").setInputFiles({name:"input.wav",mimeType:"audio/wav",buffer:wav});
+        await page.waitForFunction(n=>riddimNative.state()?.sampleBytes===n,wav.length);
+        assert.deepEqual(Buffer.from(await page.evaluate(k=>localStorage.getItem(k),sampleKey),"base64"),wav);
+        const sampleRev=(await read()).sampleRevision;
+        await page.locator("#sampleFile").setInputFiles({name:"wrong.txt",mimeType:"text/plain",buffer:Buffer.from("invalid")});
+        await page.waitForFunction(()=>document.getElementById("deviceStatus").textContent.includes("Choose PCM16"));
+        assert.equal((await read()).sampleRevision,sampleRev);
+        await page.locator("#deviceTools summary").click();
+        await workspace(596,230,4);
+        await tap(363,206); // native LOAD WAV
+        await tap(820,206); // normalize
+        await tap(771,443); // select sample
+        await screenshot("riddim-native-sampler.png");
+        await page.waitForFunction(()=>riddimNative.state()?.nativePeak<.003);
+        await tap(830,510); // sample audition through same PCM16 path
+        await page.waitForFunction(()=>riddimNative.state()?.nativePeak>.003);
+
+        // Load a real legacy project, reload the browser and open it again
+        // from restored local storage (the default song itself stays intact).
+        await page.locator("#deviceTools summary").click();
+        await page.locator("#projectFile").setInputFiles({name:"original-v2.project",mimeType:"application/octet-stream",buffer:legacy});
+        await page.waitForFunction(n=>riddimNative.state()?.projectBytes===n,legacy.length);
+        assert.deepEqual(Buffer.from(await page.evaluate(k=>localStorage.getItem(k),projectKey),"base64"),legacy);
+        await page.locator("#deviceTools summary").click();
+        await workspace(596,332,8);
+        await tap(712,402);
+        await page.waitForFunction(()=>riddimNative.state()?.tracks===3);
+        await page.reload();
+        await page.waitForFunction(()=>riddimNative.state()?.ready,{},{timeout:20000});
+        await page.waitForTimeout(1000);
+        assert.equal((await read()).tracks,4);
+        assert.equal((await read()).projectBytes,legacy.length);
+        assert.equal((await read()).sampleBytes,wav.length);
+        await workspace(596,332,8);
+        await tap(712,402);
+        await page.waitForFunction(()=>riddimNative.state()?.tracks===3);
         await page.setViewportSize({width:820,height:1180});
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         assert.deepEqual(errors,[]);
-        console.log("RIDDIM tablet WebKit PASS: touch-release, native PCM signal, live edits, themes and portrait");
+        console.log("RIDDIM tablet WebKit PASS: touch-release, native PCM, live edits, V2 workspaces, project/WAV import-export, legacy reload and portrait");
         await page.close();
         const desktop=await browser.newPage({viewport:{width:1180,height:820}});
         const desktopErrors=[];desktop.on("pageerror",e=>desktopErrors.push(e.message));

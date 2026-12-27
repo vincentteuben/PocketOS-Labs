@@ -1,35 +1,41 @@
-# RIDDIM Live Synth — native PocketOS Labs
+# RIDDIM Studio — native PocketOS Labs
 
-**Pinned Core:** `fac3bce1d87224370fe5f2c042545f73f8de8db7`, same as the existing Labs applications. The upstream Core, its built-in RIDDIM V2, ABI, contracts, RC1 branch, and existing RIDDIM browser prototype engine remain separate. This is a separate native Labs RIDDIM app, shown on the actual Core RGB565 framebuffer with genuine PocketGUI controls. It starts automatically after the real Silk boot and HOME returns to the real launcher.
+**Pinned Core:** `fac3bce1d87224370fe5f2c042545f73f8de8db7`. The built-in PocketOS V2, ABI, contracts, RC1, and other apps remain unchanged. Labs compiles a fork of the pinned V2 model/runtime (MIT) alongside the Live DSP and actual Core PocketGUI and Silk. There is one authoritative SongStore and one ContinuousPlayer for the entire studio; the diagnostic step masks are computed from the song, not a second sequencer. The previous JS prototype remains at /riddim-prototype/.
 
 ## Test on iPad
 
-After Pages deploys, open [RIDDIM](https://vincentteuben.github.io/PocketOS-Labs/riddim/) (the previous native URL is still supported; the older browser prototype is at /riddim-prototype/). Landscape is recommended; the virtual device is 960 × 540 and scales to the browser. Tap PLAY or AUDITION to enable audio on touch release. If audio is suspended or interrupted, tap Enable / retry audio; if the native PCM signal is present but still silent, try Output: media (then PLAY). The status reports the device context, driver, native signal and sample rate. Fullscreen uses the browser API when available; iPad Safari Add to Home Screen is the standalone alternative.
+After Pages deploys, open [RIDDIM Studio](https://vincentteuben.github.io/PocketOS-Labs/riddim-native/?studio=1). Look for RIDDIM Studio and Audio 3 in the browser footer. Tap **Enable audio**, then PLAY. The browser output status should say PCM signal during playback; if necessary use Enable/retry audio and Output: media. Landscape or full screen is recommended; the native framebuffer is 960 x 540. On iPad Safari Add to Home Screen is the standalone alternative.
 
-- Four initial tracks (kick, clap, open and closed hi-hat) with 16 editable steps at 132 BPM, all synthesized at the audio contract sample rate, no sample files.
-- Opens on Vincent’s approved pattern: kick 1/5/9/13, clap 1/9, open hat 3/7/11/15, closed hat all 16. The first track retains the original synthesized kick (the screenshot called it SYNTH).
-- Select a channel in the top strip. Tap its mini step pads to toggle. The large sequencer is the default view. SYNTH and PATTERN switch workspaces without stopping playback; BANK selects a patch and MORE exposes modulation and mixer controls. PREV/NEXT switches pages of four tracks and selects the first visible instrument. The transport and track state are shared throughout.
-- Drag a native PocketGUI rotary knob horizontally to modify its numeric domain live (tap for one increment). Two oscillator shapes, mix, FM ratio/index, noise, pitch envelope, resonant low/high-pass, ADSR, drive and level are visible on the main screen. MORE exposes other parameters, including detune, FM sustain, LFO, burst timing, pan, pitch mode, note, gate, LP/HP blend, mute and adding up to 12 instruments. Tap the master bar to set master volume.
-- The preset picker opens the four drums and the same 128 DOOM Labs original FM patch values; changes operate on the active track, preserving transport phase. INIT creates an editable blank synth. AUDITION adds a voice even during playback. Parameter smoothing is block-based; waveform changes and hard preset changes are not guaranteed click-free.
-- The native theme-service switches light/dark without resetting transport or instrument state. No browser theme imitation. Projects live in RAM; project file save/load and the original native V2 sampler are not included in this experimental app.
+- **Pattern:** four initially synthesized tracks, 132 BPM: kick 1/5/9/13, clap 1/9, open hat 3/7/11/15, closed hat all 16. The kick, clap and hats are generated from scratch by the same general-purpose synth; none use sample files. Tap any step, track mini-pad or select its channel; edit a pattern, navigate pattern/track pages, create additional patterns, and record notes.
+- **Synth:** two oscillators, mix, FM ratio/index, noise, pitch envelope, resonant LP/HP filter, ADSR, drive and level. MORE → ADVANCED adds detune, FM sustain, LFO, burst timing, pan, pitch mode, default note, gate and LP/HP blend. INIT creates a blank editable instrument. AUDITION adds a voice while playing. Changes apply at the next audio block; compatible live synth edits preserve voices and smooth continuous parameters. Hard waveform/source switches may click or retrigger the affected channel; transport is not reset.
+- **Bank:** LIVE FM offers four drums and the same 128 original DOOM Labs FM patch values as editable synths. Cycle SOURCE for the original V2 GM-mapped 128-program bank and local eight-program bank. Selecting a bank instrument applies it immediately; the first synth edit converts a legacy bank/patch to an editable Live patch. Loading a legacy project plays its original V2 runtime until an instrument is edited. No soundfont or external MIDI is required.
+- **MORE:** ADVANCED, BANK, SAMPLER, KEYS, MIXER, SONG, PROJECT, PATTERN. Add a synth, bank or sampler track. Up to 12 channels, eight voices per channel, 16 instruments, 8 patterns, 256 events/pattern, 32 order entries. Original V2 pattern lengths up to 256 steps can be paged.
+- **Sampler:** built-in kick, imported WAV, mono microphone recording, waveform trim, gain, pitch, release, normalization to -1 dBFS, one-shot/loop, sample selection and audition. The browser device tools stage a PCM16 WAV file (mono/stereo, max 32768 samples); tap LOAD WAV in the native sampler to load it. One user sample asset per project, as in V2. For microphone capture, explicitly enable microphone in browser device tools, then native RECORD/STOP REC. PCM is recorded locally and included in a saved project; there is no microphone monitoring or upload. Browser permission/device support is required.
+- **Keys:** select channel/step, enter pitched notes with the native piano, change velocity, length and octave, insert rest/note-off/clear; arm REC during playback to quantize completed notes into the same SongStore. The note knob is the default note for new pad triggers; explicitly entered notes retain their pitch.
+- **Mixer:** live channel gain, pan, mute and solo, PCM level meters, master level and mute.
+- **Song:** select/create patterns, add/remove/move order entries, adjust repeats, PLAY SONG plays from the first entry through the last repeat. Changing workspaces does not reset playback. Compatible pad and track edits become audible at the next PCM block; changes to tempo or incompatible arrangement topology publish at the next safe pattern boundary.
+- **Project:** native SAVE PROJECT/OPEN PROJECT use the V2 project codec and storage contract. Old V2 files decode with their legacy instruments/samples/arrangements intact; extended synth patches and larger capacity use wire v2 and require Labs. Legacy-only compatible files encode in the original wire format. Browser device tools provide local import/export and storage persisted in localStorage when supported (otherwise session memory). Imported project data is staged; explicit native OPEN validates it before replacing the current session. A project may include the existing bounded PCM asset.
+- **Themes:** native PocketGUI theme service toggles light/dark without resetting transport or the project. HOME returns to the real launcher; the in-memory session is retained, audio detached. Compact profile is a design study, not a hardware-supported target claim.
 
-## Audio / device architecture
+## Architecture
 
 ```
-PocketGUI / Silk input  --->  C++ synth + sample-clock sequencer
-                           |  bounded 12 tracks x 8 voices
-                           +-- stream_pcm(callback)
-                                  |
-virtual RAITH (WASM)  <-----------+  signed PCM16 at 44100 Hz stereo
-  RGB565 canvas / touch              <= 256 frames per callback
-                                  |
-  Browser audio device <---------+  direct callback / AudioWorklet PCM conversion
+PocketGUI / Silk input  ---> V2 SongStore
+                             | publishLive / instrument & mixer commands
+                             v
+                       ContinuousPlayer (one sample-clock transport)
+                             | Live DSP / legacy V2 synth / sample runtime
+                             v
+virtual RAITH (WASM)  <---- signed PCM16 44100 Hz stereo (<= 256 frames)
+  RGB565 canvas / touch     |
+  Browser Audio 3     <-----+ AudioBufferSource / AudioWorklet fallback
+  Browser file/mic  -------> bounded storage / PCM input contracts
 ```
 
-The audio source and native UI share the same serialized WASM instance. No live parameter writes through JavaScript, no audio generation in JS; the AudioBufferSource driver on touch and desktop devices schedules 1024-frame native stereo buffers at 44.1 kHz with a bounded 65 ms lookahead (up to one additional 23 ms chunk); the browser converts them to the device rate. A silent one-frame buffer starts within the touch-release gesture, consuming no native samples. AudioWorklet remains a fallback with a 4096-frame FIFO and 1024-frame requests. The buffer route uses neither ScriptProcessor nor AudioWorklet. Both use the same serialized native engine; output routing can switch to a playing media element without creating a second PCM consumer. Resume begins synchronously on pointer release, touchend or a button click. A pending resume promise never prevents another trusted gesture retry. Where available, the browser audio session is configured for playback, as in DOOM. All clocks are measured in rendered PCM frames, not animation frames. Returning HOME stops and detaches the existing PCM source; the in-memory project is retained. Browser background suspension pauses the sample clock.
+The audio source and native UI share the same serialized WASM instance. No song/patch edits or synth generation in JS. The Audio 3 buffer driver schedules 1024-frame native stereo buffers at 44.1 kHz with bounded 65 ms lookahead (up to one additional 23 ms chunk); the browser converts them to the device rate. A silent one-frame buffer starts within the touch-release gesture, consuming no native samples. AudioWorklet remains the output fallback. Output routing can switch to a playing media element without adding a second PCM consumer. Resume can retry synchronously on trusted gestures. The optional capture adapter is separate from the output driver; capture is silent and explicitly permission-gated. All timing is measured in rendered PCM frames.
 
-## FAST
+## FAST and design
 
-`sh build.sh riddim-fast` builds the real unchanged pinned Core with the Labs app and host, tests native DSP and real touch input, generates two actual RGB565 framebuffer captures in `build/riddim/theme-*.ppm`. `sh build.sh fast` also runs the pure native DSP regression. `sh build.sh riddim-web` builds Emscripten; the WebKit test exercises the compiled canvas, native PCM from a tablet touch-release and desktop AudioBufferSource route, retry, touch edits during playback, theme swap and adding a track in tablet dimensions. Physical-device performance and iPad acceptance remain separate.
+`sh build.sh riddim-fast` builds against the immutable Core pin, tests original Live DSP, seven original V2 regression suites (contracts, bank, sample/preview, project, song store, synth, continuous player), unified model/engine and actual native PocketGUI touch/PCM. Tests include original V2 wire fixture, corrupted project rejection, exact default mask, 128 FM patches, live edit continuity, sample import/trim/record, arrangement, mixer and project reopen. `sh build.sh fast` includes the model suites; `sh build.sh riddim-web` builds Emscripten. Browser acceptance runs real WebKit tablet/desktop PCM signal tests and local project/mic adapter checks. Physical iPad audio and capture acceptance are separate from CI.
 
-Design source: [design.svg](../src/apps/riddim_live/design.svg).
+[Editable design.svg](../src/apps/riddim_live/design.svg) — 11 workspaces, light and dark side by side (22 screens). Original approved pattern and synth plus menu, advanced, bank, sampler, keys, mixer, arrangement, project and compact study.

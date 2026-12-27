@@ -17,10 +17,20 @@
     const audioButton = document.getElementById("audio"), routeButton = document.getElementById("route");
     const media = document.getElementById("mediaOutput");
     const show = text => { status.textContent = text; };
+    const deviceStatus = document.getElementById("deviceStatus");
+    const microphoneButton = document.getElementById("microphone");
+    const showDevice = text => { deviceStatus.textContent = text; };
+    const PROJECT = 0, SAMPLE = 1;
+    const storageKeys = ["pocketos.riddim-studio.project.v1", "pocketos.riddim-studio.sample.v1"];
+    const versions = [0, 0], importGeneration = [0, 0];
+    let micStream = null, micSource = null, micProcessor = null, micSink = null, micContext = null;
+    let micPending = false, micAttached = false, micGeneration = 0;
 
     function picture(now) {
         if (wasm) {
             wasm._riddim_step(now - epoch);
+            serviceFiles();
+            serviceMicrophone();
             const count = wasm._riddim_frames();
             if (count !== lastFrame) {
                 lastFrame = count;
@@ -108,7 +118,7 @@
         audioPending = true;
         const current = ctx;
         try {
-            await current.audioWorklet.addModule("pcm-worklet.js?v=audio3b");
+            await current.audioWorklet.addModule("pcm-worklet.js?v=studio1");
             if (current !== ctx || driver) return;
             const next = new AudioWorkletNode(current, "pocketos-pcm", {
                 numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2]
@@ -208,6 +218,234 @@
         } catch (e) { show(e.message || "Audio unavailable · tap Enable audio"); }
     }
 
+    // Virtual device file slots: native storage owns the bytes; the browser
+    // persists bounded copies locally and moves explicit user-selected files.
+    function fileBytes(slot) {
+        const size = wasm._riddim_file_size(slot);
+        if (!size) return new Uint8Array();
+        const start = wasm._riddim_file_data(slot);
+        return wasm.HEAPU8.slice(start, start + size);
+    }
+
+    function stageFile(slot, bytes) {
+        if (!bytes.length || bytes.length > wasm._riddim_file_capacity(slot)) return false;
+        wasm.HEAPU8.set(bytes, wasm._riddim_file_buffer());
+        return !!wasm._riddim_file_import(slot, bytes.length);
+    }
+
+    function persistFile(slot) {
+        versions[slot] = wasm._riddim_file_revision(slot);
+        try {
+            const bytes = fileBytes(slot);
+            let binary = "";
+            for (let begin = 0; begin < bytes.length; begin += 16384)
+                binary += String.fromCharCode(...bytes.subarray(begin, begin + 16384));
+            localStorage.setItem(storageKeys[slot], btoa(binary));
+            return true;
+        } catch (_) {
+            // Some private/iPad containers block or limit browser storage.
+            // The native memory slot remains valid; export is still possible.
+            return false;
+        }
+    }
+
+    function restoreFiles() {
+        let count = 0, failed = false;
+        for (const slot of [PROJECT, SAMPLE]) {
+            try {
+                const encoded = localStorage.getItem(storageKeys[slot]);
+                if (!encoded) continue;
+                if (encoded.length > Math.ceil(wasm._riddim_file_capacity(slot) / 3) * 4) {
+                    failed = true;
+                    continue;
+                }
+                const binary = atob(encoded), bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+                if (!stageFile(slot, bytes)) { failed = true; continue; }
+                versions[slot] = wasm._riddim_file_revision(slot);
+                count++;
+            } catch (_) { failed = true; }
+        }
+        if (failed) showDevice("Local storage unavailable or file invalid · import/export a backup.");
+        else if (count) showDevice("Device files restored · native OPEN PROJECT / LOAD WAV.");
+    }
+
+    function serviceFiles() {
+        for (const slot of [PROJECT, SAMPLE]) {
+            if (versions[slot] === wasm._riddim_file_revision(slot)) continue;
+            const durable = persistFile(slot);
+            showDevice(durable ? "Device file saved locally · export a project backup any time."
+                : "File held in memory only · browser storage failed · export a project backup.");
+        }
+    }
+
+    async function importFile(slot, input) {
+        const f = input.files?.[0];
+        input.value = "";
+        if (!f || !wasm) return;
+        const generation = ++importGeneration[slot];
+        const allowed = slot === PROJECT ? /\.project$/i : /\.wav(e)?$/i;
+        if (!allowed.test(f.name) || !f.size || f.size > wasm._riddim_file_capacity(slot)) {
+            showDevice(slot === PROJECT ? "Choose a bounded .project file."
+                : "Choose PCM16 .wav, mono/stereo, max 32768 samples (66 KB file)." );
+            return;
+        }
+        try {
+            const bytes = new Uint8Array(await f.arrayBuffer());
+            if (generation !== importGeneration[slot]) return;
+            if (!stageFile(slot, bytes)) throw Error("File exceeds virtual device capacity");
+            const durable = persistFile(slot);
+            const next = slot === PROJECT ? "Open PROJECT → OPEN PROJECT" : "Open SAMPLER → LOAD WAV";
+            showDevice((durable ? "File imported locally. " : "File imported in memory only. ") + next + " to validate and load.");
+        } catch (e) {
+            if (generation === importGeneration[slot]) showDevice(e.message || "Device file import failed");
+        }
+    }
+
+    function exportFile(slot) {
+        if (!wasm) return;
+        const bytes = fileBytes(slot);
+        if (!bytes.length) {
+            showDevice(slot === PROJECT ? "Save a project in native PROJECT before exporting."
+                : "No staged WAV file. Import WAV or save a project to export a recorded sample with the song.");
+            return;
+        }
+        const url = URL.createObjectURL(new Blob([bytes], {type:slot === PROJECT ? "application/octet-stream" : "audio/wav"}));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = slot === PROJECT ? "riddim-v2.project" : "riddim-sample.wav";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        showDevice(slot === PROJECT ? "Project export requested · keep the downloaded .project as backup."
+            : "WAV export requested · keep the downloaded file as backup.");
+    }
+
+    document.getElementById("importProject").onclick = () => document.getElementById("projectFile").click();
+    document.getElementById("importSample").onclick = () => document.getElementById("sampleFile").click();
+    document.getElementById("projectFile").onchange = e => void importFile(PROJECT, e.target);
+    document.getElementById("sampleFile").onchange = e => void importFile(SAMPLE, e.target);
+    document.getElementById("exportProject").onclick = () => exportFile(PROJECT);
+    document.getElementById("exportSample").onclick = () => exportFile(SAMPLE);
+
+    // Explicit, local microphone permission. Browser input is never mixed
+    // into the Audio 3 playback bus. Native Record alone attaches delivery.
+    function releaseMicrophone(message) {
+        ++micGeneration;
+        micPending = false;
+        const input = micStream;
+        micStream = null;
+        micAttached = false;
+        if (wasm) wasm._riddim_capture_enable(0);
+        if (micProcessor) {
+            micProcessor.onaudioprocess = null;
+            micProcessor.disconnect();
+        }
+        if (micSource) micSource.disconnect();
+        if (micSink) micSink.disconnect();
+        micProcessor = micSource = micSink = micContext = null;
+        if (input) for (const track of input.getTracks()) track.stop();
+        try { if (navigator.audioSession) navigator.audioSession.type = "playback"; }
+        catch (_) {}
+        microphoneButton.textContent = "Enable microphone";
+        if (message) showDevice(message);
+    }
+
+    function serviceMicrophone() {
+        if (!micStream) return;
+        if (ctx !== micContext || ctx.state === "closed") {
+            releaseMicrophone("Microphone released · enable again to record.");
+            return;
+        }
+        const active = !!wasm._riddim_capture_active();
+        if (active && !micAttached) {
+            micAttached = true;
+            for (const track of micStream.getAudioTracks()) track.enabled = true;
+            microphoneButton.textContent = "Cancel microphone";
+            showDevice("Microphone recording · STOP REC in native Sampler to finish.");
+        } else if (!active && micAttached) {
+            releaseMicrophone("Recording finished · microphone released.");
+        }
+    }
+
+    async function enableMicrophone() {
+        if (!wasm) return;
+        if (micStream || micPending) { releaseMicrophone("Microphone released."); return; }
+        if (!navigator.mediaDevices?.getUserMedia) {
+            showDevice("Microphone unavailable here · try Safari on HTTPS.");
+            return;
+        }
+        // Unlock in the same trusted gesture as the microphone request.
+        unlock(true);
+        if (!ctx || !ctx.createScriptProcessor || !ctx.createMediaStreamSource) {
+            showDevice("Microphone PCM capture unavailable in this browser.");
+            return;
+        }
+        const generation = ++micGeneration;
+        micPending = true;
+        microphoneButton.textContent = "Cancel microphone";
+        showDevice("Requesting microphone permission…");
+        try { if (navigator.audioSession) navigator.audioSession.type = "play-and-record"; }
+        catch (_) {}
+        let input;
+        try {
+            input = await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,
+                echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+            if (generation !== micGeneration || document.hidden) {
+                for (const track of input.getTracks()) track.stop();
+                if (generation === micGeneration) releaseMicrophone("Microphone released.");
+                return;
+            }
+            // Microphone is armed, but no samples are consumed before Record.
+            micStream = input;
+            for (const track of input.getAudioTracks()) {
+                track.enabled = false;
+                track.onended = () => {
+                    if (micStream === input) releaseMicrophone("Microphone permission or device disconnected.");
+                };
+            }
+            micContext = ctx;
+            micSource = ctx.createMediaStreamSource(input);
+            micProcessor = ctx.createScriptProcessor(1024, 1, 1);
+            // A silent sink keeps the input graph active without monitor output.
+            micSink = typeof GainNode === "function" ? new GainNode(ctx, {gain:0}) : ctx.createGain();
+            micSink.gain.value = 0;
+            micProcessor.onaudioprocess = event => {
+                for (let i = 0; i < event.outputBuffer.numberOfChannels; i++) event.outputBuffer.getChannelData(i).fill(0);
+                if (micStream !== input || !wasm._riddim_capture_active()) return;
+                const floats = event.inputBuffer.getChannelData(0);
+                const rate = Math.round(event.inputBuffer.sampleRate);
+                const start = wasm._riddim_capture_buffer() >>> 1;
+                const capacity = wasm._riddim_capture_capacity();
+                for (let offset = 0; offset < floats.length; offset += capacity) {
+                    const size = Math.min(capacity, floats.length - offset);
+                    const target = wasm.HEAP16.subarray(start, start + size);
+                    for (let j = 0; j < size; j++) {
+                        const value = Math.max(-1, Math.min(1, floats[offset+j] || 0));
+                        target[j] = Math.round(value * (value < 0 ? 32768 : 32767));
+                    }
+                    if (!wasm._riddim_capture_feed(size, rate)) break;
+                }
+            };
+            micSource.connect(micProcessor);
+            micProcessor.connect(micSink);
+            micSink.connect(ctx.destination);
+            micPending = false;
+            wasm._riddim_capture_enable(1);
+            microphoneButton.textContent = "Disable microphone";
+            showDevice("Microphone ready · open SAMPLER and tap RECORD.");
+        } catch (_) {
+            if (generation === micGeneration) {
+                if (input && input !== micStream) for (const track of input.getTracks()) track.stop();
+                releaseMicrophone("Microphone permission denied or unavailable · check browser settings.");
+            }
+        }
+    }
+
+    microphoneButton.addEventListener("click", () => void enableMicrophone());
+    window.addEventListener("pagehide", () => { if (micStream || micPending) releaseMicrophone(); });
+
     audioButton.addEventListener("click", () => unlock(true));
     routeButton.addEventListener("click", switchOutput);
 
@@ -244,6 +482,7 @@
     });
     document.addEventListener("visibilitychange", () => {
         // No sample-clock advancement in a suspended tab, no runaway queue.
+        if (document.hidden && (micStream || micPending)) releaseMicrophone("Microphone released when tab was hidden.");
         if (document.hidden && ctx?.state === "running") ctx.suspend().catch(() => {});
         else if (!document.hidden && ctx) resume();
     });
@@ -261,7 +500,11 @@
         state: () => wasm ? {ready:!!wasm._riddim_ready(), playing:!!wasm._riddim_playing(),
             step:wasm._riddim_playhead(), selected:wasm._riddim_selected(), tracks:wasm._riddim_tracks(),
             view:wasm._riddim_view(), frames:wasm._riddim_frames(), blocks, underruns,
-            audioState:ctx?.state || "locked", driver, output, nativePeak} : null,
+            audioState:ctx?.state || "locked", driver, output, nativePeak,
+            projectBytes:wasm._riddim_file_size(PROJECT), projectRevision:wasm._riddim_file_revision(PROJECT),
+            sampleBytes:wasm._riddim_file_size(SAMPLE), sampleRevision:wasm._riddim_file_revision(SAMPLE),
+            captureEnabled:!!wasm._riddim_capture_enabled(), captureActive:!!wasm._riddim_capture_active(),
+            captureFrames:wasm._riddim_capture_frames(), micArmed:!!micStream} : null,
         value: (track,param) => wasm?._riddim_value(track,param),
         preset: track => wasm?._riddim_preset(track),
         steps: track => wasm?._riddim_steps(track)
@@ -270,6 +513,7 @@
     createRiddim().then(module => {
         wasm = module;
         epoch = performance.now();
+        restoreFiles();
         if (!wasm._riddim_start()) throw Error("Native Core failed to boot");
         show("Tap PLAY or Enable audio");
         requestAnimationFrame(picture);
