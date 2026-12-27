@@ -66,7 +66,7 @@ python3 - "$OUT/game-build/compile_commands.json" <<'PYTHON'
 import json, shlex, sys
 from pathlib import Path
 entries = json.load(open(sys.argv[1]))
-for name in ("CFenixDriver.cpp", "adapter.cpp", "fenix3d.cpp"):
+for name in ("CFenixDriver.cpp", "stk_adapter.cpp", "fenix3d.cpp"):
     matches = [e for e in entries if Path(e["file"]).name == name and
                "stkirrlicht" in e.get("command", " ".join(e.get("arguments", [])))]
     assert len(matches) == 1, (name, len(matches))

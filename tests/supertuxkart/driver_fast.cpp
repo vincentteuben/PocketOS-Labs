@@ -36,6 +36,28 @@ int main()
     tex->drop();
     driver->endScene();
     assert(nb_fenix_frames()==1&&nb_fenix_triangles()>=3);
+    auto* target=driver->addRenderTargetTexture({16,16},"minimap",video::ECF_A8R8G8B8,false);
+    assert(target && target->isRenderTarget());
+    assert(driver->setRenderTarget(target,true,true,video::SColor(0,0,0,0)));
+    assert(driver->getCurrentRenderTargetSize()==core::dimension2du(16,16));
+    driver->draw2DRectangle(green,{0,0,10,10},nullptr);
+    assert(nb_fenix_pixels()[5*16+5]==0x07e0);
+    assert(driver->setRenderTarget(nullptr,false,false,video::SColor(0)));
+    assert(driver->getCurrentRenderTargetSize()==core::dimension2du(64,64));
+    assert(nb_fenix_pixels()[32*64+32]==0xf800);
+    auto* atlas=static_cast<const u32*>(target->lock(video::ETLM_READ_ONLY));
+    assert(atlas[5*16+5]==0xff00ff00);
+    assert(atlas[15*16+15]==0);
+    target->unlock();
+    // The main depth buffer must survive switching to the texture as well.
+    for(auto& v:vertices){v.Pos.Z=5.f;v.Color=green;}
+    driver->setMaterial(m);
+    driver->drawVertexPrimitiveList(vertices,3,indices,1,video::EVT_STANDARD,scene::EPT_TRIANGLES,video::EIT_16BIT);
+    assert(nb_fenix_pixels()[32*64+32]==0xf800);
+    driver->draw2DImage(target,{16,16},{0,0,16,16},nullptr,video::SColor(255,255,255,255),true);
+    assert(nb_fenix_pixels()[21*64+21]==0x07e0);
+    assert(nb_fenix_frames()==1);
+    puts("PASS offscreen FENIX target and preserved main framebuffer");
     driver->drop();
     puts("PASS actual STK Irrlicht CNullDriver subclass, perspective, FENIX RGB565 and GUI");
 }

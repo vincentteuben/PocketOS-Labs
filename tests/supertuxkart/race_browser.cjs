@@ -39,6 +39,20 @@ const files=new Set(["index.html","game.data","assets.js","supertuxkart.js","sup
                 await page.waitForFunction(()=>!document.querySelector("#start").disabled,{},{timeout:180000});
                 await page.tap("#start");
                 await page.waitForFunction(()=>Module.stkRaceProof?.active&&Module.stkRaceProof.track==="lighthouse"&&Module.fenixStats?.frames>5&&Module.fenixStats.triangles>100,{},{timeout:180000});
+                const sample=()=>page.evaluate(()=>{
+                    const c=Module.canvas, ctx=c.getContext("2d");
+                    const data=ctx.getImageData(0,0,c.width,c.height).data;
+                    const pixels=[];
+                    // The middle of the framebuffer excludes the touch controls,
+                    // DOM overlays and most of the HUD, and must contain a real scene.
+                    for(let y=Math.floor(c.height*.2);y<c.height*.8;y+=8)
+                        for(let x=Math.floor(c.width*.15);x<c.width*.85;x+=8){
+                            const i=4*(y*c.width+x);pixels.push((data[i]<<16)|(data[i+1]<<8)|data[i+2]);
+                        }
+                    return {pixels,frames:Module.fenixStats.frames,now:performance.now()};
+                });
+                const priorImage=await sample();
+                assert(new Set(priorImage.pixels).size>=24,"FENIX must render a varied race scene, not a black canvas/HUD");
                 const proof=await page.evaluate(()=>({...Module.stkRaceProof}));
                 assert.equal(proof.track,"lighthouse");
                 // Touch-style control must move the only kart in the actual
@@ -53,6 +67,11 @@ const files=new Set(["index.html","game.data","assets.js","supertuxkart.js","sup
                     await page.dispatchEvent("#accelerate","pointerup",{pointerId:1,pointerType:"touch",isPrimary:true,buttons:0});
                 }
                 const moved=await page.evaluate(()=>({...Module.stkRaceProof}));
+                const nextImage=await sample();
+                const changed=nextImage.pixels.filter((px,i)=>px!==priorImage.pixels[i]).length;
+                assert(changed>=16,"The visible race scene must change when the kart moves");
+                const measuredFPS=(nextImage.frames-priorImage.frames)*1000/Math.max(1,nextImage.now-priorImage.now);
+                console.log(name,"FENIX visual proof",{colors:new Set(nextImage.pixels).size,changed,measuredFPS});
                 await page.screenshot({path:"build/stk-"+name+"-race.png"});
                 await page.tap("#home");
                 await page.waitForFunction(()=>window.stkSilk.visible&&window.stkSilk.mode===1,{},{timeout:60000});

@@ -11,7 +11,7 @@ namespace irr::video {
 class CFenixTexture final : public ITexture
 {
 public:
-    CFenixTexture(const io::path& name, const core::dimension2du& size, IImage* image=nullptr);
+    CFenixTexture(const io::path& name, const core::dimension2du& size, IImage* image=nullptr, bool target=false);
     ~CFenixTexture() override;
     void* lock(E_TEXTURE_LOCK_MODE mode=ETLM_READ_WRITE, u32 level=0) override;
     void unlock() override;
@@ -26,17 +26,19 @@ public:
     void regenerateMipMapLevels(void* =nullptr) override {}
     void updateTexture(void*, ECOLOR_FORMAT, u32, u32, u32, u32) override;
     void bind(bool repeat);
+    bool isRenderTarget() const override { return target_; }
 private:
     core::dimension2du size_;
     std::vector<u32> argb_;
     u32 handle_=0;
-    bool dirty_=true, write_lock_=false;
+    bool dirty_=true, write_lock_=false, target_=false;
 };
 
 class CFenixDriver final : public CNullDriver
 {
 public:
     CFenixDriver(io::IFileSystem*,const core::dimension2du&);
+    ~CFenixDriver() override;
     bool beginScene(bool,bool,SColor,const SExposedVideoData&,core::rect<s32>*) override;
     bool endScene() override;
     E_DRIVER_TYPE getDriverType() const override { return EDT_SOFTWARE; }
@@ -58,12 +60,19 @@ public:
     void draw2DRectangle(SColor,const core::rect<s32>&,const core::rect<s32>*) override;
     void draw2DRectangle(const core::rect<s32>&,SColor,SColor,SColor,SColor,const core::rect<s32>*) override;
     void OnResize(const core::dimension2du&) override;
+    ITexture* addRenderTargetTexture(const core::dimension2du&,const io::path&,ECOLOR_FORMAT,bool) override;
+    bool setRenderTarget(ITexture*,bool,bool,SColor) override;
+    const core::dimension2du& getCurrentRenderTargetSize() const override;
+    void clearZBuffer() override;
 protected:
     ITexture* createDeviceDependentTexture(IImage*,const io::path&,void*) override;
 private:
     struct Vertex { float pos[3], uv[2], rgba[4]; };
     core::matrix4 transforms_[ETS_COUNT];
     SMaterial material_;
+    CFenixTexture* target_=nullptr;
+    u8 target_clear_alpha_=0;
+    void finishTarget();
     std::vector<Vertex> vertices_;
     void draw(const void*,u32,const void*,u32,E_VERTEX_TYPE,scene::E_PRIMITIVE_TYPE,E_INDEX_TYPE,bool);
     void submit(const Vertex*,u32,const void*,u32,E_INDEX_TYPE,unsigned);

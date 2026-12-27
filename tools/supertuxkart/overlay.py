@@ -16,7 +16,7 @@ def edit(path, old, new):
     path.write_text(text.replace(old, new))
 
 dst = irr / "source/Irrlicht"
-for name in ("CFenixDriver.cpp", "CFenixDriver.h"):
+for name in ("CFenixDriver.cpp", "CFenixDriver.h", "stk_adapter.h"):
     shutil.copyfile(driver / name, dst / name)
 edit(dst / "CIrrDeviceSDL.cpp", '#include "CIrrDeviceSDL.h"',
      '#include "CIrrDeviceSDL.h"\n#include "CFenixDriver.h"')
@@ -73,7 +73,7 @@ with p.open("a") as out:
 # PocketOS Labs overlay; use the existing FENIX CPU adapter.
 target_sources(stkirrlicht PRIVATE
     source/Irrlicht/CFenixDriver.cpp
-    "{nb}/adapter.cpp"
+    "{driver}/stk_adapter.cpp"
     "{generated}/fenix3d.cpp")
 target_include_directories(stkirrlicht PRIVATE "{nb}" "{generated}" "{headers}")
 # The pinned Irrlicht CMakeLists sets -std=gnu++0x in CMAKE_CXX_FLAGS.
@@ -81,7 +81,7 @@ target_include_directories(stkirrlicht PRIVATE "{nb}" "{generated}" "{headers}")
 # already defaults to C++17. Append the flag explicitly at source level.
 set_source_files_properties(
     source/Irrlicht/CFenixDriver.cpp
-    "{nb}/adapter.cpp"
+    "{driver}/stk_adapter.cpp"
     "{generated}/fenix3d.cpp"
     PROPERTIES COMPILE_FLAGS "-std=c++17")
 ''')
@@ -92,6 +92,18 @@ edit(h, "} // namespace irr::video", "} } // namespace irr::video")
 # No SDL GL window exists on FENIX; resolution is fixed by the page/SDL event.
 edit(stk / "src/main.cpp", "SDL_Window* window = SDL_GL_GetCurrentWindow();",
      "SDL_Window* window = SDL_GetWindowFromID(1);")
+# GL1RenderTarget can legitimately have no texture on allocation failure.
+edit(stk / "src/graphics/render_target.cpp", "if (m_render_target_texture->getDriverType() == video::EDT_VULKAN)",
+     "if (m_render_target_texture && m_render_target_texture->getDriverType() == video::EDT_VULKAN)")
+# Hardware reporting must never dereference a nonexistent OpenGL context.
+edit(stk / "src/graphics/irr_driver.cpp", "    *vendor   = (char*)glGetString(GL_VENDOR  );", '''    if (m_video_driver && m_video_driver->getDriverType() == video::EDT_SOFTWARE)
+    {
+        *vendor = "PocketOS Labs";
+        *renderer = "FENIX CPU RGB565";
+        *version = "Software renderer";
+        return;
+    }
+    *vendor   = (char*)glGetString(GL_VENDOR  );''')
 print("FENIX overlay installed; only the disposable upstream checkout changed")
 
 # Read-only actual world telemetry, for an acceptance test that must prove

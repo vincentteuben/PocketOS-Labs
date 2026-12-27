@@ -25,7 +25,7 @@ done
     -I"$NB" -c "$DRIVER/CFenixDriver.cpp" -o "$OBJ/CFenixDriver.o"
 "$CXX" -std=c++17 -O2 -UNDEBUG -I"$IRR/include" -I"$IRR/source/Irrlicht" \
     -I"$GL_HEADERS/include" -I"$DRIVER" -I"$NB" -I"$FENIX" \
-    tests/supertuxkart/driver_fast.cpp "$NB/adapter.cpp" "$FENIX/fenix3d.cpp" \
+    tests/supertuxkart/driver_fast.cpp "$DRIVER/stk_adapter.cpp" "$FENIX/fenix3d.cpp" \
     "$OBJ"/*.o $flags $libs -o "$OUT/driver-fast$suffix"
 if [ "$mode" = native ]; then
     "$OUT/driver-fast"

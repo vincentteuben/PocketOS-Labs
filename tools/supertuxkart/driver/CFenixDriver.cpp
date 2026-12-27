@@ -3,14 +3,15 @@
 #include "gl_names.h"
 #include <GL/gl.h>
 #include "adapter.h"
+#include "stk_adapter.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 
 namespace irr::video {
 
-CFenixTexture::CFenixTexture(const io::path& name,const core::dimension2du& size,IImage* image)
-    : ITexture(name),size_(size)
+CFenixTexture::CFenixTexture(const io::path& name,const core::dimension2du& size,IImage* image,bool target)
+    : ITexture(name),size_(size),target_(target)
 {
     if(!size.Width||!size.Height||size.Width>2048||size.Height>2048) {
         size_={1,1}; LoadingFailed=true;
@@ -95,6 +96,54 @@ CFenixDriver::CFenixDriver(io::IFileSystem* fs,const core::dimension2du& size): 
     }
 }
 
+CFenixDriver::~CFenixDriver(){finishTarget();}
+
+ITexture* CFenixDriver::addRenderTargetTexture(const core::dimension2du& size,const io::path& name,ECOLOR_FORMAT,bool)
+{
+    if(!size.Width||!size.Height||size.Width>2048||size.Height>2048)return nullptr;
+    auto* tex=new CFenixTexture(name,size,nullptr,true);
+    addTexture(tex);tex->drop();
+    return tex;
+}
+
+void CFenixDriver::finishTarget()
+{
+    if(!target_)return;
+    const auto size=target_->getSize();
+    auto* argb=static_cast<u32*>(target_->lock(ETLM_WRITE_ONLY));
+    stk_fenix_end_target(argb,size_t(size.Width)*size.Height,target_clear_alpha_);
+    target_->unlock();target_->drop();target_=nullptr;
+}
+
+bool CFenixDriver::setRenderTarget(ITexture* texture,bool back,bool z,SColor c)
+{
+    auto* next=dynamic_cast<CFenixTexture*>(texture);
+    if(texture&&(!next||!next->isRenderTarget()))return false;
+    if(next!=target_) {
+        finishTarget();
+        if(next) {
+            const auto size=next->getSize();
+            if(!stk_fenix_begin_target(size.Width,size.Height))return false;
+            target_=next;target_->grab();target_clear_alpha_=0;
+            if(!back) {
+                auto* data=static_cast<const u32*>(target_->lock(ETLM_READ_ONLY));
+                stk_fenix_load_target(data,size_t(size.Width)*size.Height);target_->unlock();
+            }
+        }
+    }
+    // Restoring the main screen must not clear its saved color/depth.
+    if(back) {
+        if(target_)target_clear_alpha_=c.getAlpha();
+        glClearColor(c.getRed()/255.f,c.getGreen()/255.f,c.getBlue()/255.f,c.getAlpha()/255.f);
+    }
+    glClear((back?GL_COLOR_BUFFER_BIT:0)|(z?GL_DEPTH_BUFFER_BIT:0));
+    return true;
+}
+
+const core::dimension2du& CFenixDriver::getCurrentRenderTargetSize() const
+{return target_?target_->getSize():getScreenSize();}
+void CFenixDriver::clearZBuffer(){glClear(GL_DEPTH_BUFFER_BIT);}
+
 bool CFenixDriver::beginScene(bool back,bool z,SColor c,const SExposedVideoData& d,core::rect<s32>* r)
 {
     CNullDriver::beginScene(back,z,c,d,r);
@@ -102,7 +151,7 @@ bool CFenixDriver::beginScene(bool back,bool z,SColor c,const SExposedVideoData&
     glClear((back?GL_COLOR_BUFFER_BIT:0)|(z?GL_DEPTH_BUFFER_BIT:0));
     return true;
 }
-bool CFenixDriver::endScene(){nb_fenix_present();return CNullDriver::endScene();}
+bool CFenixDriver::endScene(){if(!target_)nb_fenix_present();return CNullDriver::endScene();}
 bool CFenixDriver::queryFeature(E_VIDEO_DRIVER_FEATURE feature) const
 {
     return feature==EVDF_TEXTURE_NPOT||feature==EVDF_TEXTURE_NSQUARE;
@@ -110,6 +159,7 @@ bool CFenixDriver::queryFeature(E_VIDEO_DRIVER_FEATURE feature) const
 void CFenixDriver::OnResize(const core::dimension2du& size)
 {
     if(!size.Width||!size.Height||size.Width>2048||size.Height>2048)return;
+    finishTarget();
     CNullDriver::OnResize(size);
     glViewport(0,0,size.Width,size.Height);
 }
@@ -167,7 +217,7 @@ void CFenixDriver::draw(const void* ptr,u32 vc,const void* ix,u32 n,E_VERTEX_TYP
         for(float f:dst.uv)if(!std::isfinite(f))return;
     }
     if(screen) {
-        const auto size=getScreenSize();
+        const auto size=getCurrentRenderTargetSize();
         glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,size.Width,size.Height,0,-1,1);
         glMatrixMode(GL_MODELVIEW);glLoadIdentity();
         glMatrixMode(GL_TEXTURE);glLoadIdentity();glMatrixMode(GL_MODELVIEW);
@@ -209,7 +259,7 @@ void CFenixDriver::quad(const ITexture* texture,core::rect<s32> d,core::rect<s32
     auto* tex=dynamic_cast<CFenixTexture*>(const_cast<ITexture*>(texture));
     if(texture&&!tex)return;
     if(d.getWidth()<=0||d.getHeight()<=0||source.getWidth()<=0||source.getHeight()<=0)return;
-    const auto size=getScreenSize();
+    const auto size=getCurrentRenderTargetSize();
     core::rect<s32> bounds(0,0,size.Width,size.Height);
     if(clip)bounds.clipAgainst(*clip);
     auto clipped=d;clipped.clipAgainst(bounds);
