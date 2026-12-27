@@ -104,6 +104,9 @@ jobs:
         with:
           path: build/web/
   deploy:
+    concurrency:
+      group: labs-pages-release
+      cancel-in-progress: false
     if: github.ref == 'refs/heads/main' && github.event.repository.private == false
     needs: build
     runs-on: ubuntu-latest
