@@ -3,6 +3,9 @@
 # No asset archives, music, or tracks are downloaded or bundled.
 set -eu
 . "$(dirname "$0")/prepare.sh"
+mode=${1:-all}
+case "$mode" in all|deps|game);; *) exit 2;; esac
+if [ "$mode" != game ]; then
 # Reuse the pinned GPL web port's reviewed dependency recipe, stopping before
 # its game/data stages. Checking the marker makes an upstream change fail closed.
 recipe="$OUT/dep-recipe"
@@ -18,10 +21,22 @@ assert s.count("\n# The game.\n")==1
 (p/"deps-only.sh").write_text(s.split("\n# The game.\n")[0]+"\n")
 PY
 JOBS=${JOBS:-4} sh "$recipe/deps-only.sh" "$OUT"
+fi
+if [ "$mode" = deps ]; then exit 0; fi
+if [ "$mode" = game ]; then
+    # Fresh runner/cache hit: only prepare the pinned SDL port.
+    mkdir -p "$OUT/dep-recipe"
+    git -C "$STK_CODE" show "$STK_PIN:wasmgame/ports.sh" > "$OUT/dep-recipe/ports.sh"
+    . "$OUT/dep-recipe/ports.sh"
+    port sdl2 libsdl-org/SDL release-2.32.0 SDL-release-2.32.0 https://github.com/libsdl-org/SDL/archive/release-2.32.0.zip
+fi
 # Never mutate the pinned checkout or accepted Neverball source.
 game="$OUT/game-src"
 mkdir -p "$game"
 rsync -a --delete --exclude=.git "$STK_CODE/" "$game/"
+# CMake checks that this directory exists even when CHECK_ASSETS is OFF.
+# No game data is needed to compile.
+mkdir -p "$game/data"
 python3 tools/supertuxkart/overlay.py "$game" "$ROOT" "$FENIX" "$GL_HEADERS"
 emcmake cmake -S "$game" -B "$OUT/game-build" -DCMAKE_BUILD_TYPE=Release \
     -DSTK_WASM_PREFIX="$OUT/deps" -DNO_SHADERC=on -DCHECK_ASSETS=off

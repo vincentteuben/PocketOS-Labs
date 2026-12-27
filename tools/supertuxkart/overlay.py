@@ -79,3 +79,41 @@ edit(h, "} // namespace irr::video", "} } // namespace irr::video")
 edit(stk / "src/main.cpp", "SDL_Window* window = SDL_GL_GetCurrentWindow();",
      "SDL_Window* window = SDL_GetWindowFromID(1);")
 print("FENIX overlay installed; only the disposable upstream checkout changed")
+
+# Read-only actual world telemetry, for an acceptance test that must prove
+# player movement, not just a menu or pre-rendered scene.
+world = stk / "src/modes/world.cpp"
+edit(world, '#include "modes/world.hpp"', '#include "modes/world.hpp"\n#ifdef __EMSCRIPTEN__\n#include <emscripten.h>\n#endif')
+edit(world, "        update(ticks);", """        update(ticks);
+#ifdef __EMSCRIPTEN__
+        if (getNumKarts() == 1 && Track::getCurrentTrack())
+        {
+            const auto* kart = getKart(0);
+            const auto& xyz = kart->getXYZ();
+            EM_ASM({
+                const p = Module.stkRaceProof || (Module.stkRaceProof = {ticks:0});
+                p.ticks += $0;
+                p.x = $1; p.y = $2; p.z = $3; p.speed = $4;
+                p.active = !!$5;
+                p.track = UTF8ToString($6);
+            }, ticks, double(xyz.getX()), double(xyz.getY()), double(xyz.getZ()),
+               double(kart->getSpeed()), int(isActiveRacePhase()),
+               Track::getCurrentTrack()->getIdent().c_str());
+        }
+#endif""")
+# Pause the actual Emscripten loop and reset its time origin on resume;
+# it must not fast-forward the simulation while Silk is in front.
+edit(stk / "src/main_loop.hpp", "    void run();",
+     "    void run();\n    void pocketosResetClock() { m_curr_time = m_prev_time = std::chrono::steady_clock::now(); }")
+edit(stk / "src/main.cpp", '#include "main_loop.hpp"', '''#include "main_loop.hpp"
+#ifdef __EMSCRIPTEN__
+extern "C" EMSCRIPTEN_KEEPALIVE void stk_pocketos_pause()
+{
+    emscripten_pause_main_loop();
+}
+extern "C" EMSCRIPTEN_KEEPALIVE void stk_pocketos_resume()
+{
+    if (main_loop) main_loop->pocketosResetClock();
+    emscripten_resume_main_loop();
+}
+#endif''')

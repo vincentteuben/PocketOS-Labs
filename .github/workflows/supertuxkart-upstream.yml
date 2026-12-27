@@ -1,0 +1,49 @@
+name: SuperTuxKart code-only WASM
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/supertuxkart/driver/**'
+      - 'tools/supertuxkart/prepare.sh'
+      - 'tools/supertuxkart/build-game.sh'
+      - 'tools/supertuxkart/overlay.py'
+      - '.github/workflows/supertuxkart-upstream.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upstream-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.7
+          actions-cache-folder: emsdk-4-cache
+      - name: Native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake autoconf automake libtool pkg-config gettext rsync
+      - uses: actions/cache/restore@v4
+        id: deps
+        with:
+          path: build/supertuxkart-driver/deps
+          key: stk-wasm-deps-4.0.7-c034a852383ef1973-v1
+      - name: Build pinned compiler dependencies (no assets)
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: sh tools/supertuxkart/build-game.sh deps
+      - uses: actions/cache/save@v4
+        if: steps.deps.outputs.cache-hit != 'true'
+        with:
+          path: build/supertuxkart-driver/deps
+          key: stk-wasm-deps-4.0.7-c034a852383ef1973-v1
+      - name: Compile pinned STK game code with FENIX (no game data)
+        run: sh tools/supertuxkart/build-game.sh game
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STK-FENIX-code-only-WASM
+          path: |
+            build/supertuxkart-driver/game-build/bin/supertuxkart.js
+            build/supertuxkart-driver/game-build/bin/supertuxkart.wasm
+          if-no-files-found: error
