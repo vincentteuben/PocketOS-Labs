@@ -7,11 +7,17 @@ import sys
 def patch_glue(directory):
     # Both modules are small and already have in-memory bytes. Avoid WebKit's
     # stalled async compilation path without changing global WebAssembly APIs.
-    old = "var instance=await WebAssembly.instantiate(binary,imports);return instance"
+    # Instantiate and deliver the instance in the same call. Returning the
+    # instance through nested async functions can strand the run dependency
+    # in WebKit. Both files already have their bytes, so this is deterministic.
+    old = "var result=await instantiateAsync(wasmBinary,wasmBinaryFile,info);receiveInstantiationResult(result);return result"
     new = (
         'console.log("PocketOS WASM: compiling in-memory module");'
-        'var instance=new WebAssembly.Instance(new WebAssembly.Module(binary),imports);'
-        'console.log("PocketOS WASM: instance ready");return{instance:instance}'
+        'var binary=getBinarySync(wasmBinaryFile);'
+        'var instance=new WebAssembly.Instance(new WebAssembly.Module(binary),info);'
+        'console.log("PocketOS WASM: instance ready");'
+        'receiveInstance(instance);'
+        'console.log("PocketOS WASM: instance delivered");return instance.exports'
     )
     for name in ("neverball.js", "silk.js"):
         path = Path(directory) / name

@@ -46,6 +46,10 @@
             this.setStatusText('Initializing FENIX…');
             await this.initRuntime(config=>Neverball_createEmscriptenModule({
                 ...config,
+                // Downloads already have their own status/progress. Do not
+                // defer Emscripten runtime initialization to nested timers.
+                setStatus:undefined,
+                monitorRunDependencies:n=>console.log('PocketOS FENIX: runtime dependencies',n),
                 wasmBinary:new Uint8Array(wasm),
                 getPreloadedPackage:(name,size)=>{
                     if(!name.endsWith('neverball.data')||data.byteLength!==size)
