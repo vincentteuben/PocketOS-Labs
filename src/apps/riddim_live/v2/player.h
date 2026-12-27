@@ -83,8 +83,10 @@ inline void seqIncrement( uint32_t& x ) {
 }
 #endif
 template <class T, unsigned N> struct Queue {
-    T items[N]{};
+    T items[N];
     uint32_t read = 0, write = 0;
+
+    Queue() {}
 
     bool push( const T& t, unsigned capacity ) {
         const auto w = load( write );
@@ -175,6 +177,8 @@ class ContinuousPlayer final : public Player {
         SynthPatch synth_patch{};
         Sample sample_meta{};
         PcmAsset sample_asset{};
+
+        Command() {}
     };
 
     struct Gate {
@@ -192,8 +196,10 @@ class ContinuousPlayer final : public Player {
         PcmAsset asset{};
         SynthRuntime synth;
         SampleRuntime sample;
-        Gate gates[voices]{};
+        Gate gates[voices];
         float gain = 1;
+
+        Track() {}
 
         InstrumentRuntime& runtime() {
             return instrument.type == InstrumentType::Sample ? static_cast<InstrumentRuntime&>( sample )
@@ -215,7 +221,9 @@ class ContinuousPlayer final : public Player {
     struct Part {
         Pattern pattern{};
         size_t count = 0;
-        Event event[events]{};
+        Event event[events];
+
+        Part() {}
     };
 
     struct Snapshot {
@@ -226,9 +234,11 @@ class ContinuousPlayer final : public Player {
         unsigned count = 0, part_count = 0, order_count = 0;
         Master master{};
         float master_gain = 1;
-        Track track[channels]{};
-        Part part[patterns]{};
-        OrderEntry order[orders]{};
+        Track track[channels];
+        Part part[patterns];
+        OrderEntry order[orders];
+
+        Snapshot() {}
 
         int channelIndex( ChannelId id ) const {
             for ( unsigned i = 0; i < count; ++i )
@@ -255,6 +265,11 @@ class ContinuousPlayer final : public Player {
     uint32_t status_seq_ = 0, status_data_[status_words]{};
 
 public:
+
+    // Avoid a recursively value-initialized, implicit constexpr constructor
+    // for the large nested snapshot/command arrays (GCC 13 ICE). Every
+    // element type has member defaults; no state or capacity changes.
+    ContinuousPlayer() {}
 
     void setSampleResolver( SampleResolver resolve, void* user ) {
         resolver_ = resolve;
@@ -1188,7 +1203,7 @@ private:
     Limits limits_{};
     EngineLimits engine_{};
     bool prepared_ = false;
-    Snapshot snap_[2]{};
+    Snapshot snap_[2];
     uint32_t pending_ = none, panic_ = 0;
     unsigned active_ = none;
     player_detail::Queue<Command, commands> queue_;
