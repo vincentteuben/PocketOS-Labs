@@ -1,0 +1,104 @@
+/* PocketOS Labs: real STK engine and genuine pinned Silk app switch. */
+(() => {
+    const canvas=document.querySelector("#canvas"), screen=document.querySelector("#silk-screen");
+    const start=document.querySelector("#start"), home=document.querySelector("#home");
+    const controls=document.querySelector("#controls"), status=document.querySelector("#status");
+    let running=false, visible=false, pending=false, shell=null, armed=false;
+    const Module=window.Module={
+        canvas, noInitialRun:true,
+        print: msg=>console.log(msg),
+        printErr: msg=>console.error(msg),
+        onAbort: reason=>{status.textContent="Game failed: "+reason;},
+        onRuntimeInitialized: ()=>{start.disabled=false;start.textContent="Start race";status.textContent="FENIX · Session only";},
+        wgTrackReady: track=>track==="lighthouse"
+    };
+    const keys=new Map();
+    const codes={ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39};
+    function key(code,down) {
+        if(keys.get(code)===down)return;
+        keys.set(code,down);
+        const e=new KeyboardEvent(down?"keydown":"keyup",{code,key:code,keyCode:codes[code],which:codes[code],bubbles:true,cancelable:true});
+        if(!e.keyCode){Object.defineProperty(e,"keyCode",{value:codes[code]});Object.defineProperty(e,"which",{value:codes[code]});}
+        canvas.dispatchEvent(e);
+    }
+    function release(){for(const code of Object.keys(codes))if(keys.get(code))key(code,false);}
+    for(const [id,code] of Object.entries({left:"ArrowLeft",right:"ArrowRight",accelerate:"ArrowUp",brake:"ArrowDown"})) {
+        const b=document.getElementById(id);
+        b.addEventListener("pointerdown",e=>{e.preventDefault();if(!running||visible)return;try{b.setPointerCapture(e.pointerId);}catch{}key(code,true);});
+        for(const ev of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(ev,e=>{e.preventDefault();key(code,false);});
+    }
+    window.addEventListener("blur",release);
+    function binary(file) {
+        return new Promise((resolve,reject)=>{
+            const xhr=new XMLHttpRequest();
+            xhr.open("GET",file);
+            xhr.responseType="arraybuffer";
+            xhr.timeout=120000;
+            xhr.onload=()=>xhr.status===200&&xhr.response?.byteLength?resolve(xhr.response):reject(Error(file+" HTTP "+xhr.status));
+            xhr.onerror=()=>reject(Error("Network error: "+file));
+            xhr.ontimeout=()=>reject(Error("Timed out: "+file));
+            xhr.send();
+        });
+    }
+    function script(file) {
+        return new Promise((resolve,reject)=>{
+            const s=document.createElement("script");s.src=file;s.onload=resolve;s.onerror=()=>reject(Error("Script unavailable: "+file));document.body.appendChild(s);
+        });
+    }
+    async function boot() {
+        try {
+            const [data,wasm]=await Promise.all([binary("game.data"),binary("supertuxkart.wasm")]);
+            Module.wasmBinary=new Uint8Array(wasm);
+            Module.getPreloadedPackage=(name,size)=>{
+                if(!name.endsWith("game.data")||data.byteLength!==size)throw Error("Unexpected data package");
+                return data;
+            };
+            await script("assets.js");await script("supertuxkart.js");
+        } catch(e){status.textContent="Unable to load: "+e.message;console.error(e);}
+    }
+    start.addEventListener("click",()=>{
+        if(running||start.disabled)return;
+        running=true;start.hidden=true;controls.hidden=false;home.hidden=false;
+        canvas.focus();
+        try {Module.callMain(["--race-now","--track=lighthouse","--kart=tux","--mode=1","--numkarts=1","--laps=1","--screensize=800x600","--windowed","--no-sound","--disable-addon-karts","--disable-addon-tracks","--log=0"]);}
+        catch(e){if(e!=="unwind"){status.textContent="Startup failed: "+e.message;console.error(e);}}
+    });
+    const ctx=screen.getContext("2d",{alpha:false}), image=ctx.createImageData(640,480);
+    function draw() {
+        if(!visible||!shell)return;
+        shell._nb_shell_step();
+        const mode=shell._nb_shell_mode();
+        if(mode===1)armed=true;
+        if(armed&&mode===2) {
+            visible=false;screen.hidden=true;canvas.style.visibility="";
+            controls.hidden=false;Module._stk_pocketos_resume();canvas.focus();return;
+        }
+        const src=shell.HEAPU16, offset=shell._nb_shell_pixels()>>>1, dst=image.data;
+        for(let i=0,j=0;i<640*480;i++,j+=4){const p=src[offset+i];dst[j]=(p>>>11)*255/31;dst[j+1]=((p>>>5)&63)*255/63;dst[j+2]=(p&31)*255/31;dst[j+3]=255;}
+        ctx.putImageData(image,0,0);requestAnimationFrame(draw);
+    }
+    home.addEventListener("click",async()=>{
+        if(!running||pending||!Module.stkRaceProof)return;
+        if(visible){shell._nb_shell_home();return;}
+        pending=true;
+        try {
+            if(!shell){shell=await createNeverballSilk();if(!shell._nb_shell_start())throw Error("Silk boot failed");}
+            release();Module._stk_pocketos_pause();
+            visible=true;armed=false;controls.hidden=true;canvas.style.visibility="hidden";screen.hidden=false;
+            shell._nb_shell_home();draw();
+        }catch(e){status.textContent="Silk unavailable: "+e.message;console.error(e);}
+        finally{pending=false;}
+    });
+    function touch(e,down) {
+        if(!visible||!shell)return;
+        e.preventDefault();
+        const r=screen.getBoundingClientRect();
+        shell._nb_shell_touch(Math.max(0,Math.min(639,Math.floor((e.clientX-r.left)*640/r.width))),
+            Math.max(0,Math.min(479,Math.floor((e.clientY-r.top)*480/r.height))),down?1:0);
+    }
+    screen.addEventListener("pointerdown",e=>{try{screen.setPointerCapture(e.pointerId);}catch{}touch(e,true);});
+    screen.addEventListener("pointermove",e=>{if(e.buttons)touch(e,true);});
+    screen.addEventListener("pointerup",e=>touch(e,false));screen.addEventListener("pointercancel",e=>touch(e,false));
+    window.stkSilk={get visible(){return visible;},get mode(){return shell?shell._nb_shell_mode():0;},get tile(){return shell?[shell._nb_shell_tile_x(),shell._nb_shell_tile_y()]:null;}};
+    boot();
+})();

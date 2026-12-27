@@ -1,0 +1,72 @@
+const assert = require("node:assert/strict");
+const { chromium, webkit } = require("playwright");
+const { createServer } = require("node:http");
+const { stat } = require("node:fs/promises");
+const { createReadStream } = require("node:fs");
+const path = require("node:path");
+const root = path.resolve("build/supertuxkart-driver/race-web");
+const files=new Set(["index.html","game.data","assets.js","supertuxkart.js","supertuxkart.wasm","silk.js","shell.js"]);
+(async()=>{
+    const server=createServer(async(req,res)=>{
+        const file=req.url==="/"?"index.html":req.url.slice(1);
+        if(!files.has(file)){res.writeHead(404).end();return;}
+        try{
+            const p=path.join(root,file),s=await stat(p);
+            const type=file.endsWith(".wasm")?"application/wasm":file.endsWith(".js")?"text/javascript":file.endsWith(".data")?"application/octet-stream":"text/html";
+            res.writeHead(200,{"Content-Type":type,"Content-Length":s.size});createReadStream(p).pipe(res);
+        }catch{res.writeHead(500).end();}
+    });
+    await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+    try {
+        for(const [name,engine] of [["webkit",webkit],["chromium",chromium]]){
+            const browser=await engine.launch({headless:true});
+            const page=await browser.newPage({viewport:{width:1024,height:768},hasTouch:true,isMobile:true});
+            const errors=[];
+            page.on("console",m=>console.log(name,m.type(),m.text().slice(0,1000)));
+            page.on("pageerror",e=>{errors.push(e.message);console.error(name,e);});
+            try{
+                await page.addInitScript(()=>{
+                    window.gpuRequests=0;
+                    for(const proto of [HTMLCanvasElement.prototype,globalThis.OffscreenCanvas?.prototype].filter(Boolean)){
+                        const original=proto.getContext;
+                        proto.getContext=function(type,...args){
+                            if(/webgl|webgpu/i.test(type)){window.gpuRequests++;throw Error("GPU forbidden");}
+                            return original.call(this,type,...args);
+                        };
+                    }
+                });
+                await page.goto("http://127.0.0.1:"+server.address().port,{timeout:120000});
+                await page.waitForFunction(()=>!document.querySelector("#start").disabled,{},{timeout:180000});
+                await page.tap("#start");
+                await page.waitForFunction(()=>Module.stkRaceProof?.active&&Module.stkRaceProof.track==="lighthouse"&&Module.fenixStats?.frames>5&&Module.fenixStats.triangles>100,{},{timeout:180000});
+                const proof=await page.evaluate(()=>({...Module.stkRaceProof}));
+                assert.equal(proof.track,"lighthouse");
+                // Touch-style control must move the only kart in the actual
+                // original game's physics world, not just animate the canvas.
+                await page.dispatchEvent("#accelerate","pointerdown",{pointerId:1,pointerType:"touch",isPrimary:true,buttons:1});
+                try{
+                    await page.waitForFunction(before=>{
+                        const p=Module.stkRaceProof;
+                        return p.active&&p.ticks>before.ticks&&Math.hypot(p.x-before.x,p.z-before.z)>1.5&&p.speed>0.5;
+                    },proof,{timeout:60000});
+                } finally {
+                    await page.dispatchEvent("#accelerate","pointerup",{pointerId:1,pointerType:"touch",isPrimary:true,buttons:0});
+                }
+                const moved=await page.evaluate(()=>({...Module.stkRaceProof}));
+                await page.screenshot({path:"build/stk-"+name+"-race.png"});
+                await page.tap("#home");
+                await page.waitForFunction(()=>window.stkSilk.visible&&window.stkSilk.mode===1,{},{timeout:60000});
+                const paused=await page.evaluate(()=>({ticks:Module.stkRaceProof.ticks,frames:Module.fenixStats.frames}));
+                await page.waitForTimeout(1200);
+                assert.deepEqual(await page.evaluate(()=>({ticks:Module.stkRaceProof.ticks,frames:Module.fenixStats.frames})),paused);
+                await page.screenshot({path:"build/stk-"+name+"-silk.png"});
+                const tile=await page.evaluate(()=>{const t=window.stkSilk.tile,r=document.querySelector("#silk-screen").getBoundingClientRect();return [r.left+t[0]*r.width/640,r.top+t[1]*r.height/480]});
+                await page.touchscreen.tap(...tile);
+                await page.waitForFunction(old=>!window.stkSilk.visible&&Module.stkRaceProof.ticks>old.ticks&&Module.fenixStats.frames>old.frames,paused,{timeout:60000});
+                assert.equal(await page.evaluate(()=>window.gpuRequests),0);
+                assert.deepEqual(errors,[]);
+                console.log("PASS real STK race, touch displacement, genuine Silk HOME/resume, zero GPU contexts",{name,proof,moved,paused,stats:await page.evaluate(()=>Module.fenixStats)});
+            }finally{await browser.close();}
+        }
+    }finally{server.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

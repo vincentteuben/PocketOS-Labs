@@ -73,3 +73,35 @@ single-player/full viewport, no GPU skinning. Texture size limited to 2048.
 A visual-only licensed data subset, actual race, touch driving, performance
 and Silk pause/resume remain release gates. This is not a playable STK
 release yet. Do not advertise a test URL until the actual deployment succeeds.
+
+## Milestone 2: verified live CPU diagnostic; race candidate pipeline
+
+The first dedicated driver workflow verified in native Linux and in both
+Chromium and WebKit: 5 submitted triangles, correct RGB565 red/green/white
+pixels and zero GPU context requests. The diagnostic is actually deployed at
+`/supertuxkart-fenix-probe/`. It is not a game. The accepted Neverball app
+and the PocketOS RC1 pin were preserved.
+
+The initial code-only game build completed all pinned dependency builds but
+CMake rejected the absent data directory even with CHECK_ASSETS=OFF. The
+subsequent build creates the empty directory and caches dependency output
+separately. Game compilation is separate from the diagnostic publication.
+
+An original visual-only subset is selected from official upstream SVN revision
+18618 (near, not asserted identical to the STK 1.5 release archive). Local
+staging of Tux, Around the Lighthouse, six required library assets and shared
+textures succeeded; 253 SVN files, 25.6 MiB, plus the code repository's
+visual/configuration data. The asset manifest records every SVN origin and
+SHA-256. No music, audio, or video files are fetched or shipped.
+This single-race candidate uses one kart, time trial, one lap, 800x600, silent
+session-only data and the existing actual PocketOS RC1 Silk host.
+
+The separate `SuperTuxKart FENIX race candidate` workflow is triggered only
+after the code-only game build succeeds. It requires the actual C++ race
+world to report a moving kart following touch control, actual FENIX RGB565
+frames, zero GPU context requests, and a paused/frozen game while real Silk
+is open followed by same-world resume. Both WebKit and Chromium must pass.
+Only then does it publish to a **different** Pages subpath, preserving the
+diagnostic and Neverball and shipping a source/asset-license package.
+Physical iPad acceptance and full game scope are still pending. The candidate
+should not be called a playable release until the checks and deployment succeed.

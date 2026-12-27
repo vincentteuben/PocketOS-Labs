@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SuperTuxKart · PocketOS Labs</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:system-ui;color:white;touch-action:none}
+#stage{position:absolute;inset:0;display:grid;place-items:center}
+#canvas,#silk-screen{position:absolute;inset:0;margin:auto;width:min(100vw,133.333dvh);height:min(75vw,100dvh);background:#000;outline:0;touch-action:none}
+[hidden]{display:none!important}
+#silk-screen{z-index:10}
+#status{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;background:#17222cdd;padding:8px 12px;border-radius:8px;z-index:30}
+#home{position:absolute;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:40}
+#source{position:absolute;left:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:25;color:white;background:#17222cdd;padding:5px 8px;border-radius:4px;font-size:12px;text-decoration:none}
+#start{position:absolute;z-index:50;top:50%;left:50%;transform:translate(-50%,-50%);padding:16px 30px}
+button{color:white;background:#253846df;border:1px solid #ffffff50;border-radius:10px;font-weight:600;font-size:16px;padding:12px 18px;touch-action:none;cursor:pointer}
+button:active{background:#567d73}button:disabled{opacity:.5}
+#controls{position:absolute;inset:auto 12px calc(13px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;z-index:20;pointer-events:none}
+#controls>div{display:flex;gap:12px}#controls button{pointer-events:auto;font-size:24px;width:62px;height:62px;padding:0}
+</style></head>
+<body>
+<div id="stage">
+  <canvas id="canvas" width="800" height="600" tabindex="0"></canvas>
+  <canvas id="silk-screen" width="640" height="480" hidden></canvas>
+</div>
+<div id="status" role="status">Downloading SuperTuxKart and FENIX…</div>
+<button id="start" disabled>Loading…</button>
+<a id="source" href="source.html">Source &amp; licenses</a>
+<button id="home" hidden>HOME</button>
+<div id="controls" hidden>
+  <div><button id="left" aria-label="Steer left">←</button><button id="right" aria-label="Steer right">→</button></div>
+  <div><button id="brake" aria-label="Brake">↓</button><button id="accelerate" aria-label="Accelerate">↑</button></div>
+</div>
+<script src="silk.js"></script>
+<script src="shell.js"></script>
+</body></html>
