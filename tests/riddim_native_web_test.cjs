@@ -20,23 +20,16 @@ const server = http.createServer((req,res)=>{
         const page=await browser.newPage({viewport:{width:1180,height:820},hasTouch:true});
         const errors=[];page.on("pageerror",e=>errors.push(e.message));
         await page.addInitScript(()=>{
-            // Observe the actual device callback, both mobile direct and desktop worklet.
-            const attach=(ctx,node)=>{
-                const analyser=ctx.createAnalyser();
-                node.connect(analyser);
-                globalThis.nativeTest={analyser,ctx};
-            };
+            // Observe the mixed signal at the actual output bus. This works
+            // for scheduled buffers as well as pull-based AudioWorklet.
             const AC=globalThis.AudioContext||globalThis.webkitAudioContext;
-            if(AC?.prototype.createScriptProcessor){
-                const original=AC.prototype.createScriptProcessor;
-                AC.prototype.createScriptProcessor=function(...args){
-                    const node=original.apply(this,args);
-                    attach(this,node);return node;
-                };
-            }
-            const C=globalThis.AudioWorkletNode;
-            if(C) globalThis.AudioWorkletNode=class extends C {
-                constructor(ctx,...args){super(ctx,...args);attach(ctx,this);}
+            const original=AC.prototype.createGain;
+            AC.prototype.createGain=function(...args){
+                const bus=original.apply(this,args);
+                const analyser=this.createAnalyser();
+                bus.connect(analyser);
+                globalThis.nativeTest={analyser,ctx:this};
+                return bus;
             };
         });
         await page.goto("http://127.0.0.1:"+server.address().port+"/");
@@ -60,8 +53,8 @@ const server = http.createServer((req,res)=>{
         // The first real tablet tap must unlock on release, not mouse-down.
         const theme=await point(865,30);
         await page.touchscreen.tap(theme.x,theme.y);
-        await page.waitForFunction(()=>riddimNative.state()?.audioState==="running");
-        assert.equal((await read()).driver,"direct");
+        await page.waitForFunction(()=>riddimNative.state()?.audioState==="running" && riddimNative.state()?.driver==="buffer" && riddimNative.state()?.blocks>0,{},{timeout:20000});
+        assert.equal((await read()).driver,"buffer");
         await page.waitForTimeout(850);
         const dark=await screenshot("riddim-native-dark.png");
         assert.notDeepEqual(light,dark);
@@ -120,6 +113,6 @@ const server = http.createServer((req,res)=>{
         await desktop.mouse.down();await desktop.waitForTimeout(80);await desktop.mouse.up();
         await desktop.waitForFunction(()=>riddimNative.state()?.playing && riddimNative.state()?.driver==="worklet" && riddimNative.state()?.nativePeak>.003);
         await desktop.close();
-        console.log("RIDDIM native WebKit PASS: tablet touch-release/direct PCM and desktop worklet, retry, real native signal, themes, live touch knob and presets, fifth instrument, portrait viewport");
+        console.log("RIDDIM native WebKit PASS: tablet touch-release/scheduled PCM and desktop worklet, retry, real native signal, themes, live touch knob and presets, fifth instrument, portrait viewport");
     }finally{await browser.close();server.close();}
 })().catch(err=>{console.error(err);server.close();process.exitCode=1;});

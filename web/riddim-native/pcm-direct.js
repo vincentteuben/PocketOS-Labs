@@ -1,45 +1,75 @@
-// Device adapter only. Pull stereo PCM16 from the native PocketOS contract.
-// ScriptProcessor fallback for WebKit mobile/embedded viewers.
+// Device adapter only. Schedule small buffers from native PCM16.
+// Safari supports AudioBufferSource directly; no ScriptProcessor dependency.
 (function(root) {
     "use strict";
-    const RATE = 44100, BLOCK = 256;
+    const RATE = 44100, BLOCK = 256, FRAMES = BLOCK * 4;
+    const AHEAD = .065, MAX_SOURCES = 5;
 
     class PCMDirect {
-        constructor(rate, pull) {
-            this.ratio = RATE / rate;
+        constructor(ctx, bus, pull) {
+            this.ctx = ctx;
+            this.bus = bus;
             this.pull = pull;
-            this.block = new Int16Array(BLOCK * 2);
-            this.at = BLOCK;
-            this.fraction = 0;
-            this.aL = this.aR = this.bL = this.bR = 0;
-            this.started = false;
+            this.cursor = 0;
+            this.sources = new Set();
+            this.underruns = 0;
+            this.seed = null;
         }
-        next() {
-            if (this.at === BLOCK) {
-                this.block.set(this.pull());
-                this.at = 0;
-            }
-            this.aL = this.bL;
-            this.aR = this.bR;
-            this.bL = this.block[this.at * 2];
-            this.bR = this.block[this.at * 2 + 1];
-            this.at++;
+        prime() {
+            // Start a one-frame silent buffer inside the real user gesture.
+            // No native samples are consumed before the device is running.
+            if (this.seed) return;
+            const source = this.ctx.createBufferSource();
+            source.buffer = this.ctx.createBuffer(2, 1, RATE);
+            source.connect(this.bus);
+            source.onended = () => {
+                source.disconnect();
+                if (this.seed === source) this.seed = null;
+            };
+            this.seed = source;
+            source.start();
         }
-        render(left, right) {
-            if (!this.started) {
-                this.next();
-                this.next();
-                this.started = true;
+        pump() {
+            if (this.ctx.state !== "running") return;
+            const now = this.ctx.currentTime;
+            if (this.cursor < now || this.cursor === 0) {
+                if (this.cursor !== 0) this.underruns++;
+                this.cursor = now + .01;
             }
-            for (let i = 0; i < left.length; i++) {
-                left[i] = (this.aL + (this.bL - this.aL) * this.fraction) / 32768;
-                right[i] = (this.aR + (this.bR - this.aR) * this.fraction) / 32768;
-                this.fraction += this.ratio;
-                while (this.fraction >= 1) {
-                    this.fraction--;
-                    this.next();
+            // Native sample clock is advanced only for bounded queued audio.
+            // Browser resamples the 44.1 kHz PCM to its actual hardware rate.
+            while (this.cursor < now + AHEAD && this.sources.size < MAX_SOURCES) {
+                const buffer = this.ctx.createBuffer(2, FRAMES, RATE);
+                const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
+                for (let b = 0; b < FRAMES / BLOCK; b++) {
+                    const data = this.pull();
+                    for (let i = 0; i < BLOCK; i++) {
+                        left[b * BLOCK + i] = data[i * 2] / 32768;
+                        right[b * BLOCK + i] = data[i * 2 + 1] / 32768;
+                    }
                 }
+                const source = this.ctx.createBufferSource();
+                source.buffer = buffer;
+                source.connect(this.bus);
+                this.sources.add(source);
+                source.onended = () => {
+                    this.sources.delete(source);
+                    source.disconnect();
+                };
+                source.start(this.cursor);
+                this.cursor += FRAMES / RATE;
             }
+        }
+        close() {
+            const sources = [...this.sources];
+            if (this.seed) sources.push(this.seed);
+            for (const source of sources) {
+                try { source.stop(); } catch (_) {}
+                source.disconnect();
+            }
+            this.sources.clear();
+            this.seed = null;
+            this.cursor = 0;
         }
     }
 

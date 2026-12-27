@@ -12,6 +12,7 @@
 
     let wasm, epoch, lastFrame = -1, pointer = null, ctx, node, bus, mediaDestination;
     let audioPending = false, driver = "", output = "speaker";
+    let directAdapter = null, directTimer = null, preferTouch = false;
     let underruns = 0, blocks = 0, nativePeak = 0, lastPull = 0, lastStatus = 0, graphSince = 0;
     const audioButton = document.getElementById("audio"), routeButton = document.getElementById("route");
     const media = document.getElementById("mediaOutput");
@@ -78,21 +79,28 @@
     }
 
     function direct() {
-        // Only one driver may consume the native sample clock.
-        const adapter = new PCMDirect(ctx.sampleRate, pullBlock);
-        const next = ctx.createScriptProcessor(2048, 0, 2);
-        next.onaudioprocess = e => {
-            if (node !== next) return;
-            adapter.render(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1));
-        };
+        // Use the ordinary AudioBufferSource route (also used by DOOM).
+        // Exactly one driver consumes native PCM; the queue stays bounded.
+        if (directAdapter) return;
+        const adapter = new PCMDirect(ctx, bus, pullBlock);
+        adapter.prime();
         if (node) {
             if (node.port) node.port.onmessage = null;
             node.disconnect();
+            node = null;
         }
-        node = next;
-        driver = "direct";
+        directAdapter = adapter;
+        driver = "buffer";
         graphSince = performance.now();
-        node.connect(bus);
+        const tick = () => {
+            if (directAdapter !== adapter || document.hidden) return;
+            try {
+                adapter.pump();
+                underruns = adapter.underruns;
+            } catch (e) { show(e.message || "PCM buffer error"); }
+        };
+        tick();
+        directTimer = setInterval(tick, 12);
     }
 
     async function worklet() {
@@ -100,8 +108,8 @@
         audioPending = true;
         const current = ctx;
         try {
-            await current.audioWorklet.addModule("pcm-worklet.js?v=audio2");
-            if (current !== ctx || node) return;
+            await current.audioWorklet.addModule("pcm-worklet.js?v=audio3");
+            if (current !== ctx || driver) return;
             const next = new AudioWorkletNode(current, "pocketos-pcm", {
                 numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2]
             });
@@ -111,14 +119,14 @@
                 pump(next.port);
             };
             next.onprocessorerror = () => {
-                if (node === next && typeof ctx.createScriptProcessor === "function") direct();
+                if (node === next) direct();
             };
             node = next;
             driver = "worklet";
             graphSince = performance.now();
             node.connect(bus);
         } catch (e) {
-            if (current === ctx && !node) {
+            if (current === ctx && !driver) {
                 try { direct(); } catch (_) { show(e.message || "Audio unavailable"); }
             }
         } finally { audioPending = false; }
@@ -162,7 +170,8 @@
         } catch (_) { speaker(); }
     }
 
-    function unlock(retry = false) {
+    function unlock(retry = false, touch = false) {
+        preferTouch ||= touch;
         if (!wasm) return;
         try {
             if (!ctx || ctx.state === "closed") {
@@ -171,6 +180,10 @@
                 // Same playback session policy as the working DOOM audio host.
                 try { if (navigator.audioSession) navigator.audioSession.type = "playback"; }
                 catch (_) {}
+                if (directTimer !== null) clearInterval(directTimer);
+                if (directAdapter) directAdapter.close();
+                directTimer = directAdapter = null;
+                driver = "";
                 ctx = new AC();
                 bus = ctx.createGain();
                 bus.connect(ctx.destination);
@@ -179,21 +192,17 @@
                 graphSince = performance.now();
             }
             resume();
-            // Safari/WKWebView touch devices use the synchronous native PCM
-            // callback. Desktop retains AudioWorklet, with direct fallback.
-            const hasDirect = typeof ctx.createScriptProcessor === "function";
-            if (!node && hasDirect && (navigator.maxTouchPoints > 0 || !ctx.audioWorklet || retry)) {
-                try { direct(); }
-                catch (e) {
-                    if (ctx.audioWorklet) void worklet();
-                    else throw e;
-                }
-            } else if (!node && ctx.audioWorklet) {
+            // Touch input selects the normal Web Audio buffer-source route
+            // even if a WebKit viewer misreports navigator.maxTouchPoints.
+            if (!driver && (preferTouch || navigator.maxTouchPoints > 0 || !ctx.audioWorklet || retry)) {
+                direct();
+            } else if (!driver && ctx.audioWorklet) {
                 void worklet();
-            } else if (node && retry && driver === "worklet" && hasDirect &&
+            } else if (retry && driver === "worklet" &&
                 (!lastPull || performance.now() - lastPull > 1500)) {
                 direct();
             }
+            if (directAdapter && ctx.state !== "running") directAdapter.prime();
             audioStatus();
         } catch (e) { show(e.message || "Audio unavailable · tap Enable audio"); }
     }
@@ -211,6 +220,7 @@
     screen.addEventListener("pointerdown", ev => {
         if (!wasm || pointer !== null) return;
         ev.preventDefault();
+        preferTouch ||= ev.pointerType === "touch";
         pointer = ev.pointerId;
         screen.setPointerCapture(pointer);
         place(ev,true);
@@ -223,10 +233,10 @@
             place(ev,false);
             pointer = null;
             // pointerdown on a touch screen is not Safari user activation.
-            unlock();
+            unlock(false, ev.pointerType === "touch");
         }
     });
-    screen.addEventListener("touchend", () => unlock(), {passive:true});
+    screen.addEventListener("touchend", () => unlock(false, true), {passive:true});
     screen.addEventListener("click", () => unlock());
     screen.addEventListener("pointercancel", () => {
         if (wasm) wasm._riddim_cancel();

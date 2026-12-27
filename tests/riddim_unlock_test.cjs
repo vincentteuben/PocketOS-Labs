@@ -19,15 +19,17 @@ class Element {
 
 (async()=>{
     const dom=Object.fromEntries(["screen","audio","route","status","mediaOutput","fullscreen"].map(x=>[x,new Element()]));
-    let attempts=0, contexts=0, directNode, now=10,pulls=0, gesture=false, onPicture;
+    let attempts=0, contexts=0, now=10,pulls=0, gesture=false, onPicture, tick, starts=[];
     const heap=new Int16Array(512).fill(16384);
     class AudioContext {
-        constructor(){assert(gesture,"context must be created during a released gesture");contexts++;this.state="suspended";this.sampleRate=48000;this.destination={};}
+        constructor(){assert(gesture,"context must be created during a released gesture");contexts++;this.state="suspended";this.sampleRate=48000;this.currentTime=0;this.destination={};}
         createGain(){return {connect(){},disconnect(){}};}
-        createScriptProcessor(size,input,output){
-            assert.equal(size,2048);assert.equal(input,0);assert.equal(output,2);
-            directNode={connect(){},disconnect(){}};return directNode;
+        createBuffer(channels,length,rate){
+            assert.equal(channels,2);assert.equal(rate,44100);
+            const buffers=[new Float32Array(length),new Float32Array(length)];
+            return {length,getChannelData:i=>buffers[i]};
         }
+        createBufferSource(){return {connect(){},disconnect(){},stop(){},start(t){starts.push({source:this,time:t});}};}
         resume(){
             assert(gesture,"resume should begin during direct touch/click");
             attempts++;
@@ -40,10 +42,10 @@ class Element {
         _riddim_touch:()=>{},_riddim_ready:()=>1,_riddim_playing:()=>1,_riddim_playhead:()=>0,
         _riddim_selected:()=>0,_riddim_tracks:()=>4,_riddim_view:()=>3,_riddim_frames:()=>1};
     const context={document:{getElementById:x=>dom[x],addEventListener(){}},
-        navigator:{maxTouchPoints:5,audioSession:{}},performance:{now:()=>now},PCMDirect,AudioContext,
-        requestAnimationFrame:fn=>{onPicture=fn;},createRiddim:()=>Promise.resolve(wasm),Uint8ClampedArray,Uint32Array,Int16Array,Math,Promise};
+        navigator:{maxTouchPoints:0,audioSession:{}},performance:{now:()=>now},PCMDirect,AudioContext,
+        setInterval:fn=>{tick=fn;return 1;},clearInterval(){},requestAnimationFrame:fn=>{onPicture=fn;},createRiddim:()=>Promise.resolve(wasm),Uint8ClampedArray,Uint32Array,Int16Array,Math,Promise};
     vm.createContext(context);vm.runInContext(source,context);await Promise.resolve();
-    const event={preventDefault(){},pointerId:1,clientX:365,clientY:30};
+    const event={preventDefault(){},pointerId:1,pointerType:"touch",clientX:365,clientY:30};
     dom.screen.emit("pointerdown",event);
     assert.equal(contexts,0,"touch down is not a trusted activation on mobile");
     gesture=true;
@@ -53,14 +55,15 @@ class Element {
     assert.equal(attempts,2,"retry must not be blocked by a pending resume promise");
     assert.equal(context.navigator.audioSession.type,"playback");
     gesture=false;
-    const l=new Float32Array(2048),r=new Float32Array(2048);
-    directNode.onaudioprocess({outputBuffer:{getChannelData:i=>i?r:l}});
-    assert(l.every(x=>x===.5)&&r.every(x=>x===.5));assert(pulls>0);
+    tick();
+    assert(starts.length>1&&pulls>0);
+    const audio=starts[1].source.buffer;
+    assert(audio.getChannelData(0).every(x=>x===.5)&&audio.getChannelData(1).every(x=>x===.5));
     const state=context.riddimNative.state();
-    assert.equal(state.driver,"direct");assert.equal(state.audioState,"running");
+    assert.equal(state.driver,"buffer");assert.equal(state.audioState,"running");
     assert.equal(state.nativePeak,.5);assert.equal(state.blocks,pulls);
     gesture=true;dom.route.emit("click");assert.equal(context.riddimNative.state().output,"media");
     dom.route.emit("click");assert.equal(context.riddimNative.state().output,"speaker");
     assert.equal(contexts,1);
-    console.log("RIDDIM mobile unlock FAST PASS: no touch-down unlock, pending resume retries, native PCM direct, media route");
+    console.log("RIDDIM mobile unlock FAST PASS: no touch-down unlock, pending resume retries, native scheduled PCM, media route");
 })().catch(err=>{console.error(err);process.exitCode=1;});
