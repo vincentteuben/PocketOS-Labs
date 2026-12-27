@@ -20,15 +20,23 @@ const server = http.createServer((req,res)=>{
         const page=await browser.newPage({viewport:{width:1180,height:820},hasTouch:true});
         const errors=[];page.on("pageerror",e=>errors.push(e.message));
         await page.addInitScript(()=>{
+            // Observe the actual device callback, both mobile direct and desktop worklet.
+            const attach=(ctx,node)=>{
+                const analyser=ctx.createAnalyser();
+                node.connect(analyser);
+                globalThis.nativeTest={analyser,ctx};
+            };
+            const AC=globalThis.AudioContext||globalThis.webkitAudioContext;
+            if(AC?.prototype.createScriptProcessor){
+                const original=AC.prototype.createScriptProcessor;
+                AC.prototype.createScriptProcessor=function(...args){
+                    const node=original.apply(this,args);
+                    attach(this,node);return node;
+                };
+            }
             const C=globalThis.AudioWorkletNode;
-            if(!C)return;
-            globalThis.AudioWorkletNode=class extends C {
-                constructor(ctx,...args){
-                    super(ctx,...args);
-                    const analyser=ctx.createAnalyser();
-                    this.connect(analyser);
-                    globalThis.nativeTest={analyser,ctx};
-                }
+            if(C) globalThis.AudioWorkletNode=class extends C {
+                constructor(ctx,...args){super(ctx,...args);attach(ctx,this);}
             };
         });
         await page.goto("http://127.0.0.1:"+server.address().port+"/");
@@ -49,18 +57,26 @@ const server = http.createServer((req,res)=>{
         assert.deepEqual(await page.evaluate(()=>[0,1,2,3].map(i=>riddimNative.steps(i))),[0x1111,0x0101,0x4444,0xffff]);
         const screenshot=async(name)=>page.locator("#screen").screenshot({path:path.resolve(__dirname,"../build/"+name)});
         const light=await screenshot("riddim-native-light.png");
-        await tap(865,30);
+        // The first real tablet tap must unlock on release, not mouse-down.
+        const theme=await point(865,30);
+        await page.touchscreen.tap(theme.x,theme.y);
+        await page.waitForFunction(()=>riddimNative.state()?.audioState==="running");
+        assert.equal((await read()).driver,"direct");
         await page.waitForTimeout(850);
         const dark=await screenshot("riddim-native-dark.png");
         assert.notDeepEqual(light,dark);
         await tap(365,30);
-        await page.waitForFunction(()=>riddimNative.state()?.playing && riddimNative.state()?.blocks>4);
+        await page.waitForFunction(()=>riddimNative.state()?.playing && riddimNative.state()?.blocks>4 && riddimNative.state()?.nativePeak>.003);
         await page.waitForFunction(()=>{
             const a=globalThis.nativeTest?.analyser;
             if(!a)return false;
             const data=new Uint8Array(a.fftSize);a.getByteTimeDomainData(data);
             return data.some(v=>Math.abs(v-128)>3);
         });
+        const beforeRetry=(await read()).blocks;
+        await page.locator("#audio").click();
+        await page.waitForFunction(n=>riddimNative.state()?.blocks>n,beforeRetry);
+        assert((await read()).playing);
         await tap(253,263);
         assert.equal(await page.evaluate(()=>riddimNative.steps(1)),0x0103);
         await tap(580,76);
@@ -96,6 +112,14 @@ const server = http.createServer((req,res)=>{
         await page.setViewportSize({width:820,height:1180});
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         assert.deepEqual(errors,[]);
-        console.log("RIDDIM native WebKit PASS: genuine WASM RGB565 themes, native PCM AudioWorklet, live touch knob and presets, fifth instrument, portrait viewport");
+        const desktop=await browser.newPage({viewport:{width:1180,height:820}});
+        await desktop.goto("http://127.0.0.1:"+server.address().port+"/");
+        await desktop.waitForFunction(()=>riddimNative.state()?.ready);
+        const box=await desktop.locator("#screen").boundingBox();
+        await desktop.mouse.move(box.x+365*box.width/960,box.y+30*box.height/540);
+        await desktop.mouse.down();await desktop.waitForTimeout(80);await desktop.mouse.up();
+        await desktop.waitForFunction(()=>riddimNative.state()?.playing && riddimNative.state()?.driver==="worklet" && riddimNative.state()?.nativePeak>.003);
+        await desktop.close();
+        console.log("RIDDIM native WebKit PASS: tablet touch-release/direct PCM and desktop worklet, retry, real native signal, themes, live touch knob and presets, fifth instrument, portrait viewport");
     }finally{await browser.close();server.close();}
 })().catch(err=>{console.error(err);server.close();process.exitCode=1;});

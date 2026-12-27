@@ -10,10 +10,12 @@
 <title>RIDDIM • PocketOS Native Lab</title>
 </head>
 <body>
-<header><strong>PocketOS / RIDDIM</strong><span id="status" role="status">Booting native PocketOS…</span><button id="fullscreen">Fullscreen</button></header>
+<header><strong>PocketOS / RIDDIM</strong><span id="status" role="status">Booting native PocketOS…</span><button id="audio">Enable audio</button><button id="route">Output: speaker</button><button id="fullscreen">Fullscreen</button></header>
 <main><canvas id="screen" width="960" height="540" tabindex="0" aria-label="Native PocketOS RIDDIM RGB565 framebuffer"></canvas></main>
 <footer><span>Native PocketGUI · C++ synthesis · WASM · PCM16</span><a href="../riddim-prototype/">Web prototype</a></footer>
-<script src="engine.js"></script>
-<script src="app.js"></script>
+<audio id="mediaOutput" playsinline hidden></audio>
+<script src="engine.js?v=audio2"></script>
+<script src="pcm-direct.js?v=audio2"></script>
+<script src="app.js?v=audio2"></script>
 </body>
 </html>

@@ -62,8 +62,7 @@ jobs:
           node tests/koper/studio_web_test.cjs
           # Independent BSD Miniwad fixture; only the pinned test blob is downloaded.
           # Used only to test user file selection; never packaged.
-          curl -fsSL 'https://api.github.com/repos/NilFoundation/zkllvm-doom/git/blobs/58a8847775cc6ec2c81e5a3dfc4df86871e2b255' -o /tmp/labs-miniwad.json
-          python3 -c "import json,base64; open('/tmp/labs-miniwad.wad','wb').write(base64.b64decode(json.load(open('/tmp/labs-miniwad.json'))['content']))"
+          curl -fsSL --retry 3 'https://raw.githubusercontent.com/NilFoundation/zkllvm-doom/6c1f0dee18c9bf62ad6c866899226a56af2f70dd/miniwad.wad' -o /tmp/labs-miniwad.wad
           test "$(git hash-object /tmp/labs-miniwad.wad)" = 58a8847775cc6ec2c81e5a3dfc4df86871e2b255
           WAD_PATH=/tmp/labs-miniwad.wad node tests/web_smoke.cjs
       - name: Upload browser acceptance screenshots

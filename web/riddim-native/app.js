@@ -10,8 +10,11 @@
         colors[i] = (0xff000000 | b<<16 | g<<8 | r) >>> 0;
     }
 
-    let wasm, epoch, lastFrame = -1, pointer = null, ctx, node, audioPending = false;
-    let underruns = 0, blocks = 0;
+    let wasm, epoch, lastFrame = -1, pointer = null, ctx, node, bus, mediaDestination;
+    let audioPending = false, driver = "", output = "speaker";
+    let underruns = 0, blocks = 0, nativePeak = 0, lastPull = 0, lastStatus = 0, graphSince = 0;
+    const audioButton = document.getElementById("audio"), routeButton = document.getElementById("route");
+    const media = document.getElementById("mediaOutput");
     const show = text => { status.textContent = text; };
 
     function picture(now) {
@@ -25,51 +28,178 @@
                 gfx.putImageData(frame, 0, 0);
             }
         }
+        if (ctx && now - lastStatus >= 250) {
+            lastStatus = now;
+            audioStatus(now);
+        }
         requestAnimationFrame(picture);
     }
 
+    function pullBlock() {
+        const ptr = wasm._riddim_pcm() >>> 1;
+        const data = wasm.HEAP16.subarray(ptr, ptr + BLOCK * 2);
+        // Diagnostics distinguish a live native stream from a locked device.
+        let peak = 0;
+        for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+        nativePeak = Math.max(peak / 32768, nativePeak * .95);
+        lastPull = performance.now();
+        blocks++;
+        return data;
+    }
+
     function pump(port) {
-        // Copy each borrowed <=256-frame native block before the next pull.
-        // FIFO ownership transfers to the worklet; cap at four blocks/request.
         const data = new Int16Array(BLOCK * 2 * 4);
-        for (let b = 0; b < 4; b++) {
-            const ptr = wasm._riddim_pcm() >>> 1;
-            data.set(wasm.HEAP16.subarray(ptr, ptr + BLOCK * 2), b * BLOCK * 2);
-            blocks++;
-        }
+        for (let b = 0; b < 4; b++) data.set(pullBlock(), b * BLOCK * 2);
         port.postMessage(data, [data.buffer]);
     }
 
-    async function unlock() {
-        if (!wasm || audioPending) return;
-        if (ctx && node) {
-            await ctx.resume().catch(() => {});
-            return;
+    function audioStatus(now = performance.now()) {
+        if (!ctx || ctx.state === "closed") return;
+        const active = ctx.state === "running" && lastPull && now - lastPull < 1500;
+        audioButton.textContent = active ? "Audio enabled" : "Enable / retry audio";
+        if (ctx.state !== "running") {
+            show("Audio " + ctx.state + " · tap Enable audio");
+        } else if (active) {
+            const signal = nativePeak > .003 ? "PCM signal" : "PCM ready";
+            show(signal + " · " + driver + " · " + Math.round(ctx.sampleRate / 1000 * 10) / 10 + " kHz · " + output);
+        } else if (!audioPending && now - graphSince > 1500) {
+            show("Audio stream stalled · tap Retry audio");
+        } else show("Connecting native audio…");
+    }
+
+    function resume() {
+        // Do not await resume(): on iOS a locked promise can remain pending
+        // until a later genuine touchend/click. Every gesture can retry it.
+        if (ctx && ctx.state !== "running") {
+            try { Promise.resolve(ctx.resume()).catch(() => audioStatus()); }
+            catch (_) { audioStatus(); }
         }
+        if (output === "media" && media.paused) playMedia();
+    }
+
+    function direct() {
+        // Only one driver may consume the native sample clock.
+        const adapter = new PCMDirect(ctx.sampleRate, pullBlock);
+        const next = ctx.createScriptProcessor(2048, 0, 2);
+        next.onaudioprocess = e => {
+            if (node !== next) return;
+            adapter.render(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1));
+        };
+        if (node) {
+            if (node.port) node.port.onmessage = null;
+            node.disconnect();
+        }
+        node = next;
+        driver = "direct";
+        graphSince = performance.now();
+        node.connect(bus);
+    }
+
+    async function worklet() {
+        if (audioPending) return;
         audioPending = true;
+        const current = ctx;
         try {
-            const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
-            if (!AC) throw Error("Web Audio unavailable");
-            ctx = new AC();
-            // Safari requires resume from the user's direct pointer gesture.
-            await ctx.resume();
-            if (!ctx.audioWorklet) throw Error("AudioWorklet requires HTTPS");
-            await ctx.audioWorklet.addModule("pcm-worklet.js");
-            node = new AudioWorkletNode(ctx, "pocketos-pcm", {numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2]});
-            node.port.onmessage = ({data}) => {
-                if (data.need !== 1024 || !wasm) return;
+            await current.audioWorklet.addModule("pcm-worklet.js?v=audio2");
+            if (current !== ctx || node) return;
+            const next = new AudioWorkletNode(current, "pocketos-pcm", {
+                numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2]
+            });
+            next.port.onmessage = ({data}) => {
+                if (node !== next || data.need !== 1024 || !wasm) return;
                 underruns = data.underruns;
-                pump(node.port);
+                pump(next.port);
             };
-            node.onprocessorerror = () => show("Audio device error — reload to restart");
-            node.connect(ctx.destination);
-            show("Audio ready · native PCM");
+            next.onprocessorerror = () => {
+                if (node === next && typeof ctx.createScriptProcessor === "function") direct();
+            };
+            node = next;
+            driver = "worklet";
+            graphSince = performance.now();
+            node.connect(bus);
         } catch (e) {
-            show(e.message || "Audio unavailable");
-            if (ctx) await ctx.close().catch(() => {});
-            ctx = node = null;
+            if (current === ctx && !node) {
+                try { direct(); } catch (_) { show(e.message || "Audio unavailable"); }
+            }
         } finally { audioPending = false; }
     }
+
+    function speaker() {
+        media.pause();
+        bus.disconnect();
+        bus.connect(ctx.destination);
+        output = "speaker";
+        routeButton.textContent = "Output: speaker";
+    }
+
+    function playMedia() {
+        try {
+            Promise.resolve(media.play()).catch(() => {
+                if (output === "media") speaker();
+            });
+        } catch (_) { speaker(); }
+    }
+
+    function switchOutput() {
+        unlock();
+        if (!ctx || !bus) return;
+        if (output === "media") { speaker(); return; }
+        if (!ctx.createMediaStreamDestination) { show("Media output unavailable · speaker active"); return; }
+        try {
+            if (!mediaDestination) {
+                mediaDestination = ctx.createMediaStreamDestination();
+                media.srcObject = mediaDestination.stream;
+                media.playsInline = true;
+                media.muted = false;
+                media.volume = 1;
+            }
+            bus.disconnect();
+            bus.connect(mediaDestination);
+            output = "media";
+            routeButton.textContent = "Output: media";
+            // Safari requires play() to be invoked within the same gesture.
+            playMedia();
+        } catch (_) { speaker(); }
+    }
+
+    function unlock(retry = false) {
+        if (!wasm) return;
+        try {
+            if (!ctx || ctx.state === "closed") {
+                const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+                if (!AC) throw Error("Web Audio unavailable");
+                // Same playback session policy as the working DOOM audio host.
+                try { if (navigator.audioSession) navigator.audioSession.type = "playback"; }
+                catch (_) {}
+                ctx = new AC();
+                bus = ctx.createGain();
+                bus.connect(ctx.destination);
+                ctx.onstatechange = () => audioStatus();
+                node = mediaDestination = null;
+                graphSince = performance.now();
+            }
+            resume();
+            // Safari/WKWebView touch devices use the synchronous native PCM
+            // callback. Desktop retains AudioWorklet, with direct fallback.
+            const hasDirect = typeof ctx.createScriptProcessor === "function";
+            if (!node && hasDirect && (navigator.maxTouchPoints > 0 || !ctx.audioWorklet || retry)) {
+                try { direct(); }
+                catch (e) {
+                    if (ctx.audioWorklet) void worklet();
+                    else throw e;
+                }
+            } else if (!node && ctx.audioWorklet) {
+                void worklet();
+            } else if (node && retry && driver === "worklet" && hasDirect &&
+                (!lastPull || performance.now() - lastPull > 1500)) {
+                direct();
+            }
+            audioStatus();
+        } catch (e) { show(e.message || "Audio unavailable · tap Enable audio"); }
+    }
+
+    audioButton.addEventListener("click", () => unlock(true));
+    routeButton.addEventListener("click", switchOutput);
 
     function place(ev, down) {
         const r = screen.getBoundingClientRect();
@@ -83,7 +213,6 @@
         ev.preventDefault();
         pointer = ev.pointerId;
         screen.setPointerCapture(pointer);
-        void unlock();
         place(ev,true);
     });
     screen.addEventListener("pointermove", ev => {
@@ -93,16 +222,20 @@
         if (wasm && pointer === ev.pointerId) {
             place(ev,false);
             pointer = null;
+            // pointerdown on a touch screen is not Safari user activation.
+            unlock();
         }
     });
+    screen.addEventListener("touchend", () => unlock(), {passive:true});
+    screen.addEventListener("click", () => unlock());
     screen.addEventListener("pointercancel", () => {
         if (wasm) wasm._riddim_cancel();
         pointer = null;
     });
     document.addEventListener("visibilitychange", () => {
         // No sample-clock advancement in a suspended tab, no runaway queue.
-        if (document.hidden && ctx) ctx.suspend().catch(() => {});
-        else if (ctx) ctx.resume().catch(() => show("Tap screen to restore audio"));
+        if (document.hidden && ctx?.state === "running") ctx.suspend().catch(() => {});
+        else if (!document.hidden && ctx) resume();
     });
 
     document.getElementById("fullscreen").onclick = async () => {
@@ -117,7 +250,8 @@
     globalThis.riddimNative = {
         state: () => wasm ? {ready:!!wasm._riddim_ready(), playing:!!wasm._riddim_playing(),
             step:wasm._riddim_playhead(), selected:wasm._riddim_selected(), tracks:wasm._riddim_tracks(),
-            view:wasm._riddim_view(), frames:wasm._riddim_frames(), blocks, underruns} : null,
+            view:wasm._riddim_view(), frames:wasm._riddim_frames(), blocks, underruns,
+            audioState:ctx?.state || "locked", driver, output, nativePeak} : null,
         value: (track,param) => wasm?._riddim_value(track,param),
         preset: track => wasm?._riddim_preset(track),
         steps: track => wasm?._riddim_steps(track)
@@ -127,7 +261,7 @@
         wasm = module;
         epoch = performance.now();
         if (!wasm._riddim_start()) throw Error("Native Core failed to boot");
-        show("Tap screen to enable audio");
+        show("Tap PLAY or Enable audio");
         requestAnimationFrame(picture);
     }).catch(e => show(e.message || "Native WASM unavailable"));
 })();

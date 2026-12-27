@@ -34,6 +34,7 @@ case "${1:-fast}" in
         node tests/web_audio_test.cjs
         node tests/riddim_test.cjs
         node tests/riddim_pcm_test.cjs
+        node tests/riddim_unlock_test.cjs
         python3 tools/build_riddim.py dsp
         node tests/permanent_contact_test.mjs
         node tests/radio_admin_test.mjs

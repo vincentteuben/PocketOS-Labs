@@ -4,7 +4,7 @@
 
 ## Test on iPad
 
-After Pages deploys, open [RIDDIM](https://vincentteuben.github.io/PocketOS-Labs/riddim/) (the previous native URL is still supported; the older browser prototype is at /riddim-prototype/). Landscape is recommended; the virtual device is 960 × 540 and scales to the browser. Tap PLAY or AUDITION to enable audio. Fullscreen uses the browser API when available; iPad Safari Add to Home Screen is the standalone alternative.
+After Pages deploys, open [RIDDIM](https://vincentteuben.github.io/PocketOS-Labs/riddim/) (the previous native URL is still supported; the older browser prototype is at /riddim-prototype/). Landscape is recommended; the virtual device is 960 × 540 and scales to the browser. Tap PLAY or AUDITION to enable audio on touch release. If audio is suspended or interrupted, tap Enable / retry audio; if the native PCM signal is present but still silent, try Output: media (then PLAY). The status reports the device context, driver, native signal and sample rate. Fullscreen uses the browser API when available; iPad Safari Add to Home Screen is the standalone alternative.
 
 - Four initial tracks (kick, clap, open and closed hi-hat) with 16 editable steps at 132 BPM, all synthesized at the audio contract sample rate, no sample files.
 - Opens on Vincent’s approved pattern: kick 1/5/9/13, clap 1/9, open hat 3/7/11/15, closed hat all 16. The first track retains the original synthesized kick (the screenshot called it SYNTH).
@@ -23,13 +23,13 @@ PocketGUI / Silk input  --->  C++ synth + sample-clock sequencer
 virtual RAITH (WASM)  <-----------+  signed PCM16 at 44100 Hz stereo
   RGB565 canvas / touch              <= 256 frames per callback
                                   |
-  Safari AudioWorklet <-----------+  bounded PCM FIFO, output-rate conversion
+  Browser audio device <---------+  direct callback / AudioWorklet PCM conversion
 ```
 
-The audio source and native UI share the same serialized WASM instance. No live parameter writes through JavaScript, no audio generation in JS; the AudioWorklet transports native PCM and resamples for the browser device. Queue capacity is 4096 stereo frames, normal requests 1024 frames, pull threshold 1024 frames. All clocks are measured in rendered PCM frames, not animation frames. Returning HOME stops and detaches the existing PCM source; the in-memory project is retained. Browser background suspension pauses the sample clock.
+The audio source and native UI share the same serialized WASM instance. No live parameter writes through JavaScript, no audio generation in JS; the touch-first direct callback and desktop AudioWorklet transport native PCM and resample for the browser device. The direct driver uses 2048 output frames with one borrowed 256-frame native block copied at a time; the worklet queue capacity is 4096 stereo frames with normal requests of 1024 frames. Both use the same serialized native engine; output routing can switch to a playing media element without creating a second PCM consumer. Resume begins synchronously on pointer release, touchend or a button click. A pending resume promise never prevents another trusted gesture retry. Where available, the browser audio session is configured for playback, as in DOOM. All clocks are measured in rendered PCM frames, not animation frames. Returning HOME stops and detaches the existing PCM source; the in-memory project is retained. Browser background suspension pauses the sample clock.
 
 ## FAST
 
-`sh build.sh riddim-fast` builds the real unchanged pinned Core with the Labs app and host, tests native DSP and real touch input, generates two actual RGB565 framebuffer captures in `build/riddim/theme-*.ppm`. `sh build.sh fast` also runs the pure native DSP regression. `sh build.sh riddim-web` builds Emscripten; the WebKit test exercises the compiled canvas, native PCM from the worklet, touch edits during playback, theme swap and adding a track in tablet dimensions. Physical-device performance and iPad acceptance remain separate.
+`sh build.sh riddim-fast` builds the real unchanged pinned Core with the Labs app and host, tests native DSP and real touch input, generates two actual RGB565 framebuffer captures in `build/riddim/theme-*.ppm`. `sh build.sh fast` also runs the pure native DSP regression. `sh build.sh riddim-web` builds Emscripten; the WebKit test exercises the compiled canvas, native PCM from a tablet touch-release direct callback and a desktop worklet, retry, touch edits during playback, theme swap and adding a track in tablet dimensions. Physical-device performance and iPad acceptance remain separate.
 
 Design source: [design.svg](../src/apps/riddim_live/design.svg).
