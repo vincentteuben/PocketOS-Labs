@@ -158,6 +158,14 @@ def main(root, source, plan=False):
             for path in folder.rglob("*"):
                 if path.is_file() and path.suffix.lower() in {".h",".hpp",".cpp",".xml",".stkgui",".as"}:
                     scan(path)
+    # Item icons are assembled by name at runtime, so literal scanning cannot
+    # discover them. Keep these seven original HUD textures in the manifest.
+    hud_icons = {"icon-bonus-box.png", "icon-banana.png", "icon-nitro-big.png",
+                 "icon-nitro-small.png", "icon-bubblegum.png", "icon-bubblegum-nolok.png",
+                 "icon-easter-egg.png"}
+    if not hud_icons <= by_name.keys():
+        raise RuntimeError("Pinned upstream item icons are missing")
+    refs.update(hud_icons)
     chosen = {rel for name in refs for rel in by_name[name]}
     chosen.update(rel for rel in textures if Path(rel).suffix.lower() == ".txt")
     print(f"Referenced shared textures: {len(chosen)}", flush=True)
