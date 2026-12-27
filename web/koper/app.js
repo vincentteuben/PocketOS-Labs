@@ -26,6 +26,7 @@
 
     let koper;
     $("studio-controls").hidden = !studio;
+    document.body.classList.toggle("studio", studio);
     const [width, height] = screenSize();
     try {
         koper = await createKoper();
@@ -404,6 +405,10 @@
         const start = koper._koper_pixels() >>> 1;
         const pixels = koper.HEAPU16.subarray(start, start + width * height);
         const out = raster.data;
+        if (studio) {
+            const p = pixels[0];
+            document.body.classList.toggle("dark", (p >>> 11) + ((p >>> 5) & 63) / 2 + (p & 31) < 40);
+        }
         for (let i = 0, k = 0; i < pixels.length; ++i, k += 4) {
             const p = pixels[i];
             out[k] = (p >>> 11) * 255 / 31;

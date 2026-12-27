@@ -182,17 +182,19 @@ void BoardScreen::start_drawing() {
 Canvas BoardScreen::panel( PocketOSAppContext& c ) const {
     if ( layers_open_ != 1 ) return {};
     if ( studio_wide( c ) ) return { c.width() - PANEL, workspace_top( c ), PANEL, c.height() - workspace_top( c ) - STUDIO_STATUS };
-    if ( wide( c ) ) return { c.width() - SIDEBAR - PANEL, HEADER, PANEL, c.height() - HEADER };
-    const int room = c.height() - HEADER - toolbar( c, TOTAL );
+    if ( wide( c ) && !studio_enabled() ) return { c.width() - SIDEBAR - PANEL, HEADER, PANEL, c.height() - HEADER };
+    const int top = workspace_top( c );
+    const int room = c.height() - top - toolbar( c, TOTAL ) - ( studio_enabled() ? STUDIO_STATUS : 0 );
     const int h = std::min( room / 2, PANEL_TITLE + int( listed_.size() ) * LAYER_ROW + 16 );
-    return { 0, HEADER + room - h, c.width(), h };
+    return { 0, top + room - h, c.width(), h };
 }
 
 Canvas BoardScreen::area( PocketOSAppContext& c ) const {
-    const bool side = wide( c );
+    const bool side = wide( c ) && !studio_enabled();
     const auto beside = panel( c );
     const int help = drawing_ ? HINT : 0;
-    if ( studio_wide( c ) ) return { 0, workspace_top( c ) + help, c.width() - beside.w, c.height() - workspace_top( c ) - help - STUDIO_STATUS };
+    if ( studio_wide( c ) ) return { STUDIO_RAIL, workspace_top( c ) + help, c.width() - beside.w - STUDIO_RAIL, c.height() - workspace_top( c ) - help - STUDIO_STATUS };
+    if ( studio_enabled() ) return { 0, workspace_top( c ) + help, c.width(), c.height() - workspace_top( c ) - help - STUDIO_STATUS - beside.h };
     return { 0, HEADER + help, c.width() - ( side ? SIDEBAR + beside.w : 0 ), c.height() - HEADER - help - ( side ? 0 : toolbar( c, TOTAL ) + beside.h ) };
 }
 
@@ -338,7 +340,7 @@ void BoardScreen::draw_panel( PocketOSAppContext& c ) {
     const auto all = panel( c );
     if ( all.w <= 0 ) return;
     const auto rows = list( c );
-    const uint16_t ground = c.theme_color( Color::Background ), ink = c.theme_color( Color::Text ), faint = c.theme_color( Color::TextMuted ), line = c.theme_color( Color::Surface );
+    const uint16_t ground = c.theme_color( studio_enabled() ? Color::Surface : Color::Background ), ink = c.theme_color( Color::Text ), faint = c.theme_color( Color::TextMuted ), line = c.theme_color( Color::Surface );
 
     c.fill_rect( all.x, all.y, all.w, all.h, 0, ground );
     scroll( c, 0 );
@@ -355,7 +357,7 @@ void BoardScreen::draw_panel( PocketOSAppContext& c ) {
         c.fill_rect( left, middle, SWATCH, SWATCH, 6, on ? color : ground );
         c.text( left + SWATCH + 14, y + text_down, Size::Small, on ? ink : faint,
             fitted( c, layer_name( board().layers[size_t( listed_[i] )] ), Size::Small, all.w - 2 * MARGIN - SWATCH - 14 - 50 ).c_str() );
-        const char* state = on ? "on" : "off";
+        const char* state = on ? ( studio_enabled() ? "[x]" : "on" ) : ( studio_enabled() ? "[ ]" : "off" );
         c.text( all.x + all.w - MARGIN - c.text_width( state, Size::Small ), y + text_down, Size::Small, faint, state );
     }
 
@@ -527,7 +529,7 @@ void BoardScreen::draw_faults( PocketOSAppContext& c ) {
 
 void BoardScreen::draw( PocketOSAppContext& c, const Changes& changes ) {
     if ( listing_ ) return draw_faults( c );
-    if ( layers_open_ < 0 ) layers_open_ = wide( c ) && c.width() >= PANEL_FROM;
+    if ( layers_open_ < 0 ) layers_open_ = studio_wide( c ) || ( !studio_enabled() && wide( c ) && c.width() >= PANEL_FROM );
     const auto place = area( c );
     picture_.resize( place );
     if ( fresh_ || whole_ || ( refit_ && picture_.all_shown() ) ) picture_.fit( fresh_, foot( c ) );
@@ -546,7 +548,7 @@ void BoardScreen::draw( PocketOSAppContext& c, const Changes& changes ) {
         if ( f.wire ) picture_.view.draw_line( c, turned( f.at ), turned( f.to ), 0xffff, 3 ), picture_.view.draw_marker( c, turned( f.to ), 0xffff );
     }
     c.fill_rect( 0, 0, c.width(), HEADER, 0, ground );
-    if ( studio_wide( c ) ) studio_bar( c, true );
+    if ( studio_enabled() ) studio_bar( c, true );
     else if ( wide( c ) ) c.fill_rect( c.width() - SIDEBAR, HEADER, SIDEBAR, c.height() - HEADER, 0, ground );
     else c.fill_rect( 0, c.height() - toolbar( c, TOTAL ), c.width(), toolbar( c, TOTAL ), 0, ground );
     draw_panel( c );
@@ -556,21 +558,22 @@ void BoardScreen::draw( PocketOSAppContext& c, const Changes& changes ) {
     const int x = MARGIN + BACK_WIDTH + 16;
     const std::string right = incomplete() ? "Not all shown" : picture_.back() ? "Back side" : size();
     const int taken = changes.any() ? changes.width() : c.text_width( right.c_str(), Size::Small );
-    c.text( x, ( HEADER - c.text_height( Size::Normal ) ) / 2, Size::Normal, c.theme_color( Color::Text ), fitted( c, ( studio_wide( c ) ? "RIZZISTA  /  " : "" ) + title_, Size::Normal, c.width() - x - taken - 2 * MARGIN ).c_str() );
+    c.text( x, ( HEADER - c.text_height( Size::Normal ) ) / 2, Size::Normal, c.theme_color( Color::Text ), fitted( c, ( studio_enabled() ? ( studio_wide( c ) ? "RIZZISTA  /  " : "PCB / " ) : "" ) + title_, Size::Normal, c.width() - x - taken - 2 * MARGIN ).c_str() );
     if ( changes.any() ) draw_changes( c, changes );
     else c.text( c.width() - MARGIN - taken, ( HEADER - c.text_height( Size::Small ) ) / 2, Size::Small, incomplete() ? WARNING : c.theme_color( Color::TextMuted ), right.c_str() );
 
     if ( drawing_ ) {
-        c.fill_rect( 0, workspace_top( c ), place.w, HINT, 0, c.theme_color( Color::Surface ) );
+        c.fill_rect( place.x, workspace_top( c ), place.w, HINT, 0, c.theme_color( Color::Surface ) );
         const auto word = chip_word();
         const auto rows = wrapped( c, hint(), place.w - 2 * MARGIN - ( word.empty() ? 0 : CHIP + 8 ), 2 );
         constexpr int ROW = 26;
         int y = workspace_top( c ) + ( HINT - c.text_height( Size::Small ) - ( int( rows.size() ) - 1 ) * ROW ) / 2;
-        for ( const auto& row : rows ) c.text( MARGIN, y, Size::Small, c.theme_color( Color::Text ), row.c_str() ), y += ROW;
+        for ( const auto& row : rows ) c.text( place.x + MARGIN, y, Size::Small, c.theme_color( Color::Text ), row.c_str() ), y += ROW;
         if ( !word.empty() ) panel_button( c, chip( c ), word.c_str(), !tracking_ );
     }
     draw_card( c );
-    studio_status( c, "PCB  |  PocketGUI" );
+    studio_rail( c, drawing_, true );
+    studio_status( c, ( "PCB  |  " + size() + "  |  " + count( board().placed, "part", "parts" ) + "  |  " + ( picture_.back() ? "Back" : "Front" ) ).c_str() );
 
     const bool lit = pressed_ >= 0 && c.millis() - pressed_at_ < PRESS_MS;
     for ( int i = 0; i < TOTAL; ++i ) {
@@ -579,7 +582,7 @@ void BoardScreen::draw( PocketOSAppContext& c, const Changes& changes ) {
         constexpr const char* LABELS[] = { "Open", "", "Fit", "", "Layers", "Flip", "Check", "Draw", "Track", "", "Done" };
         const char* label = what == Action::Side ? side_word() : LABELS[size_t( what )];
         const bool active = ( what == Action::Layers && layers_open_ == 1 ) || ( what == Action::Flip && picture_.back() ) || ( what == Action::Track && tracking_ ) || ( what == Action::Check && finding_ >= 0 );
-        c.gui_button( b.x, b.y, b.w, b.h, label, lit && pressed_ == i, active );
+        studio_button( c, b, label, lit && pressed_ == i, active );
         // The colour of the tracks that come there.
         if ( what == Action::Side ) c.fill_rect( b.x + 14, b.y + b.h - 11, b.w - 28, 5, 2, BoardView::color_of( board(), layer_ ) );
         if ( what == Action::Minus || what == Action::Plus ) draw_sign( c, b, what == Action::Plus );
@@ -1168,6 +1171,12 @@ BoardScreen::Wish BoardScreen::event( PocketOSAppContext& c, const PocketOSEvent
             press( c, action, project );
             return action == Action::Open ? Wish::Open : Wish::None;
         }
+    if ( studio_wide( c ) ) for ( int i=0;i<4;i++ ) if ( studio_rail_button( c,i ).contains( e.x,e.y ) ) {
+        constexpr Action browse[]={Action::Open,Action::Layers,Action::Draw,Action::Fit};
+        constexpr Action edit[]={Action::Track,Action::Side,Action::Layers,Action::Done};
+        const auto action=drawing_?edit[i]:browse[i];press(c,action,project);
+        return action==Action::Open?Wish::Open:Wish::None;
+    }
     if ( e.y < HEADER ) {
         if ( e.x < MARGIN + BACK_WIDTH + 8 ) {
             if ( finding_ >= 0 ) finding_ = -1, listing_ = true;

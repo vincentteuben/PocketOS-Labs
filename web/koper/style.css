@@ -15,3 +15,13 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 4px 
 #studio-controls button { border: 1px solid #687681; background: #344653; color: white; border-radius: 6px; padding: 7px 10px; font: inherit; font-size: 12px; }
 #studio-controls button:disabled { opacity: .42; }
 @media (max-width: 500px) { #studio-controls strong { display: none; } #studio-controls { justify-content: center; } }
+
+/* Match the PocketGUI palette; the HTML bar is only browser-level navigation. */
+body.studio { background: #e7e9ed; color: #333d49; }
+body.studio #studio-controls:not([hidden]) {background: #e7e9ed; color:#293441; border-bottom:1px solid #b9c3cf;}
+body.studio #studio-controls button {background:#f8fafc; border-color:#aab8c5; color:#283645;}
+body.studio.dark {background:#142131; color:#d5dde7;}
+body.studio.dark #studio-controls:not([hidden]) {background:#192838; color:#e4e9ef; border-color:#415065;}
+body.studio.dark #studio-controls button {background:#243649; border-color:#51667a; color:#e4e9ef;}
+body.studio footer {font-size:10px; padding: 3px 8px;}
+@media (max-width: 500px) { body.studio #studio-controls {gap:5px; padding:4px 5px;} body.studio #studio-controls button {padding:8px 7px; font-size:11px;} body.studio footer {font-size:9px;} }

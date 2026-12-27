@@ -257,6 +257,12 @@ demo and layout. User files stay in browser memory and Save downloads them.
   [RIZZISTA Studio](https://vincentteuben.github.io/PocketOS-Labs/rizzista/) after a successful deployment.
 - `classic.html` on Pages (local `index.html`) keeps the classic RC1 interface.
 - The 3D preview uses the board outline, tracks, pads, vias and footprint-derived
-  approximate component bodies. Not a manufacturing/mechanical verification;
+  procedural component models: banded axial resistors, DIP chips with leads/pin-1
+  marks, domed LEDs, electrolytic and disc capacitors, headers and common two-pad
+  SMD bodies. Unrecognized packages are simplified. Display controls include
+  top/bottom/isometric views and separate components, silk, soldermask and copper.
+  Studio uses a responsive PocketGUI tool ribbon, desktop rail and inspector;
+  compact layouts use touch-sized ribbon and bottom inspector/layers.
+  Not a manufacturing/mechanical verification;
   complex outlines, drill cutouts and copper zones may be simplified or omitted.
   No external 3D library/models are downloaded.

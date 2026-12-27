@@ -1529,49 +1529,53 @@ int check_project( const std::filesystem::path& folder, const std::string& first
 
 
 // Studio is run in a separate process: the real PocketOS host starts only once.
-static int test_studio() {
+static int test_studio( bool portrait = false ) {
+    const int w=portrait?720:1280, h=portrait?1280:720;
+    const int theme_x=portrait?648:1220, theme_y=portrait?156:100;
+    const int board_x=portrait?216:980, board_y=portrait?156:100;
+    const int model_x=portrait?504:1110, model_y=portrait?156:100;
     enable_studio( true );
-    EXPECT( koper_host::start( 1280, 720 ) );
+    EXPECT( koper_host::start( w, h ) );
     // The browser may receive a touch before the welcome screen is visible.
     // Do not call wake() on every frame here: the actual host must finish boot.
     for ( ; now < 1000; now += 16 ) koper_host::step( now );
-    koper_host::touch( 640, 523, true );
+    koper_host::touch( w/2, h/2+163, true );
     const auto down = now + 96;
     for ( ; now < down; now += 16 ) koper_host::step( now );
-    koper_host::touch( 640, 523, false );
+    koper_host::touch( w/2, h/2+163, false );
     for ( ; now < 6000; now += 16 ) koper_host::step( now );
     EXPECT( koper_host::frames() > 200 );
     EXPECT( says( "Start" ) );
-    auto snapshot = []( const char* name ) {
+    auto snapshot = [=]( const char* name ) {
         if ( !std::getenv( "RIZZISTA_SCREENSHOTS" ) ) return;
-        std::ofstream out( std::string( std::getenv( "RIZZISTA_SCREENSHOTS" ) ) + "/" + name + ".ppm", std::ios::binary );
-        out << "P6\n1280 720\n255\n";
+        std::ofstream out( std::string( std::getenv( "RIZZISTA_SCREENSHOTS" ) ) + "/" + (portrait?"portrait-":"") + name + ".ppm", std::ios::binary );
+        out << "P6\n" << w << " " << h << "\n255\n";
         for ( int i = 0; i < 1280 * 720; ++i ) {
             const uint16_t p = koper_host::pixels()[i];
             const char rgb[] = { char( ( p >> 11 ) * 255 / 31 ), char( ( ( p >> 5 ) & 63 ) * 255 / 63 ), char( ( p & 31 ) * 255 / 31 ) };
             out.write( rgb, 3 );
         }
     };
-    tap( 640, 523 );
+    tap( w/2, h/2+163 );
     EXPECT( says( "555 Blinker" ) );
     snapshot( "schema-light" );
     const auto light = picture();
-    tap( 1220, 100 );
+    tap( theme_x, theme_y );
     EXPECT( picture() != light );
     snapshot( "schema-dark" );
-    tap( 1220, 100 );
+    tap( theme_x, theme_y );
     EXPECT( picture() == light );
     // Board from the current schematic, then open the live board's FENIX view.
-    tap( 980, 100 );
+    tap( board_x, board_y );
     EXPECT( says( ", board" ) );
     const std::string board = situation();
     snapshot( "pcb-light" );
     const auto pcb_light = picture();
-    tap( 1220, 100 );
+    tap( theme_x, theme_y );
     EXPECT( picture() != pcb_light );
     snapshot( "pcb-dark" );
-    tap( 1220, 100 );
-    tap( 1110, 100 );
+    tap( theme_x, theme_y );
+    tap( model_x, model_y );
     EXPECT( says( "FENIX 3D" ) );
     snapshot( "fenix-light" );
     const auto model = picture();
@@ -1579,7 +1583,22 @@ static int test_studio() {
     pan( 80, 14 );
     run( 400 );
     EXPECT( picture() != model );
-    tap( 1220, 35 );
+    // Top and bottom views, then each independent appearance control.
+    tap(w/4,100);
+    const auto top_view=picture();
+    tap(w*5/12,100);
+    EXPECT(picture()!=top_view);
+    tap(w*7/12,100);
+    for(int i=0;i<4;i++){
+        const auto shown=picture();
+        const int x=portrait?(w/4*i+w/8):(w-130);
+        const int y=portrait?(h-62):(132+70+i*56+24);
+        tap(x,y);
+        EXPECT(picture()!=shown);
+        tap(x,y);
+        EXPECT(picture()==shown);
+    }
+    tap( w-60, 35 );
     snapshot( "fenix-dark" );
     tap( 60, 35 );
     EXPECT( silent( "FENIX 3D" ) );
@@ -1590,11 +1609,12 @@ static int test_studio() {
     EXPECT( !data.load( KOPER_EXAMPLE_STUDIO_BOARD ) );
     Pcb3D viewer;
     EXPECT( viewer.open( data ) );
-    EXPECT( viewer.triangles() > 100 );
+    EXPECT( viewer.triangles() > 1000 );
+    EXPECT( viewer.detailed_models() == int(data.parts.size()) );
     const auto n = data.tracks.size();
     std::vector<uint16_t> pixels( 640 * 480 ), rotated( 640 * 480 );
     EXPECT( viewer.render( 640, 480, 0xffff, pixels.data() ) );
-    EXPECT( std::count_if( pixels.begin(), pixels.end(), []( uint16_t p ) { return p != 0xffff; } ) > 1000 );
+    EXPECT( std::count_if( pixels.begin(), pixels.end(), []( uint16_t p ) { return (p>>11)>12 && ((p>>5)&63)<16 && (p&31)<10; } ) > 1000 );
     viewer.rotate( 75, 35 );
     EXPECT( viewer.render( 640, 480, 0xffff, rotated.data() ) );
     EXPECT( pixels != rotated );
@@ -1607,6 +1627,7 @@ int main( int argc, char** argv ) {
     std::setvbuf( stdout, nullptr, _IOLBF, 0 );
     const std::string mode = argc > 1 ? argv[1] : "";
     if ( mode == "--studio" ) return test_studio();
+    if ( mode == "--studio-portrait" ) return test_studio( true );
     if ( argc == 5 && ( mode == "--change" || mode == "--move" || mode == "--add" ) )
         return change_project( argv[2], argv[3], argv[4], mode == "--move", mode == "--add" );
     if ( argc == 4 && mode == "--check" ) return check_project( argv[2], argv[3] );

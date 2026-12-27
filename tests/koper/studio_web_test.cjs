@@ -8,7 +8,8 @@ const {webkit} = require("playwright");
 (async () => {
     const browser = await webkit.launch();
     try {
-        const page = await browser.newPage({viewport: {width: 1366, height: 900}, hasTouch: true});
+        for (const portrait of [false,true]) {
+        const page = await browser.newPage({viewport: portrait ? {width: 392,height: 800} : {width: 1366,height: 900}, hasTouch: true});
         const errors = [];
         page.on("pageerror", e => errors.push(e.message));
         const source = process.env.RIZZISTA_URL || "file://" + path.resolve("build/koper/web/studio.html");
@@ -36,7 +37,7 @@ const {webkit} = require("playwright");
             await page.waitForTimeout(500);
         };
         fs.mkdirSync("build/rizzista-shots", {recursive:true});
-        const shot = name => page.screenshot({path:"build/rizzista-shots/"+name+".png"});
+        const shot = name => page.screenshot({path:"build/rizzista-shots/"+(portrait?"portrait-":"")+name+".png"});
         await wait("Start");
         const [w,h] = await canvas.evaluate(c => [c.width,c.height]);
         await page.waitForTimeout(5000);
@@ -44,22 +45,22 @@ const {webkit} = require("playwright");
         await wait("555 Blinker");
         let before = await image();
         await shot("schema-light");
-        await page.locator("#theme").click();
+        if (portrait) await tap(w*.9,156); else await page.locator("#theme").click();
         await page.waitForTimeout(600);
         assert.notEqual(await image(),before);
         await shot("schema-dark");
-        await page.locator("#theme").click();
+        if (portrait) await tap(w*.9,156); else await page.locator("#theme").click();
         const step = Math.floor((w-230)/7);
-        await tap(8+6*step+step/2,100);
+        if (portrait) await tap(w*.3,156); else await tap(8+6*step+step/2,100);
         await wait(", board");
         await shot("pcb-light");
         before = await image();
-        await page.locator("#theme").click();
+        if (portrait) await tap(w*.9,156); else await page.locator("#theme").click();
         await page.waitForTimeout(600);
         assert.notEqual(await image(),before);
         await shot("pcb-dark");
-        await page.locator("#theme").click();
-        await page.locator("#model").click();
+        if (portrait) { await tap(w*.9,156); await tap(w*.7,156); }
+        else { await page.locator("#theme").click(); await page.locator("#model").click(); }
         await wait("FENIX 3D");
         await shot("fenix-light");
         before = await image();
@@ -79,6 +80,8 @@ const {webkit} = require("playwright");
         await page.waitForTimeout(600);
         assert(!(await words()).includes("FENIX 3D"));
         assert.deepEqual(errors,[]);
-        console.log("PASS: RIZZISTA WASM schema/PCB/FENIX, light/dark, orbit and return");
+        console.log("PASS: RIZZISTA WASM schema/PCB/FENIX, light/dark, orbit and return", portrait ? "portrait" : "landscape");
+        await page.close();
+        }
     } finally { await browser.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });

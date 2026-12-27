@@ -148,7 +148,8 @@ const Action* actions() { return state->drawing ? DRAW_ACTIONS : VIEW_ACTIONS; }
 int button_count() { return int( state->drawing ? std::size( DRAW_ACTIONS ) : std::size( VIEW_ACTIONS ) ); }
 
 Canvas canvas( PocketOSAppContext& c ) {
-    if ( studio_wide( c ) ) return { 0, workspace_top( c ), c.width() - STUDIO_INSPECTOR, c.height() - workspace_top( c ) - STUDIO_STATUS };
+    if ( studio_wide( c ) ) return { STUDIO_RAIL, workspace_top( c ), c.width() - STUDIO_INSPECTOR - STUDIO_RAIL, c.height() - workspace_top( c ) - STUDIO_STATUS };
+    if ( studio_enabled() ) return { 0, workspace_top( c ), c.width(), c.height() - workspace_top( c ) - STUDIO_STATUS };
     return { 0, HEADER, c.width() - ( wide( c ) ? SIDEBAR : 0 ), c.height() - HEADER - toolbar( c, button_count() ) };
 }
 
@@ -184,7 +185,7 @@ int card_button_width() { return card_actions().size() > 2 ? DRAW_WIDTH : EDIT_W
 
 int part_card_height( PocketOSAppContext& c ) {
     if ( studio_wide( c ) ) return 0;
-    return CARD + ( !card_actions().empty() && !wide( c ) ? CARD_BUTTONS : 0 );
+    return CARD + ( !card_actions().empty() && ( !wide( c ) || studio_enabled() ) ? CARD_BUTTONS : 0 );
 }
 
 Button card_button( PocketOSAppContext& c, int index ) {
@@ -986,15 +987,16 @@ void choice_card( PocketOSAppContext& c, const Canvas& area, const std::string& 
         labels.push_back( label );
     }
     if ( studio_wide( c ) ) {
-        const int x = area.w + 14, y = area.y, w = STUDIO_INSPECTOR - 28;
-        c.fill_rect( area.w, y, STUDIO_INSPECTOR, area.h, 0, c.theme_color( Color::Surface ) );
-        c.text( x, y + 14, Size::Small, c.theme_color( Color::TextMuted ), "Selection" );
-        c.text( x, y + 43, Size::Normal, c.theme_color( Color::Text ), fitted( c, title, Size::Normal, w ).c_str() );
+        const int x = area.x + area.w + 14, y = area.y, w = STUDIO_INSPECTOR - 28;
+        c.fill_rect( area.x + area.w, y, STUDIO_INSPECTOR, area.h, 0, c.theme_color( Color::Surface ) );
+        c.text( x, y + 14, Size::Small, c.theme_color( Color::AccentBright ), "PROPERTIES" );
+        c.fill_rect( x, y + 39, w, 38, 4, c.theme_color( Color::Background ) );
+        c.text( x + 7, y + 43, Size::Normal, c.theme_color( Color::Text ), fitted( c, title, Size::Normal, w ).c_str() );
         c.text( x, y + 83, Size::Small, c.theme_color( Color::Text ), fitted( c, second, Size::Small, w ).c_str() );
         c.text( x, y + 112, Size::Small, c.theme_color( Color::TextMuted ), fitted( c, third, Size::Small, w ).c_str() );
         for ( size_t i = 0; i < labels.size(); ++i ) {
             const auto b = card_button( c, int( i ) );
-            c.gui_button( b.x, b.y, b.w, b.h, labels[i] );
+            studio_button( c, b, labels[i] );
         }
         state->card_height = 0;
     } else state->card_height = card_with_buttons( c, area, title, second, third, labels, card_button_width() );
@@ -1130,7 +1132,7 @@ void draw_sheet( PocketOSAppContext& c ) {
     state->view.resize( area );
     state->view.step( c.animations_enabled() );
     c.clear( background );
-    if ( state->drawing || studio_wide( c ) ) state->view.draw_paper( c, state->sheet->page );
+    if ( state->drawing || studio_enabled() ) state->view.draw_paper( c, state->sheet->page );
     state->view.draw( c, *state->sheet, state->selected );
     if ( state->drawing ) draw_choices( c );
 
@@ -1140,12 +1142,13 @@ void draw_sheet( PocketOSAppContext& c ) {
     // Header and toolbar cover what the sheet drew outside its canvas.
     c.fill_rect( 0, 0, c.width(), HEADER, 0, background );
     if ( studio_wide( c ) ) {
-        c.fill_rect( area.w, area.y, STUDIO_INSPECTOR, area.h, 0, c.theme_color( Color::Surface ) );
-        c.text( area.w + 14, area.y + 14, Size::Normal, c.theme_color( Color::Text ), "Schematic" );
-        c.text( area.w + 14, area.y + 56, Size::Small, c.theme_color( Color::TextMuted ), count( state->parts, "part", "parts" ).c_str() );
-        c.text( area.w + 14, area.y + 86, Size::Small, c.theme_color( Color::TextMuted ), count( int( state->sheet->wires.size() ), "wire", "wires" ).c_str() );
-        c.text( area.w + 14, area.y + 126, Size::Small, c.theme_color( Color::TextMuted ), "Tap a part to inspect" );
-    } else if ( wide( c ) ) c.fill_rect( area.w, HEADER, SIDEBAR, area.h, 0, background );
+        c.fill_rect( area.x + area.w, area.y, STUDIO_INSPECTOR, area.h, 0, c.theme_color( Color::Surface ) );
+        c.text( area.x + area.w + 14, area.y + 14, Size::Small, c.theme_color( Color::AccentBright ), "PROJECT / SCHEMATIC" );
+        c.fill_rect( area.x + area.w + 12, area.y + 43, STUDIO_INSPECTOR - 24, 2, 0, c.theme_color( Color::TextMuted ) );
+        c.text( area.x + area.w + 14, area.y + 56, Size::Small, c.theme_color( Color::TextMuted ), count( state->parts, "part", "parts" ).c_str() );
+        c.text( area.x + area.w + 14, area.y + 86, Size::Small, c.theme_color( Color::TextMuted ), count( int( state->sheet->wires.size() ), "wire", "wires" ).c_str() );
+        c.text( area.x + area.w + 14, area.y + 126, Size::Small, c.theme_color( Color::TextMuted ), "Tap a part to inspect" );
+    } else if ( !studio_enabled() && wide( c ) ) c.fill_rect( area.w, HEADER, SIDEBAR, area.h, 0, background );
     else c.fill_rect( 0, area.y + area.h, c.width(), toolbar( c, button_count() ), 0, background );
     c.fill_rect( 0, HEADER - 2, c.width(), 2, 0, c.theme_color( Color::Surface ) );
 
@@ -1157,7 +1160,7 @@ void draw_sheet( PocketOSAppContext& c ) {
     const auto changes = changes_of();
     const std::string parts = incomplete() ? "Not all shown" : count( state->parts, "part", "parts" );
     const int parts_width = changes.any() ? changes.width() : c.text_width( parts.c_str(), Size::Small );
-    const std::string title = fitted( c, ( studio_wide( c ) ? "RIZZISTA  /  " : "" ) + title_of( state->places.back() ), Size::Normal, c.width() - x - parts_width - 2 * MARGIN );
+    const std::string title = fitted( c, ( studio_enabled() ? ( studio_wide( c ) ? "RIZZISTA  /  " : "SCH / " ) : "" ) + title_of( state->places.back() ), Size::Normal, c.width() - x - parts_width - 2 * MARGIN );
     c.text( x, ( HEADER - c.text_height( Size::Normal ) ) / 2, Size::Normal, c.theme_color( Color::Text ), title.c_str() );
     if ( changes.any() ) {
         draw_changes( c, changes );
@@ -1167,14 +1170,15 @@ void draw_sheet( PocketOSAppContext& c ) {
     }
 
     if ( state->drawing ) {
-        c.fill_rect( 0, workspace_top( c ), area.w, HINT, 0, c.theme_color( Color::Surface ) );
-        c.text( MARGIN, workspace_top( c ) + ( HINT - c.text_height( Size::Small ) ) / 2, Size::Small, c.theme_color( Color::Text ),
+        c.fill_rect( area.x, workspace_top( c ), area.w, HINT, 0, c.theme_color( Color::Surface ) );
+        c.text( area.x + MARGIN, workspace_top( c ) + ( HINT - c.text_height( Size::Small ) ) / 2, Size::Small, c.theme_color( Color::Text ),
             fitted( c, hint(), Size::Small, area.w - 2 * MARGIN ).c_str() );
     }
     draw_cards( c );
 
+    studio_rail( c, state->drawing, false );
     studio_bar( c, false );
-    studio_status( c, "SCHEMATIC  |  PocketGUI" );
+    studio_status( c, ( "SCHEMATIC  |  " + parts + "  |  " + count( int( state->sheet->wires.size() ), "wire", "wires" ) + ( state->checked ? "  |  Checked" : "" ) ).c_str() );
     constexpr const char* LABELS[] = { "Open", "", "Fit", "", "Check", "Draw", "Part", "Line", "Label", "Done", "Board" };
     const bool lit = state->pressed >= 0 && c.millis() - state->pressed_at < PRESS_MS;
     for ( int i = 0; i < button_count(); ++i ) {
@@ -1182,7 +1186,7 @@ void draw_sheet( PocketOSAppContext& c ) {
         const Action action = actions()[i];
         const bool active = action == Action::Check ? state->finding >= 0 : ( action == Action::Part && state->tool == Tool::Part ) ||
             ( action == Action::Line && state->tool == Tool::Line ) || ( action == Action::Label && state->tool == Tool::Label );
-        c.gui_button( b.x, b.y, b.w, b.h, LABELS[size_t( action )], lit && state->pressed == i, active );
+        studio_button( c, b, LABELS[size_t( action )], lit && state->pressed == i, active );
 
         if ( action == Action::Minus || action == Action::Plus ) draw_sign( c, b, action == Action::Plus );
     }
@@ -1326,7 +1330,7 @@ void answer_question( PocketOSAppContext& c, const PocketOSEvent& e ) {
 bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     using Type = PocketOSEventType;
     const auto area = canvas( c );
-    const bool on_canvas = e.y >= area.y && e.y < area.y + area.h && ( !studio_wide( c ) || e.x < area.w );
+    const bool on_canvas = e.y >= area.y && e.y < area.y + area.h && ( !studio_wide( c ) || (e.x >= area.x && e.x < area.x + area.w) );
     constexpr float KEY_PAN = 80;
 
     switch ( e.type ) {
@@ -1386,6 +1390,11 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
             return true;
         }
 
+    if ( studio_wide( c ) ) for ( int i=0;i<4;i++ ) if ( studio_rail_button( c,i ).contains( e.x,e.y ) ) {
+        constexpr Action browse[]={Action::Open,Action::Check,Action::Draw,Action::Board};
+        constexpr Action edit[]={Action::Part,Action::Line,Action::Label,Action::Done};
+        press_tool(c,state->drawing?edit[i]:browse[i]); return true;
+    }
     if ( e.y < HEADER ) {
         if ( e.x < MARGIN + BACK_WIDTH + 8 ) {
             back();
@@ -1399,7 +1408,7 @@ bool sheet_event( PocketOSAppContext& c, const PocketOSEvent& e ) {
             state->finding = -1;
             state->checked = false;
         }
-    } else if ( studio_wide( c ) && e.x >= area.w && e.y >= area.y ) {
+    } else if ( studio_wide( c ) && e.x >= area.x + area.w && e.y >= area.y ) {
         if ( state->message.empty() && !noticed && state->finding < 0 && !state->checked && !state->information ) {
             const auto buttons = card_actions();
             for ( size_t i = 0; i < buttons.size(); ++i )
@@ -1460,7 +1469,7 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         if ( !state->pcb3d.event( c, e ) ) state->model3d = false;
         return true;
     }
-    if ( studio_wide( c ) && e.type == PocketOSEventType::Tap && ( state->screen == Screen::Sheet || state->screen == Screen::Board ) ) {
+    if ( studio_enabled() && e.type == PocketOSEventType::Tap && ( state->screen == Screen::Sheet || state->screen == Screen::Board ) ) {
         if ( studio_theme( c ).contains( e.x, e.y ) ) { toggle_theme( c ); return true; }
         if ( state->screen == Screen::Board && studio_3d( c ).contains( e.x, e.y ) ) {
             state->studio_action = 2;

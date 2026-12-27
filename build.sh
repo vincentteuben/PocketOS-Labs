@@ -33,6 +33,7 @@ case "${1:-fast}" in
         CXX="${CXX:-c++}" python3 tools/build_koper.py test
         build/koper/koper-test
         build/koper/koper-test --studio
+        build/koper/koper-test --studio-portrait
         ;;
     rizzista-web)
         python3 tools/build_koper.py web
