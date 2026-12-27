@@ -14,16 +14,20 @@ case "${1:-fast}" in
         "$ROOT/build/euid-test"
         "${CXX:-c++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic tests/todo_test.cpp -o build/todo-test
         "$ROOT/build/todo-test"
+        "${CXX:-c++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic tests/registry_lifetime_test.cpp -o build/registry-lifetime-test
+        "$ROOT/build/registry-lifetime-test"
         if [ -f build/runtime/PocketOS.wasm ]; then
             node tests/runtime_test.cjs
             node tests/mesh_test.cjs
             node tests/first_contact_test.cjs
             node tests/todo_mesh_test.cjs
+            node tests/registry_cold_boot_test.cjs
         else
             node tests/runtime_test.cjs --schema-only
             node tests/mesh_test.cjs --schema-only
             node tests/first_contact_test.cjs --schema-only
             node tests/todo_mesh_test.cjs --schema-only
+            node tests/registry_cold_boot_test.cjs --schema-only
         fi
         python3 tools/shareware.py
         node tests/wad_cache_test.cjs
@@ -62,6 +66,7 @@ case "${1:-fast}" in
         node tests/mesh_test.cjs
         node tests/first_contact_test.cjs
         node tests/todo_mesh_test.cjs
+        node tests/registry_cold_boot_test.cjs
         node tests/fortress_test.mjs
         ;;
     engine)

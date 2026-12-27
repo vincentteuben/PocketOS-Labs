@@ -296,3 +296,7 @@ demo and layout. User files stay in browser memory and Save downloads them.
 ### RIDDIM native PocketGUI
 
 [Native RIDDIM on iPad](https://vincentteuben.github.io/PocketOS-Labs/riddim-native/) after Pages publishes. Pinned RC1 Core, genuine PocketGUI light/dark, native C++ FM128/drum synth and PCM16 contract; the earlier browser prototype remains available. See [RIDDIM Native](doc/RIDDIM-NATIVE.md).
+
+## Registry lifetime experiment
+
+See [volatile/persistent Registry](doc/REGISTRY_LIFETIME.md) for the local, opt-in Runtime-on-Demand snapshot backend and cold-boot examples. Core remains frozen.

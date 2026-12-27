@@ -20,6 +20,7 @@
 #include "neith.h"
 #include "boot_identity.h"
 #include "todo_radio.h"
+#include "registry_lifetime.h"
 
 extern "C" {
 __attribute__( ( import_module( "rod_host" ), import_name( "monotonic_us" ) ) ) uint64_t host_micros();
@@ -53,6 +54,8 @@ PocketOSVmInstance vm;
 alignas( PocketOS ) unsigned char core_storage[sizeof( PocketOS )];
 PocketOS* os = nullptr;
 rod::Todo todo;
+rod::RegistryPreferences preferences;
+bool restore_open = true;
 rod::TodoRadio todo_radio;
 uint64_t local_euid = 0;
 NeithPacket held_packet{};
@@ -264,7 +267,7 @@ bool call( unsigned id, unsigned n ) {
 }
 
 bool path( unsigned n ) {
-    if ( !n || n > 59 || input[0] != '/' ) return false;
+    if ( !n || n > 95 || input[0] != '/' ) return false;
     for ( unsigned i = 0; i < n; ++i ) {
         const char c = char( input[i] );
         if ( !( ( c >= 'A' && c <= 'Z' ) || ( c >= 'a' && c <= 'z' ) ||
@@ -274,25 +277,103 @@ bool path( unsigned n ) {
     return true;
 }
 
+// Keep layer identity: a DRIVER key and SERVICE key may have the same path.
+const char* registry_groups[] = { "CORE", "DRIVERS", "SERVICES", "APPS" };
+
+void registry_line( const char* group, const char* path, const PocketOSValue& v ) {
+    char value[96]{}, line[220]{};
+    switch ( v.type ) {
+    case PocketOSValueType::Bool: pocketos::str_copy( value, sizeof( value ), v.b ? "true" : "false" ); break;
+    case PocketOSValueType::Int: snprintf( value, sizeof( value ), "%d", int( v.i ) ); break;
+    case PocketOSValueType::Float: snprintf( value, sizeof( value ), "%.6f", double( v.f ) ); break;
+    case PocketOSValueType::String: pocketos::str_copy( value, sizeof( value ), v.s ); break;
+    default: pocketos::str_copy( value, sizeof( value ), "-" ); break;
+    }
+    snprintf( line, sizeof( line ), "%s %s [%s] = %s", group, path,
+        pocketos_registry::type_name( v.type ), value );
+    append( line );
+}
+
+bool subtree( const char* path, const char* prefix ) {
+    const size_t n = strlen( prefix );
+    return rod::prefix( path, prefix ) && ( !path[n] || path[n] == '/' || prefix[n - 1] == '/' );
+}
+
+bool namespaced( const char* query, bool exact ) {
+    bool found = false;
+    auto offer = [&]( const char* group, const char* key, const PocketOSValue& value ) {
+        if ( exact ? pocketos::str_eq( query, key ) : subtree( key, query ) ) {
+            registry_line( group, key, value );
+            found = true;
+        }
+    };
+    if ( subtree( query, "/persistent" ) ) {
+        offer( "PERSISTENT", "/persistent/IDENTITY/theme", PocketOSValue::string( preferences.theme ? "DARK" : "LIGHT" ) );
+        offer( "PERSISTENT", "/persistent/SYSINFO/target_fps", PocketOSValue::integer( preferences.fps ) );
+        offer( "PERSISTENT", "/persistent/SYSINFO/animations", PocketOSValue::boolean( preferences.animations ) );
+    } else {
+        offer( "VOLATILE", "/volatile/CLOCK/time_ms", PocketOSValue::integer( int32_t( os->clock_millis() ) ) );
+        offer( "VOLATILE", "/volatile/IDENTITY/theme", PocketOSValue::string( os->state_->theme_dark ? "DARK" : "LIGHT" ) );
+        for ( size_t i = 0; i < pocketos::registry_count( *os ); ++i ) {
+            PocketOSRegistryRow row{};
+            if ( !pocketos::registry_read( *os, i, row ) ) continue;
+            char key[96]{};
+            snprintf( key, sizeof( key ), "/volatile/%s%s", registry_groups[unsigned( row.layer )], row.path );
+            offer( "VOLATILE", key, row.value );
+            // Service shorthand is convenient; enumeration uses canonical layer paths.
+            if ( exact && !found && row.layer == PocketOSRegistryLayer::Services ) {
+                snprintf( key, sizeof( key ), "/volatile%s", row.path );
+                offer( "VOLATILE", key, row.value );
+            }
+        }
+    }
+    return !text_overflow && ( !exact || found );
+}
+
+bool lifetime_path( const char* query ) {
+    return subtree( query, "/volatile" ) || subtree( query, "/persistent" );
+}
+
 bool registry_list( unsigned n ) {
     if ( !path( n ) ) return false;
-    const char* groups[] = { "CORE", "DRIVERS", "SERVICES", "APPS" };
+    const char* query = reinterpret_cast<char*>( input );
+    if ( lifetime_path( query ) ) return namespaced( query, false );
     for ( size_t i = 0; i < pocketos::registry_count( *os ); ++i ) {
         PocketOSRegistryRow row{};
-        if ( !pocketos::registry_read( *os, i, row ) || !rod::prefix( row.path, reinterpret_cast<char*>( input ) ) ) continue;
-        char value[96]{}, line[220]{};
-        switch ( row.value.type ) {
-        case PocketOSValueType::Bool: pocketos::str_copy( value, sizeof( value ), row.value.b ? "true" : "false" ); break;
-        case PocketOSValueType::Int: snprintf( value, sizeof( value ), "%d", int( row.value.i ) ); break;
-        case PocketOSValueType::Float: snprintf( value, sizeof( value ), "%.6f", double( row.value.f ) ); break;
-        case PocketOSValueType::String: pocketos::str_copy( value, sizeof( value ), row.value.s ); break;
-        default: pocketos::str_copy( value, sizeof( value ), "-" ); break;
-        }
-        snprintf( line, sizeof( line ), "%s %s [%s] = %s", groups[unsigned( row.layer )], row.path,
-            pocketos_registry::type_name( row.value.type ), value );
-        append( line );
+        if ( !pocketos::registry_read( *os, i, row ) || !rod::prefix( row.path, query ) ) continue;
+        registry_line( registry_groups[unsigned( row.layer )], row.path, row.value );
     }
     return !text_overflow;
+}
+
+bool apply_preferences( const rod::RegistryPreferences& candidate ) {
+    if ( !candidate.valid() ) return false;
+    // These controls already exist in the frozen typed Core schema.
+    // They were published at boot; no new entries or permissions are needed.
+    if ( !os->app_service_set_checked( "SYSINFO", "target_fps", PocketOSValue::integer( candidate.fps ) ) ||
+         !os->app_service_set_checked( "SYSINFO", "animations", PocketOSValue::boolean( candidate.animations ) ) ) return false;
+    os->state_->theme_dark = candidate.theme != 0;
+    preferences = candidate;
+    return true;
+}
+
+bool registry_set( unsigned n, int value ) {
+    if ( !path( n ) ) return false;
+    auto candidate = preferences;
+    const char* query = reinterpret_cast<char*>( input );
+    // No implicit persistence of legacy/PVM writes. Only explicit preferences.
+    if ( pocketos::str_eq( query, "/persistent/IDENTITY/theme" ) && value >= 0 && value <= 1 ) {
+        candidate.theme = uint8_t( value );
+        os->state_->theme_dark = value != 0;
+    } else if ( pocketos::str_eq( query, "/persistent/SYSINFO/target_fps" ) && value >= 10 && value <= 60 ) {
+        if ( !os->app_service_set_checked( "SYSINFO", "target_fps", PocketOSValue::integer( value ) ) ) return false;
+        candidate.fps = uint8_t( value );
+    } else if ( pocketos::str_eq( query, "/persistent/SYSINFO/animations" ) && value >= 0 && value <= 1 ) {
+        if ( !os->app_service_set_checked( "SYSINFO", "animations", PocketOSValue::boolean( value != 0 ) ) ) return false;
+        candidate.animations = uint8_t( value );
+    } else return false;
+    preferences = candidate;
+    return namespaced( query, true );
 }
 
 } // namespace
@@ -346,6 +427,7 @@ extern "C" int rod_init( uint64_t euid ) {
 
     boot_ready = true;
     os->loop();
+    preferences = { uint8_t( os->state_->theme_dark ), uint8_t( os->state_->target_fps ), uint8_t( os->state_->animations ) };
     clear_result();
     return 1;
 }
@@ -360,6 +442,14 @@ extern "C" int rod_abi() { return abi_result; }
 extern "C" int rod_exec( unsigned op, unsigned n, int a, int b, int c, int d, int e, int f ) {
     if ( !boot_ready || n > sizeof( input ) ) return 0;
     clear_result();
+    // Trusted host restore is one-shot, before any command can observe state.
+    if ( op == 28 ) {
+        if ( !restore_open ) return 0;
+        restore_open = false;
+        rod::RegistryPreferences candidate;
+        return rod::RegistryPreferences::decode( input, n, candidate ) && apply_preferences( candidate );
+    }
+    restore_open = false;
     os->loop();
     clear_result();
     bool ok = false;
@@ -369,7 +459,10 @@ extern "C" int rod_exec( unsigned op, unsigned n, int a, int b, int c, int d, in
     case 2: ok = registry_list( n ); break;
     case 3: {
         if ( !path( n ) ) break;
-        char line[80]{}; snprintf( line, sizeof( line ), "registry get %s", reinterpret_cast<char*>( input ) );
+        const char* query = reinterpret_cast<char*>( input );
+        if ( lifetime_path( query ) ) { ok = namespaced( query, true ); break; }
+        if ( n > 59 ) break;
+        char line[80]{}; snprintf( line, sizeof( line ), "registry get %s", query );
         ok = pocket_os_console_execute( *os, line ); break;
     }
     case 4: status( vm ); ok = true; break;
@@ -436,6 +529,11 @@ extern "C" int rod_exec( unsigned op, unsigned n, int a, int b, int c, int d, in
         break;
     case 25:
         if ( !n ) { todo_radio.cancel(); ok = true; }
+        break;
+    // Trusted local host only; never new PVM1 Contract IDs.
+    case 26: ok = registry_set( n, a ); break;
+    case 27:
+        if ( !n ) { preferences.encode( result ); result_size = rod::RegistryPreferences::Bytes; ok = true; }
         break;
     default: break;
     }

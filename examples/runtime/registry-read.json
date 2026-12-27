@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "commands": [
+    {"op": "registry_list", "prefix": "/persistent"},
+    {"op": "registry_get", "path": "/volatile/IDENTITY/theme"},
+    {"op": "registry_get", "path": "/volatile/SYSINFO/target_fps"},
+    {"op": "registry_get", "path": "/volatile/CLOCK/time_ms"},
+    {"op": "registry_get", "path": "/volatile/TODO/count"}
+  ]
+}

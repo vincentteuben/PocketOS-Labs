@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "commands": [
+    {"op": "registry_set", "path": "/persistent/IDENTITY/theme", "value": "DARK"},
+    {"op": "registry_set", "path": "/persistent/SYSINFO/target_fps", "value": 45},
+    {"op": "registry_set", "path": "/persistent/SYSINFO/animations", "value": false},
+    {"op": "todo_add", "title": "This will disappear"},
+    {"op": "registry_get", "path": "/volatile/TODO/count"}
+  ]
+}

@@ -7,6 +7,7 @@ const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const {VirtualRadio, CAPACITY} = require('./virtual_radio.cjs');
 const {allocateEuid, format, words} = require('./euid.cjs');
+const {withRegistryStore} = require('./registry_store.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const CORE_PIN = 'fac3bce1d87224370fe5f2c042545f73f8de8db7';
 const NEITH_PIN = '96804988a99f1d42095b894b96d19485ffdf7cf1';
@@ -32,7 +33,8 @@ function hex(v, max, empty = true) {
   return Buffer.from(v, 'hex');
 }
 function registryPath(v) {
-  check(typeof v === 'string' && /^\/[A-Za-z0-9_./-]{0,58}$/.test(v), 'Invalid registry path');
+  check(typeof v === 'string' && /^\/[A-Za-z0-9_./-]{0,94}$/.test(v) &&
+    (v.length <= 59 || /^\/(volatile|persistent)(\/|$)/.test(v)), 'Invalid registry path');
   return Buffer.from(v);
 }
 
@@ -84,14 +86,14 @@ function todoResult(action, data) {
 
 // Translate strict typed requests into a fixed native ABI; never evaluate or
 // execute request strings, load user-selected paths, or accept permissions.
-function request(text) {
+function request(text, localRegistry = false) {
   check(typeof text === 'string' && Buffer.byteLength(text) <= MAX_REQUEST, 'Request exceeds 32 KiB');
   const value = JSON.parse(text);
   object(value, ['version', 'commands']);
   check(value.version === 1 && Array.isArray(value.commands) && value.commands.length >= 1 && value.commands.length <= 32, 'Expected version 1 and 1..32 commands');
   return value.commands.map((command) => {
     if (command && Object.hasOwn(TODO_ACTIONS, command.op)) return todoCommand(command);
-    object(command, ['op'], ['path', 'prefix', 'id', 'hex', 'offset', 'count', 'type', 'x', 'y', 'dx', 'dy', 'duration_ms']);
+    object(command, ['op'], ['path', 'prefix', 'id', 'hex', 'offset', 'count', 'type', 'x', 'y', 'dx', 'dy', 'duration_ms', 'value']);
     const name = command.op;
     switch (name) {
       case 'version': case 'core_status': case 'vm_status': case 'vm_start': case 'vm_tick': case 'vm_stop': case 'vm_output': {
@@ -105,6 +107,19 @@ function request(text) {
       case 'registry_get':
         object(command, ['op', 'path']);
         return {name, code: 3, data: registryPath(command.path), args: []};
+      case 'registry_set': {
+        check(localRegistry, 'Persistent registry requires a trusted local backend');
+        object(command, ['op', 'path', 'value']);
+        const key = command.path, v = command.value;
+        let encoded;
+        if (key === '/persistent/IDENTITY/theme') {
+          check(v === 'LIGHT' || v === 'DARK', 'Invalid theme'); encoded = v === 'DARK' ? 1 : 0;
+        } else if (key === '/persistent/SYSINFO/target_fps') encoded = integer(v, 10, 60, 'target FPS');
+        else if (key === '/persistent/SYSINFO/animations') {
+          check(typeof v === 'boolean', 'Invalid animations'); encoded = v ? 1 : 0;
+        } else throw Error('Unknown or read-only persistent key');
+        return native(name, 26, [encoded], registryPath(key));
+      }
       case 'vm_call':
         object(command, ['op', 'id'], ['hex']);
         return {name, code: 5, data: hex(command.hex ?? '', 128), args: [integer(command.id, 1, 87, 'Contract ID')]};
@@ -146,7 +161,7 @@ function githubRequest(event, actorId) {
   return event.inputs?.request;
 }
 
-function boot(bytes, radio) {
+function boot(bytes, radio, snapshot = null) {
   const start = performance.now();
   bytes ??= fs.readFileSync(binary);
   const module = new WebAssembly.Module(bytes);
@@ -169,6 +184,10 @@ function boot(bytes, radio) {
   const coreStart = performance.now();
   const euid = allocateEuid();
   check(w.rod_init(euid) === 1, 'PocketOS boot failed');
+  if (snapshot !== null) {
+    check(Buffer.isBuffer(snapshot) && snapshot.length === 12, 'Invalid registry snapshot size');
+    check(invoke(w, native('registry_restore', 28, [], snapshot)).ok, 'Registry restore rejected');
+  }
   const ready = performance.now();
   return {w, euid, cold_boot_ms: ready - start, core_boot_ms: ready - coreStart, wasm_bytes: bytes.length};
 }
@@ -346,14 +365,20 @@ function dispatch(text) {
   return JSON.parse(text)?.version === 2 ? executeMesh(meshRequest(text)) : execute(request(text));
 }
 
-function execute(commands, bytes) {
+function execute(commands, bytes, store = null) {
   const start = performance.now();
-  const {w, euid, cold_boot_ms, core_boot_ms, wasm_bytes} = boot(bytes);
+  const {w, euid, cold_boot_ms, core_boot_ms, wasm_bytes} = boot(bytes, undefined, store?.state ?? null);
   const results = [];
   let status = 'ok';
   let outputBytes = 0;
   for (const command of commands) {
+    check(command.code !== 26 || store, 'Persistent registry requires a trusted local backend');
     const row = invoke(w, command);
+    if (row.ok && command.code === 26) {
+      const snapshot = invoke(w, native('registry_snapshot', 27));
+      check(snapshot.ok, 'Native registry snapshot failed');
+      store.save(Buffer.from(snapshot.hex, 'hex'));
+    }
     outputBytes += Buffer.byteLength(row.text) + row.hex.length;
     check(outputBytes <= 256 * 1024, 'Batch output exceeds 256 KiB');
     results.push(row);
@@ -366,8 +391,14 @@ function execute(commands, bytes) {
 }
 
 function main() {
-  const [mode, input, output] = process.argv.slice(2);
-  check(['--request', '--event'].includes(mode) && input && output, 'Usage: node tools/runtime_job.cjs --request request.json result.json (or --event)');
+  const [mode, input, output, flag, state, ...extra] = process.argv.slice(2);
+  check(['--request', '--event'].includes(mode) && input && output && !extra.length &&
+    ((!flag && !state) || (mode === '--request' && flag === '--registry-state' && state)),
+    'Usage: node tools/runtime_job.cjs --request request.json result.json [--registry-state node.prg] (or --event)');
+  if (state) {
+    const file = path.resolve(state);
+    check(![path.resolve(input), path.resolve(output)].some(p => p === file || p === file + '.lock'), 'Registry state must be separate from request/result');
+  }
   let result, version = 1;
   try {
     const raw = fs.readFileSync(input, 'utf8');
@@ -375,7 +406,11 @@ function main() {
     const text = mode === '--event' ? githubRequest(JSON.parse(raw), process.env.GITHUB_ACTOR_ID) : raw;
     check(typeof text === 'string' && Buffer.byteLength(text) <= MAX_REQUEST, 'Request exceeds 32 KiB');
     if (JSON.parse(text)?.version === 2) version = 2;
-    result = dispatch(text);
+    if (state) {
+      check(version === 1, 'Persistent storage is local single-node only');
+      const commands = request(text, true);
+      result = withRegistryStore(state, store => execute(commands, undefined, store));
+    } else result = dispatch(text);
   } catch (error) {
     result = {version, status: 'rejected_or_faulted', error: String(error.message).slice(0, 400), results: []};
   }
