@@ -18,9 +18,30 @@ import sys
 p=Path(sys.argv[1])
 s=(p/"upstream-build.sh").read_text()
 assert s.count("\n# The game.\n")==1
-(p/"deps-only.sh").write_text(s.split("\n# The game.\n")[0]+"\n")
+s=s.split("\n# The game.\n")[0]+"\n"
+# Cross-compilation pkg-config can silently miss the just-built FreeType.
+# Require the actual FreeType backend in HarfBuzz, with explicit WASM paths.
+old='emconfigure ./configure --host=none-linux --prefix="$prefix" --disable-shared --with-glib=no'
+new='FREETYPE_CFLAGS="-I$prefix/include/freetype2" FREETYPE_LIBS="-L$prefix/lib -lfreetype -lpng16 -lz" emconfigure ./configure --host=none-linux --prefix="$prefix" --disable-shared --with-freetype=yes --with-glib=no'
+assert s.count(old)==1
+(p/"deps-only.sh").write_text(s.replace(old,new))
 PY
+# Upgrade a previously cached HarfBuzz that silently omitted hb-ft.
+if [ ! -s "$OUT/deps/include/harfbuzz/hb-ft.h" ]; then
+    rm -f "$OUT/deps/lib/libharfbuzz.a"
+fi
 JOBS=${JOBS:-4} sh "$recipe/deps-only.sh" "$OUT"
+test -s "$OUT/deps/include/harfbuzz/hb-ft.h"
+# Fail before saving the cache if the font backend does not really link.
+cat > "$OUT/font-fast.cpp" <<'CPP'
+#include <harfbuzz/hb-ft.h>
+int main() { hb_font_t* font = hb_ft_font_create(nullptr, nullptr); hb_font_destroy(font); }
+CPP
+em++ -fwasm-exceptions -sSUPPORT_LONGJMP=wasm \
+    -I"$OUT/deps/include" -I"$OUT/deps/include/freetype2" -I"$OUT/deps/include/harfbuzz" \
+    "$OUT/font-fast.cpp" -L"$OUT/deps/lib" -Wl,--start-group -lharfbuzz -lfreetype -lpng16 -lz -Wl,--end-group \
+    -o "$OUT/font-fast.js"
+test -s "$OUT/font-fast.wasm"
 fi
 if [ "$mode" = deps ]; then exit 0; fi
 if [ "$mode" = game ]; then

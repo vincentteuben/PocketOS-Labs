@@ -29,7 +29,9 @@ jobs:
         id: deps
         with:
           path: build/supertuxkart-driver/deps
-          key: stk-wasm-deps-4.0.7-c034a852383ef1973-v1
+          key: stk-wasm-deps-4.0.7-c034a852383ef1973-v2
+          restore-keys: |
+            stk-wasm-deps-4.0.7-c034a852383ef1973-v1
       - name: Build pinned compiler dependencies (no assets)
         if: steps.deps.outputs.cache-hit != 'true'
         run: sh tools/supertuxkart/build-game.sh deps
@@ -37,7 +39,7 @@ jobs:
         if: steps.deps.outputs.cache-hit != 'true'
         with:
           path: build/supertuxkart-driver/deps
-          key: stk-wasm-deps-4.0.7-c034a852383ef1973-v1
+          key: stk-wasm-deps-4.0.7-c034a852383ef1973-v2
       - name: Compile pinned STK game code with FENIX (no game data)
         run: sh tools/supertuxkart/build-game.sh game
       - uses: actions/upload-artifact@v4
