@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title description">
+<title id="title">PERMANENT CONTACT — PocketOS Labs sprint crown</title>
+<desc id="description">The node that answers. Red, gold and green pixel crown for the accepted Labs sprint, 27 December 2026.</desc>
+<defs>
+ <radialGradient id="bg" cx=".5" cy=".4" r=".75"><stop stop-color="#293b3e"/><stop offset=".6" stop-color="#142128"/><stop offset="1" stop-color="#080c12"/></radialGradient>
+ <linearGradient id="red" x2="1" y2="1"><stop stop-color="#ffac94"/><stop offset=".45" stop-color="#e36257"/><stop offset="1" stop-color="#8f3442"/></linearGradient>
+ <linearGradient id="gold" x2="1" y2="1"><stop stop-color="#fff3b6"/><stop offset=".48" stop-color="#e7b65a"/><stop offset="1" stop-color="#886025"/></linearGradient>
+ <linearGradient id="green" x2="1" y2="1"><stop stop-color="#b9f4b8"/><stop offset=".45" stop-color="#66d092"/><stop offset="1" stop-color="#267b58"/></linearGradient>
+ <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#90b5ad" stroke-opacity=".13"/></pattern>
+</defs>
+<rect width="1200" height="1200" fill="url(#bg)"/>
+<rect x="34" y="34" width="1132" height="1132" rx="8" fill="none" stroke="#a98b59" stroke-width="2"/>
+<rect x="46" y="46" width="1108" height="1108" rx="4" fill="none" stroke="#a98b59" stroke-opacity=".38"/>
+<path d="M34 140V34H140 M1060 34H1166V140 M34 1060V1166H140 M1060 1166H1166V1060" fill="none" stroke="#ecd29b" stroke-width="4"/>
+<circle cx="600" cy="464" r="304" fill="url(#grid)" stroke="#97a99b" stroke-opacity=".28"/>
+<circle cx="600" cy="464" r="333" fill="none" stroke="#d4b16a" stroke-dasharray="3 12" stroke-opacity=".55"/>
+<g font-family="DejaVu Sans" text-anchor="middle">
+ <text x="600" y="105" font-size="26" font-weight="bold" letter-spacing="9" fill="#efe9d3">POCKETOS LABS</text>
+ <text x="600" y="144" font-size="17" letter-spacing="4" fill="#c7d4ca">SPRINT CROWN • 27 DEC 2026</text>
+</g>
+<g stroke-width="3" stroke-linejoin="miter">
+ <path d="M152 358H260V400H302V442H344V484H386V526H428V698H220V644H180V570H152Z" fill="#080d12" transform="translate(0 13)"/>
+ <path d="M405 394H451V348H497V302H547V248H653V302H703V348H749V394H795V698H405Z" fill="#080d12" transform="translate(0 13)"/>
+ <path d="M772 526H814V484H856V442H898V400H940V358H1048V570H1020V644H980V698H772Z" fill="#080d12" transform="translate(0 13)"/>
+ <path d="M152 358H260V400H302V442H344V484H386V526H428V698H220V644H180V570H152Z" fill="url(#red)" stroke="#ffb5a2"/>
+ <path d="M405 394H451V348H497V302H547V248H653V302H703V348H749V394H795V698H405Z" fill="url(#gold)" stroke="#fff1bc"/>
+ <path d="M772 526H814V484H856V442H898V400H940V358H1048V570H1020V644H980V698H772Z" fill="url(#green)" stroke="#baf4c5"/>
+ <path d="M208 616H992V686L952 735H248L208 686Z" fill="#172427" stroke="#e1b870" stroke-width="4"/>
+ <path d="M249 668H951" stroke="#e1b870" stroke-width="2" opacity=".8"/>
+ <rect x="244" y="624" width="712" height="14" fill="#d0a458" opacity=".65"/>
+</g>
+<g stroke="#fff2db" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" fill="none">
+ <g transform="translate(286 545)"><rect x="-31" y="-35" width="62" height="70" rx="5"/><path d="M-20 -13H20M-20 9H20" /></g><g transform="translate(914 545)"><path d="M-35 0H35M19 -16L35 0 19 16M-19 16L-35 0 -19 -16"/></g>
+</g>
+<g transform="translate(600 467)" stroke="#fff4c9" stroke-width="9" stroke-linecap="square" fill="none"><rect x="-68" y="-49" width="136" height="96" rx="8"/><path d="M-41 -19L-12 0-41 19M5 22H37"/><path d="M-39 65H39M0 47V65"/></g>
+<g font-family="DejaVu Sans" text-anchor="middle" fill="#ffe8b7">
+ <text x="600" y="703" letter-spacing="6" font-weight="bold" font-size="19">ONE OS · ONE STYLE · EVERY DEVICE</text>
+ <text x="600" y="831" font-size="52" font-weight="bold" letter-spacing="2">PERMANENT CONTACT</text>
+ <text x="600" y="874" font-size="25" fill="#c5d3c9">The node that answers</text>
+</g>
+<g font-family="DejaVu Sans" font-size="17" font-weight="bold" text-anchor="middle" fill="#efe9d3">
+ <rect x="74" y="922" width="340" height="75" rx="8" fill="#1a2529" stroke="#e36257"/><rect x="430" y="922" width="340" height="75" rx="8" fill="#1a2529" stroke="#e7b65a"/><rect x="786" y="922" width="340" height="75" rx="8" fill="#1a2529" stroke="#66d092"/>
+ <text x="244" y="967">11 / 11 LIVE COMMANDS</text><text x="600" y="967">5 DISTINCT BOOTS</text><text x="956" y="967">REMOTE A/B ROLLBACK</text>
+ <circle cx="555" cy="1070" r="12" fill="#e36257"/><circle cx="600" cy="1070" r="12" fill="#e7b65a"/><circle cx="645" cy="1070" r="12" fill="#66d092"/>
+ <text x="600" y="1124" font-size="18" letter-spacing="5" fill="#d5ddcf">HEY HO, LET'S GO!</text>
+</g>
+</svg>

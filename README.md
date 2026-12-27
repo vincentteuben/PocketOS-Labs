@@ -153,6 +153,12 @@ app context. Core sources are never patched.
 
 ## Sprint journal
 
+
+- [2026-12-27 — FORTRESS: De deur van de kluis](journal/2026-12-27_fortress_journal.md) — iPad acceptance, private secure browser controller, third crown.
+- [2026-12-27 — RADIO ADMIN: Frank, draai de squelch omlaag](journal/2026-12-27_radio-admin_journal.md) — remote node-to-node admin, second crown.
+- [2026-12-27 — PERMANENT CONTACT: Het licht blijft branden](journal/2026-12-27_permanent-contact_journal.md) — hosted entry, first crown.
+  [Contact Trilogy acceptance card](journal/2026-12-27_contact-trilogy_acceptance.md) · [verified evidence closeout](doc/benchmarks/2026-12-27-fortress-ipad/).
+
 - [2026-12-27 — DOOM: Plug & Play / FM128 BOOST](journal/2026-12-27_doom-plug-play_journal.md) — sprint crown and fictional office journal; [verified acceptance card](journal/2026-12-27_doom-plug-play_acceptance.md).
 
 - [2026-12-26 — FIRST CONTACT II: Het tweede telefoontje](journal/2026-12-26_first-contact-ii_journal.md) — sprint crown and office journal; [verified acceptance card](journal/2026-12-26_first-contact-ii_acceptance.md), [permanent public evidence](doc/benchmarks/2026-12-26-first-contact-ii/).
