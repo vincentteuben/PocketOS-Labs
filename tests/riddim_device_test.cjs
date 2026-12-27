@@ -32,11 +32,12 @@ const selectFile=async(v,id,name,data)=>{const target=v.el(id);target.files=[{na
  await selectFile(v,'sampleFile','sample.exe',[2]);assert.equal(v.context.riddimNative.state().sampleRevision,r);
  v=start();await v.drain();v.frame();assert.equal(v.context.riddimNative.state().projectBytes,3);assert.equal(v.context.riddimNative.state().sampleBytes,4);
  v.wasm.saved();v.frame();assert.equal(memory.get('pocketos.riddim-studio.project.v1'),'BAMCAQ==');
- v.el('exportProject').onclick();assert.deepEqual([...new Uint8Array(await downloads[0].arrayBuffer())],[4,3,2,1]);assert.equal(downloads[1].download,'riddim-v2.project');
+ v.el('exportProject').onclick({currentTarget:v.el('exportProject'),preventDefault(){assert.fail('download cancelled')}});assert.deepEqual([...new Uint8Array(await downloads[0].arrayBuffer())],[4,3,2,1]);assert.equal(v.el('exportProject').download,'riddim-v2.project');assert.equal(v.el('exportProject').href,'blob:test');
  v.wasm.selectSlot(2);
+ let cancelled=false;v.el('exportProject').onclick({currentTarget:v.el('exportProject'),preventDefault(){cancelled=true}});assert(cancelled,'empty slot must not follow the stale link');
  await selectFile(v,'projectFile','slot3.project',[8,9,10]);assert.equal(v.context.riddimNative.state().projectBytes,3);assert.equal(memory.get('pocketos.riddim-studio.project.slot3.v1'),'CAkK');
  v.wasm.selectSlot(0);assert.equal(v.context.riddimNative.state().projectBytes,4);
- v.el('exportSample').onclick();assert.deepEqual([...new Uint8Array(await downloads[2].arrayBuffer())],[82,73,70,70]);assert.equal(downloads[3].download,'riddim-sample.wav');
+ v.el('exportSample').onclick({currentTarget:v.el('exportSample'),preventDefault(){assert.fail('download cancelled')}});assert.deepEqual([...new Uint8Array(await downloads[1].arrayBuffer())],[82,73,70,70]);assert.equal(v.el('exportSample').download,'riddim-sample.wav');assert.equal(v.el('exportSample').href,'blob:test');
  v=start();await v.drain();v.frame();v.wasm.selectSlot(2);
  assert.equal(v.context.riddimNative.state().projectBytes,3);v.wasm.selectSlot(0);
  assert.equal(v.context.riddimNative.state().projectBytes,4);

@@ -27,7 +27,7 @@
     const versions = slots.map(() => 0), importGeneration = slots.map(() => 0);
     const projectIndex = () => wasm?._riddim_project_slot?.() ?? 0;
     const projectSlot = () => projectIndex() ? projectIndex() + 1 : PROJECT;
-    let pendingProjectSlot = null;
+    let pendingProjectSlot = null, displayedProjectSlot = -1;
     let micStream = null, micSource = null, micProcessor = null, micSink = null, micContext = null;
     let micPending = false, micAttached = false, micGeneration = 0;
 
@@ -36,8 +36,11 @@
             wasm._riddim_step(now - epoch);
             serviceFiles();
             const p = projectIndex() + 1;
-            document.getElementById("importProject").textContent = "Import project → slot " + p;
-            document.getElementById("exportProject").textContent = "Export project · slot " + p;
+            if (p !== displayedProjectSlot) {
+                displayedProjectSlot = p;
+                document.getElementById("importProject").textContent = "Import project → slot " + p;
+                document.getElementById("exportProject").textContent = "Export project · slot " + p;
+            }
             serviceMicrophone();
             const count = wasm._riddim_frames();
             if (count !== lastFrame) {
@@ -310,16 +313,19 @@
         }
     }
 
-    function exportFile(slot) {
-        if (!wasm) return;
+    function exportFile(slot, event) {
+        if (!wasm) { event.preventDefault(); return; }
         const bytes = fileBytes(slot);
         if (!bytes.length) {
+            event.preventDefault();
             showDevice(slot !== SAMPLE ? "Save a project in native PROJECT before exporting."
                 : "No staged WAV file. Import WAV or save a project to export a recorded sample with the song.");
             return;
         }
         const url = URL.createObjectURL(new Blob([bytes], {type:slot !== SAMPLE ? "application/octet-stream" : "audio/wav"}));
-        const a = document.createElement("a");
+        // Let the user's trusted tap follow a real download link. Do not
+        // synthesize a click on a temporary anchor that WebKit may discard.
+        const a = event.currentTarget;
         a.href = url;
         // RV2P encodes the song title immediately after the 20-byte header.
         // Never trust a filename from imported bytes: restrict to safe ASCII.
@@ -331,10 +337,7 @@
             if(title && title !== "riddim") name = title;
         }
         a.download = slot !== SAMPLE ? name + ".project" : "riddim-sample.wav";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
         showDevice(slot !== SAMPLE ? "Project export requested · keep the downloaded .project as backup."
             : "WAV export requested · keep the downloaded file as backup.");
     }
@@ -350,8 +353,8 @@
         void importFile(slot, e.target);
     };
     document.getElementById("sampleFile").onchange = e => void importFile(SAMPLE, e.target);
-    document.getElementById("exportProject").onclick = () => exportFile(projectSlot());
-    document.getElementById("exportSample").onclick = () => exportFile(SAMPLE);
+    document.getElementById("exportProject").onclick = event => exportFile(projectSlot(), event);
+    document.getElementById("exportSample").onclick = event => exportFile(SAMPLE, event);
 
     // Explicit, local microphone permission. Browser input is never mixed
     // into the Audio 3 playback bus. Native Record alone attaches delivery.

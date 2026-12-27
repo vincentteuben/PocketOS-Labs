@@ -168,7 +168,9 @@ const legacy=Buffer.from([...fs.readFileSync(path.join(__dirname,"fixtures/riddi
         // The WebKit file bridge imports and exports actual device bytes.
         await page.locator("#deviceTools summary").click();
         const exportProject=page.waitForEvent("download");
-        await page.locator("#exportProject").click();
+        // A genuine touch on the persistent anchor is the user's activation;
+        // the handler sets the Blob URL synchronously before default navigation.
+        await page.locator("#exportProject").tap();
         const exported=await exportProject;
         assert.equal(exported.suggestedFilename(),"riddim-v2.project");
         assert.deepEqual(fs.readFileSync(await exported.path()),saved);
