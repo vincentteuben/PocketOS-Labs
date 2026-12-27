@@ -6,6 +6,12 @@ on:
       - 'tools/supertuxkart/**'
       - 'tests/supertuxkart/**'
       - '.github/workflows/supertuxkart-fenix.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/supertuxkart/**'
+      - 'tests/supertuxkart/**'
+      - '.github/workflows/supertuxkart-fenix.yml'
   workflow_dispatch:
 permissions:
   contents: read

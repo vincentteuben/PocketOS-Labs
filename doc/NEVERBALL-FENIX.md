@@ -17,7 +17,7 @@ reject WebGL context creation and check game frame counter pause/resume.
 Limitations: 640 × 480 CPU raster, nearest-neighbour filtering, simplified
 lighting, no reflections, projected shadows, IMGUI scissor clipping, HMD,
 environment mapping, point sprites or line primitives. Audio remains disabled.
-Audio remains intentionally disabled. No physical-device FPS benchmark was recorded.
+No physical-device FPS benchmark was recorded.
 
 ## Sprint closure - 2026-12-27
 
