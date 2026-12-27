@@ -3,6 +3,13 @@
     const home = document.getElementById('fenix-home');
     const screen = document.getElementById('fenix-shell');
     const game = document.getElementById('canvas');
+    // SDL can change the canvas stacking order when starting its window.
+    // The host navigation must stay above either software framebuffer.
+    const overlay = document.getElementById('overlay');
+    overlay.style.zIndex='100';
+    overlay.style.pointerEvents='auto';
+    home.style.pointerEvents='auto';
+    screen.style.zIndex='10';
     const ctx = screen.getContext('2d',{alpha:false});
     const image = ctx.createImageData(640,480);
     let shell, visible = false, armed = false;

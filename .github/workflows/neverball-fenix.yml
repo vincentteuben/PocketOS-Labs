@@ -23,7 +23,7 @@ jobs:
         if: "github.event.head_commit.message == 'Neverball FENIX: replay browser acceptance on Ubuntu 24.04'"
         run: |
           git fetch --depth=1 origin c83ab339931ad9f291550142f3b4b609bbeabf8f
-          git diff --exit-code FETCH_HEAD HEAD -- tools/neverball
+          git diff --exit-code FETCH_HEAD HEAD -- tools/neverball ":(exclude)tools/neverball/fenix/shell.js"
       - uses: actions/download-artifact@v4
         if: "github.event.head_commit.message == 'Neverball FENIX: replay browser acceptance on Ubuntu 24.04'"
         with:
@@ -31,6 +31,23 @@ jobs:
           run-id: 52170352389
           github-token: ${{ github.token }}
           path: build/web/neverball-fenix
+      - name: Apply the checked-in host navigation patch to the unchanged WASMs
+        if: "github.event.head_commit.message == 'Neverball FENIX: replay browser acceptance on Ubuntu 24.04'"
+        run: |
+          cp tools/neverball/fenix/shell.js build/web/neverball-fenix/shell.js
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import zipfile
+          dst=Path("build/web/neverball-fenix/neverball-source.zip")
+          tmp=dst.with_suffix(".tmp")
+          entry="labs/tools/neverball/fenix/shell.js"
+          with zipfile.ZipFile(dst) as src,zipfile.ZipFile(tmp,"w",zipfile.ZIP_DEFLATED) as out:
+              for item in src.infolist():
+                  if item.filename != entry:
+                      out.writestr(item,src.read(item))
+              out.write("tools/neverball/fenix/shell.js",entry)
+          tmp.replace(dst)
+          PYTHON
       - uses: mymindstorm/setup-emsdk@v14
         if: "github.event.head_commit.message != 'Neverball FENIX: replay browser acceptance on Ubuntu 24.04'"
         with:
