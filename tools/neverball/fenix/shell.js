@@ -31,6 +31,17 @@
     Neverball.initFilesystem=async function() {
         console.log('PocketOS FENIX: mounting saved data');
         const fs=this._module.FS, idb=this._module.IDBFS;
+        // WebKit can leave both IndexedDB callbacks and timer callbacks
+        // pending indefinitely. The iPad target prioritizes a playable
+        // session; do not touch or overwrite the user's existing IDB saves.
+        const ua=navigator.userAgent;
+        const webkit=/AppleWebKit\//.test(ua)&&!/(Chrome|Chromium|Edg|OPR)\//.test(ua);
+        if(webkit) {
+            fs.mkdir('/neverball');
+            window.neverballSaveMode='session';
+            console.log('PocketOS FENIX: WebKit session filesystem ready');
+            return;
+        }
         const remote=idb.getRemoteSet;
         // An IndexedDB open/cursor may never call back (WebKit private mode
         // or blocked storage). Bound the remote read before reconciliation.

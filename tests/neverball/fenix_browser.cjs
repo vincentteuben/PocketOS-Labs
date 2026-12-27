@@ -84,7 +84,8 @@ const fs = require('node:fs');
         }
         assert.equal(await page.evaluate(()=>window.persistRequests),0,'Startup does not request persistent storage permission');
         assert.equal(await page.evaluate(()=>window.fetchCacheRequests),0,'Offline runtime does not open the unused fetch cache');
-        assert(['persistent','session'].includes(await page.evaluate(()=>window.neverballSaveMode)),'Save mode explicitly selected');
+        assert.equal(await page.evaluate(()=>window.neverballSaveMode),
+            engine==='webkit'?'session':'persistent','WebKit avoids the blocked save database; Chromium keeps persistence');
         await page.waitForFunction(() => {
             const c = document.querySelector('#canvas');
             return c && c.width > 0 && c.height > 0 && Neverball._module.fenixStats?.frames>=3 && Neverball._module.fenixStats?.triangles>10;
