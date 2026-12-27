@@ -1,5 +1,6 @@
 // Test the real compiled upstream executable through a nested Labs URL.
 const { chromium, webkit } = require('playwright');
+const engine = process.env.BROWSER==='webkit'?'webkit':'chromium';
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const path = require('node:path');
@@ -33,6 +34,12 @@ const fs = require('node:fs');
         await page.addInitScript(() => {
             const original=HTMLCanvasElement.prototype.getContext;
             window.gpuRequests=0;
+            // Reproduce a browser that never resolves a persistent-storage
+            // permission prompt. Play must not depend on that optional API.
+            window.persistRequests=0;
+            if(navigator.storage)Object.defineProperty(navigator.storage,'persist',{
+                configurable:true,value:()=>{window.persistRequests++;return new Promise(()=>{});}
+            });
             HTMLCanvasElement.prototype.getContext=function(kind,...args){
                 if(String(kind).toLowerCase().includes('webgl')){window.gpuRequests++;throw Error('GPU context forbidden');}
                 return original.call(this,kind,...args);
@@ -54,7 +61,16 @@ const fs = require('node:fs');
         await page.waitForFunction(() => !document.querySelector('#run-button').disabled);
         await page.evaluate(() => { Neverball.arguments = ['--level', 'map-easy/easy.sol']; });
         await page.locator('#run-button').tap();
-        await page.waitForFunction(() => Neverball.isRunning && Neverball._module && document.body.classList.contains('in-game'), null, { timeout: 120000 });
+        try {
+            await page.waitForFunction(() => Neverball.isRunning && Neverball._module && document.body.classList.contains('in-game'), null, { timeout: 60000 });
+        } catch(error) {
+            console.error('Launch diagnostic',await page.evaluate(()=>({
+                disabled:Neverball._runButton.disabled,status:Neverball._statusBar.textContent,
+                running:Neverball.isRunning,module:!!Neverball._module,persistRequests:window.persistRequests
+            })));
+            throw error;
+        }
+        assert.equal(await page.evaluate(()=>window.persistRequests),0,'Startup does not request persistent storage permission');
         await page.waitForFunction(() => {
             const c = document.querySelector('#canvas');
             return c && c.width > 0 && c.height > 0 && Neverball._module.fenixStats?.frames>=3 && Neverball._module.fenixStats?.triangles>10;
@@ -72,7 +88,7 @@ const fs = require('node:fs');
         const second = await page.locator('#canvas').screenshot();
         assert(first.length > 2000, 'Rendered canvas screenshot must contain image detail');
         assert(second.length > 2000 && !first.equals(second), 'Frame changes after input');
-        await page.screenshot({path: 'build/web-neverball-fenix-ipad.png'});
+        await page.screenshot({path: 'build/web-neverball-fenix-'+engine+'-ipad.png'});
         console.log('Opening Silk');
         const home=await page.locator('#fenix-home').boundingBox();
         console.log('Home hit test',await page.evaluate(({x,y})=>({lock:document.pointerLockElement?.id,hit:document.elementFromPoint(x,y)?.id}),{x:home.x+home.width/2,y:home.y+home.height/2}));
@@ -81,7 +97,7 @@ const fs = require('node:fs');
         const held=await page.evaluate(()=>Neverball._module.fenixStats.frames);
         await page.waitForTimeout(1000);
         assert.equal(await page.evaluate(()=>Neverball._module.fenixStats.frames),held,'Game loop paused in launcher');
-        await page.screenshot({path: 'build/web-neverball-silk-ipad.png'});
+        await page.screenshot({path: 'build/web-neverball-silk-'+engine+'-ipad.png'});
         const [x,y]=await page.evaluate(()=>window.neverballSilk.tile);
         const box=await page.locator('#fenix-shell').boundingBox();
         await page.touchscreen.tap(box.x+x*box.width/640,box.y+y*box.height/480);
@@ -91,7 +107,7 @@ const fs = require('node:fs');
         console.log('FENIX diagnostics',await page.evaluate(()=>Neverball._module.fenixStats));
         assert.deepEqual(errors, [], 'Browser errors');
         assert.deepEqual(external, [], 'Unexpected network requests');
-        console.log('PASS Neverball FENIX: RGB565, no WebGL, level, input, real Silk home/resume, same module');
+        console.log('PASS Neverball FENIX '+engine+': RGB565, no WebGL, level, input, real Silk home/resume, same module');
     } finally {
         if (browser) await browser.close();
         server.close();

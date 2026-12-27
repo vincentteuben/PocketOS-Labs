@@ -1,5 +1,38 @@
 // A genuine pinned PocketOS Silk host; keep the game and its filesystem alive.
 (() => {
+    // The upstream first-run click waits for navigator.storage.persist().
+    // Safari can leave that permission promise pending. Persistence is not
+    // required for gameplay: IDBFS still loads/saves normally without it.
+    // Use one guarded launch path for clicks, keyboard activation and touch.
+    const play = Neverball._runButton;
+    let launching = false;
+    async function launch(event) {
+        if (play.disabled || launching || Neverball.isRunning) return;
+        event.preventDefault();
+        launching = true;
+        play.disabled = true;
+        Neverball.setStatusText('Starting FENIX…');
+        console.log('PocketOS FENIX: Play activated');
+        try {
+            if (!Neverball._module) {
+                console.log('PocketOS FENIX: preparing runtime');
+                await Neverball.prepareApp();
+            }
+            if (!Neverball._module) throw Error('Game runtime did not load');
+            console.log('PocketOS FENIX: entering game');
+            Neverball.run();
+        } catch (error) {
+            Neverball.setStatusText('Unable to start: ' + error.message);
+            console.error(error);
+        } finally {
+            launching = false;
+            if (!Neverball.isRunning) play.disabled = false;
+        }
+    }
+    play.removeEventListener('click', Neverball.events.runButtonClick);
+    play.addEventListener('click', launch);
+    play.addEventListener('touchend', launch, {passive:false});
+
     const home = document.getElementById('fenix-home');
     const screen = document.getElementById('fenix-shell');
     const game = document.getElementById('canvas');
@@ -23,7 +56,7 @@
         });
         document.addEventListener('touchstart', event => {
             const finger=event.changedTouches[0], rect=home.getBoundingClientRect();
-            if (!Neverball.isRunning || !finger || home.contains(event.target)) return;
+            if (!Neverball.isRunning || !finger) return;
             if (finger.clientX>=rect.left && finger.clientX<=rect.right &&
                 finger.clientY>=rect.top && finger.clientY<=rect.bottom) {
                 event.preventDefault();
@@ -88,17 +121,42 @@
         } catch(e) {status.textContent='Silk unavailable';console.error(e);}
         finally {pending=false;}
     });
-    function touch(e,down) {
+    function touch(x,y,down) {
         if (!visible||!shell)return;
         const r=screen.getBoundingClientRect();
-        shell._nb_shell_touch(Math.max(0,Math.min(639,Math.floor((e.clientX-r.left)*640/r.width))),
-            Math.max(0,Math.min(479,Math.floor((e.clientY-r.top)*480/r.height))),down?1:0);
-        e.preventDefault();
+        shell._nb_shell_touch(Math.max(0,Math.min(639,Math.floor((x-r.left)*640/r.width))),
+            Math.max(0,Math.min(479,Math.floor((y-r.top)*480/r.height))),down?1:0);
     }
-    screen.addEventListener('pointerdown',e=>{screen.setPointerCapture(e.pointerId);touch(e,true);});
-    screen.addEventListener('pointermove',e=>{if(e.buttons)touch(e,true);});
-    screen.addEventListener('pointerup',e=>touch(e,false));
-    screen.addEventListener('pointercancel',e=>touch(e,false));
+    // Real touch events are handled directly; do not double-submit their
+    // compatibility pointer events. Mouse and pen still use pointer capture.
+    const pointer = (e,down) => {
+        if(e.pointerType==='touch')return;
+        e.preventDefault();
+        touch(e.clientX,e.clientY,down);
+    };
+    screen.addEventListener('pointerdown',e=>{
+        if(e.pointerType!=='touch')screen.setPointerCapture(e.pointerId);
+        pointer(e,true);
+    });
+    screen.addEventListener('pointermove',e=>{if(e.buttons)pointer(e,true);});
+    screen.addEventListener('pointerup',e=>pointer(e,false));
+    screen.addEventListener('pointercancel',e=>pointer(e,false));
+    let fingerId = null;
+    const finger = (e,down) => {
+        if(!visible)return;
+        if(e.type==='touchstart' && fingerId===null)
+            fingerId=e.changedTouches[0]?.identifier;
+        const p=Array.from(e.changedTouches).find(t=>t.identifier===fingerId);
+        if(!p)return;
+        e.preventDefault();
+        e.stopPropagation();
+        touch(p.clientX,p.clientY,down);
+        if(!down)fingerId=null;
+    };
+    screen.addEventListener('touchstart',e=>finger(e,true),{passive:false});
+    screen.addEventListener('touchmove',e=>finger(e,true),{passive:false});
+    screen.addEventListener('touchend',e=>finger(e,false),{passive:false});
+    screen.addEventListener('touchcancel',e=>finger(e,false),{passive:false});
     // Read-only browser acceptance diagnostics.
     window.neverballSilk={get visible(){return visible;},get mode(){return shell?shell._nb_shell_mode():0;},get tile(){return shell?[shell._nb_shell_tile_x(),shell._nb_shell_tile_y()]:null;}};
 })();
