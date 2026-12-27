@@ -1,0 +1,24 @@
+name: SuperTuxKart FENIX mesh FAST
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/supertuxkart/**'
+      - 'tests/supertuxkart/**'
+      - '.github/workflows/supertuxkart-fenix.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/supertuxkart/**'
+      - 'tests/supertuxkart/**'
+      - '.github/workflows/supertuxkart-fenix.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh build.sh supertuxkart-fast
