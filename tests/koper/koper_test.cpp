@@ -1589,6 +1589,13 @@ static int test_studio( bool portrait = false ) {
     tap(w*5/12,100);
     EXPECT(picture()!=top_view);
     tap(w*7/12,100);
+    if(!portrait){
+        const auto iso=picture();
+        tap(w-130,132+341+20);
+        EXPECT(picture()!=iso);
+        tap(w-130,132+341+2*45+20);
+        EXPECT(picture()==iso);
+    }
     for(int i=0;i<4;i++){
         const auto shown=picture();
         const int x=portrait?(w/4*i+w/8):(w-130);
@@ -1619,6 +1626,26 @@ static int test_studio( bool portrait = false ) {
     EXPECT( viewer.render( 640, 480, 0xffff, rotated.data() ) );
     EXPECT( pixels != rotated );
     EXPECT( data.tracks.size() == n );
+
+    // Fit centres the real PCB in either orientation, without clipping it.
+    const auto fit_test=[&](int width,int height,uint16_t ground){
+        viewer.reset();
+        std::vector<uint16_t> image(size_t(width)*height);
+        EXPECT(viewer.render(width,height,ground,image.data()));
+        int lx=width,hx=-1,ly=height,hy=-1;
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+            const uint16_t p=image[size_t(y)*width+x];
+            if((p>>11)>12&&((p>>5)&63)<16&&(p&31)<10){
+                lx=std::min(lx,x);hx=std::max(hx,x);ly=std::min(ly,y);hy=std::max(hy,y);
+            }
+        }
+        EXPECT(lx>width/40&&hx<width-width/40);
+        EXPECT(ly>height/40&&hy<height-height/40);
+        EXPECT(hx-lx>width/2||hy-ly>height/2);
+    };
+    fit_test(860,480,0xffff);
+    fit_test(480,860,0x0000);
+    EXPECT(viewer.triangles()<=120000);
     std::printf( "RIZZISTA Studio FAST: %d checks, %d failed\n", checks, failures );
     return failures ? 1 : 0;
 }

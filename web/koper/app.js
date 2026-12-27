@@ -5,6 +5,7 @@
 
 (async () => {
     const studio = document.body.dataset.studio === "1" && new URLSearchParams(location.search).get("classic") !== "1";
+    // Studio renderer: Render II (smooth materials and fitted perspective).
     const VERSION = studio ? "RIZZISTA Studio • Labs" : "RIZZISTA 1.0 RC1";
     const MAX_FILE = 16 * 1024 * 1024;
     const $ = id => document.getElementById(id);

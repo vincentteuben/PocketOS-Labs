@@ -259,7 +259,10 @@ demo and layout. User files stay in browser memory and Save downloads them.
 - The 3D preview uses the board outline, tracks, pads, vias and footprint-derived
   procedural component models: banded axial resistors, DIP chips with leads/pin-1
   marks, domed LEDs, electrolytic and disc capacitors, headers and common two-pad
-  SMD bodies. Unrecognized packages are simplified. Display controls include
+  SMD bodies. Curved bodies use smooth vertex lighting; metallic leads, scored
+  capacitor caps, chip markings, a perspective grid and depth-based shadows
+  are rendered by the local FENIX preview. Fit uses the projected mesh bounds.
+  Unrecognized packages are simplified. Display controls include
   top/bottom/isometric views and separate components, silk, soldermask and copper.
   Studio uses a responsive PocketGUI tool ribbon, desktop rail and inspector;
   compact layouts use touch-sized ribbon and bottom inspector/layers.
