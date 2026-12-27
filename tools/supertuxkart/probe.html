@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>STK / FENIX driver test</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111820;color:#f1f5f9;font:16px system-ui;min-height:100dvh;display:grid;place-items:center;padding:24px}
+main{width:min(420px,100%);display:grid;gap:12px}
+h1{font-size:23px;margin:0}p{margin:0;color:#a8b5c5;line-height:1.55}
+canvas{width:100%;height:auto;image-rendering:pixelated;background:black;border:1px solid #485565;border-radius:6px}
+#result{color:#8ed6aa;font-variant-numeric:tabular-nums}
+a{color:inherit}
+</style>
+</head>
+<body><main>
+<h1>STK Irrlicht → FENIX</h1>
+<p>CPU rendering test only — not the game.</p>
+<canvas id="canvas" width="64" height="64"></canvas>
+<p id="result" role="status">Running native pixel assertions in WebAssembly…</p>
+<p>The red perspective triangle, green GUI rectangle and white font-atlas sample are original test geometry.</p>
+<p><a href="https://github.com/vincentteuben/PocketOS-Labs/tree/main/tools/supertuxkart">Source &amp; build instructions</a> · <a href="https://github.com/wasmga-me/stk-code-wasm/tree/c034a852383ef1973c994dfb4842c47f2cf4335d/lib/irrlicht">Irrlicht source / license</a></p>
+<a href="../">Back to Labs</a>
+</main>
+<script>
+var Module = {
+  canvas:document.getElementById("canvas"),
+  print(text) {
+    console.log(text);
+    if(text.startsWith("PASS actual STK"))
+      document.getElementById("result").textContent="PASS — real STK Irrlicht driver + FENIX RGB565";
+  },
+  printErr(text) { console.error(text); },
+  onAbort(reason) { document.getElementById("result").textContent="FAIL: "+reason; }
+};
+</script>
+<script defer src="driver-fast.js"></script>
+</body></html>

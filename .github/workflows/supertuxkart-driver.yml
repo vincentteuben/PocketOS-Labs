@@ -1,0 +1,131 @@
+name: SuperTuxKart FENIX driver
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/supertuxkart/**'
+      - 'tests/supertuxkart/driver_*'
+      - '.github/workflows/supertuxkart-driver.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+jobs:
+  driver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native integration FAST
+        run: sh tools/supertuxkart/driver-fast.sh
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+          actions-cache-folder: emsdk-cache
+      - name: WASM driver probe
+        run: sh tools/supertuxkart/driver-fast.sh wasm
+      - name: Chromium and WebKit CPU-only browser acceptance
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium webkit
+          node tests/supertuxkart/driver_browser.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STK-FENIX-driver-probe
+          path: build/supertuxkart-driver/probe-web
+      # Preserve the last successful Pages release; the diagnostic is not a game.
+      - name: Find current successful Pages baseline
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=30" --jq '.[] | [.id,.sha] | @tsv' > /tmp/deployments.tsv
+          while IFS="$(printf '\t')" read -r id sha; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[0].state')
+            if [ "$state" = success ]; then break; fi
+          done < /tmp/deployments.tsv
+          test "$state" = success
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&per_page=30" --jq '.workflow_runs[] | select(.conclusion=="success") | .id' > /tmp/runs
+          while read -r run; do
+            artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name=="github-pages" and .expired==false) | .id')
+            if [ -n "$artifact" ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; exit 0; fi
+          done < /tmp/runs
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: ${{ steps.baseline.outputs.run }}
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Overlay verified diagnostic only
+        run: |
+          mkdir -p site
+          tar --extract --file previous/artifact.tar --directory site --no-same-owner --no-same-permissions
+          test -s site/index.html
+          test -s site/neverball-fenix/neverball.wasm
+          rm -rf site/supertuxkart-fenix-probe
+          cp -a build/supertuxkart-driver/probe-web site/supertuxkart-fenix-probe
+          cp tools/supertuxkart/driver/CFenixDriver.{cpp,h} site/supertuxkart-fenix-probe/
+          cp tests/supertuxkart/driver_fast.cpp site/supertuxkart-fenix-probe/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+    outputs:
+      baseline: ${{ steps.baseline.outputs.sha }}
+  deploy-probe:
+    needs: driver
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: labs-pages-release
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      deployments: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Confirm baseline and main have not moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE: ${{ needs.driver.outputs.baseline }}
+        run: |
+          set -eu
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=30" --jq '.[] | [.id,.sha] | @tsv' > /tmp/deployments.tsv
+          while IFS="$(printf '\t')" read -r id sha; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[0].state')
+            if [ "$state" = success ]; then break; fi
+          done < /tmp/deployments.tsv
+          test "$state" = success
+          test "$sha" = "$BASELINE"
+      - name: Publish STK renderer probe, not the game
+        id: deployment
+        uses: actions/deploy-pages@v4
+  upstream-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.7
+          actions-cache-folder: emsdk-4-cache
+      - name: Native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake autoconf automake libtool pkg-config gettext rsync
+      - name: Compile pinned STK game code with FENIX (no game data)
+        run: sh tools/supertuxkart/build-game.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STK-FENIX-code-only-WASM
+          path: |
+            build/supertuxkart-driver/game-build/bin/supertuxkart.js
+            build/supertuxkart-driver/game-build/bin/supertuxkart.wasm
+          if-no-files-found: error

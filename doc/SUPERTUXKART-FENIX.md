@@ -46,3 +46,30 @@ It is **not** yet an Irrlicht driver or a playable game.
 Scope boundary: no shaders, multiplayer, music or whole asset download in the
 first race. Use a separate Labs URL and avoid republishing the accepted
 Neverball app unless its own acceptance is repeated.
+
+## Milestone 1: actual Irrlicht video-driver integration (native FAST)
+
+The pinned single-threaded [GPL WASM fork](https://github.com/wasmga-me/stk-code-wasm/tree/c034a852383ef1973c994dfb4842c47f2cf4335d)
+is based on upstream STK 1.5. The Labs overlay adds CFenixDriver, a real
+CNullDriver subclass, and CPU textures. It converts Irrlicht LH projection,
+world/view, standard/tangent/2UV mesh data, validated indices, material
+flags, rectangular GUI blits and font atlas updates into the same FENIX
+RGB565 adapter used by Neverball. No changes to accepted Neverball or RC1.
+
+- `sh tools/supertuxkart/driver-fast.sh`: native real upstream driver,
+  perspective triangle, GUI rectangle, font atlas and bad-index rejection.
+- `sh tools/supertuxkart/driver-fast.sh wasm`: diagnostic, not gameplay.
+  CI must independently verify actual RGB565-to-Canvas2D pixels and refuse
+  every WebGL/WebGPU context in Chromium and WebKit before publishing it.
+- `sh tools/supertuxkart/build-game.sh`: code-only compile experiment using
+  the pinned fork's dependency recipe, stopped before its asset stage.
+  Installs the FENIX backend into a disposable checkout, with SDL software
+  device and GE image/font texture creation. Full game compile/runtime
+  acceptance is still pending; it does not deploy gameplay.
+
+Known limitations: initial fixed pipeline only; vertex colors are averaged
+per triangle by the shared adapter, no shader/PBR/video effects, only
+single-player/full viewport, no GPU skinning. Texture size limited to 2048.
+A visual-only licensed data subset, actual race, touch driving, performance
+and Silk pause/resume remain release gates. This is not a playable STK
+release yet. Do not advertise a test URL until the actual deployment succeeds.
