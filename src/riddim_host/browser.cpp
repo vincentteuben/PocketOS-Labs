@@ -50,6 +50,9 @@ EMSCRIPTEN_KEEPALIVE int riddim_playing() { return riddim_live::state().playing(
 EMSCRIPTEN_KEEPALIVE int riddim_playhead() { return riddim_live::state().step(); }
 EMSCRIPTEN_KEEPALIVE unsigned riddim_selected() { return riddim_live::selected(); }
 EMSCRIPTEN_KEEPALIVE unsigned riddim_tracks() { return riddim_live::state().count(); }
+EMSCRIPTEN_KEEPALIVE unsigned riddim_project_slot() { return riddim_live::state().project_slot; }
+EMSCRIPTEN_KEEPALIVE unsigned riddim_bpm() { return riddim_live::state().bpm(); }
+EMSCRIPTEN_KEEPALIVE unsigned riddim_patterns() { return riddim_live::state().song().patternCount(); }
 EMSCRIPTEN_KEEPALIVE int riddim_view() { return riddim_live::view(); }
 EMSCRIPTEN_KEEPALIVE int riddim_steps( unsigned track ) {
     const auto& engine = riddim_live::state();

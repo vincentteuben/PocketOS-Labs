@@ -232,7 +232,33 @@ static void v2_workspaces() {
 int main() {
     assert( start() );
     tick( 230 );
-    assert( ready() && frames() > 0 && view() == 3 );
+    assert( ready() && frames() > 0 && view() == 7 );
+    assert( state().bpm() == 84 && state().count() == 9 && state().song().patternCount() == 5 );
+    assert( std::strcmp( state().song().name().value, "Palm Shade" ) == 0 && !state().playing() );
+    tap( 365, 30 ); assert( state().playing() && state().transport().mode == v2::TransportMode::Song );
+    assert( pcm_signal( 160 ) );
+    // All five editable factory projects, each with a separate native save slot.
+    for ( unsigned n = 0; n < 5; ++n ) {
+        workspace( 596, 332, 8 );
+        tap( 169 + int( n % 3 ) * 309, 199 + int( n / 3 ) * 44 );
+        assert( view() == 7 && !state().playing() && state().project_slot == n );
+        assert( state().bpm() == int( factory::songs[n].bpm ) && state().count() == 9 );
+        workspace( 596, 332, 8 );
+        tap( 616, 30 ); // edit before saving
+        tap( 245, 402 );
+        const auto slot = FileSlot( n ? n + 1 : 0 );
+        assert( file_size( slot ) > 100 && file_revision( slot ) == 1 );
+        tap( 452, 30 ); assert( state().bpm() == int( factory::songs[n].bpm ) );
+        tap( 712, 402 ); assert( state().bpm() == int( factory::songs[n].bpm + 1 ) );
+    }
+    // Restoring another slot must not touch the remaining saved projects.
+    tap( 259, 331 ); tap( 712, 402 );
+    assert( state().bpm() == 85 && state().project_slot == 0 );
+    screenshot( "build/riddim/theme-factory-project.ppm" );
+    // Keep the entire old regression journey against the user-approved groove.
+    tap( 787, 243 ); assert( view() == 3 && state().project_slot == 5 );
+    workspace( 596, 332, 8 ); tap( 259, 331 ); tap( 493, 510 );
+    assert( view() == 3 && state().project_slot == 0 );
     constexpr uint16_t masks[] = { 0x1111, 0x0101, 0x4444, 0xffff };
     const auto& original_song = state().song();
     assert( original_song.channelCount() == 4 && original_song.instrumentCount() == 4 );

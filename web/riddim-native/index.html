@@ -6,14 +6,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#101820">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=studio1">
+<link rel="stylesheet" href="style.css?v=studio2">
 <title>RIDDIM Studio • PocketOS Native Lab</title>
 </head>
 <body>
 <header><strong>PocketOS / RIDDIM</strong><span id="status" role="status">Booting native PocketOS…</span><button id="audio">Enable audio</button><button id="route">Output: speaker</button><button id="fullscreen">Fullscreen</button></header>
 <main><canvas id="screen" width="960" height="540" tabindex="0" aria-label="Native PocketOS RIDDIM RGB565 framebuffer"></canvas></main>
 <footer>
-<span>Native PocketGUI · C++ synthesis · WASM · PCM16 · RIDDIM Studio · Audio 3</span>
+<span>Native PocketGUI · C++ synthesis · WASM · PCM16 · RIDDIM Studio · Factory Songs · Audio 3</span>
 <details id="deviceTools">
   <summary>Device files &amp; microphone</summary>
   <div class="device-controls">
@@ -22,14 +22,14 @@
     <button id="importSample" type="button">Import WAV</button><input id="sampleFile" type="file" accept=".wav,.wave,audio/wav,audio/x-wav" hidden>
     <button id="exportSample" type="button">Export staged WAV</button>
     <button id="microphone" type="button">Enable microphone</button>
-    <output id="deviceStatus" aria-live="polite">Files stay on this device. Native Project / Sampler reads them; recordings are included in saved projects.</output>
+    <output id="deviceStatus" aria-live="polite">Files stay on this device. Choose a native Project save slot before import/export; Sampler reads WAV files; recordings are included in saved projects.</output>
   </div>
 </details>
 <a href="../riddim-prototype/">Web prototype</a>
 </footer>
 <audio id="mediaOutput" playsinline hidden></audio>
-<script src="engine.js?v=studio1"></script>
-<script src="pcm-direct.js?v=studio1"></script>
-<script src="app.js?v=studio1"></script>
+<script src="engine.js?v=studio2"></script>
+<script src="pcm-direct.js?v=studio2"></script>
+<script src="app.js?v=studio2"></script>
 </body>
 </html>

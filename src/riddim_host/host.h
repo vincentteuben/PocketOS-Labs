@@ -12,9 +12,9 @@ namespace riddim_host {
 constexpr int WIDTH = 960, HEIGHT = 540;
 constexpr size_t BLOCK = 256;
 
-// Only the two V2 workspace file paths are exposed by the virtual device.
+// Six bounded project slots and one staged sample path are exposed.
 // These bounds also apply to files copied from and to the browser.
-enum class FileSlot : unsigned { Project = 0, Sample = 1 };
+enum class FileSlot : unsigned { Project = 0, Sample = 1, Project2, Project3, Project4, Project5, Project6 };
 constexpr size_t PROJECT_CAPACITY = 512 * 1024;
 constexpr size_t SAMPLE_CAPACITY = 66048;
 constexpr size_t CAPTURE_BLOCK = 4096;

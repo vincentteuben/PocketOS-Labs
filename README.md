@@ -295,7 +295,7 @@ demo and layout. User files stay in browser memory and Save downloads them.
 
 ### RIDDIM Studio — native PocketGUI
 
-[RIDDIM on iPad](https://vincentteuben.github.io/PocketOS-Labs/riddim/) after Pages publishes (native PocketGUI; direct /riddim-native/ also works). The default 132 BPM sequencer opens with Vincent’s four-drum groove. One V2 SongStore and ContinuousPlayer power the new synth, bank, sampler, keys, mixer, arrangement and local project workspaces, with live editing and the verified Audio 3 browser transport. Pinned Core, genuine PocketGUI light/dark, 22 editable design screens, native C++ FM128/drum synth and PCM16 contract; old V2 projects open in Labs and the earlier browser prototype remains available. See [RIDDIM Native](doc/RIDDIM-NATIVE.md).
+[RIDDIM on iPad](https://vincentteuben.github.io/PocketOS-Labs/riddim/) after Pages publishes (native PocketGUI; direct /riddim-native/ also works). The default song is Palm Shade (84 BPM acoustic reggae); the native Project screen includes five original editable factory songs, Vincent’s original 132 BPM groove, and six independent local save slots. One V2 SongStore and ContinuousPlayer power the new synth, bank, sampler, keys, mixer, arrangement and local project workspaces, with live editing and the verified Audio 3 browser transport. Pinned Core, genuine PocketGUI light/dark, 22 editable design screens, native C++ FM128/drum synth and PCM16 contract; old V2 projects open in Labs and the earlier browser prototype remains available. See [RIDDIM Native](doc/RIDDIM-NATIVE.md).
 
 ## Registry lifetime experiment
 

@@ -67,7 +67,7 @@ def main():
         run(compiler, *flags, "-Wall", "-Wextra", "-Werror", ROOT / "tests/riddim_native_test.cpp", "-o", dsp)
         run(dsp)
         # Preserve the independently pinned V2 coverage and test the merged DSP/model.
-        for name in ("bank", "contracts", "player", "preview", "project", "song_store", "synth", "unified"):
+        for name in ("bank", "contracts", "player", "preview", "project", "song_store", "synth", "unified", "examples"):
             stem = "riddim_v2_" + name
             target = BUILD / (stem + "-test")
             run(compiler, *flags, "-Wall", "-Wextra", "-Werror", "-pthread",

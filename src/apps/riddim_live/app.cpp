@@ -13,6 +13,7 @@
 #include "apps/app_support.h"
 #include "pocketos/gui.h"
 #include <cstdio>
+#include <cstring>
 
 namespace riddim_live {
 namespace {
@@ -36,7 +37,7 @@ enum Action {
     KeyStepDown, KeyStepUp, VelocityDown, VelocityUp, LengthDown, LengthUp, OctaveDown, OctaveUp,
     Rest, ReleaseCell, ClearCell, MasterDown, MasterUp, MasterMute, OrderAdd, OrderRemove,
     OrderUp, OrderDown, RepeatDown, RepeatUp, SaveProject, LoadProject,
-    TrackBase = 100, PresetBase = 200, MixerMute = 400, MixerSolo = 420
+    TrackBase = 100, PresetBase = 200, MixerMute = 400, MixerSolo = 420, ExampleBase = 440, ProjectSlotBase = 450
 };
 
 struct Target { PocketGUIRect bounds; int action; };
@@ -54,7 +55,7 @@ v2::PcmAsset wave_source{};
 int16_t wave_gain = 0;
 size_t wave_count = 0;
 char extra_displays[8][24]{};
-View mode = Pattern, workspace = Pattern;
+View mode = Arrangement, workspace = Pattern;
 std::array<PocketGUIKnob, ParameterCount> knobs;
 char displays[ParameterCount][24]{};
 std::array<Target, 80> targets{};
@@ -225,7 +226,7 @@ void header( PocketOSAppContext& c ) {
     label( c, { 83, 8, 208, 42 }, titles[mode], NORMAL );
     if ( engine.playing() )
         label( c, { 253, 8, 42, 42 }, "LIVE", SMALL, true, c.rgb565( 0, 170, 80 ) );
-    button( c, { 301, 8, 130, 42 }, engine.playing() ? "STOP" : mode == Arrangement ? "PLAY SONG" : "PLAY", Play, engine.playing() );
+    button( c, { 301, 8, 130, 42 }, engine.playing() ? "STOP" : ( mode == Arrangement || ( mode == Project && engine.song().orderCount() > 1 ) ) ? "PLAY SONG" : "PLAY", Play, engine.playing() );
     button( c, { 440, 8, 48, 42 }, "-", BpmDown );
     char bpm[24];
     snprintf( bpm, sizeof( bpm ), "%d BPM", engine.bpm() );
@@ -532,7 +533,8 @@ void mixer_screen( PocketOSAppContext& c ) {
 }
 
 void arrangement_screen( PocketOSAppContext& c ) {
-    panel( c, { 8, 144, 944, 334 }, "SONG ARRANGEMENT" );
+    char title[80]; snprintf( title, sizeof title, "SONG / %s", engine.song().name().value );
+    panel( c, { 8, 144, 944, 334 }, title );
     button( c, { 18, 184, 150, 44 }, "PATTERN -", PatternPrevious );
     label( c, { 178, 184, 294, 44 }, engine.pattern().name.value, NORMAL, true );
     button( c, { 482, 184, 150, 44 }, "PATTERN +", PatternNext );
@@ -551,14 +553,25 @@ void arrangement_screen( PocketOSAppContext& c ) {
 }
 
 void project_screen( PocketOSAppContext& c ) {
-    panel( c, { 8, 144, 944, 334 }, "PROJECT / LOCAL SONG" );
-    label( c, { 18, 193, 924, 65 }, engine.song().name().value, NORMAL, true );
-    char info[80]; snprintf( info, sizeof info, "%d BPM / %u TRACKS / %u PATTERNS",
-        engine.bpm(), engine.count(), unsigned( engine.song().patternCount() ) );
-    label( c, { 18, 260, 924, 45 }, info, NORMAL, true );
-    label( c, { 18, 307, 924, 35 }, "SONG / SYNTH PATCHES / WAV ASSETS", SMALL, true );
-    button( c, { 18, 363, 455, 78 }, "SAVE PROJECT", SaveProject, true );
-    button( c, { 485, 363, 455, 78 }, "OPEN PROJECT", LoadProject );
+    panel( c, { 8, 144, 944, 334 }, "PROJECT / FACTORY SONGS" );
+    for ( unsigned i = 0; i < factory::Count; ++i ) {
+        button( c, { 18 + int( i % 3 ) * 309, 179 + int( i / 3 ) * 44, 302, 40 },
+            factory::songs[i].button, ExampleBase + int( i ),
+            std::strcmp( engine.song().name().value, factory::songs[i].title ) == 0 );
+    }
+    char info[100]; snprintf( info, sizeof info, "%s / %d BPM / %u TRACKS / %u PATTERNS",
+        engine.song().name().value, engine.bpm(), engine.count(), unsigned( engine.song().patternCount() ) );
+    label( c, { 18, 269, 924, 40 }, info, NORMAL, true );
+    label( c, { 18, 311, 180, 43 }, "LOCAL SAVE SLOT", SMALL );
+    for ( unsigned i = 0; i < factory::Count; ++i ) {
+        char word[8]; snprintf( word, sizeof word, "%u", i + 1 );
+        button( c, { 200 + int( i ) * 124, 311, 118, 43 }, word, ProjectSlotBase + int( i ), engine.project_slot == i );
+    }
+    char save[32], load[32];
+    snprintf( save, sizeof save, "SAVE SLOT %u", engine.project_slot + 1 );
+    snprintf( load, sizeof load, "OPEN SLOT %u", engine.project_slot + 1 );
+    button( c, { 18, 363, 455, 78 }, save, SaveProject, true );
+    button( c, { 485, 363, 455, 78 }, load, LoadProject );
     label( c, { 18, 442, 924, 30 }, engine.status(), SMALL, true );
 }
 
@@ -627,13 +640,19 @@ bool action( PocketOSAppContext& c, int a ) {
             engine.legacyBank( channel, bank_key(), p );
             sync_knobs(); change_view( Synth );
         }
+    } else if ( a >= ExampleBase && a < ExampleBase + factory::Count ) {
+        if ( engine.loadExample( c, unsigned( a - ExampleBase ) ) ) {
+            bank_add = false; select_channel( 0 ); change_view( engine.song().orderCount() > 1 ? Arrangement : Pattern );
+        }
+    } else if ( a >= ProjectSlotBase && a < ProjectSlotBase + factory::Count ) {
+        engine.project_slot = unsigned( a - ProjectSlotBase );
     } else if ( a >= MixerMute && a < MixerMute + int( MAX_TRACKS ) ) engine.mute( unsigned( a - MixerMute ) );
     else if ( a >= MixerSolo && a < MixerSolo + int( MAX_TRACKS ) ) {
         const unsigned i = unsigned( a - MixerSolo ); auto m = engine.channel( i ).mix; m.solo = !m.solo; engine.mix( i, m );
     } else if ( a >= TrackBase && a < TrackBase + int( MAX_TRACKS ) ) select_channel( unsigned( a - TrackBase ) );
     else switch ( a ) {
     case Home: return c.launch_app( "LAUNCHER" );
-    case Play: engine.play( c, mode == Arrangement ); break;
+    case Play: engine.play( c, mode == Arrangement || ( mode == Project && engine.song().orderCount() > 1 ) ); break;
     case BpmDown: engine.tempo( engine.bpm() - 1 ); break;
     case BpmUp: engine.tempo( engine.bpm() + 1 ); break;
     case Theme: c.service_set_bool( "THEME", "toggle", true ); break;

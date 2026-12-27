@@ -3515,16 +3515,38 @@
     <rect x="913" y="100" width="11" height="23" rx="1" fill="#2995ee" />
     <rect x="926" y="100" width="11" height="23" rx="1" fill="#2995ee" />
     <rect x="8" y="144" width="944" height="334" fill="#e6e2e6" rx="8" />
-    <text x="18" y="168.44" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="16" text-anchor="start">PROJECT / LOCAL SONG</text>
-    <rect x="18" y="184" width="924" height="164" fill="#ffffff" rx="5" />
-    <text x="480.0" y="233.14" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="21" text-anchor="middle">RIDDIM — DEFAULT PROJECT</text>
-    <text x="480.0" y="277.76" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">132 BPM · 4 TRACKS · PATTERN 1</text>
-    <text x="480.0" y="319.42" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="13" text-anchor="middle">SONG / SYNTH PATCHES / WAV ASSETS</text>
-    <rect x="18" y="366" width="455" height="72" fill="#2995ee" rx="10" />
-    <text x="245.5" y="407.78" fill="#ffffff" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="17" text-anchor="middle">SAVE PROJECT</text>
-    <rect x="483" y="366" width="459" height="72" fill="#e6e2e6" rx="10" />
-    <text x="712.5" y="407.78" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="17" text-anchor="middle">OPEN PROJECT</text>
-    <text x="480.0" y="459.58" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="12" text-anchor="middle">LOCAL PROJECT STORAGE</text>
+    <text x="18" y="168.44" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="16" text-anchor="start">PROJECT / FACTORY SONGS</text>
+    <rect x="18" y="179" width="302" height="40" fill="#ffffff" rx="8" />
+    <text x="169" y="204" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">ACOUSTIC REGGAE</text>
+    <rect x="327" y="179" width="302" height="40" fill="#ffffff" rx="8" />
+    <text x="478" y="204" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">FUNKY DISCO HOUSE</text>
+    <rect x="636" y="179" width="302" height="40" fill="#ffffff" rx="8" />
+    <text x="787" y="204" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">EUPHORIC HARDSTYLE</text>
+    <rect x="18" y="223" width="302" height="40" fill="#ffffff" rx="8" />
+    <text x="169" y="248" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">RAW HARDSTYLE</text>
+    <rect x="327" y="223" width="302" height="40" fill="#ffffff" rx="8" />
+    <text x="478" y="248" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">RAW FRENCHCORE</text>
+    <rect x="636" y="223" width="302" height="40" fill="#ffffff" rx="8" />
+    <text x="787" y="248" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">ORIGINAL GROOVE</text>
+    <text x="480" y="294" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="16" text-anchor="middle">Palm Shade / 84 BPM / 9 TRACKS / 5 PATTERNS</text>
+    <text x="18" y="338" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="start">LOCAL SAVE SLOT</text>
+    <rect x="200" y="311" width="118" height="43" fill="#2995ee" rx="8" />
+    <text x="259" y="338" fill="#ffffff" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">1</text>
+    <rect x="324" y="311" width="118" height="43" fill="#ffffff" rx="8" />
+    <text x="383" y="338" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">2</text>
+    <rect x="448" y="311" width="118" height="43" fill="#ffffff" rx="8" />
+    <text x="507" y="338" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">3</text>
+    <rect x="572" y="311" width="118" height="43" fill="#ffffff" rx="8" />
+    <text x="631" y="338" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">4</text>
+    <rect x="696" y="311" width="118" height="43" fill="#ffffff" rx="8" />
+    <text x="755" y="338" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">5</text>
+    <rect x="820" y="311" width="118" height="43" fill="#ffffff" rx="8" />
+    <text x="879" y="338" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">6</text>
+    <rect x="18" y="363" width="455" height="78" fill="#2995ee" rx="8" />
+    <text x="245.5" y="408" fill="#ffffff" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="17" text-anchor="middle">SAVE SLOT 1</text>
+    <rect x="485" y="363" width="455" height="78" fill="#e6e2e6" rx="8" />
+    <text x="712.5" y="408" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="17" text-anchor="middle">OPEN SLOT 1</text>
+    <text x="480" y="459" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="12" text-anchor="middle">LOCAL PROJECT STORAGE</text>
     <rect x="8" y="486" width="260" height="46" fill="#e6e2e6" rx="10" />
     <text x="138.0" y="513.76" fill="#080808" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">BANK</text>
     <rect x="278" y="486" width="136" height="46" fill="#e6e2e6" rx="10" />
@@ -3631,16 +3653,38 @@
     <rect x="913" y="100" width="11" height="23" rx="1" fill="#2995ee" />
     <rect x="926" y="100" width="11" height="23" rx="1" fill="#2995ee" />
     <rect x="8" y="144" width="944" height="334" fill="#202020" rx="8" />
-    <text x="18" y="168.44" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="16" text-anchor="start">PROJECT / LOCAL SONG</text>
-    <rect x="18" y="184" width="924" height="164" fill="#001429" rx="5" />
-    <text x="480.0" y="233.14" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="21" text-anchor="middle">RIDDIM — DEFAULT PROJECT</text>
-    <text x="480.0" y="277.76" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">132 BPM · 4 TRACKS · PATTERN 1</text>
-    <text x="480.0" y="319.42" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="13" text-anchor="middle">SONG / SYNTH PATCHES / WAV ASSETS</text>
-    <rect x="18" y="366" width="455" height="72" fill="#2995ee" rx="10" />
-    <text x="245.5" y="407.78" fill="#ffffff" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="17" text-anchor="middle">SAVE PROJECT</text>
-    <rect x="483" y="366" width="459" height="72" fill="#202020" rx="10" />
-    <text x="712.5" y="407.78" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="17" text-anchor="middle">OPEN PROJECT</text>
-    <text x="480.0" y="459.58" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="12" text-anchor="middle">LOCAL PROJECT STORAGE</text>
+    <text x="18" y="168.44" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="16" text-anchor="start">PROJECT / FACTORY SONGS</text>
+    <rect x="18" y="179" width="302" height="40" fill="#303030" rx="8" />
+    <text x="169" y="204" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">ACOUSTIC REGGAE</text>
+    <rect x="327" y="179" width="302" height="40" fill="#303030" rx="8" />
+    <text x="478" y="204" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">FUNKY DISCO HOUSE</text>
+    <rect x="636" y="179" width="302" height="40" fill="#303030" rx="8" />
+    <text x="787" y="204" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">EUPHORIC HARDSTYLE</text>
+    <rect x="18" y="223" width="302" height="40" fill="#303030" rx="8" />
+    <text x="169" y="248" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">RAW HARDSTYLE</text>
+    <rect x="327" y="223" width="302" height="40" fill="#303030" rx="8" />
+    <text x="478" y="248" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">RAW FRENCHCORE</text>
+    <rect x="636" y="223" width="302" height="40" fill="#303030" rx="8" />
+    <text x="787" y="248" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">ORIGINAL GROOVE</text>
+    <text x="480" y="294" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="16" text-anchor="middle">Palm Shade / 84 BPM / 9 TRACKS / 5 PATTERNS</text>
+    <text x="18" y="338" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="start">LOCAL SAVE SLOT</text>
+    <rect x="200" y="311" width="118" height="43" fill="#2995ee" rx="8" />
+    <text x="259" y="338" fill="#ffffff" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">1</text>
+    <rect x="324" y="311" width="118" height="43" fill="#303030" rx="8" />
+    <text x="383" y="338" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">2</text>
+    <rect x="448" y="311" width="118" height="43" fill="#303030" rx="8" />
+    <text x="507" y="338" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">3</text>
+    <rect x="572" y="311" width="118" height="43" fill="#303030" rx="8" />
+    <text x="631" y="338" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">4</text>
+    <rect x="696" y="311" width="118" height="43" fill="#303030" rx="8" />
+    <text x="755" y="338" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">5</text>
+    <rect x="820" y="311" width="118" height="43" fill="#303030" rx="8" />
+    <text x="879" y="338" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">6</text>
+    <rect x="18" y="363" width="455" height="78" fill="#2995ee" rx="8" />
+    <text x="245.5" y="408" fill="#ffffff" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="17" text-anchor="middle">SAVE SLOT 1</text>
+    <rect x="485" y="363" width="455" height="78" fill="#202020" rx="8" />
+    <text x="712.5" y="408" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="17" text-anchor="middle">OPEN SLOT 1</text>
+    <text x="480" y="459" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="12" text-anchor="middle">LOCAL PROJECT STORAGE</text>
     <rect x="8" y="486" width="260" height="46" fill="#202020" rx="10" />
     <text x="138.0" y="513.76" fill="#f6f6f6" font-family="PocketOS-SemiBold, sans-serif" font-weight="600" font-size="14" text-anchor="middle">BANK</text>
     <rect x="278" y="486" width="136" height="46" fill="#202020" rx="10" />

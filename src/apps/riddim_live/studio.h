@@ -14,6 +14,7 @@
 #include "synth.h"
 #include "v2/player.h"
 #include "v2/project_codec.h"
+#include "examples.h"
 #include "pocketos/gui.h"
 #include <cstdio>
 
@@ -37,31 +38,14 @@ struct TrackInfo {
 class Studio {
 public:
     Studio() {
-        Name name{}; name.assign( "RIDDIM" ); song_.setName( name );
-        song_.setBpm( 132 );
-        Master m{}; m.gain_centidb = -194; song_.setMaster( m );
-        Sample sample{}; sample.name.assign( "Kick.wav" ); sample.asset.assign( "builtin:kick" );
-        sample.frames = 7680; sample.sample_rate = 16000; sample.channels = 1;
-        song_.addSample( sample, kick_id );
+        factory::build( song_, factory::Reggae, kick_id );
+        resetSelection();
         float phase = 0;
         for ( unsigned n = 0; n < 7680; ++n ) {
             const float t = float( n ) / 16000;
             phase += 6.2831853f * ( 48 + 105 * expf( -t * 48 ) ) / 16000;
             kick_[n] = int16_t( 26000 * sinf( phase ) * expf( -t * 15 ) );
         }
-        Pattern p{}; p.name.assign( "P01" );
-        song_.addPattern( p, pattern_id ); song_.insertOrder( 0, { pattern_id, 1 } );
-
-        const uint16_t beats[] = { 0x1111, 0x0101, 0x4444, 0xffff };
-        velocity = 127; // Live groove's original full-strength triggers
-        for ( unsigned i = 0; i < 4; ++i ) {
-            Instrument instrument{}; instrument.name.assign( drums[i] );
-            instrument.synth = makeLivePatch( drum_patch( i ), int( i ) );
-            append( instrument );
-            for ( unsigned n = 0; n < 16; ++n )
-                if ( beats[i] & ( 1u << n ) ) put( i, n, 60 );
-        }
-        velocity = 100;
     }
 
     const SongStore& song() const { return song_; }
@@ -76,6 +60,7 @@ public:
     PatternId pattern_id{};
     unsigned pattern_index = 0, step_page = 0, order_index = 0, edit_step = 0;
     unsigned velocity = 100, note_steps = 1, octave = 4;
+    unsigned project_slot = 0;
     SampleId kick_id{}, import_id{};
     Instrument draft{};
     bool capturing = false;
@@ -403,13 +388,13 @@ public:
     void saveProject( PocketOSAppContext& c ) {
         size_t bytes = 0; const size_t n = import_id ? size_t( import_asset_.frames ) * import_asset_.channels : 0;
         if ( ProjectCodec::encode( song_, kick_id, import_id, imported_, n, project_data_, sizeof project_data_, bytes ) == Result::Ok &&
-             c.write_file( "apps/riddim-v2.project", project_data_, bytes ) ) status_ = "PROJECT SAVED";
+             c.write_file( factory::projectPath( project_slot ), project_data_, bytes ) ) status_ = "PROJECT SAVED";
         else status_ = "PROJECT SAVE FAILED";
     }
     bool loadProject( PocketOSAppContext& c ) {
         if ( capturing && !finishCapture( c, false ) ) return false;
         size_t bytes = 0; ProjectCodec::Assets a{};
-        if ( !c.read_file( "apps/riddim-v2.project", project_data_, sizeof project_data_, bytes ) ||
+        if ( !c.read_file( factory::projectPath( project_slot ), project_data_, sizeof project_data_, bytes ) ||
              bytes > sizeof project_data_ || ProjectCodec::decode( project_data_, bytes, scratch_, a ) != Result::Ok ||
              !scratch_.patternCount() || !scratch_.channelCount() ) {
             status_ = "PROJECT INVALID OR UNAVAILABLE / SESSION UNCHANGED"; return false;
@@ -419,9 +404,19 @@ public:
         if ( streaming_ ) { status_ = "STREAM DETACH FAILED"; return false; }
         ProjectCodec::copyPcm( project_data_, a, imported_ ); song_ = scratch_;
         kick_id = a.kick; import_id = a.import; import_asset_ = a.import ? PcmAsset{ imported_, a.frames, a.rate, a.channels } : PcmAsset{};
-        Pattern p{}; song_.patternAt( 0, p ); pattern_id = p.id;
-        pattern_index = order_index = edit_step = step_page = 0; dirty_ = true;
+        resetSelection();
         begin( c ); status_ = "PROJECT LOADED"; return true;
+    }
+
+    bool loadExample( PocketOSAppContext& c, unsigned index ) {
+        SampleId id{};
+        if ( !factory::build( scratch_, index, id ) ) { status_ = "EXAMPLE INVALID"; return false; }
+        if ( capturing && !finishCapture( c, false ) ) return false;
+        leave( c );
+        if ( streaming_ ) { status_ = "STREAM DETACH FAILED"; return false; }
+        song_ = scratch_; kick_id = id; import_id = {}; import_asset_ = {};
+        project_slot = index; resetSelection();
+        begin( c ); status_ = "EXAMPLE LOADED / SAVE TO KEEP EDITS"; return true;
     }
 
 private:
@@ -442,6 +437,12 @@ private:
     Frame requested_frame_ = 0;
     bool streaming_ = false, dirty_ = true, playing_ = false, recording_ = false, waiting_ = false;
     const char* status_ = "EDIT ANY STEP WHILE PLAYING";
+
+    void resetSelection() {
+        Pattern p{}; song_.patternAt( 0, p ); pattern_id = p.id;
+        pattern_index = order_index = edit_step = step_page = 0;
+        velocity = 100; note_steps = 1; octave = 4; draft = {}; dirty_ = true;
+    }
 
     bool append( const Instrument& inst ) {
         if ( song_.channelCount() >= song_.limits().channels ) { status_ = "TRACK CAPACITY REACHED"; return false; }

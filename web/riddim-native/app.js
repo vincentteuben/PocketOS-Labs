@@ -21,8 +21,13 @@
     const microphoneButton = document.getElementById("microphone");
     const showDevice = text => { deviceStatus.textContent = text; };
     const PROJECT = 0, SAMPLE = 1;
-    const storageKeys = ["pocketos.riddim-studio.project.v1", "pocketos.riddim-studio.sample.v1"];
-    const versions = [0, 0], importGeneration = [0, 0];
+    const storageKeys = ["pocketos.riddim-studio.project.v1", "pocketos.riddim-studio.sample.v1",
+        ...[2,3,4,5,6].map(n => "pocketos.riddim-studio.project.slot" + n + ".v1")];
+    const slots = storageKeys.map((_, i) => i);
+    const versions = slots.map(() => 0), importGeneration = slots.map(() => 0);
+    const projectIndex = () => wasm?._riddim_project_slot?.() ?? 0;
+    const projectSlot = () => projectIndex() ? projectIndex() + 1 : PROJECT;
+    let pendingProjectSlot = null;
     let micStream = null, micSource = null, micProcessor = null, micSink = null, micContext = null;
     let micPending = false, micAttached = false, micGeneration = 0;
 
@@ -30,6 +35,9 @@
         if (wasm) {
             wasm._riddim_step(now - epoch);
             serviceFiles();
+            const p = projectIndex() + 1;
+            document.getElementById("importProject").textContent = "Import project → slot " + p;
+            document.getElementById("exportProject").textContent = "Export project · slot " + p;
             serviceMicrophone();
             const count = wasm._riddim_frames();
             if (count !== lastFrame) {
@@ -251,7 +259,7 @@
 
     function restoreFiles() {
         let count = 0, failed = false;
-        for (const slot of [PROJECT, SAMPLE]) {
+        for (const slot of slots) {
             try {
                 const encoded = localStorage.getItem(storageKeys[slot]);
                 if (!encoded) continue;
@@ -267,11 +275,11 @@
             } catch (_) { failed = true; }
         }
         if (failed) showDevice("Local storage unavailable or file invalid · import/export a backup.");
-        else if (count) showDevice("Device files restored · native OPEN PROJECT / LOAD WAV.");
+        else if (count) showDevice("Device files restored · native OPEN SLOT / LOAD WAV.");
     }
 
     function serviceFiles() {
-        for (const slot of [PROJECT, SAMPLE]) {
+        for (const slot of slots) {
             if (versions[slot] === wasm._riddim_file_revision(slot)) continue;
             const durable = persistFile(slot);
             showDevice(durable ? "Device file saved locally · export a project backup any time."
@@ -284,9 +292,9 @@
         input.value = "";
         if (!f || !wasm) return;
         const generation = ++importGeneration[slot];
-        const allowed = slot === PROJECT ? /\.project$/i : /\.wav(e)?$/i;
+        const allowed = slot !== SAMPLE ? /\.project$/i : /\.wav(e)?$/i;
         if (!allowed.test(f.name) || !f.size || f.size > wasm._riddim_file_capacity(slot)) {
-            showDevice(slot === PROJECT ? "Choose a bounded .project file."
+            showDevice(slot !== SAMPLE ? "Choose a bounded .project file."
                 : "Choose PCM16 .wav, mono/stereo, max 32768 samples (66 KB file)." );
             return;
         }
@@ -295,7 +303,7 @@
             if (generation !== importGeneration[slot]) return;
             if (!stageFile(slot, bytes)) throw Error("File exceeds virtual device capacity");
             const durable = persistFile(slot);
-            const next = slot === PROJECT ? "Open PROJECT → OPEN PROJECT" : "Open SAMPLER → LOAD WAV";
+            const next = slot !== SAMPLE ? "Open PROJECT → select slot " + (slot || 1) + " → OPEN SLOT" : "Open SAMPLER → LOAD WAV";
             showDevice((durable ? "File imported locally. " : "File imported in memory only. ") + next + " to validate and load.");
         } catch (e) {
             if (generation === importGeneration[slot]) showDevice(e.message || "Device file import failed");
@@ -306,27 +314,43 @@
         if (!wasm) return;
         const bytes = fileBytes(slot);
         if (!bytes.length) {
-            showDevice(slot === PROJECT ? "Save a project in native PROJECT before exporting."
+            showDevice(slot !== SAMPLE ? "Save a project in native PROJECT before exporting."
                 : "No staged WAV file. Import WAV or save a project to export a recorded sample with the song.");
             return;
         }
-        const url = URL.createObjectURL(new Blob([bytes], {type:slot === PROJECT ? "application/octet-stream" : "audio/wav"}));
+        const url = URL.createObjectURL(new Blob([bytes], {type:slot !== SAMPLE ? "application/octet-stream" : "audio/wav"}));
         const a = document.createElement("a");
         a.href = url;
-        a.download = slot === PROJECT ? "riddim-v2.project" : "riddim-sample.wav";
+        // RV2P encodes the song title immediately after the 20-byte header.
+        // Never trust a filename from imported bytes: restrict to safe ASCII.
+        let name = "riddim-v2";
+        if (bytes.length > 21 && bytes[0]===82 && bytes[1]===86 && bytes[2]===50 && bytes[3]===80 &&
+            bytes[20] > 0 && bytes[20] < 48 && 21+bytes[20] <= bytes.length) {
+            const title = String.fromCharCode(...bytes.subarray(21,21+bytes[20]))
+                .toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+            if(title && title !== "riddim") name = title;
+        }
+        a.download = slot !== SAMPLE ? name + ".project" : "riddim-sample.wav";
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
-        showDevice(slot === PROJECT ? "Project export requested · keep the downloaded .project as backup."
+        showDevice(slot !== SAMPLE ? "Project export requested · keep the downloaded .project as backup."
             : "WAV export requested · keep the downloaded file as backup.");
     }
 
-    document.getElementById("importProject").onclick = () => document.getElementById("projectFile").click();
+    document.getElementById("importProject").onclick = () => {
+        pendingProjectSlot = projectSlot();
+        document.getElementById("projectFile").click();
+    };
     document.getElementById("importSample").onclick = () => document.getElementById("sampleFile").click();
-    document.getElementById("projectFile").onchange = e => void importFile(PROJECT, e.target);
+    document.getElementById("projectFile").onchange = e => {
+        const slot = pendingProjectSlot ?? projectSlot();
+        pendingProjectSlot = null;
+        void importFile(slot, e.target);
+    };
     document.getElementById("sampleFile").onchange = e => void importFile(SAMPLE, e.target);
-    document.getElementById("exportProject").onclick = () => exportFile(PROJECT);
+    document.getElementById("exportProject").onclick = () => exportFile(projectSlot());
     document.getElementById("exportSample").onclick = () => exportFile(SAMPLE);
 
     // Explicit, local microphone permission. Browser input is never mixed
@@ -501,7 +525,8 @@
             step:wasm._riddim_playhead(), selected:wasm._riddim_selected(), tracks:wasm._riddim_tracks(),
             view:wasm._riddim_view(), frames:wasm._riddim_frames(), blocks, underruns,
             audioState:ctx?.state || "locked", driver, output, nativePeak,
-            projectBytes:wasm._riddim_file_size(PROJECT), projectRevision:wasm._riddim_file_revision(PROJECT),
+            projectSlot:projectIndex(), bpm:wasm._riddim_bpm?.(), patterns:wasm._riddim_patterns?.(),
+            projectBytes:wasm._riddim_file_size(projectSlot()), projectRevision:wasm._riddim_file_revision(projectSlot()),
             sampleBytes:wasm._riddim_file_size(SAMPLE), sampleRevision:wasm._riddim_file_revision(SAMPLE),
             captureEnabled:!!wasm._riddim_capture_enabled(), captureActive:!!wasm._riddim_capture_active(),
             captureFrames:wasm._riddim_capture_frames(), micArmed:!!micStream} : null,

@@ -58,9 +58,10 @@ const legacy=Buffer.from([...fs.readFileSync(path.join(__dirname,"fixtures/riddi
             await page.mouse.move(p.x,p.y);await page.mouse.down();await page.waitForTimeout(80);
             await page.mouse.up();await page.waitForTimeout(190);
         };
-        assert.equal((await read()).tracks,4);
-        assert.equal((await read()).view,3);
-        assert.deepEqual(await page.evaluate(()=>[0,1,2,3].map(i=>riddimNative.steps(i))),[0x1111,0x0101,0x4444,0xffff]);
+        assert.equal((await read()).tracks,9);
+        assert.equal((await read()).view,7);
+        assert.equal((await read()).bpm,84);
+        assert.equal((await read()).patterns,5);
         const screenshot=async(name)=>page.locator("#screen").screenshot({path:path.resolve(__dirname,"../build/"+name)});
         const light=await screenshot("riddim-native-light.png");
         // The first real tablet tap must unlock on release, not mouse-down.
@@ -79,6 +80,36 @@ const legacy=Buffer.from([...fs.readFileSync(path.join(__dirname,"fixtures/riddi
             const data=new Uint8Array(a.fftSize);a.getByteTimeDomainData(data);
             return data.some(v=>Math.abs(v-128)>3);
         });
+        const workspace=async(x,y,id)=>{
+            if((await read()).view!==1)await tap(350,510);
+            await page.waitForFunction(()=>riddimNative.state()?.view===1);
+            await tap(x,y);
+            await page.waitForFunction(v=>riddimNative.state()?.view===v,id);
+        };
+        // Save all five factory projects independently via native touch.
+        for(let n=0;n<5;n++){
+            await workspace(596,332,8);
+            await tap(169+n%3*309,199+Math.floor(n/3)*44);
+            await page.waitForFunction(i=>riddimNative.state()?.view===7&&riddimNative.state()?.projectSlot===i,n);
+            assert.equal((await read()).bpm,[84,124,150,155,200][n]);
+            assert(!(await read()).playing);
+            await workspace(596,332,8);
+            await tap(245,402);
+            const key=n?"pocketos.riddim-studio.project.slot"+(n+1)+".v1":"pocketos.riddim-studio.project.v1";
+            await page.waitForFunction(k=>!!localStorage.getItem(k),key);
+        }
+        await tap(259,331);await tap(712,402);
+        assert.equal((await read()).bpm,84);
+        await screenshot("riddim-native-factory.png");
+        // Preserve the full previous V2 test using the bonus groove.
+        await tap(787,243);
+        await page.waitForFunction(()=>riddimNative.state()?.view===3&&riddimNative.state()?.tracks===4);
+        await workspace(596,332,8);
+        await tap(259,331);await tap(493,510);
+        assert.equal((await read()).view,3);
+        assert.deepEqual(await page.evaluate(()=>[0,1,2,3].map(i=>riddimNative.steps(i))),[0x1111,0x0101,0x4444,0xffff]);
+        await tap(365,30);
+        await page.waitForFunction(()=>riddimNative.state()?.playing && riddimNative.state()?.nativePeak>.003);
         const beforeRetry=(await read()).blocks;
         await page.locator("#audio").click();
         await page.waitForFunction(n=>riddimNative.state()?.blocks>n,beforeRetry);
@@ -113,12 +144,6 @@ const legacy=Buffer.from([...fs.readFileSync(path.join(__dirname,"fixtures/riddi
         assert.equal((await read()).view,3);
         assert.equal(await page.evaluate(()=>riddimNative.steps(1)),0x0103);
         assert((await read()).playing);
-        const workspace=async(x,y,id)=>{
-            if((await read()).view!==1)await tap(350,510);
-            await page.waitForFunction(()=>riddimNative.state()?.view===1);
-            await tap(x,y);
-            await page.waitForFunction(v=>riddimNative.state()?.view===v,id);
-        };
         await workspace(130,332,6); // Mixer while playback continues.
         assert((await read()).playing);
         await screenshot("riddim-native-mixer.png");
@@ -178,8 +203,10 @@ const legacy=Buffer.from([...fs.readFileSync(path.join(__dirname,"fixtures/riddi
         await page.reload();
         await page.waitForFunction(()=>riddimNative.state()?.ready,{},{timeout:20000});
         await page.waitForTimeout(1000);
-        assert.equal((await read()).tracks,4);
+        assert.equal((await read()).tracks,9);
+        assert.equal((await read()).bpm,84);
         assert.equal((await read()).projectBytes,legacy.length);
+        assert(await page.evaluate(()=>!!localStorage.getItem("pocketos.riddim-studio.project.slot5.v1")));
         assert.equal((await read()).sampleBytes,wav.length);
         await workspace(596,332,8);
         await tap(712,402);

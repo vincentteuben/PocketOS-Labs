@@ -4,10 +4,10 @@ const fs=require('node:fs');const vm=require('node:vm');const assert=require('no
 const script=fs.readFileSync(require('node:path').join(__dirname,'../web/riddim-native/app.js'),'utf8');
 const memory=new Map();const downloads=[];const fakeTrack={enabled:false,stopCalled:false,stop(){this.stopCalled=true}};
 function makeModule(){
- const heap=new Uint8Array(3000000), caps=[524288,66048], files=[1040000,1900000], versions=[0,0], sizes=[0,0];
- let allowed=false, armed=false,count=0, capture=[];
+ const heap=new Uint8Array(3600000), caps=[524288,66048,110000,110000,110000,110000,110000], files=[1040000,1900000,3000000,3110000,3220000,3330000,3440000], versions=caps.map(()=>0), sizes=caps.map(()=>0);
+ let allowed=false, armed=false,count=0, capture=[], selectedSlot=0;
  return {HEAPU8:heap,HEAP16:new Int16Array(heap.buffer),HEAPU16:new Uint16Array(heap.buffer),_riddim_start:()=>1,_riddim_step:()=>{},_riddim_frames:()=>1,_riddim_pixels:()=>0,_riddim_ready:()=>1,_riddim_pcm:()=>2000000,
- _riddim_playing:()=>0,_riddim_playhead:()=>0,_riddim_selected:()=>0,_riddim_tracks:()=>4,_riddim_view:()=>3,_riddim_touch:()=>{},_riddim_cancel:()=>{},_riddim_value:()=>0,_riddim_steps:()=>0x1111,_riddim_preset:()=>0,
+ _riddim_playing:()=>0,_riddim_playhead:()=>0,_riddim_selected:()=>0,_riddim_tracks:()=>4,_riddim_project_slot:()=>selectedSlot,selectSlot:n=>{selectedSlot=n},_riddim_view:()=>3,_riddim_touch:()=>{},_riddim_cancel:()=>{},_riddim_value:()=>0,_riddim_steps:()=>0x1111,_riddim_preset:()=>0,
  _riddim_file_size:i=>sizes[i],_riddim_file_capacity:i=>caps[i],_riddim_file_revision:i=>versions[i],_riddim_file_data:i=>files[i],_riddim_file_buffer:()=>2120000,_riddim_file_import:(i,n)=>{heap.copyWithin(files[i],2120000,2120000+n);sizes[i]=n;versions[i]++;return 1},
  _riddim_capture_enable:b=>{allowed=!!b;if(!allowed)armed=false},_riddim_capture_enabled:()=>allowed,_riddim_capture_active:()=>armed,_riddim_capture_frames:()=>count,_riddim_capture_buffer:()=>2700000,_riddim_capture_capacity:()=>4096,_riddim_capture_feed:(n,r)=>{if(!armed||!allowed||r<8000)return 0;count+=n;capture.push(...new Int16Array(heap.buffer,2700000,n));return 1},
  record:()=>{if(allowed){armed=true;count=0}}, stop:()=>{armed=false}, saved:()=>{heap.set([4,3,2,1],files[0]);sizes[0]=4;versions[0]++}, captured:()=>capture};
@@ -33,7 +33,13 @@ const selectFile=async(v,id,name,data)=>{const target=v.el(id);target.files=[{na
  v=start();await v.drain();v.frame();assert.equal(v.context.riddimNative.state().projectBytes,3);assert.equal(v.context.riddimNative.state().sampleBytes,4);
  v.wasm.saved();v.frame();assert.equal(memory.get('pocketos.riddim-studio.project.v1'),'BAMCAQ==');
  v.el('exportProject').onclick();assert.deepEqual([...new Uint8Array(await downloads[0].arrayBuffer())],[4,3,2,1]);assert.equal(downloads[1].download,'riddim-v2.project');
+ v.wasm.selectSlot(2);
+ await selectFile(v,'projectFile','slot3.project',[8,9,10]);assert.equal(v.context.riddimNative.state().projectBytes,3);assert.equal(memory.get('pocketos.riddim-studio.project.slot3.v1'),'CAkK');
+ v.wasm.selectSlot(0);assert.equal(v.context.riddimNative.state().projectBytes,4);
  v.el('exportSample').onclick();assert.deepEqual([...new Uint8Array(await downloads[2].arrayBuffer())],[82,73,70,70]);assert.equal(downloads[3].download,'riddim-sample.wav');
+ v=start();await v.drain();v.frame();v.wasm.selectSlot(2);
+ assert.equal(v.context.riddimNative.state().projectBytes,3);v.wasm.selectSlot(0);
+ assert.equal(v.context.riddimNative.state().projectBytes,4);
  v.el('microphone').listeners.click();await v.drain();assert.equal(v.inputRequests(),1);assert(v.context.riddimNative.state().captureEnabled);assert(!fakeTrack.enabled);assert.equal(v.context.riddimNative.state().captureFrames,0);
  const out=new Float32Array([1,1,1]);const input=new Float32Array([-1,0,1]);const event={outputBuffer:{numberOfChannels:1,getChannelData:()=>out},inputBuffer:{sampleRate:44100,getChannelData:()=>input}};
  v.processor().onaudioprocess(event);assert.equal(v.context.riddimNative.state().captureFrames,0);assert(out.every(x=>x===0));

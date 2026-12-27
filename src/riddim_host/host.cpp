@@ -31,13 +31,19 @@ void* render_user = nullptr;
 
 std::array<uint8_t, PROJECT_CAPACITY> project_bytes{};
 std::array<uint8_t, SAMPLE_CAPACITY> sample_bytes{};
+std::array<std::array<uint8_t, riddim::v2::ProjectCodec::max_bytes>, 5> extra_projects{};
 struct File {
     uint8_t* data;
     size_t capacity, size = 0;
     uint32_t revision = 0;
 };
-std::array<File, 2> files{{ { project_bytes.data(), project_bytes.size() },
-    { sample_bytes.data(), sample_bytes.size() } }};
+std::array<File, 7> files{{ { project_bytes.data(), project_bytes.size() },
+    { sample_bytes.data(), sample_bytes.size() },
+    { extra_projects[0].data(), extra_projects[0].size() },
+    { extra_projects[1].data(), extra_projects[1].size() },
+    { extra_projects[2].data(), extra_projects[2].size() },
+    { extra_projects[3].data(), extra_projects[3].size() },
+    { extra_projects[4].data(), extra_projects[4].size() } }};
 
 bool microphone_enabled = false;
 void ( *receive )( void*, const int16_t*, size_t, uint32_t ) = nullptr;
@@ -53,7 +59,14 @@ bool path_slot( const char* path, FileSlot& slot ) {
     if ( !path ) return false;
     if ( std::strcmp( path, "apps/riddim-v2.project" ) == 0 ) slot = FileSlot::Project;
     else if ( std::strcmp( path, "apps/riddim-sample.wav" ) == 0 ) slot = FileSlot::Sample;
-    else return false;
+    else {
+        for ( unsigned n = 1; n < riddim_live::factory::Count; ++n ) {
+            if ( std::strcmp( path, riddim_live::factory::projectPath( n ) ) == 0 ) {
+                slot = FileSlot( n + 1 ); return true;
+            }
+        }
+        return false;
+    }
     return true;
 }
 
