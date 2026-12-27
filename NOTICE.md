@@ -15,15 +15,18 @@
   instrumental created specifically for this project, not the DOOM
   soundtrack or a recreation of its music. It is included for use with this
   experiment; the original supplied file is not required for playback.
-- The project includes no Doom game data, copyrighted levels, characters,
-  sprites, WADs or original music. Any engine game data is provided by the
-  operator and must be lawfully usable.
+- The sole distributed DOOM game-data file is the original, unmodified
+  shareware v1.8 IWAD supplied by the maintainer. See
+  [DOOM shareware notice](assets/doom-shareware/NOTICE.md) for its identity,
+  copyright and redistribution clarification. It is not MIT/GPL source.
+  No other IWAD or game data is distributed; operator-selected files stay local.
 
 - The linked browser target (PocketOS Core + Doomgeneric) and Labs browser
   adapter are distributed under GPL-2.0-or-later, with the original MIT and
   GPL source notices retained. The source bundle accompanies the WASM site.
-  WebAudio plays only game data selected by the operator. It includes a
-  generic MUS playback implementation, no bundled score or instrument samples.
+  WebAudio plays the original shareware or operator-selected game data
+  from its IWAD using generic MUS/FM playback. No score or instrument
+  samples are embedded in the engine or GPL source archive.
 
 - **RIZZISTA** (`src/apps/koper`, `src/koper_host`, `web/koper`, `tests/koper`,
   `examples/koper`, `tools/build_koper.py`) is original work under the MIT

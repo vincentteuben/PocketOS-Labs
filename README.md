@@ -11,7 +11,7 @@ production PocketOS repository, Contracts, ATUM or RAITH.
 A Linux native PocketOS app for running an unmodified, separately built
 [doomgeneric](https://github.com/ozkl/doomgeneric) engine process. This project
 implements original adapter code only. It ships no original game data, levels,
-artwork, sound effects or soundtrack. Bring a WAD that you are authorized to
+artwork, sound effects or soundtrack in its native engine adapter. Bring a WAD that you are authorized to
 use. No download of game data is automated. The external process uses normal
 host privileges: process separation is not a security sandbox.
 
@@ -67,7 +67,8 @@ See [architecture and qualification](doc/ENGINE_LAB.md), the editable
 - Never write to the protected PocketOS repository.
 - Respect pinned contracts and public interfaces. Record limitations honestly.
 - Keep experimental changes here, with design and tests. No generated build
-  products, source archives, original game files, or private credentials.
+  products, source archives, or private credentials. No original game files
+  except the single pinned, unmodified shareware IWAD and its notice.
 - C++17, readable functions, explicit includes, PocketOS spacing and blank
   lines between independent operations. Third-party source is never reformatted.
 - Labs' FAST gate is not PocketOS's production FAST or hardware acceptance.
@@ -81,13 +82,17 @@ its upstream license. See [LICENSE](LICENSE) and [NOTICE](NOTICE.md).
 The **Labs browser target** links the pinned PocketOS Core and separately
 licensed external engine in a WASM module. It uses the RGB565 app compositor
 and a virtual display; no change to PocketOS main or the RAITH targets is
-necessary. Open the Labs Pages deployment in Safari, select your authorized
-DOOM / DOOM II IWAD in Files, and tap **Start met geluid**. The WAD is read
-into WebAssembly memory, never uploaded or persisted by the site.
+necessary. Open the Labs Pages deployment in Safari and tap **Start met geluid**.
+The original maintainer-supplied DOOM shareware v1.8 IWAD is automatically
+selected and preloaded; its pinned SHA-256 is checked before caching in
+browser Cache Storage. On subsequent visits it is read from the local cache.
+Choose another authorized DOOM / DOOM II IWAD in Files at any time before
+starting, or switch back to shareware. Your own file is read into WebAssembly
+memory, never uploaded or persistently cached by the site.
 
 Multitouch, keyboard, measured framebuffer presentation FPS, and WebAudio
 are provided by browser adapters. Exact engine sound-effect samples and
-the user-supplied MUS score are played from the WAD. Music uses a generic
+the MUS score are played from the selected IWAD. Music uses a generic
 two-operator WebAudio FM synth (FM128): 128 original GM-ordered patches,
 independent amplitude/modulation envelopes, and 47 synthesized drum voices.
 The 48-voice limit counts logical notes, not FM operators. It is inspired by
@@ -100,10 +105,13 @@ on iOS. Start or **Test geluid** resumes WebAudio during the actual trusted
 tap, selects the playback audio session where supported, and plays a brief
 diagnostic tone. The footer's **Audio: direct/media** switches output paths;
 the diagnostic reports measured digital peak and effect/song/voice counters
-(not proof of an audible device speaker). An owner-private deployment can
-provide a same-origin `default-iwad.json` with a `demo/*.wad` path to
-an operator-supplied file; otherwise manual IWAD selection is required.
-Public artifacts remain WAD-free. The original 35 Hz game simulation and display FPS are different
+(not proof of an audible device speaker). The Pages build provides a
+same-origin `default-iwad.json` with the exact
+shareware path, length and SHA-256. A legacy private deployment without a
+hash still loads its configured WAD on demand without persistent caching.
+Storage denial or eviction falls back to a verified network fetch.
+This caches the IWAD, not the entire site for offline play. The original
+35 Hz game simulation and display FPS are different
 metrics. Device acceptance on actual iPad hardware remains separate.
 
 Build with a clean Emscripten 3.1.74 environment:
@@ -116,7 +124,9 @@ python3 -m http.server 8080 --directory build/web
 ```
 
 All source and licenses for the linked WASM distribution are included as
-`source.zip`. The CI artifact and the Pages deployment contain no WAD.
+`source.zip`, which remains WAD-free. The Pages and browser artifact contain
+only the exact unmodified shareware IWAD and its separate notice.
+See [shareware notice](assets/doom-shareware/NOTICE.md).
 
 ### Experiment 003 — Silk console
 

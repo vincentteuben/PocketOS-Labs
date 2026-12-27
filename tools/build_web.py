@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import zipfile
+from shareware import stage_shareware
 
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE_PIN = "e257a09527062bfb986b6e5e0780839b6cbd5b71"
@@ -75,10 +76,11 @@ def main():
         "-sASYNCIFY=1", "-sASYNCIFY_STACK_SIZE=65536", "-sFORCE_FILESYSTEM=1",
         "-sEXPORTED_RUNTIME_METHODS=['FS','ccall']", "-o", str(output / "engine.js"))
 
-    for name in ("index.html", "style.css", "audio.js", "app.js", "manifest.webmanifest"):
+    for name in ("index.html", "style.css", "audio.js", "iwad.js", "app.js", "manifest.webmanifest"):
         shutil.copyfile(ROOT / "web" / name, output / name)
 
     shutil.copytree(ROOT / "web/riddim", output / "riddim", dirs_exist_ok=True)
+    stage_shareware(output)
 
     # Distribute the complete corresponding engine and Core source alongside
     # the linked GPL browser build, without any user game data.
@@ -92,6 +94,8 @@ def main():
                            (core / "LICENSE", "PocketOS/LICENSE"),
                            (ROOT / "licenses/GPL-2.0.txt", "PocketOS-Labs/licenses/GPL-2.0.txt"),
                            (ROOT / "tools/build_web.py", "PocketOS-Labs/tools/build_web.py"),
+                           (ROOT / "tools/shareware.py", "PocketOS-Labs/tools/shareware.py"),
+                           (ROOT / "assets/doom-shareware/NOTICE.md", "PocketOS-Labs/assets/doom-shareware/NOTICE.md"),
                            (ROOT / "NOTICE.md", "PocketOS-Labs/NOTICE.md"),
                            (ROOT / "README.md", "PocketOS-Labs/README.md")]:
             if path.is_file():

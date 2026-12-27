@@ -13,7 +13,8 @@
 <link rel="stylesheet" href="style.css?v=silk1">
 <script defer src="audio.js?v=fm128-2"></script>
 <script defer src="engine.js?v=silk1"></script>
-<script defer src="app.js?v=fm128-1"></script>
+<script defer src="iwad.js?v=shareware1"></script>
+<script defer src="app.js?v=shareware1"></script>
 </head>
 <body>
 <header>
@@ -24,9 +25,10 @@
 <section id="setup">
   <h1>PocketOS Labs</h1>
   <p><a href="riddim/">Open RIDDIM Live Synth</a></p>
-  <p id="wadIntro">Kies je eigen DOOM- of DOOM II-WAD. Het bestand blijft op dit apparaat.</p>
+  <p id="wadIntro">De standaard-WAD wordt gezocht. Je kunt ook een eigen IWAD kiezen.</p>
   <label class="picker">Kies andere WAD<input id="wad" type="file" accept=".wad,application/octet-stream"></label>
-  <p id="fileName" class="muted">Geen WAD geselecteerd</p>
+  <p id="fileName" class="muted">Standaard-WAD zoeken…</p>
+  <button id="useDefault" hidden>Gebruik DOOM Shareware</button>
   <button id="start" disabled>Start PocketOS met geluid</button>
   <p class="muted">Start de echte Silk Launcher. Tik op DOOM. F1: HOME · F2: PULSE · F10: fullscreen.</p>
 </section>

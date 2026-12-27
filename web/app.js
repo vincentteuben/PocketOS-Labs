@@ -1,4 +1,4 @@
-// PocketOS Labs - browser controls. Game data never leaves this origin's memory.
+// PocketOS Labs - browser controls. User-selected IWADs never leave this device.
 // SPDX-License-Identifier: GPL-2.0-or-later
 "use strict";
 
@@ -26,6 +26,7 @@ const keyboard = new Map([
     ["Digit1", 10], ["Digit2", 11], ["Digit3", 12], ["Digit4", 13], ["Digit5", 14], ["Digit6", 15]
 ]);
 let moduleInstance, file = null, defaultWad = null, running = false, started = false;
+let defaultLoad = null, defaultResult = null, defaultFailed = false, starting = false;
 // Actual mode is read from the pinned Silk host after each serialized loop.
 const MODE = {BOOT: 0, LAUNCHER: 1, DOOM: 2, PULSE: 3, OTHER: 4, TRANSITION: 5};
 let mode = MODE.BOOT, immersive = false, touchOverlay = false, shellPointer = null;
@@ -68,22 +69,47 @@ function updateAudioDiagnostic() {
 
 setInterval(updateAudioDiagnostic, 50);
 
-// Only the owner-private deployment supplies this manifest. Public Labs
-// distributions remain asset-free and accept operator-selected files.
+function refreshWadSelection() {
+    const busy = starting || started;
+    $("wad").disabled = busy;
+    $("useDefault").hidden = !file || !defaultWad;
+    $("useDefault").disabled = busy;
+    $("start").disabled = busy || (!file && !defaultWad);
+    if (file) $("fileName").textContent = file.name;
+    else if (!defaultWad) $("fileName").textContent = "Geen WAD geselecteerd";
+    else if (defaultResult) $("fileName").textContent = "DOOM Shareware · " +
+        (defaultResult.cached ? "lokaal gecachet" : "gereed");
+    else if (defaultFailed) $("fileName").textContent = "DOOM Shareware · tik op Start om opnieuw te proberen";
+    else $("fileName").textContent = "DOOM Shareware · " + (defaultLoad ? "laden…" : "geselecteerd");
+}
+
+function preloadDefaultWad() {
+    if (!defaultLoad) {
+        defaultFailed = false;
+        defaultLoad = WadCache.load(defaultWad, document.baseURI).then(result => {
+            defaultResult = result;
+            refreshWadSelection();
+            return result;
+        }, () => {
+            defaultLoad = null;
+            defaultFailed = true;
+            refreshWadSelection();
+            return null;
+        });
+        refreshWadSelection();
+    }
+    return defaultLoad;
+}
+
 async function discoverDefaultWad() {
-    try {
-        const response = await fetch("default-iwad.json", {cache: "no-store"});
-        if (!response.ok) return;
-        const config = await response.json();
-        if (typeof config.path !== "string" || !/^demo\/[a-zA-Z0-9._-]+\.wad$/i.test(config.path)) return;
-        defaultWad = config;
-        if (!file) {
-            $("fileName").textContent = "DOOM Shareware geselecteerd";
-            $("wadIntro").textContent = "Start PocketOS met DOOM Shareware, of kies een eigen WAD.";
-            $("start").disabled = false;
-            $("start").textContent = "Start PocketOS met geluid";
-        }
-    } catch { /* No bundled file in the public build. */ }
+    defaultWad = await WadCache.discover(document.baseURI);
+    $("wadIntro").textContent = defaultWad ?
+        "DOOM Shareware is standaard geselecteerd. Je kunt ook een eigen WAD kiezen." :
+        "Kies je eigen DOOM- of DOOM II-WAD. Het bestand blijft op dit apparaat.";
+    refreshWadSelection();
+    // Start the verified public download early; preserve the on-demand
+    // behaviour of an older private deployment or a CI fixture.
+    if (defaultWad && defaultWad.sha256) preloadDefaultWad();
 }
 discoverDefaultWad();
 
@@ -257,8 +283,12 @@ document.addEventListener("visibilitychange", () => {
 
 $("wad").addEventListener("change", () => {
     file = $("wad").files[0] || null;
-    $("fileName").textContent = file ? file.name : defaultWad ? "DOOM Shareware geselecteerd" : "Geen WAD geselecteerd";
-    $("start").disabled = !file && !defaultWad;
+    refreshWadSelection();
+});
+$("useDefault").addEventListener("click", () => {
+    $("wad").value = "";
+    file = null;
+    refreshWadSelection();
 });
 
 async function validWad(file) {
@@ -282,8 +312,10 @@ async function validWad(file) {
 }
 
 $("start").addEventListener("click", async () => {
-    if ((!file && !defaultWad) || started) return;
-    $("start").disabled = true;
+    if ((!file && !defaultWad) || started || starting) return;
+    starting = true;
+    let selected = file;
+    refreshWadSelection();
     status("PocketOS en geluid starten…");
     try {
         // A missing audio route must not prevent the known-good game from starting.
@@ -291,11 +323,10 @@ $("start").addEventListener("click", async () => {
         try { await audio.unlock({test: true}); }
         catch (error) { audio.lastError = String(error.message || error); showAudioDiagnostic(); }
 
-        let selected = file;
         if (!selected) {
-            const response = await fetch(defaultWad.path);
-            if (!response.ok) throw Error("Standaard-WAD niet beschikbaar; kies je eigen bestand.");
-            selected = await response.blob();
+            const result = await preloadDefaultWad();
+            if (!result) throw Error("Standaard-WAD niet beschikbaar; probeer opnieuw of kies je eigen bestand.");
+            selected = result.blob;
         }
         const bytes = await validWad(selected);
         moduleInstance = await createDoomLab({
@@ -318,8 +349,10 @@ $("start").addEventListener("click", async () => {
         requestAnimationFrame(loop);
     } catch (error) {
         status(String(error && error.message || error) + (started ? " · Herlaad om opnieuw te proberen." : ""));
-        $("start").disabled = started || (!file && !defaultWad);
         if (started) $("reset").hidden = false;
+    } finally {
+        starting = false;
+        refreshWadSelection();
     }
 });
 

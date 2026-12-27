@@ -25,6 +25,8 @@ case "${1:-fast}" in
             node tests/first_contact_test.cjs --schema-only
             node tests/todo_mesh_test.cjs --schema-only
         fi
+        python3 tools/shareware.py
+        node tests/wad_cache_test.cjs
         node tests/web_audio_test.cjs
         node tests/riddim_test.cjs
         node tests/permanent_contact_test.mjs

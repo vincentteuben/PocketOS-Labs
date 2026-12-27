@@ -10,18 +10,23 @@ execFileSync(process.execPath, [path.join(__dirname, "web_fm_test.cjs")], {stdio
 
 (async () => {
     const root = path.resolve(__dirname, "../build/web");
-    const mime = {".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".wasm": "application/wasm"};
+    const mime = {".html": "text/html", ".js": "application/javascript", ".css": "text/css",
+        ".wasm": "application/wasm", ".json": "application/json"};
+    let wadRequests = 0, rejectWad = false, rejectManifest = false;
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, "default-iwad.json"), "utf8"));
     const server = http.createServer((req, res) => {
         const pathname = new URL(req.url, "http://localhost").pathname;
-        if (process.env.WAD_PATH && pathname === "/default-iwad.json") {
-            res.setHeader("Content-Type", "application/json");
-            res.end(JSON.stringify({path: "demo/doom1.wad"}));
-            return;
+        if (pathname === "/default-iwad.json" && rejectManifest) {
+            res.writeHead(503); res.end(); return;
         }
-        const file = process.env.WAD_PATH && pathname === "/demo/doom1.wad"
-            ? process.env.WAD_PATH
-            : path.join(root, pathname === "/" ? "index.html" : path.basename(pathname));
-        if (!fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
+        if (pathname === "/" + manifest.path) {
+            wadRequests++;
+            if (rejectWad) { res.writeHead(503); res.end(); return; }
+        }
+        const file = path.resolve(root, pathname === "/" ? "index.html" : "." + pathname);
+        if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+            res.writeHead(404); res.end(); return;
+        }
         res.setHeader("Content-Type", mime[path.extname(file)] || "application/octet-stream");
         fs.createReadStream(file).pipe(res);
     });
@@ -34,11 +39,23 @@ execFileSync(process.execPath, [path.join(__dirname, "web_fm_test.cjs")], {stdio
         page.on("pageerror", e => errors.push(e.message));
         await page.goto("http://127.0.0.1:" + server.address().port);
         await page.waitForFunction(() => typeof createDoomLab === "function" && typeof LabAudio === "function");
+        await page.waitForFunction(() => document.querySelector("#fileName").textContent.includes("lokaal gecachet"));
+        assert.equal(wadRequests, 1);
+        assert(!(await page.locator("#start").isDisabled()));
+        // The entire page is still served; both data endpoints are unavailable.
+        // Reload must find the verified default in browser Cache Storage.
+        rejectWad = true; rejectManifest = true;
+        await page.reload();
+        await page.waitForFunction(() => document.querySelector("#fileName").textContent.includes("lokaal gecachet"));
+        assert.equal(wadRequests, 1);
         if (process.env.WAD_PATH) {
-            await page.waitForFunction(() => !document.querySelector("#start").disabled);
-        } else {
-            assert(await page.locator("#start").isDisabled());
+            await page.locator("#wad").setInputFiles(process.env.WAD_PATH);
+            assert.equal(await page.locator("#fileName").textContent(), path.basename(process.env.WAD_PATH));
+            assert(await page.locator("#useDefault").isVisible());
+            await page.locator("#useDefault").click();
+            assert((await page.locator("#fileName").textContent()).includes("lokaal gecachet"));
         }
+        console.log("WebKit shareware: verified preload, one WAD request, cache reload, own file selection/revert PASS");
         await page.locator("#testAudio").click();
         await page.waitForFunction(() => audio.diagnostic().state === "running" && audio.diagnostic().testPeak > 0.01,
             null, {timeout: 10000});
@@ -53,10 +70,13 @@ execFileSync(process.execPath, [path.join(__dirname, "web_fm_test.cjs")], {stdio
             if (!booted || euid !== expected || m._lab_start(1,0) !== 0) return false;
             return typeof m._lab_frames === "function" && typeof m._lab_pixels === "function" && typeof m._lab_shell_mode === "function" && typeof m._lab_game_ticks === "function" && typeof m._lab_boot_euid === "function" && typeof m.FS.writeFile === "function";
         }));
-        if (process.env.WAD_PATH) {
-            // The default file must work without the upload picker.
+        {
+            // The public shareware must work without the upload picker or
+            // another WAD network response.
             await page.locator("#start").click();
             await page.locator("#game").waitFor({state: "visible", timeout: 60000});
+            assert.equal(await page.evaluate(() => moduleInstance.FS.readFile("/game.wad").length), manifest.bytes);
+            assert.equal(wadRequests, 1);
             await page.waitForFunction(() => Number.parseFloat(document.querySelector("#fps").textContent) > 0, {timeout: 30000});
             const waitMode = value => page.waitForFunction(v => moduleInstance._lab_shell_mode() === v,
                 value, {timeout: 20000});
@@ -122,8 +142,20 @@ execFileSync(process.execPath, [path.join(__dirname, "web_fm_test.cjs")], {stdio
             await page.waitForFunction(() => !document.body.classList.contains("immersive"));
             await page.screenshot({path: "build/web-smoke.png"});
         }
+        if (process.env.WAD_PATH) {
+            // The user's choice takes priority over an available default.
+            await page.reload();
+            await page.waitForFunction(() => document.querySelector("#fileName").textContent.includes("lokaal gecachet"));
+            await page.locator("#wad").setInputFiles(process.env.WAD_PATH);
+            await page.locator("#start").click();
+            await page.locator("#game").waitFor({state: "visible", timeout: 60000});
+            assert.equal(await page.evaluate(() => moduleInstance.FS.readFile("/game.wad").length),
+                fs.statSync(process.env.WAD_PATH).size);
+            assert.equal(wadRequests, 1);
+            console.log("WebKit own IWAD override PASS");
+        }
         assert.deepEqual(errors, []);
-        console.log("WebKit smoke PASS", process.env.WAD_PATH ? "(user-supplied IWAD)" : "(WASM initialization)");
+        console.log("WebKit smoke PASS (cached shareware and optional operator IWAD)");
     } finally {
         if (browser) await browser.close();
         server.close();

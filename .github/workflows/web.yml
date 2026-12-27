@@ -25,6 +25,8 @@ jobs:
         run: |
           node --check web/audio.js
           node --check web/app.js
+          node --check web/iwad.js
+          node tests/wad_cache_test.cjs
           node tests/web_audio_test.cjs
       - uses: mymindstorm/setup-emsdk@v14
         with:
@@ -51,7 +53,7 @@ jobs:
           BROWSER=webkit node tests/riddim_browser_test.cjs
           node tests/koper/studio_web_test.cjs
           # Independent BSD Miniwad fixture; only the pinned test blob is downloaded.
-          # Never package it or the operator's IWADs.
+          # Used only to test user file selection; never packaged.
           curl -fsSL 'https://api.github.com/repos/NilFoundation/zkllvm-doom/git/blobs/58a8847775cc6ec2c81e5a3dfc4df86871e2b255' -o /tmp/labs-miniwad.json
           python3 -c "import json,base64; open('/tmp/labs-miniwad.wad','wb').write(base64.b64decode(json.load(open('/tmp/labs-miniwad.json'))['content']))"
           test "$(git hash-object /tmp/labs-miniwad.wad)" = 58a8847775cc6ec2c81e5a3dfc4df86871e2b255
@@ -66,12 +68,11 @@ jobs:
             build/riddim-portrait.png
             build/rizzista-shots/*.png
           if-no-files-found: ignore
-      - name: Check distribution has no game data
+      - name: Check distribution has only the pinned shareware IWAD
         run: |
           test -s build/web/engine.js
           test -s build/web/source.zip
-          test -z "$(find build/web -iname '*.wad' -o -iname '*.dat')"
-          python3 -c "import zipfile; assert not any(n.lower().endswith(('.wad','.dat')) for n in zipfile.ZipFile('build/web/source.zip').namelist())"
+          python3 tools/shareware.py --distribution build/web
       - name: Upload browser build
         uses: actions/upload-artifact@v4
         with:
@@ -98,7 +99,7 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Deploy asset-free browser app
+      - name: Deploy browser app with verified shareware
         id: deployment
         uses: actions/deploy-pages@v4
 
