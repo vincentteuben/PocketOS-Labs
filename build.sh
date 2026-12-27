@@ -29,9 +29,19 @@ case "${1:-fast}" in
         node tests/wad_cache_test.cjs
         node tests/web_audio_test.cjs
         node tests/riddim_test.cjs
+        node tests/riddim_pcm_test.cjs
+        python3 tools/build_riddim.py dsp
         node tests/permanent_contact_test.mjs
         node tests/radio_admin_test.mjs
         node tests/fortress_test.mjs
+        ;;
+    riddim-fast)
+        shift
+        python3 tools/build_riddim.py test "$@"
+        ;;
+    riddim-web)
+        shift
+        python3 tools/build_riddim.py web "$@"
         ;;
     rizzista-fast)
         CXX="${CXX:-c++}" python3 tools/build_koper.py test
@@ -95,8 +105,9 @@ case "${1:-fast}" in
         exec pio run -e raith_linux -t pocketos_run
         ;;
     *)
-        echo "Usage: sh build.sh {fast|rizzista-fast|rizzista-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
+        echo "Usage: sh build.sh {fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
         exit 2
         ;;
 esac
+
 

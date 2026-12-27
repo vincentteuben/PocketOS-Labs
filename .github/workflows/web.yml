@@ -21,6 +21,8 @@ jobs:
         run: sh build.sh fast
       - name: RIZZISTA FAST (Dushi regression and Studio)
         run: CXX=g++ sh build.sh rizzista-fast
+      - name: RIDDIM native PocketGUI FAST
+        run: CXX=g++ sh build.sh riddim-fast
       - name: Web audio and input checks
         run: |
           node --check web/audio.js
@@ -41,6 +43,11 @@ jobs:
           cp build/koper/web/studio.html build/web/rizzista/index.html
           cp build/koper/web/index.html build/web/rizzista/classic.html
           cp build/koper/web/LICENSE build/koper/web/NOTICE.md build/web/rizzista/
+      - name: Build RIDDIM native WASM
+        run: |
+          sh build.sh riddim-web
+          mkdir -p build/web/riddim-native
+          cp -a build/riddim/web/. build/web/riddim-native/
       - name: Upload compiled WASM for diagnostic reproduction
         uses: actions/upload-artifact@v4
         with:
@@ -51,6 +58,7 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.49.1
           npx playwright install --with-deps webkit
           BROWSER=webkit node tests/riddim_browser_test.cjs
+          node tests/riddim_native_web_test.cjs
           node tests/koper/studio_web_test.cjs
           # Independent BSD Miniwad fixture; only the pinned test blob is downloaded.
           # Used only to test user file selection; never packaged.
@@ -66,6 +74,8 @@ jobs:
           path: |
             build/web-*.png
             build/riddim-portrait.png
+            build/riddim-native-*.png
+            build/riddim/theme-*.ppm
             build/rizzista-shots/*.png
           if-no-files-found: ignore
       - name: Check distribution has only the pinned shareware IWAD
@@ -102,4 +112,5 @@ jobs:
       - name: Deploy browser app with verified shareware
         id: deployment
         uses: actions/deploy-pages@v4
+
 
