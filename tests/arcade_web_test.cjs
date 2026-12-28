@@ -22,7 +22,8 @@ const server = http.createServer((req, res) => {
         for (const [name, type] of [["Chromium", chromium], ["WebKit", webkit]]) {
             const browser = await type.launch();
             try {
-                for (const game of ["casibari", "yuana"]) {
+                for (const game of (process.env.LABS_ARCADE_APP ? [process.env.LABS_ARCADE_APP] : ["casibari", "yuana"])) {
+                    assert.ok(["casibari","yuana"].includes(game));
                     const context = await browser.newContext({
                         viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true
                     });

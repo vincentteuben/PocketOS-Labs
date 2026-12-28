@@ -1,0 +1,80 @@
+name: Labs FAST LANE publish
+on:
+  workflow_run:
+    workflows: ['Labs FAST LANE', 'Labs browser WASM']
+    types: [completed]
+    branches: [main, 'sprint/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    # Only trusted main code receives the Pages write token. Fork PR artifacts
+    # never reach this job. Previews must originate from the repository owner.
+    if: >-
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
+         (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.actor.id == 1383650)))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: labs-pages-release
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reconcile current tested candidates under the release lock
+        id: candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/fastlane/publish.py collect
+      - name: Resolve latest successful published site
+        if: steps.candidates.outputs.ready == 'true'
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/supertuxkart/pages-baseline.sh
+      - uses: actions/download-artifact@v4
+        if: steps.candidates.outputs.ready == 'true'
+        with:
+          name: github-pages
+          run-id: ${{ steps.baseline.outputs.run }}
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Validate artifact hashes and preserve unrelated files
+        if: steps.candidates.outputs.ready == 'true'
+        id: overlay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/fastlane/publish.py apply
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.overlay.outputs.changed == 'true'
+        with:
+          retention-days: 90
+          path: site
+      - name: Reject stale candidates before deploying
+        if: steps.overlay.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/fastlane/publish.py check
+      - name: Publish only verified app overlays
+        if: steps.overlay.outputs.changed == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v4

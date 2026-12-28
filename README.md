@@ -6,6 +6,14 @@ Independent experiments for Vincent Teuben's [PocketOS](https://github.com/vince
 Labs has its own main branch. Nothing here is merged, pushed or installed into the
 production PocketOS repository, Contracts, ATUM or RAITH.
 
+## FAST LANE — independent iPad sprints
+
+Work in one `sprint/<name>` branch per experiment. GitHub Actions builds only
+the affected apps, then publishes verified previews under
+`/PocketOS-Labs/preview/<name>/<app>/` without changing stable iPad URLs.
+Use the app-specific FAST target first; merge accepted changes to Labs main.
+See [AGENTS.md](AGENTS.md) and [the FAST LANE architecture](doc/FAST-LANE.md).
+
 ## Experiment 001 — External engine lab
 
 A Linux native PocketOS app for running an unmodified, separately built

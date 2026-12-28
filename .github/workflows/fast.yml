@@ -1,13 +1,36 @@
 name: Labs FAST and engine
 on:
   push:
+    branches: [main]
+    paths: &integration
+      - 'build.sh'
+      - 'src/apps/doomlab/**'
+      - 'src/worker/**'
+      - 'src/runtime/**'
+      - 'tools/build_engine.py'
+      - 'tools/prepare_pocketos.py'
+      - 'tools/build_koper.py'
+      - 'tools/build_riddim.py'
+      - 'tests/bridge_test.cpp'
+      - 'tests/euid_test.cpp'
+      - 'tests/todo_test.cpp'
+      - 'tests/registry_lifetime_test.cpp'
+      - 'tests/runtime_test.cjs'
+      - 'tests/registry_cold_boot_test.cjs'
+      - 'tests/fortress_test.mjs'
+      - 'tests/radio_admin_test.mjs'
+      - 'tests/permanent_contact_test.mjs'
   pull_request:
+    branches: [main]
+    paths: *integration
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   fast:
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
