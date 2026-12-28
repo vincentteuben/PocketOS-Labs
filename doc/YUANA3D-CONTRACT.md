@@ -36,6 +36,33 @@ three lanes of 1800 mm. A row is one place on the track with things to avoid.
 | T4 | A run begins with one crab, one rock, one log and one net, so that each can be learned |
 | T5 | At most 192 things exist at the same time, and nothing appears closer than 100 metres ahead |
 
+## Free levels (`walk.h`)
+
+The main game: levels to walk around in, with a slide and lianas for speed. The run
+above stays in the app as an extra. These rules, the drawings and the levels were
+written before the code.
+
+A level is a map of cells of 2000 mm. A letter is the height of a cell in steps of
+500 mm, or water. The hands give a direction in the world, from -100 to 100 on both
+axes, and a press to jump. Which way the camera looks is not a rule.
+
+| Rule | Promise |
+| --- | --- |
+| W1 | The same level and the same hands give the same walk, bit for bit |
+| W2 | She walks in every direction, equally fast: at most 120 mm in a step |
+| W3 | A step of 500 mm she walks up. Up to 1500 mm she can jump. A higher wall stops her |
+| W4 | Water costs one heart and brings her back to the last parasol, or to the start |
+| W5 | A crab costs one heart, and then 90 steps nothing hurts. Landing on it chases it away |
+| W6 | On the slide she goes faster downhill, up to 300 mm in a step. She can steer and hop but never fall off. At the end she flies on with her speed |
+| W7 | A jump towards a liana grabs it. She swings, and the hands can swing her higher. A jump lets go, and she keeps her speed |
+| W8 | A mango counts once. The door of the lighthouse opens when she has enough of them |
+| W9 | Only the open lighthouse ends a level. Without hearts the level is over |
+
+| Rule | Promise |
+| --- | --- |
+| L1 | Every level can be finished without losing a heart, and every mango in it can be taken on the way |
+| L2 | A map is closed: around it lies water, and every thing stands on dry land, but for lianas and what floats over the slide |
+
 ## The app (`yuana3d.h`)
 
 **Before:** the screen is 320 to 1280 pixels wide and 270 to 1280 high, lying down

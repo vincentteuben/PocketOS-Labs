@@ -5,8 +5,11 @@
 
 // Includes
 #include "../../src/apps/yuana3d/game.h"
+#include "../../src/apps/yuana3d/levels.h"
 #include "cards.h"
 #include "runner.h"
+#include "walk_cards.h"
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -76,6 +79,15 @@ void symbols() {
     svg( "<g id=\"mango\"><path d=\"M20 8Q34 10 32 24Q28 36 17 33Q6 28 10 17Q14 9 20 8z\" fill=\"#ffb52e\"/><path d=\"M20 8Q34 10 32 24Q28 12 20 8z\" fill=\"#ff7a2e\"/><path d=\"M20 9Q22 1 31 3Q28 10 20 9z\" fill=\"#4fb04a\"/></g>\n" );
     svg( "<g id=\"heart\"><path d=\"M20 36L5 20Q1 8 11 6Q17 6 20 12Q23 6 29 6Q39 8 35 20z\" fill=\"#ff4f6d\"/></g>\n" );
     svg( "<g id=\"lost\"><path d=\"M20 36L5 20Q1 8 11 6Q17 6 20 12Q23 6 29 6Q39 8 35 20z\" fill=\"#3d5a64\"/></g>\n" );
+    // What stands in the levels.
+    svg( "<g id=\"palm\"><path d=\"M18 40q4-14 1-24h4q3 12 0 24z\" fill=\"#8a5a2e\"/><path d=\"M21 15Q10 6 2 14Q12 11 21 17Q8 16 6 26Q14 18 21 17Q34 16 36 26Q32 12 21 15Q32 6 39 13Q30 3 21 14Q20 4 11 3Q18 7 21 15z\" fill=\"#2f8f3c\"/></g>\n" );
+    svg( "<g id=\"cactus\"><path d=\"M16 40V6q4-6 8 0V40zM6 14h4v9h7v5H6zM34 11h-4v12h-7v5h11z\" fill=\"#3f9a58\"/><circle cx=\"20\" cy=\"3\" r=\"3\" fill=\"#ec3f7a\"/></g>\n" );
+    svg( "<g id=\"divi\"><path d=\"M22 40l2-14l-9-9l3-2l11 10l-2 15z\" fill=\"#8a5a2e\"/><ellipse cx=\"14\" cy=\"14\" rx=\"13\" ry=\"6\" fill=\"#3f9a48\"/></g>\n" );
+    svg( "<g id=\"bush\"><circle cx=\"14\" cy=\"28\" r=\"10\" fill=\"#2f8f3c\"/><circle cx=\"27\" cy=\"29\" r=\"9\" fill=\"#4fae4f\"/></g>\n" );
+    svg( "<g id=\"parasol\"><path d=\"M19 14h2v26h-2z\" fill=\"#a87b4f\"/><path d=\"M2 18Q20-6 38 18z\" fill=\"#ef4b4b\"/><path d=\"M13 18Q20-10 27 18z\" fill=\"#fff\"/></g>\n" );
+    svg( "<g id=\"tower\"><path d=\"M12 40L15 12h10l3 28z\" fill=\"#faf6ea\"/><path d=\"M13.500 26h13l.8 7H12.700zM14.700 15h10.600l.5 5H14.200z\" fill=\"#e2574b\"/><path d=\"M15 5h10v7H15z\" fill=\"#fff6a0\"/><path d=\"M13 5L20 0L27 5z\" fill=\"#e2574b\"/><path d=\"M17 33h6v7h-6z\" fill=\"#3f7f92\"/></g>\n" );
+    svg( "<g id=\"liana\"><circle cx=\"20\" cy=\"20\" r=\"17\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\" stroke-dasharray=\"6 5\"/><path d=\"M20 4q-7 8 0 16t0 16\" stroke=\"#4fae4f\" stroke-width=\"5\" fill=\"none\"/></g>\n" );
+    svg( "<g id=\"hang\"><path d=\"M22 12L20-6h4l2 18z\" fill=\"#2f8f3c\"/><use href=\"#jump\"/></g>\n" );
     // Yuana as the camera sees her.
     svg( "<g id=\"back\"><path d=\"M13 28v10h5v-8zM27 28v10h-5v-8zM11 20l-4 8l3 1l4-6zM29 20l4 8l-3 1l-4-6z\" fill=\"#2f8f3c\"/><ellipse cx=\"20\" cy=\"24\" rx=\"8\" ry=\"8\" fill=\"#3fae4d\"/><ellipse cx=\"20\" cy=\"11\" rx=\"10\" ry=\"8\" fill=\"#3fae4d\"/>"
         "<circle cx=\"10\" cy=\"8\" r=\"3.500\" fill=\"#fff\"/><circle cx=\"30\" cy=\"7\" r=\"3.500\" fill=\"#ec3f7a\"/><path d=\"M20 0l3 7h-6zM20 7l3 7h-6zM20 14l3 7h-6zM20 21l2 6h-4z\" fill=\"#ff7a2e\"/></g>\n" );
@@ -165,6 +177,115 @@ void start_of_run( int x, int y ) {
     svg( "</g>\n" );
 }
 
+int height_of( char letter ) { return letter == '~' ? -1 : letter >= 'a' ? letter - 'a' + 10 : letter - '0'; }
+
+const char* stands( char letter ) {
+    switch ( letter ) {
+    case 'Y': return "run";
+    case 'F': return "tower";
+    case 'C': return "parasol";
+    case 'm': return "mango";
+    case 'k': return "crab";
+    case 'L': return "liana";
+    case 'p': return "palm";
+    case 'c': return "cactus";
+    case 'd': return "divi";
+    case 'r': return "rock";
+    case 'b': return "bush";
+    default: return nullptr;
+    }
+}
+
+// A level from above. Higher ground is lighter and has a dark edge towards the viewer.
+void map( const Level& level, int x, int y ) {
+    const int cell = 560 / level.columns;
+    x += ( 560 - cell * level.columns ) / 2;
+    svg( "<g id=\"level-%d\">\n", int( &level - LEVELS ) + 1 );
+    box( x, y, cell * level.columns, cell * level.rows, 8, "#2fb8c4" );
+    for ( int row = 0; row < level.rows; ++row )
+        for ( int column = 0; column < level.columns; ++column ) {
+            const int high = height_of( level.ground[row][column] );
+            if ( high < 0 ) continue;
+            const int below = row + 1 < level.rows ? height_of( level.ground[row + 1][column] ) : -1;
+            char colour[8];
+            std::snprintf( colour, sizeof( colour ), "#%02x%02x%02x", 222 + high * 2, 186 + high * 4, 120 + high * 8 );
+            box( x + column * cell, y + row * cell, cell, cell, 0, colour );
+            if ( below < high ) box( x + column * cell, y + ( row + 1 ) * cell - std::min( 7, 2 + ( high - below ) ), cell, std::min( 7, 2 + ( high - below ) ), 0, "#a8763a" );
+        }
+    if ( level.bends ) {
+        std::string line;
+        for ( int i = 0; i < level.bends; ++i ) line += std::to_string( x + level.slide[i].column * cell + cell / 2 ) + "," + std::to_string( y + level.slide[i].row * cell + cell / 2 ) + " ";
+        svg( "<polyline fill=\"none\" stroke=\"#d93f24\" stroke-width=\"15\" stroke-linejoin=\"round\" stroke-linecap=\"round\" points=\"%s\"/>\n", line.c_str() );
+        svg( "<polyline fill=\"none\" stroke=\"#ffd23f\" stroke-width=\"9\" stroke-linejoin=\"round\" stroke-linecap=\"round\" points=\"%s\"/>\n", line.c_str() );
+    }
+    for ( int row = 0; row < level.rows; ++row )
+        for ( int column = 0; column < level.columns; ++column ) {
+            const char letter = level.things[row][column];
+            const char* name = stands( letter );
+            if ( !name ) continue;
+            const int size = letter == 'F' ? 44 : letter == 'Y' || letter == 'L' ? 32 : letter == 'm' ? 17 : 26;
+            use( name, x + column * cell + ( cell - size ) / 2, y + row * cell + ( letter == 'L' || letter == 'm' ? ( cell - size ) / 2 : cell - size ), size );
+        }
+    svg( "</g>\n" );
+}
+
+const char* mood_of( char mood ) {
+    switch ( mood ) {
+    case 'j': return "jump";
+    case 's': return "duck";
+    case 'h': return "hang";
+    case 'x': return "hurt";
+    default: return "run";
+    }
+}
+
+// The promises of the free levels. Two metres are `cell` pixels.
+void walk_cards( int left, int top ) {
+    constexpr int WIDE = 560, HIGH = 226, ROOM = 162, FLOOR = 96;
+    for ( int n = 0; n < yuana3d_cards::WALK_CARD_COUNT; ++n ) {
+        const auto& card = yuana3d_cards::WALK_CARDS[n];
+        const int x = left + n % 3 * ( WIDE + 20 ), y = top + n / 3 * ( HIGH + 20 );
+        const int columns = int( std::strlen( card.ground ) ), cell = ROOM / columns;
+        svg( "<g id=\"belofte-%s-%d\">\n", card.promise, n + 1 );
+        box( x, y, WIDE, HIGH, 14, "#1d4552" );
+        svg( "<circle cx=\"%d\" cy=\"%d\" r=\"16\" fill=\"#ffcf4a\"/>\n", x + 28, y + 27 );
+        words( x + 28, y + 32, "nr", card.promise );
+        words( x + 54, y + 34, "name", card.title );
+        svg( "<text x=\"%d\" y=\"%d\" class=\"small\" text-anchor=\"end\">%s</text>\n", x + WIDE - 16, y + 33, card.above ? "van boven" : "van opzij" );
+        for ( int f = 0; f < 3 && card.frames[f].moves; ++f ) {
+            const auto& frame = card.frames[f];
+            const int fx = x + 16 + f * 180, fy = y + 50, her = columns > 8 ? 24 : 28;
+            const auto across = [&]( int tenths ) { return fx + tenths * cell / 20; };
+            const auto up = [&]( int tenths ) { return fy + FLOOR - 8 - tenths * cell / 20; };
+            box( fx, fy, columns * cell, FLOOR + 10, 3, card.above ? "#e6c98c" : "#58b7f2" );
+            for ( int i = 0; !card.above && i < columns; ++i ) {
+                const int high = height_of( card.ground[i] );
+                if ( high < 0 ) box( across( i * 20 ), up( -3 ), cell + 1, fy + FLOOR + 10 - up( -3 ), 0, "#1f8fb8" );
+                else box( across( i * 20 ), up( high * 5 ), cell + 1, fy + FLOOR + 10 - up( high * 5 ), 0, "#f3d793" );
+            }
+            if ( card.slide[2] ) svg( "<path d=\"M%d %dL%d %d\" stroke=\"#d93f24\" stroke-width=\"6\" stroke-linecap=\"round\"/>\n", across( card.slide[0] * 20 + 10 ), up( card.slide[1] * 5 ) + 2, across( card.slide[2] * 20 + 10 ), up( card.slide[3] * 5 ) + 2 );
+            bool gone = frame.mangoes > 0;
+            for ( int i = 0; card.things[i]; ++i ) {
+                const char letter = card.things[i];
+                const int middle = across( i * 20 + 10 );
+                if ( letter == 'm' && !gone ) use( "mango", middle - 9, up( 0 ) - 22, 18 );
+                // The crab that she lands on is gone in the last picture.
+                if ( letter == 'k' && !( f == 2 && frame.mood != 'x' ) ) use( "crab", middle - 12 - ( f && i == 2 ? 12 : 0 ), up( 0 ) - 23, 24 );
+                if ( letter == 'F' ) use( "tower", middle - 30, up( 0 ) - 60, 60 );
+                if ( letter == 'L' && frame.mood != 'h' ) svg( "<path d=\"M%d %dV%d\" stroke=\"#2f8f3c\" stroke-width=\"3\"/>\n", middle, fy, up( 34 ) );
+                if ( letter == 'L' && frame.mood == 'h' ) svg( "<path d=\"M%d %dL%d %d\" stroke=\"#2f8f3c\" stroke-width=\"3\"/>\n", middle, fy, across( frame.x ) + 2, up( frame.y ) - her );
+            }
+            use( mood_of( frame.mood ), across( frame.x ) - her / 2, up( frame.y ) - ( card.above ? her / 2 + 20 : her - 2 ), her );
+            hearts_of( fx, fy + 114, 16, frame.hearts );
+            use( "mango", fx + 62, fy + 113, 18 );
+            svg( "<text x=\"%d\" y=\"%d\" class=\"small\">%d%s</text>\n", fx + 84, fy + 127, frame.mangoes, card.needed == 2 ? " van 2" : card.needed ? " van 1" : "" );
+            words( fx, y + HIGH - 14, "small", frame.caption );
+            if ( f ) svg( "<path d=\"M%d %dl8 7l-8 7z\" fill=\"#ffcf4a\"/>\n", fx - 15, fy + 46 );
+        }
+        svg( "</g>\n" );
+    }
+}
+
 void screen( int x, int y, const char* id, const char* title ) {
     svg( "<g id=\"%s\">\n", id );
     words( x, y - 12, "name", title );
@@ -193,7 +314,7 @@ void panel( int x, int y, const char* head, const char* one, const char* two, co
 
 int main( int argc, char** argv ) {
     if ( argc < 2 || !( out = std::fopen( argv[1], "wb" ) ) ) return 1;
-    constexpr int HIGH = 2360;
+    constexpr int HIGH = 3760;
 
     svg( "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1780\" height=\"%d\" viewBox=\"0 0 1780 %d\">\n", HIGH, HIGH );
     svg( "<title>YUANA 3D, het grafische contract</title>\n<desc>Gemaakt door tests/yuana3d/design.cpp. Elke tekening bij een belofte wordt door tests/yuana3d/drawings_test.cpp met de echte spelregels nagespeeld.</desc>\n" );
@@ -260,16 +381,31 @@ int main( int argc, char** argv ) {
     }
     svg( "</g>\n" );
 
-    words( 30, 944, "head", "Het begin van een tocht" );
-    words( 30, 970, "small", "T4: eerst een krab, dan een kei, een boomstam en een net. T1 en T3: de witte lijn is echt gelopen, met elke mango en zonder een hart te verliezen. Blauw is springen, paars is duiken." );
-    start_of_run( 30, 988 );
+    words( 30, 944, "head", "De levels: vrij rondlopen" );
+    words( 30, 970, "small", "Van boven gezien. Hoe lichter het zand, hoe hoger. Rood met geel is de glijbaan, een groene sliert is een liaan. Bij de rode parasol ga je verder als je in het water valt." );
+    int low = 0;
+    for ( int i = 0; i < LEVEL_COUNT; ++i ) {
+        const Level& level = LEVELS[i];
+        const int x = 30 + i * 580;
+        words( x, 1006, "name", ( std::to_string( i + 1 ) + ". " + level.name ).c_str() );
+        words( x, 1028, "small", level.hint );
+        svg( "<text x=\"%d\" y=\"1006\" class=\"small\" text-anchor=\"end\">open met %d mango's</text>\n", x + 560, level.needed );
+        map( level, x, 1040 );
+        low = std::max( low, 1040 + 560 / level.columns * level.rows );
+    }
 
-    words( 30, 1164, "head", "De beloften: voor en na" );
-    words( 30, 1190, "small", "Elke tekening is door de computer nagespeeld. Klopt het spel niet met de tekening, dan wordt de test rood. Ze rent naar rechts." );
-    cards( 30, 1212 );
+    int y = low + 58;
+    words( 30, y, "head", "De beloften van de levels: voor en na" );
+    words( 30, y + 26, "small", "Eerst getekend, daarna pas gebouwd. De computer speelt elke tekening na; klopt het spel niet, dan wordt de test rood." );
+    walk_cards( 30, y + 48 );
+    y += 48 + ( yuana3d_cards::WALK_CARD_COUNT + 2 ) / 3 * 246 + 48;
 
-    // Beside the last card.
-    words( 640, 2222, "small", "Wat je niet kunt tekenen, zoals snelheid, geluid en bewaren, staat in doc/YUANA3D-CONTRACT.md." );
+    words( 30, y, "head", "Extra: het renspel" );
+    words( 30, y + 26, "small", "T4: eerst een krab, dan een kei, een boomstam en een net. T1 en T3: de witte lijn is echt gelopen, met elke mango en zonder een hart te verliezen. Blauw is springen, paars is duiken." );
+    start_of_run( 30, y + 44 );
+    cards( 30, y + 188 );
+    y += 188 + ( yuana3d_cards::CARD_COUNT + 2 ) / 3 * 226;
+    words( 640, y - 120, "small", "Wat je niet kunt tekenen, zoals geluid en bewaren, staat in doc/YUANA3D-CONTRACT.md." );
     svg( "</svg>\n" );
     std::fclose( out );
     return 0;
