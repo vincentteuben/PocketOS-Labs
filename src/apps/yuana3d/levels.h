@@ -20,6 +20,7 @@ struct Level {
     const char* name;
     const char* hint;
     int columns, rows, needed, look; // The colours of one of the places of the run.
+    int turn; // Where she looks at the start, in eighths of a circle to the right.
     const char* ground[18];
     const char* things[18];
     Bend slide[8];
@@ -29,7 +30,7 @@ struct Level {
 };
 
 constexpr Level LEVELS[] = {
-    { "Het strand", "Zoek mango's en ga naar de vuurtoren", 24, 14, 9, 0, {
+    { "Het strand", "Zoek mango's en ga naar de vuurtoren", 24, 14, 9, 0, 1, {
         "~~~~~~~~~~~~~~~~~~~~~~~~",
         "~~~0000000~~~~~~~00000~~",
         "~~000000000~~~~~0000000~",
@@ -58,7 +59,7 @@ constexpr Level LEVELS[] = {
         "    Y   p        p      ",
         "     b                  ",
         "                        " }, {}, 0, 0 },
-    { "De glijbaan", "Klim naar boven en glij naar de overkant", 29, 16, 10, 1, {
+    { "De glijbaan", "Klim naar boven en glij naar de overkant", 29, 16, 10, 1, 0, {
         "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
         "~~eeeeee~~~~~~~~~~~~~~~~~~~~~",
         "~0eeeeee0~~~~~~~~~~~~~~~~~~~~",
@@ -92,7 +93,7 @@ constexpr Level LEVELS[] = {
         "        m        m     c     ",
         "                             " },
         { { 7, 1, 14 }, { 12, 1, 11 }, { 16, 4, 9 }, { 12, 8, 6 }, { 15, 11, 3 }, { 19, 11, 2 } }, 6, 5 },
-    { "De lianen", "Spring naar een liaan, zwaai en laat los", 31, 16, 9, 2, {
+    { "De lianen", "Spring naar een liaan, zwaai en laat los", 31, 16, 9, 2, 2, {
         "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
         "~~~~~~~~~22222~~~~~~~~~~~~~~~~~",
         "~~~~~~~~~22222~~~~~~~~~~~~~~~~~",

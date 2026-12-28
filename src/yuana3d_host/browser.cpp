@@ -47,6 +47,11 @@ EMSCRIPTEN_KEEPALIVE int yuana3d_height() { return yuana3d::game().y; }
 EMSCRIPTEN_KEEPALIVE int yuana3d_ducking() { return yuana3d::game().duck; }
 EMSCRIPTEN_KEEPALIVE int yuana3d_way() { return yuana3d::game().way; }
 EMSCRIPTEN_KEEPALIVE uint32_t yuana3d_game_steps() { return yuana3d::game().steps; }
+EMSCRIPTEN_KEEPALIVE int yuana3d_level() { return yuana3d::level(); }
+EMSCRIPTEN_KEEPALIVE int yuana3d_walk( int part ) {
+    const auto& w = yuana3d::walk();
+    return part == 0 ? w.at.x : part == 1 ? w.at.y : part == 2 ? w.at.z : w.mangoes;
+}
 EMSCRIPTEN_KEEPALIVE int yuana3d_record() { return int( yuana3d::record().metres ); }
 EMSCRIPTEN_KEEPALIVE int yuana3d_save_failed() { return yuana3d::save_failed(); }
 

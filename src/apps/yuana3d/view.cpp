@@ -10,7 +10,7 @@
 namespace yuana3d {
 namespace {
 
-constexpr float TURN = 6.2831853f, FAR = 118;
+constexpr float TURN = 6.2831853f, FAR = 118, SEA_LEVEL = -0.35f;
 
 struct Look { uint32_t top, low, tint, sand, land, sea; float night; };
 constexpr Look LOOKS[PLACES]{
@@ -26,7 +26,8 @@ constexpr uint32_t COLOURS[PAINTS]{
     0xf0532d, 0xff8a5c, 0xd93f24, 0xffb52e, 0xff7f3a, 0x4fb04a, 0x8a8494, 0xaaa4b0, 0x7fae5a, 0x8a5a38, 0xb98556,
     0xa87b4f, 0xe9e2cf, 0xef4b4b, 0xffd23f, 0x3f8fe0, 0xffffff, 0x96683f, 0x3fa04c, 0x6cc458, 0x3f9a58, 0x6cc46c, 0xfff3c4,
     0xffd766, 0xff9fb0, 0x7fd0e6, 0xd9603f, 0x3f7f92, 0xfff2b0, 0xfaf6ea, 0xe2574b, 0xfff6a0, 0x3f7fd0, 0xffffff, 0xfff8e6,
-    0, 0, 0x6fe0d8, 0x92ece2, 0xffffff, 0, 0, 0, 0, 0, 0, 0, 0
+    0, 0, 0x6fe0d8, 0x92ece2, 0xffffff, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0xb9824e, 0x4f9e3f, 0x9fd65c
 };
 
 float part( uint32_t hex, int shift ) { return float( hex >> shift & 255 ); }
@@ -127,6 +128,7 @@ void View::mix_colours( float metres ) {
         case Land: from = &land; break;
         case LandDark: from = &land, bright = 0.92f; break;
         case Shadow: from = &sand, bright = 0.62f; break;
+        case ShadowLand: from = &land, bright = 0.6f; break;
         default: break;
         }
         if ( from ) c = { from->r * bright, from->g * bright, from->b * bright };
@@ -170,7 +172,9 @@ void View::dot( float x, float y, float rx, float ry, uint16_t colour ) {
 void View::sky() {
     float x = 0, horizon = 0, size = 0;
     const float ahead = std::cos( camera_.rotate.y ) < 0 ? -1.0f : 1.0f;
-    if ( !look( { camera_.pos.x, bend_y( FAR ), ahead * FAR }, x, horizon, size ) ) horizon = float( h_ ) / 2;
+    const Spot3 end = free_ ? Spot3{ camera_.pos.x + std::sin( turn_ ) * 400, SEA_LEVEL, camera_.pos.z + std::cos( turn_ ) * 400 }
+                            : Spot3{ camera_.pos.x, bend_y( FAR ), ahead * FAR };
+    if ( !look( end, x, horizon, size ) ) horizon = float( h_ ) / 2;
     const auto blend = [&]( float t ) {
         t = std::clamp( t, 0.0f, 1.0f );
         return pack( mix( sky_top_.r, sky_low_.r, t ), mix( sky_top_.g, sky_low_.g, t ), mix( sky_top_.b, sky_low_.b, t ) );
@@ -184,7 +188,7 @@ void View::sky() {
         for ( int i = 0; i < w_; ++i ) out[i] = ( i + row ) & 1 ? one : two;
     }
 
-    const float unit = float( std::min( w_, h_ ) ) / 540, slide = -curve_ * 60000 * unit;
+    const float unit = float( std::min( w_, h_ ) ) / 540, slide = free_ ? -turn_ * float( h_ ) * 1.2f : -curve_ * 60000 * unit;
     if ( night_ > 0.02f )
         for ( uint32_t i = 0; i < 90; ++i ) {
             const uint32_t n = hash( i + 7 );
@@ -197,7 +201,9 @@ void View::sky() {
     // One round light for sun and moon; it sinks when the evening comes.
     const float place = metres_ / float( PLACE_LENGTH ) - std::floor( metres_ / float( PLACE_LENGTH * PLACES ) ) * PLACES;
     const float low = place < 1.8f ? 0.3f : place < 3 ? mix( 0.3f, 1.05f, ( place - 1.8f ) / 1.2f ) : place > 3.85f ? 0.3f : 0.28f;
-    const float sun_x = float( w_ ) * 0.3f + slide * 0.35f, sun_y = horizon * low, sun = ( place > 1.6f && place < 3 ? 62.0f : 40.0f ) * unit;
+    // In a free level the sun stands still while the camera turns.
+    const float off = std::remainder( -0.5f - turn_, TURN );
+    const float sun_x = free_ ? std::fabs( off ) < 1.3f ? float( w_ ) / 2 + std::tan( off ) * float( h_ ) * 1.2f : -3000.0f : float( w_ ) * 0.3f + slide * 0.35f, sun_y = horizon * low, sun = ( place > 1.6f && place < 3 ? 62.0f : 40.0f ) * unit;
     const bool moon = night_ > 0.5f;
     for ( int ring = 3; ring >= 1; --ring ) {
         const float t = 0.2f * float( 4 - ring ) * ( moon ? 0.35f : 1 );
@@ -261,13 +267,24 @@ void View::ground( const Game& game ) {
 }
 
 // `at` is seen from Yuana; the world bends away under it.
-void View::put( const Mesh& mesh, Spot3 at, Spot3 turn, Spot3 size ) {
-    if ( at.z < camera_.pos.z - 3 && std::cos( camera_.rotate.y ) > 0 ) return;
+// `whole` turns the figure once more around its upright line, after its own turns.
+void View::put( const Mesh& mesh, Spot3 at, Spot3 turn, Spot3 size, float whole ) {
+    float far = at.z;
+    if ( free_ ? !seen( at, mesh.reach * std::max( { size.x, size.y, size.z } ), far ) : at.z < camera_.pos.z - 3 && std::cos( camera_.rotate.y ) > 0 ) return;
     fenix::transformation_t t;
-    t.translate = { at.x + bend_x( at.z ), at.y + bend_y( at.z ), at.z };
+    t.translate = { at.x, at.y, at.z };
+    if ( !free_ ) t.translate = { at.x + bend_x( at.z ), at.y + bend_y( at.z ), at.z };
+    if ( whole != 0 ) {
+        // FENIX turns around X, Y and Z; find the three turns that give all four together.
+        const float cx = std::cos( turn.x ), sx = std::sin( turn.x ), cy = std::cos( turn.y ), sy = std::sin( turn.y ), cz = std::cos( turn.z ), sz = std::sin( turn.z );
+        const float c = std::cos( whole ), s = std::sin( whole );
+        const float m00 = c * cz * cy - s * sy, m10 = sz * cy, m20 = -s * cz * cy - c * sy;
+        const float m21 = -s * ( cz * sy * sx - sz * cx ) + c * cy * sx, m22 = -s * ( cz * sy * cx + sz * sx ) + c * cy * cx;
+        turn = { std::atan2( m21, m22 ), std::asin( std::clamp( -m20, -1.0f, 1.0f ) ), std::atan2( m10, m00 ) };
+    }
     t.rotate = { turn.x, turn.y, turn.z };
     t.scale = { size.x, size.y, size.z };
-    const fenix::texture_t colours{ table_ + haze_at( at.z ) * TABLE_W, TABLE_W, TABLE_W, 1 };
+    const fenix::texture_t colours{ table_ + haze_at( far ) * TABLE_W, TABLE_W, TABLE_W, 1 };
     fenix::fenix3d_render_model( light_, target_, { uint32_t( mesh.faces.size() ), mesh.faces.data(), t }, &colours, camera_, depth_.data(), depth_.size() );
 }
 
@@ -370,35 +387,49 @@ void View::things( const Game& game ) {
 
 void View::yuana( const Game& game ) {
     if ( game.safe && !game.over && game.safe / 5 % 2 ) return;
-    const float x = float( game.x ) / 1000, high = float( game.y ) / 1000;
-    const bool air = game.in_air();
-    const float step = run_ * TURN / 2, low = 1 - 0.5f * squash_, lean = -lean_;
-    const float bob = air ? 0 : 0.05f * std::fabs( std::sin( step ) ) * low;
-    const float up = air ? std::clamp( float( game.rise ) / 168, -1.0f, 1.0f ) : 0;
-    const float forward = 0.16f + 0.75f * squash_ - 0.12f * up;
+    Pose pose{ float( game.x ) / 1000, float( game.y ) / 1000, 0 };
+    pose.step = run_ * TURN / 2;
+    pose.lean = lean_;
+    pose.squash = squash_;
+    if ( game.in_air() ) pose.does = Pose::Flies, pose.rise = std::clamp( float( game.rise ) / 168, -1.0f, 1.0f );
+    yuana( pose );
+}
 
-    // Everything hangs on a line that leans to the side she goes.
+void View::yuana( const Pose& pose ) {
+    const bool air = pose.does == Pose::Flies, slides = pose.does == Pose::Slides, hangs = pose.does == Pose::Hangs;
+    const float step = pose.step, low = 1 - 0.5f * pose.squash, lean = -pose.lean, up = pose.rise;
+    const float walks = pose.does == Pose::Runs && !pose.still ? 1.0f : 0.0f;
+    const float bob = 0.05f * std::fabs( std::sin( step ) ) * low * walks - ( slides ? 0.3f : 0 );
+    const float forward = slides ? -0.45f : ( 0.04f + 0.12f * walks ) + 0.75f * pose.squash - 0.12f * up;
+    const float cy = std::cos( pose.turn ), sy = std::sin( pose.turn );
+
+    // Everything hangs on a line that leans to the side she goes; then she turns as a whole.
     const auto at = [&]( float px, float py, float pz ) {
         const float tall = py * low + bob;
-        return Spot3{ x + px + tall * lean_ * 0.8f, high + tall, pz };
+        return Spot3{ px + tall * pose.lean * 0.8f, tall, pz };
     };
-    put( shapes_.trunk, at( 0, 0.66f, 0 ), { forward, 0, lean }, { 1, 0.9f + 0.1f * low, 1 } );
-    const Spot3 neck = at( 0, 0.95f, 0.08f + 0.28f * squash_ );
-    const Spot3 nod{ -0.06f - 0.2f * up + 0.05f * std::sin( step * 2 ), lean_ * 0.8f, lean * 0.6f };
-    put( shapes_.head, neck, nod );
-    put( shapes_.eyes, neck, nod );
+    const auto part = [&]( const Mesh& mesh, Spot3 p, Spot3 turn, Spot3 size = { 1, 1, 1 } ) {
+        put( mesh, { pose.x + p.x * cy + p.z * sy, pose.y + p.y, pose.z - p.x * sy + p.z * cy }, turn, size, pose.turn );
+    };
+    part( shapes_.trunk, at( 0, 0.66f, 0 ), { forward, 0, lean }, { 1, 0.9f + 0.1f * low, 1 } );
+    const Spot3 neck = at( 0, 0.95f, 0.08f + 0.28f * pose.squash - ( slides ? 0.2f : 0 ) );
+    const Spot3 nod{ -0.06f - 0.2f * up + 0.05f * std::sin( step * 2 ) * walks, pose.lean * 0.8f, lean * 0.6f };
+    part( shapes_.head, neck, nod );
+    part( shapes_.eyes, neck, nod );
     for ( int side = 0; side < 2; ++side ) {
-        const float s = side ? 1.0f : -1.0f, swing = std::sin( step + ( side ? TURN / 2 : 0 ) );
-        const float leg = air ? ( side ? -0.9f : 0.5f ) : swing * 0.95f;
-        put( shapes_.leg, at( 0.15f * s, 0.46f, 0 ), { leg, 0, 0 }, { 1, low * ( air ? 0.85f : 1 ), 1 } );
-        // Arms go up in the air.
-        put( shapes_.arm, at( 0.25f * s, 0.8f, 0.03f ), { air ? 0.3f : -swing * 0.8f, 0, s * ( air ? 1.9f + 0.4f * up : 0.45f ) } );
+        const float s = side ? 1.0f : -1.0f, swing = std::sin( step + ( side ? TURN / 2 : 0 ) ) * walks;
+        const float leg = slides ? -1.4f : hangs ? 0.35f * s + 0.3f * std::sin( step ) : air ? ( side ? -0.9f : 0.5f ) : swing * 0.95f;
+        part( shapes_.leg, at( 0.15f * s, 0.46f, 0 ), { leg, 0, 0 }, { 1, low * ( air ? 0.85f : 1 ), 1 } );
+        // Arms go up in the air, and forward to a liana.
+        const Spot3 arm = hangs ? Spot3{ -2.35f, 0, -0.35f * s } : slides ? Spot3{ -0.3f, 0, s * ( 2.3f + 0.2f * std::sin( step * 3 ) ) }
+            : air ? Spot3{ 0.3f, 0, s * ( 1.9f + 0.4f * up ) } : Spot3{ -swing * 0.8f, 0, s * 0.45f };
+        part( shapes_.arm, at( 0.25f * s, 0.8f, 0.03f - ( slides ? 0.2f : 0 ) ), arm );
     }
     Spot3 joint = at( 0, 0.52f, -0.16f );
     for ( int i = 0; i < 5; ++i ) {
-        const float wag = 0.3f * std::sin( step - 0.7f * float( i ) ) + lean_ * 0.7f * float( i ) * 0.3f;
-        const float rise = -0.35f + 0.33f * float( i ) * ( 1 - 0.6f * squash_ ) + 0.25f * up;
-        put( shapes_.tail[i], joint, { rise, wag, 0 } );
+        const float wag = 0.3f * std::sin( step - 0.7f * float( i ) ) + pose.lean * 0.7f * float( i ) * 0.3f;
+        const float rise = -0.35f + 0.33f * float( i ) * ( 1 - 0.6f * pose.squash ) + 0.25f * up + ( slides ? 0.3f : 0 );
+        part( shapes_.tail[i], joint, { rise, wag, 0 } );
         joint = { joint.x - std::sin( wag ) * std::cos( rise ) * 0.25f, joint.y + std::sin( rise ) * 0.25f, joint.z - std::cos( wag ) * std::cos( rise ) * 0.25f };
     }
 }
@@ -406,18 +437,23 @@ void View::yuana( const Game& game ) {
 void View::sparks() {
     for ( const Spark& s : sparks_ ) {
         float x = 0, y = 0, size = 0;
-        if ( !s.left || !look( { s.x, std::max( 0.02f, s.y ), s.z }, x, y, size ) ) continue;
+        if ( !s.left || !look( { s.x, free_ ? s.y : std::max( 0.02f, s.y ), s.z }, x, y, size ) ) continue;
         const float r = std::max( 1.0f, 0.045f * size * std::min( 1.0f, float( s.left ) / 14 ) );
         dot( x, y, r, r, table_[s.paint] );
     }
 }
 
-void View::draw( uint16_t* pixels, const Game& game ) {
+void View::target( uint16_t* pixels ) {
     target_ = {};
     target_.data = pixels;
     target_.capacity = size_t( w_ ) * size_t( h_ );
     target_.width = target_.stride = w_;
     target_.height = h_;
+}
+
+void View::draw( uint16_t* pixels, const Game& game ) {
+    target( pixels );
+    free_ = false;
     metres_ = float( game.way ) / 1000;
     curve_ = 0.0011f * std::sin( metres_ / 95 ) * ( 1 - face_ );
     mix_colours( metres_ );

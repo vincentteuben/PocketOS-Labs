@@ -12,6 +12,7 @@
 
 // Includes
 #include "game.h"
+#include "walk.h"
 #include "pocketos/app.h"
 #include "pocketos/contracts/Gamepad.h"
 #include "pocketos/contracts/Keyboard.h"
@@ -31,19 +32,24 @@ void pause();
 // Is this place part of the game now? Then the finger does not work PocketOS itself.
 bool is_control( int x, int y );
 
-enum class Screen : uint8_t { Title, Play, Paused, Over, WrongSize };
+enum class Screen : uint8_t { Title, Play, Paused, Over, WrongSize, Choose, Walk, Ready };
 
 struct Record {
     uint32_t metres = 0, mangoes = 0, runs = 0;
+    // The best of each free level; no seconds means not finished yet.
+    struct Best { uint8_t mangoes = 0; uint16_t seconds = 0; } levels[LEVEL_COUNT];
 };
 
 // For the target and the tests.
 Screen screen();
 Game& game();
+Walk& walk();
+int level(); // Counts from 0.
+bool roaming(); // In a free level, also while it is paused or over.
 const Record& record();
 bool save_failed();
 
 constexpr const char* SAVE_FILE = "apps/yuana3d.save";
-constexpr size_t SAVE_BYTES = 16;
+constexpr size_t SAVE_BYTES = 16 + 3 * LEVEL_COUNT, OLD_SAVE_BYTES = 16; // The first version knew only the run.
 
 } // namespace yuana3d

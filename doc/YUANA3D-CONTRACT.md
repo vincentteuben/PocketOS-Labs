@@ -81,16 +81,20 @@ of them may be missing. The picture is made by FENIX of the pinned PocketOS Core
 | A4 | When saving fails, the app says so. It never says that something was saved when it was not |
 | A5 | Sound is silent when paused or switched off |
 | A6 | A picture is a function of the game: drawing never changes the game |
+| A7 | From the title she goes to the choice: three free levels and the run, with a finger, keys or a gamepad. After a level comes the next one |
+| A8 | In a level the left thumb is a stick wherever it lands, and forward is where the camera looks. A second finger on the right jumps meanwhile. Arrows with the space bar and a gamepad do the same |
+| A9 | The best of each level is kept: most mangoes and least time. A record of the first version, with only the run, is still read |
 
 ## The graphic contract
 
-`src/apps/yuana3d/design.svg` shows every screen, the start of a real run, and the
-rules R2 to R9 as pictures of before and after. The pictures are written by hand in
-`tests/yuana3d/cards.h`; the sheet is drawn from them.
+`src/apps/yuana3d/design.svg` shows the maps of the levels, the screens and the
+start of the run, and the rules R2 to R9 as pictures of before and after. The pictures are written by hand in
+`tests/yuana3d/cards.h` and `walk_cards.h`, with W2 to W9; the sheet is drawn from them.
 
 | Rule | Promise |
 | --- | --- |
 | G1 | Every picture of before and after happens exactly so in the game |
+| G2 | Every picture of the free levels happens so in the game, at most 800 mm from the drawn place |
 
 The screens on the sheet are sketches. Whether the app looks like that, a person
 judges from the pictures that `tests/yuana3d/app_test.cpp` makes. After a change:

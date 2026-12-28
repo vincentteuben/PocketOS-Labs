@@ -39,11 +39,22 @@ void press( int key ) {
     tick( 2 );
 }
 
+constexpr int UP = 82, DOWN = 81, LEFT = 80;
 constexpr int SPACE = 44, ENTER = 40, ESCAPE = 41, KEY_M = 16, RIGHT = 79;
 
 void to_title() {
     for ( int i = 0; i < 900 && ( yuana3d_host::home_state() != 0 || ( screen() != Screen::Title && screen() != Screen::WrongSize ) ); ++i ) tick();
     tick( 60 ); // The launcher first slides away; until then the app is hidden and takes no presses.
+}
+
+// From the title to one of the choices; the last one is the run.
+void choose( int number ) {
+    if ( screen() == Screen::Title ) press( SPACE );
+    CHECK( screen() == Screen::Choose );
+    press( UP ), press( LEFT );
+    if ( number > 1 ) press( DOWN );
+    if ( number % 2 ) press( RIGHT );
+    press( ENTER );
 }
 
 // An empty track, so that only the hands matter.
@@ -84,7 +95,7 @@ void wait( int steps ) {
 }
 
 void swipes() {
-    press( SPACE );
+    choose( LEVEL_COUNT );
     CHECK( screen() == Screen::Play );
     const int x = W / 2, y = H / 2;
 
@@ -218,7 +229,156 @@ void sounds() {
     pass( "A5: silent when paused or switched off" );
 }
 
+int far( Point a, Point b ) { return root( int64_t( a.x - b.x ) * ( a.x - b.x ) + int64_t( a.z - b.z ) * ( a.z - b.z ) ); }
+
+void sticks() {
+    press( ESCAPE );
+    CHECK( screen() == Screen::Paused );
+    tick( 5 );
+    press( DOWN );
+    yuana3d_host::finger( 90, W / 2 - H / 5, H / 2 + H / 4, true ); // "Stoppen"
+    tick( 2 );
+    yuana3d_host::finger( 90, W / 2 - H / 5, H / 2 + H / 4, false );
+    tick( 4 );
+    choose( 0 );
+    CHECK( screen() == Screen::Walk && roaming() && level() == 0 );
+
+    // The start looks away to the right. Forward goes there, right goes to the near side.
+    const int x = W / 5, y = H * 2 / 3;
+    Point from = walk().at;
+    yuana3d_host::finger( 1, x, y, true );
+    tick( 2 );
+    CHECK( far( from, walk().at ) == 0 && walk().ground );
+    yuana3d_host::finger( 1, x, y - H / 6, true );
+    tick( 20 );
+    CHECK( walk().at.x > from.x + 800 && walk().at.z > from.z + 800 );
+    // The other hand jumps while the first keeps walking.
+    from = walk().at;
+    yuana3d_host::finger( 2, W * 4 / 5, y, true );
+    tick( 3 );
+    CHECK( walk().in_air() );
+    tick( 10 );
+    CHECK( far( from, walk().at ) > 1000 );
+    yuana3d_host::finger( 2, W * 4 / 5, y, false );
+    yuana3d_host::finger( 1, x, y - H / 6, false );
+    tick( 50 );
+    from = walk().at;
+    tick( 20 );
+    CHECK( walk().ground && far( from, walk().at ) == 0 );
+    // Keys. Two together go no faster than one.
+    yuana3d_host::key( DOWN, true );
+    tick( 30 );
+    const int one = far( from, walk().at );
+    yuana3d_host::key( RIGHT, true );
+    tick( 30 );
+    from = walk().at;
+    tick( 10 );
+    CHECK( one > 2000 && far( from, walk().at ) <= 11 * WALK_SPEED );
+    yuana3d_host::key( DOWN, false );
+    yuana3d_host::key( RIGHT, false );
+    tick( 30 );
+    press( SPACE );
+    CHECK( walk().in_air() );
+    tick( 60 );
+    // A gamepad, half way: she strolls.
+    from = walk().at;
+    yuana3d_host::pad( true, 0, 0, 16000 );
+    tick( 30 );
+    const int half = far( from, walk().at );
+    CHECK( half > 800 && half < 2300 );
+    yuana3d_host::pad( true, 0, 0, 0 );
+    tick( 20 );
+    CHECK( screen() == Screen::Walk && yuana3d_host::home_state() == 0 );
+    pass( "A8: a stick for one thumb, a jump for the other, and keys and a gamepad" );
+    yuana3d_host::pad( false, 0, 0, 0 );
+}
+
+// Puts her before the open lighthouse, after this many steps.
+void finish_level( int seconds, int mangoes ) {
+    walk().steps = uint32_t( seconds * STEPS_PER_SECOND );
+    walk().mangoes = mangoes;
+    for ( const Item& item : walk().items )
+        if ( item.kind == 'F' ) walk().at = { item.at.x, item.at.y, item.at.z - DOOR + 100 };
+    walk().ground = true;
+    tick( 3 );
+    CHECK( screen() == Screen::Ready );
+    tick( 40 );
+}
+
+void choices() {
+    // Pausing works here as well.
+    yuana3d_host::let_go();
+    tick( 2 );
+    const uint32_t steps = walk().steps;
+    tick( 30 );
+    CHECK( screen() == Screen::Paused && walk().steps == steps );
+    press( ENTER );
+    CHECK( screen() == Screen::Walk );
+
+    finish_level( 80, 10 );
+    CHECK( !save_failed() && record().levels[0].seconds == 80 && record().levels[0].mangoes == 10 );
+    picture( "ready" );
+    press( ESCAPE ); // To the choice, and the first level again.
+    picture( "choose" );
+    choose( 0 );
+    finish_level( 95, 12 );
+    CHECK( record().levels[0].seconds == 80 && record().levels[0].mangoes == 12 );
+    CHECK( yuana3d_host::file_size() == SAVE_BYTES );
+    pass( "A9: the most mangoes and the least time of a level are kept" );
+
+    press( ENTER );
+    CHECK( screen() == Screen::Walk && level() == 1 );
+    finish_level( 60, 11 );
+    press( ENTER );
+    CHECK( screen() == Screen::Walk && level() == 2 );
+    finish_level( 60, 11 );
+    press( ENTER );
+    CHECK( screen() == Screen::Choose );
+    for ( int i = 0; i < LEVEL_COUNT; ++i ) {
+        choose( i );
+        CHECK( screen() == Screen::Walk && level() == i );
+        // Without hearts: once more, or back to the choice.
+        walk().hearts = 1;
+        walk().at = { 1000, -290, 1000 }; // In the sea.
+        walk().rise = -20;
+        walk().ground = false;
+        tick( 3 );
+        CHECK( screen() == Screen::Over && roaming() );
+        tick( 40 );
+        press( ENTER );
+        CHECK( screen() == Screen::Walk && level() == i && walk().hearts == MAX_HEARTS );
+        walk().hearts = 1;
+        walk().at = { 1000, -290, 1000 }; // In the sea.
+        walk().rise = -20;
+        walk().ground = false;
+        tick( 43 );
+        press( ESCAPE );
+    }
+    choose( LEVEL_COUNT );
+    CHECK( screen() == Screen::Play && !roaming() );
+    pass( "A7: every level and the run can be chosen, and the next level follows" );
+}
+
 void pictures() {
+    for ( const Level& level : LEVELS ) {
+        View view;
+        view.open( W, H );
+        std::vector<uint16_t> one( size_t( W * H ) ), two( one );
+        Walk seen, blind;
+        CHECK( seen.load( level ) && blind.load( level ) );
+        view.open_level( seen );
+        for ( int i = 0; i < 1500; ++i ) {
+            const Hold hold{ i / 90 % 3 * 100 - 100, i / 70 % 2 * 100, i % 50 == 0 };
+            seen.step( hold );
+            blind.step( hold );
+            view.step( seen );
+            if ( i % 97 ) continue;
+            view.draw( one.data(), seen );
+            view.draw( two.data(), seen );
+            CHECK( one == two );
+        }
+        CHECK( seen.at.x == blind.at.x && seen.at.y == blind.at.y && seen.at.z == blind.at.z && seen.mangoes == blind.mangoes );
+    }
     // The same run with and without a picture of every step, and twice the same picture.
     View view;
     view.open( W, H );
@@ -257,10 +417,20 @@ int main( int argc, char** argv ) {
         picture( ( name + "-title" ).c_str() );
         if ( good ) {
             press( SPACE );
-            tick( 130 );
-            CHECK( screen() == Screen::Play );
-            picture( ( name + "-play" ).c_str() );
+            picture( ( name + "-choose" ).c_str() );
+            yuana3d_host::finger( 1, W / 4, ( H > W ? H / 3 : H * 5 / 12 ), true ); // The first card.
+            tick( 2 );
+            yuana3d_host::finger( 1, W / 4, ( H > W ? H / 3 : H * 5 / 12 ), false );
+            tick( 30 );
+            CHECK( screen() == Screen::Walk && level() == 0 );
+            yuana3d_host::finger( 2, W / 5, H * 2 / 3, true );
+            tick( 2 );
+            yuana3d_host::finger( 2, W / 5 + 20, H * 2 / 3 - 20, true );
+            tick( 50 );
+            picture( ( name + "-walk" ).c_str() );
+            yuana3d_host::finger( 2, W / 5 + 20, H * 2 / 3 - 20, false );
             press( ESCAPE );
+            CHECK( screen() == Screen::Paused );
             picture( ( name + "-pause" ).c_str() );
         }
         pass( "before: the screen size" );
@@ -269,16 +439,19 @@ int main( int argc, char** argv ) {
 
     if ( argc == 2 ) {
         // A new start with a file: a good one, one byte too many, or a wrong sum.
-        const bool good = !std::strcmp( argv[1], "kept" );
-        uint8_t bytes[SAVE_BYTES + 1]{ 'Y', '3', 1, 0x39, 5, 0, 0, 77, 0, 0, 0, 9, 0, 0, 0 };
+        const bool old = !std::strcmp( argv[1], "old" ), good = old || !std::strcmp( argv[1], "kept" );
+        const size_t size = old ? OLD_SAVE_BYTES : SAVE_BYTES;
+        uint8_t bytes[SAVE_BYTES + 1]{ 'Y', '3', uint8_t( old ? 1 : 2 ), 0x39, 5, 0, 0, 77, 0, 0, 0, 9, 0, 0, 0 };
+        if ( !old ) bytes[18] = 11, bytes[19] = 0x2c, bytes[20] = 1; // The second level, 300 seconds.
         uint8_t sum = 0;
-        for ( size_t i = 0; i + 1 < SAVE_BYTES; ++i ) sum = uint8_t( sum * 31 + bytes[i] );
-        bytes[SAVE_BYTES - 1] = uint8_t( sum + !std::strcmp( argv[1], "broken" ) );
-        CHECK( yuana3d_host::set_file( bytes, SAVE_BYTES + !std::strcmp( argv[1], "long" ) ) );
+        for ( size_t i = 0; i + 1 < size; ++i ) sum = uint8_t( sum * 31 + bytes[i] );
+        bytes[size - 1] = uint8_t( sum + !std::strcmp( argv[1], "broken" ) );
+        CHECK( yuana3d_host::set_file( bytes, size + !std::strcmp( argv[1], "long" ) ) );
         CHECK( yuana3d_host::start( W, H ) );
         to_title();
         CHECK( screen() == Screen::Title );
         CHECK( record().metres == ( good ? 1337u : 0u ) && record().mangoes == ( good ? 77u : 0u ) && record().runs == ( good ? 9u : 0u ) );
+        CHECK( record().levels[1].seconds == ( good && !old ? 300 : 0 ) && record().levels[1].mangoes == ( good && !old ? 11 : 0 ) && !record().levels[0].seconds );
         pass( "A3: the record is kept, and a damaged file is a new start" );
         return 0;
     }
@@ -291,6 +464,8 @@ int main( int argc, char** argv ) {
     pausing();
     records();
     sounds();
+    sticks();
+    choices();
     pictures();
     return 0;
 }

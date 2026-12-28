@@ -173,7 +173,7 @@
     matchMedia("(orientation: portrait)").addEventListener("change", () => { turned = !turned; });
     const turnAround = () => {
         const screen = engine._yuana3d_screen();
-        if (turned && screen !== 1 && screen !== 2 && !fingers.size) location.reload();
+        if (turned && (screen === 0 || screen === 5) && !fingers.size) location.reload();
     };
 
     const start = performance.now();

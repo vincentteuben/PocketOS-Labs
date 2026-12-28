@@ -21,6 +21,7 @@ enum Paint : uint8_t {
     Pole, Rope, FlagRed, FlagYellow, FlagBlue, FlagWhite, Trunk, Palm, PalmLight, Cactus, CactusLight, Thorn,
     WallYellow, WallPink, WallBlue, Roof, Door, Window, Tower, TowerRed, Lamp, Hull, HullStripe, Sail,
     Sea, SeaLight, Shallow, ShallowLight, Foam, WetSand, Sand, SandLight, Path, PathDark, Land, LandDark, Shadow,
+    ShadowLand, Cliff, Liana, LianaLight,
     PAINTS
 };
 
@@ -31,6 +32,7 @@ struct Spot3 { float x, y, z; };
 
 struct Mesh {
     std::vector<fenix::triangle_face_t> faces;
+    float reach = 0; // The point furthest from the middle.
 
     // Seen from both sides when there is no inside.
     void triangle( Spot3 a, Spot3 b, Spot3 c, Paint paint, const Spot3* inside = nullptr );
@@ -44,7 +46,7 @@ struct Mesh {
 struct Shapes {
     Mesh trunk, head, eyes, tail[5], leg, arm;
     Mesh crab, claw, mango, rock, cactus, log, net;
-    Mesh palm, divi, tall_cactus, house[3], tower, boat, parasol, boulder, bush;
+    Mesh palm, divi, tall_cactus, house[3], tower, boat, parasol, boulder, bush, mangrove;
     void make();
 };
 

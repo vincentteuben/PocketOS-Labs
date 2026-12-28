@@ -4,6 +4,7 @@
 
 // Includes
 #include "shapes.h"
+#include <algorithm>
 #include <cmath>
 
 namespace yuana3d {
@@ -27,6 +28,7 @@ void Mesh::triangle( Spot3 a, Spot3 b, Spot3 c, Paint paint, const Spot3* inside
     normal = normal * ( 1 / size );
     if ( inside && dot( normal, a + b + c - *inside * 3 ) < 0 ) normal = normal * -1;
 
+    for ( const Spot3& p : { a, b, c } ) reach = std::max( reach, std::sqrt( dot( p, p ) ) );
     const fenix::vertex_2d_t colour{ ( float( paint ) + 0.5f ) / float( TABLE_W - 1 ), 0 };
     const auto point = [&]( Spot3 p ) { return fenix::triangle_point_t{ { p.x, p.y, p.z }, colour }; };
     faces.push_back( { point( a ), point( b ), point( c ), { normal.x, normal.y, normal.z } } );
@@ -230,6 +232,18 @@ void Shapes::make() {
     boulder.ball( { 0.7f, 0.2f, 0.2f }, { 0.45f, 0.35f, 0.4f }, StoneLight, 6, 4 );
     bush.ball( { 0, 0.3f, 0 }, { 0.6f, 0.45f, 0.55f }, Palm, 7, 4 );
     bush.ball( { 0.45f, 0.25f, -0.1f }, { 0.4f, 0.35f, 0.4f }, PalmLight, 6, 4 );
+
+    // A mangrove that bows over the water; a liana hangs from its end, at 0, 7.6, 0.
+    for ( int i = 0; i < 5; ++i ) {
+        const float angle = TURN * float( i ) / 5;
+        mangrove.tube( { std::cos( angle ) * 1.1f, -0.8f, 4.6f + std::sin( angle ) * 1.1f }, 0.09f, { 0, 1.5f, 4.6f }, 0.16f, Trunk, 5 );
+    }
+    mangrove.tube( { 0, 1.3f, 4.6f }, 0.34f, { 0, 4.6f, 4.3f }, 0.28f, Bark, 7 );
+    mangrove.tube( { 0, 4.6f, 4.3f }, 0.28f, { 0, 7, 2.4f }, 0.22f, Bark, 7 );
+    mangrove.tube( { 0, 7, 2.4f }, 0.22f, { 0, 7.7f, -0.3f }, 0.14f, BarkLight, 6 );
+    mangrove.ball( { 0, 8.4f, 1.6f }, { 2.5f, 0.9f, 2.4f }, Palm, 9, 5 );
+    mangrove.ball( { 1.1f, 8.8f, 3 }, { 1.7f, 0.8f, 1.7f }, PalmLight, 8, 4 );
+    mangrove.ball( { -1.2f, 8.2f, 3.4f }, { 1.6f, 0.8f, 1.5f }, PalmLight, 8, 4 );
 }
 
 } // namespace yuana3d
