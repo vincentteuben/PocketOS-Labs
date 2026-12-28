@@ -1,21 +1,26 @@
-# HEKTA — parametric CAD, sprint 1
+# HEKTA Studio — parametric CAD
 
-Use the [Labs browser build](https://vincentteuben.github.io/PocketOS-Labs/hekta/) in landscape. Open HEKTA in the actual Silk launcher. This Labs overlay pins the unchanged Core used by RIZZISTA.
+Open HEKTA in Silk, in landscape. The Studio starts with a blank 2D grid. The unchanged PocketOS Core supplies PocketGUI; RASTA, KEHMRA and FENIX handle the graphics on the CPU.
 
-1. The initial centered 40 mm square has equal-side and centering constraints. Choose New and drag a rectangle to start from scratch. Enable equal sides and centered in Properties, and tap Width to edit the numeric value.
-2. Select Extrude. Preview and commit; by default the depth follows the side. Disable the link to enter an independent depth.
-3. Choose Material, select the original face (or select another visible face), then Apply material. Grab and drag the body to orbit; horizontal and vertical motion follow the finger. Fit and Zoom control the view.
-4. Return to Sketch and change Width. The committed extrusion and material follow the parameters. Undo restores the previous document.
-5. The native Open/Save command requests the browser's Open file/Save file button, allowing a trusted iPad file gesture. Files are local, validated, and versioned; there is no server storage. HOME returns to Silk and resumes the same project. Theme toggles the native theme.
+## Sketch → solid → finish → material
 
-## Vector crown
+- Point: tap; Line, Guide, Triangle, Square, Rectangle, Circle: drag on the grid. Guide is a construction reference, not a solid. Square maintains equal sides. Circle is centre and radius.
+- Loop: tap vertices and Close. Closed convex loops are supported, including connected lines; crossing/concave loops are rejected. Select a sketch in the model tree or on the grid. Tap numeric properties to edit width, height, position and point/line thickness.
+- Extrude: creates an actual solid with a source-sketch link. A point becomes a cylindrical post; an open line becomes a solid strip of the selected thickness. Edit Depth. Changes to the original sketch regenerate the body.
+- Select Sharp, Bevel or Round and edit Radius. Bevel creates tapered cap rims; Round tessellates curved rims and softens profile corners. Radius is bounded by the profile and depth. Move X/Y/Z and rotate RX/RY/RZ in degrees. Duplicate and Delete act on the selected item. Drag the 3D view to orbit; Fit and Zoom adjust the camera.
+- Material swatches use actual active theme roles (Surface, Text, Muted, Accent, Bright, Background), PocketOS Gold/Red/Green, and Crown SVG. Themes update live. Crown is rendered on demand from the original SVG on the base cap.
+- Open/Save in the browser use local files; the native buttons request a trusted browser file gesture. HEKTA 2 files contain sketches, source references, extrusion parameters, finishes, transforms and materials. Classic retains HEKTA 1 support and the original crown-cube workflow. HOME returns to Silk and preserves the document.
 
-`src/apps/hekta/crown.svg` is byte-identical to the pinned Core's `design/PocketOS_crown.svg`. The build verifies the original source and generated `crown_paths.h`. The converter preserves the cubic paths, transforms and colours in the SVG. KEHMRA rasterizes those paths at runtime into a bounded RGB565 texture (64–1024 pixels, square, power-of-two); projected face size selects the cache level. FENIX renders a real mesh of 12 triangles with stable UVs and semantic face IDs. There is no pre-rasterized crown bitmap or GPU renderer.
+## Definition of done: GRAVITOM test dummy
+
+Tap **Dummy**. HEKTA builds 27 editable profiles and bodies through the same CAD operations as manual modelling: 12 rounded circle extrusions for shafts, 13 rounded circle extrusions for joints/body/head/feet and two eyes. The reset-pose positions, joint radii and shaft endpoints derive from `src/apps/gravitom/physics.h` (metres converted to mm). Parts use Gold, Muted and Background. The body tree is paginated; select a part to edit its radius/depth/placement/material or open its source in 2D. Save and reopen the model as a regular HEKTA 2 project. No prebuilt dummy mesh is imported. This is an editable approximation of the GRAVITOM silhouette, not the original physics rig or exact tapered mesh.
 
 ## Scope and tests
 
-This first sprint deliberately supports a single rectangle, one extrusion and one attached face material, not a full constraint solver, assemblies or general SVG import. The fixed 1280 × 800 logical device scales to the browser. Physical Tab5 and iPad performance require hardware acceptance.
+This sprint supports independent solids and convex profiles. It is not a general B-rep kernel: arbitrary edge fillets, concave/hole profiles, Boolean operations, assembly constraints and animation/physics rigs are outside scope. Mesh curvature is tessellated. Logical display is 1280 × 800; physical iPad and Tab5 performance require acceptance.
 
-- `sh build.sh hekta-fast`: geometry, guarded RGB565, vector cache and file validation.
-- `sh build.sh hekta-native && build/hekta/host-test 160,160`: actual PocketOS boot, native touch (including all four orbit directions) and HOME, sketch/extrude/material, file and new sketch.
-- `sh build.sh hekta-web`: Emscripten; existing Labs WebKit/Chromium workflow validates the browser target.
+- `sh build.sh hekta-fast`: primitives, guide refusal, closed-loop validation, parametric edits, geometry/mesh/normal checks, bounded serialization, dummy, FENIX picking, framebuffer guards and Classic/SVG checks.
+- `sh build.sh hekta-native && build/hekta/host-test 160,160`: real Silk/PocketOS boot, drawing, feature tools, numeric edit, dummy, save/reload/HOME, Classic and all four orbit directions.
+- `sh build.sh hekta-web`: actual WASM build; Fast Lane checks Chromium and WebKit.
+
+The original Crown SVG is byte-identical to the pinned Core's `design/PocketOS_crown.svg`. KEHMRA rasterizes its vector paths at runtime into RGB565 at 64–1024 pixels according to projected face size. No pre-rasterized crown bitmap or GPU renderer.

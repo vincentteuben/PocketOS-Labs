@@ -3,6 +3,8 @@
 //
 // Includes
 #include "../../src/apps/hekta/render.h"
+#include "../../src/apps/hekta/cad.h"
+#include "../../src/apps/hekta/studio_render.h"
 #include <algorithm>
 #include <cassert>
 #include <iostream>
@@ -53,5 +55,49 @@ int main() {
     assert(r.texture_size()==cache&&r.regenerations()==runs);
     assert(r.solid(pixels.data(),W,H,d,.42f,-.68f,2,Base,false,true,S));
     assert(r.texture_size()>=cache);
+    // Studio primitives, positive depth, real finish meshes and transactional import.
+    {
+        namespace c=hekta::cad;
+        c::Doc project;
+        for(int k=c::Point;k<=c::Circle;++k) {
+            assert(c::add(project,c::shape(c::Kind(k),{0,0},{40,30}))==k);
+        }
+        assert(c::extrude(project,c::Guide)==-1);
+        for(int k:{c::Point,c::Line,c::Triangle,c::Square,c::Rectangle,c::Circle})
+            assert(c::extrude(project,k,40)>=0);
+        c::Sketch loop{c::Loop,{{0,0},{35,0},{40,30},{0,30}},5};
+        int index=c::add(project,loop);assert(index>=0&&c::extrude(project,index,40)>=0);
+        assert(c::add(project,{c::Loop,{{0,0},{40,40},{0,40},{40,0}},5})==-1);
+        auto& body=project.bodies[3]; // square
+        assert(project.sketches[body.sketch].kind==c::Square);
+        auto sharp=c::mesh(project.sketches[body.sketch],body);
+        assert(sharp.base.size()+sharp.shell.size()==12);
+        body.finish=c::Bevel;body.radius=4;
+        auto bevel=c::mesh(project.sketches[body.sketch],body);
+        assert(bevel.base.size()+bevel.shell.size()>12);
+        body.finish=c::Round;
+        auto rounded=c::mesh(project.sketches[body.sketch],body);
+        assert(rounded.base.size()+rounded.shell.size()>bevel.base.size()+bevel.shell.size());
+        for(const auto& t:rounded.shell)assert(std::abs(c::len3(t.normal)-1)<.001f);
+        assert(c::edit_sketch(project.sketches[body.sketch],0,60));
+        auto b=c::sketch_bounds(project.sketches[body.sketch]);assert(b.x1-b.x0==60&&b.y1-b.y0==60);
+        body.material=c::Gold;
+        c::Doc restored;assert(c::load(c::save(project),restored)&&c::save(restored)==c::save(project));
+        const auto before=c::save(restored);
+        for(auto bad:{"HEKTA 2\n999 0\n","HEKTA 2\n0 1\n0 20 0 0 0 0 0 0 0 0 0\n","HEKTA 2\n1 0\n7 5 4 0 0 10 10 0 10 10 0\n","HEKTA 2\n0 0\njunk"})
+            assert(!c::load(bad,restored)&&c::save(restored)==before);
+        auto dummy=c::dummy();assert(c::valid(dummy)&&dummy.sketches.size()==27&&dummy.bodies.size()==27);
+        for(const auto& part:dummy.bodies){auto m=c::mesh(dummy.sketches[part.sketch],part);assert(!m.base.empty()&&!m.shell.empty());}
+        assert(c::load(c::save(dummy),restored)&&c::save(dummy)==c::save(restored));
+        hekta::studio::View view;assert(view.rebuild(dummy)&&view.triangles()>2000);
+        std::array<uint16_t,c::MaterialCount> colors={0x7bef,0xffff,0x2965,0x259f,0x5d5f,0x18e3,0xfd24,0xf800,0x07e0,0xffff};
+        std::fill(pixels.begin(),pixels.end(),0xa55a);
+        assert(view.draw(pixels.data(),W,H,S,true,-.32f,.18f,1,colors));
+        bool picked=false;for(int y=H/4;y<3*H/4;y+=10)for(int x=W/4;x<3*W/4;x+=10)if(view.pick(x,y)>=0)picked=true;
+        assert(picked);
+        for(int y=0;y<H;++y)for(int x=W;x<S;++x)assert(pixels[y*S+x]==0xa55a);
+        assert(pixels.back()==0xa55a);
+        std::cout<<"HEKTA STUDIO FAST PASS: 8 sketch types, 7 solid profiles, real bevel/round mesh, 27 editable dummy bodies, bounded file, FENIX picking and guards\n";
+    }
     std::cout<<"HEKTA FAST PASS: parametric rebuild, project validation, original SVG curves, RGB565 guards, FENIX picking, adaptive texture cache\n";
 }

@@ -29,7 +29,7 @@ def build(core, target):
     compiler=os.environ.get("CXX","c++") if target!="web" else "em++"
 
     if target=="fast":
-        sources=[ROOT/"tests/hekta/fast.cpp",APP/"render.cpp",
+        sources=[ROOT/"tests/hekta/fast.cpp",APP/"render.cpp",APP/"studio_render.cpp",
                  core/"graphics/fenix/fenix3d.cpp",core/"graphics/rasta/src/rasta.cpp",
                  core/"graphics/kehmra/src/kehmra.cpp"]
         run(compiler,*flags,"-Wall","-Wextra","-Werror",*sources,"-o",BUILD/"fast")
@@ -37,7 +37,7 @@ def build(core, target):
         return
 
     sources=sorted(p for d in CORE_DIRS for p in (core/d).rglob("*.cpp"))
-    sources += [core/"apps/launcher/launcher.cpp",APP/"render.cpp",APP/"hekta.cpp",HOST/"host.cpp"]
+    sources += [core/"apps/launcher/launcher.cpp",APP/"render.cpp",APP/"studio_render.cpp",APP/"studio.cpp",APP/"hekta.cpp",HOST/"host.cpp"]
     sources += [HOST/"browser.cpp" if target=="web" else ROOT/"tests/hekta/host_test.cpp"]
     objdir=BUILD/("web-objects" if target=="web" else "native-objects")
     objdir.mkdir(exist_ok=True)

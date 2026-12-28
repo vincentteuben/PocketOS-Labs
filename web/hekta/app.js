@@ -27,6 +27,14 @@
     }
     // Read-only acceptance probes also useful for remote diagnostics.
     window.hekta = Object.freeze({
+        get studio(){return engine._hekta_studio();},
+        get sketches(){return engine._hekta_sketches();},
+        get bodies(){return engine._hekta_bodies();},
+        get studioMode(){return engine._hekta_studio_mode();},
+        get studioSelected(){return engine._hekta_studio_selected();},
+        get studioTriangles(){return engine._hekta_studio_triangles();},
+        get studioFinish(){return engine._hekta_studio_finish();},
+        get studioMaterial(){return engine._hekta_studio_material();},
         get stage(){return engine._hekta_stage();},
         get side(){return engine._hekta_side();},
         get depth(){return engine._hekta_depth();},
@@ -73,7 +81,7 @@
     $("file").onchange=async()=>{
         const file=$("file").files[0];
         if(!file) return;
-        if(file.size>512){say("Project rejected: file is too large.");return;}
+        if(file.size>262144){say("Project rejected: file is too large.");return;}
         const bytes=new Uint8Array(await file.arrayBuffer());
         const ptr=engine._malloc(bytes.length+1);
         if(!ptr){say("Project could not be loaded.");return;}
@@ -88,7 +96,7 @@
         const url=URL.createObjectURL(new Blob([data],{type:"text/plain"}));
         const a=document.createElement("a");
         a.href=url;
-        a.download="Crown-cube.hekta";
+        a.download=engine._hekta_studio()?"HEKTA-project.hekta":"Crown-cube.hekta";
         a.click();
         setTimeout(()=>URL.revokeObjectURL(url),2000);
         engine._hekta_saved();
