@@ -105,3 +105,46 @@ Only then does it publish to a **different** Pages subpath, preserving the
 diagnostic and Neverball and shipping a source/asset-license package.
 Physical iPad acceptance and full game scope are still pending. The candidate
 should not be called a playable release until the checks and deployment succeed.
+
+## Milestone 3: accepted race and FENIX quality sprint
+
+The original single-player race was deployed from Labs commit
+`5e23c45509a810a07d5097fdf0e194967779fc8f`. Vincent accepted the
+physical iPad race and repeated Silk HOME/resume. The quality sprint retains
+the original FAST material scan path and makes a separate generated,
+STK-only variant; no change to the RC1 pin or Neverball source.
+
+### Profiles
+
+- **FAST:** same original nearest-neighbour RGB565 material/edge/depth path.
+- **QUALITY:** perspective-correct Gouraud vertex color; bounded
+  ambient/diffuse with actual scene sun direction where available;
+  bilinear repeat/clamp; lazy alpha-aware NPOT mipmaps, nearest-level
+  selection; explicit two-layer lightmap or vertex-alpha blending; smooth
+  alpha for terrain blend decals; linear fog where the material requests it.
+  The local 256x256, 80-world-unit directional depth map is rebuilt from the
+  actual submitted world triangles, with alpha-tested casters, biased 2x2
+  shadow samples and one-frame history. It is not a full-track cascaded
+  shadow map; off-camera geometry that Irrlicht does not submit cannot cast.
+- **QUALITY + AA:** the quality profile plus a depth-edge-aware RGB565
+  post-filter using three scanlines of scratch, before HUD rendering.
+  Not multisampling and not a replacement for full modern shader materials.
+
+The browser controls select the mode without restarting the race; an FPS
+readout measures actual presented FENIX frames. Quality is selected by
+default and FAST remains an immediate alternative. The two-layer material
+path is tested with real Irrlicht materials; Lighthouse itself uses an alpha
+terrain overlay and need not submit a two-layer lightmap. No shader/PBR
+emulation, no external GPU context, no new game audio/assets or gameplay.
+
+### Acceptance
+
+`sh tools/supertuxkart/fast.sh` tests the pinned original Core mesh path
+first, then the disposable quality variant. The quality unit test covers
+filtering/repeat, alpha/NPOT mipmaps, shadow casting/clearing, actual FENIX
+Gouraud/fog pixels and depth-based AA. `driver-fast.sh` covers the real
+Irrlicht driver, including bit-identical FAST after a quality switch, two
+layers, shadow receivers and AA. The real race workflow must verify all
+three profiles in both browser engines, input, actual colored frames,
+no WebGL/WebGPU and Silk pause/resume before replacing the published race.
+Physical iPad performance and visual acceptance are separate.

@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'tools/supertuxkart/driver/**'
+      - 'tools/supertuxkart/quality/**'
       - 'tools/supertuxkart/prepare.sh'
       - 'tools/supertuxkart/build-game.sh'
       - 'tools/supertuxkart/overlay.py'

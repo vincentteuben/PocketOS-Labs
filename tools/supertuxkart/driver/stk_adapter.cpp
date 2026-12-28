@@ -1,5 +1,5 @@
 // Use the original FENIX submission code; add a separate target for STK's minimap.
-#include "adapter.cpp"
+#include "stk_quality_adapter.inc"
 #include "stk_adapter.h"
 
 namespace {
@@ -45,4 +45,51 @@ void stk_fenix_end_target(uint32_t* argb,size_t count,uint8_t clear_alpha)
     pixels.swap(screen.color);depths.swap(screen.depth);
     width=screen.w;height=screen.h;clear=screen.clear_color;submitted=screen.submissions;
     screen=SavedSurface{};
+}
+
+extern "C"
+#ifdef __EMSCRIPTEN__
+EMSCRIPTEN_KEEPALIVE
+#endif
+void stk_fenix_set_quality(int mode)
+{
+    qrequested=std::clamp(mode,0,2);
+}
+
+int stk_fenix_quality_mode(){return qmode;}
+STKQualityStats stk_fenix_quality_stats(){return qstats;}
+
+void stk_fenix_quality_begin()
+{
+    if(qmode!=qrequested){qprev.ready=false;qnext.ready=false;}
+    qmode=qrequested;qstats={};qdraw={};qnext.ready=false;qaa_done=false;
+}
+
+void stk_fenix_quality_draw(const STKQualityDraw& draw)
+{
+    qdraw=draw;
+    if(!qmode||screen.w){qdraw.enabled=false;return;}
+    if(!qdraw.enabled)return;
+    std::copy_n(draw.world,16,qworld.begin());
+    std::copy_n(draw.texture_matrix,16,qtex2.begin());
+    quv2={2,GL_FLOAT,GLsizei(draw.stride),draw.uv2,0};
+    if(draw.cast_shadow&&!qnext.ready)
+        qnext.begin({draw.camera[0],draw.camera[1],draw.camera[2]},
+                    {draw.sun[0],draw.sun[1],draw.sun[2]});
+}
+
+void stk_fenix_quality_before_gui()
+{
+    qdraw.enabled=false;
+    if(qmode==2&&!screen.w&&!qaa_done&&qnext.ready) {
+        fenix::quality::edge_aa(pixels.data(),depths.data(),width,height);
+        qaa_done=true;++qstats.aa;
+    }
+}
+
+void stk_fenix_quality_end()
+{
+    stk_fenix_quality_before_gui();
+    if(qmode&&qnext.ready)std::swap(qprev,qnext);
+    else qprev.ready=false;
 }

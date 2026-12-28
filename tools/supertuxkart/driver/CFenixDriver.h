@@ -47,6 +47,8 @@ public:
     core::stringc getVendorInfo() override { return "PocketOS Labs"; }
     core::dimension2du getMaxTextureSize() const override { return {2048,2048}; }
     bool queryFeature(E_VIDEO_DRIVER_FEATURE feature) const override;
+    void setAmbientLight(const SColorf& c) override { ambient_=c; }
+    u32 getMaximalDynamicLightAmount() const override;
     void setTransform(E_TRANSFORMATION_STATE,const core::matrix4&) override;
     const core::matrix4& getTransform(E_TRANSFORMATION_STATE) const override;
     void setMaterial(const SMaterial& m) override { material_=m; }
@@ -67,7 +69,8 @@ public:
 protected:
     ITexture* createDeviceDependentTexture(IImage*,const io::path&,void*) override;
 private:
-    struct Vertex { float pos[3], uv[2], rgba[4]; };
+    struct Vertex { float pos[3], uv[2], rgba[4], uv2[2]; };
+    SColorf ambient_{.45f,.45f,.45f};
     core::matrix4 transforms_[ETS_COUNT];
     SMaterial material_;
     CFenixTexture* target_=nullptr;

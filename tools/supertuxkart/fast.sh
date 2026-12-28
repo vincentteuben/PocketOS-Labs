@@ -41,3 +41,18 @@ FENIX="$POCKETOS_CORE/src/graphics/fenix"
     -isystem "$STK_HEADERS" -I"$FENIX" -Itools/supertuxkart \
     tests/supertuxkart/mesh_fast.cpp "$FENIX/fenix3d.cpp" -o "$OUT/mesh-fast"
 "$OUT/mesh-fast"
+
+# Separately generate the optional STK quality route. The original Core and
+# the accepted Neverball generator are never changed.
+python3 - "$POCKETOS_CORE" "$OUT/quality" <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0,"tools/neverball/fenix")
+from extend import generate
+generate(Path(sys.argv[1]),Path(sys.argv[2]))
+PY
+Q="$OUT/quality/graphics/fenix"
+python3 tools/supertuxkart/quality/generate.py "$Q" tools/neverball/fenix/adapter.cpp
+"${CXX:-c++}" -std=c++17 -O2 -Wall -Wextra -Werror -I"$Q" \
+    tests/supertuxkart/quality_fast.cpp "$Q/fenix3d.cpp" -o "$OUT/quality-fast"
+"$OUT/quality-fast"

@@ -75,7 +75,7 @@ target_sources(stkirrlicht PRIVATE
     source/Irrlicht/CFenixDriver.cpp
     "{driver}/stk_adapter.cpp"
     "{generated}/fenix3d.cpp")
-target_include_directories(stkirrlicht PRIVATE "{nb}" "{generated}" "{headers}")
+target_include_directories(stkirrlicht PRIVATE "{driver}" "{nb}" "{generated}" "{headers}")
 # The pinned Irrlicht CMakeLists sets -std=gnu++0x in CMAKE_CXX_FLAGS.
 # A target CXX_STANDARD alone can be omitted by CMake when the compiler
 # already defaults to C++17. Append the flag explicitly at source level.

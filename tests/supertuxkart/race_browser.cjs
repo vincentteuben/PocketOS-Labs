@@ -41,8 +41,10 @@ const files=new Set(["index.html","game.data","assets.js","supertuxkart.js","sup
                 await page.goto("http://127.0.0.1:"+server.address().port,{timeout:120000});
                 await page.waitForFunction(()=>window.stkFailed()||!document.querySelector("#start").disabled,{},{timeout:180000});
                 await ensure();
+                // Start in the original FAST profile, then switch without reloading.
+                await page.selectOption("#quality","0");
                 await page.tap("#start");
-                await page.waitForFunction(()=>window.stkFailed()||Module.stkRaceProof?.active&&Module.stkRaceProof.track==="lighthouse"&&Module.fenixStats?.frames>5&&Module.fenixStats.triangles>100,{},{timeout:180000});
+                await page.waitForFunction(()=>window.stkFailed()||Module.stkRaceProof?.active&&Module.stkRaceProof.track==="lighthouse"&&Module.fenixStats?.frames>5&&Module.fenixStats.triangles>100&&Module.fenixStats.profile===0,{},{timeout:180000});
                 await ensure();
                 const sample=()=>page.evaluate(()=>{
                     const c=Module.canvas, ctx=c.getContext("2d");
@@ -77,6 +79,28 @@ const files=new Set(["index.html","game.data","assets.js","supertuxkart.js","sup
                 assert(changed>=16,"The visible race scene must change when the kart moves");
                 const measuredFPS=(nextImage.frames-priorImage.frames)*1000/Math.max(1,nextImage.now-priorImage.now);
                 console.log(name,"FENIX visual proof",{colors:new Set(nextImage.pixels).size,changed,measuredFPS});
+                await page.screenshot({path:"build/stk-"+name+"-fast-race.png"});
+                await page.selectOption("#quality","1");
+                await page.waitForFunction(()=>window.stkFailed()||
+                    (Module.fenixStats?.profile===1&&Module.fenixStats.filtered>0&&Module.fenixStats.lit>0&&
+                     Module.fenixStats.casters>0&&Module.fenixStats.receivers>0),{},{timeout:120000});
+                await ensure();
+                const qualityStats=await page.evaluate(()=>({...Module.fenixStats}));
+                const qualityImage=await sample();
+                assert(new Set(qualityImage.pixels).size>=24,"Quality race cannot be blank");
+                assert.equal(qualityStats.renderer,"FENIX RGB565");
+                console.log(name,"QUALITY real race",qualityStats);
+                await page.screenshot({path:"build/stk-"+name+"-quality-race.png"});
+                // The optional AA path must actually execute on a frame.
+                await page.selectOption("#quality","2");
+                await page.waitForFunction(()=>window.stkFailed()||
+                    (Module.fenixStats?.profile===2&&Module.fenixStats.aa===1),{},{timeout:120000});
+                await ensure();
+                await page.screenshot({path:"build/stk-"+name+"-aa-race.png"});
+                console.log(name,"QUALITY + AA",await page.evaluate(()=>Module.fenixStats));
+                // Keep QUALITY when going HOME; resume same world and profile.
+                await page.selectOption("#quality","1");
+                await page.waitForFunction(()=>Module.fenixStats?.profile===1,{},{timeout:60000});
                 await page.screenshot({path:"build/stk-"+name+"-race.png"});
                 await page.tap("#home");
                 await page.waitForFunction(()=>window.stkFailed()||window.stkSilk.visible&&window.stkSilk.mode===1,{},{timeout:60000});
@@ -97,9 +121,14 @@ const files=new Set(["index.html","game.data","assets.js","supertuxkart.js","sup
                 await page.touchscreen.tap(...tile);
                 await page.waitForFunction(old=>window.stkFailed()||!window.stkSilk.visible&&Module.stkRaceProof.ticks>old.ticks&&Module.fenixStats.frames>old.frames,paused,{timeout:60000});
                 await ensure();
+                assert.equal(await page.evaluate(()=>Module.fenixStats.profile),1);
+                // Returning to FAST must not restart the session.
+                const beforeFast=await page.evaluate(()=>({...Module.stkRaceProof}));
+                await page.selectOption("#quality","0");
+                await page.waitForFunction(old=>Module.fenixStats?.profile===0&&Module.stkRaceProof.ticks>old,beforeFast.ticks,{timeout:60000});
                 assert.equal(await page.evaluate(()=>window.gpuRequests),0);
                 assert.deepEqual(errors,[]);
-                console.log("PASS real STK race, touch displacement, genuine Silk HOME/resume, zero GPU contexts",{name,proof,moved,paused,stats:await page.evaluate(()=>Module.fenixStats)});
+                console.log("PASS real STK race, FAST/QUALITY/AA toggle, touch displacement, genuine Silk HOME/resume, zero GPU contexts",{name,proof,moved,paused,stats:await page.evaluate(()=>Module.fenixStats)});
             }catch(e){
                 console.error(name,"acceptance failed",await status().catch(()=>""),errors);
                 await page.screenshot({path:"build/stk-"+name+"-failure.png"}).catch(()=>{});

@@ -3,13 +3,16 @@
     const canvas=document.querySelector("#canvas"), screen=document.querySelector("#silk-screen");
     const start=document.querySelector("#start"), home=document.querySelector("#home");
     const controls=document.querySelector("#controls"), status=document.querySelector("#status");
+    const quality=document.querySelector("#quality"),qualityControls=document.querySelector("#quality-controls");
+    const fps=document.querySelector("#fps");
     let running=false, visible=false, pending=false, shell=null, armed=false, paused=false;
+    let lastFrames=0,lastTime=performance.now();
     const Module=window.Module={
         canvas, noInitialRun:true,
         print: msg=>console.log(msg),
         printErr: msg=>console.error(msg),
         onAbort: reason=>{status.textContent="Game failed: "+reason;},
-        onRuntimeInitialized: ()=>{start.disabled=false;start.textContent="Start race";status.textContent="FENIX RGB565 · Session only";},
+        onRuntimeInitialized: ()=>{start.disabled=false;quality.disabled=false;start.textContent="Start race";status.textContent="FENIX RGB565 · Session only";},
         wgTrackReady: track=>track==="lighthouse"
     };
     const keys=new Map();
@@ -56,17 +59,23 @@
             await script("assets.js");await script("supertuxkart.js");
         } catch(e){status.textContent="Unable to load: "+e.message;console.error(e);}
     }
+    quality.addEventListener("change",()=>{if(Module._stk_fenix_set_quality)Module._stk_fenix_set_quality(Number(quality.value));});
+    setInterval(()=>{
+        const frames=Module.fenixStats?.frames||0, now=performance.now();
+        fps.textContent=running&&!visible&&frames>lastFrames?((frames-lastFrames)*1000/(now-lastTime)).toFixed(1)+" FPS":"— FPS";
+        lastFrames=frames;lastTime=now;
+    },1200);
     start.addEventListener("click",()=>{
         if(running||start.disabled)return;
         running=true;start.hidden=true;controls.hidden=false;home.hidden=false;
         canvas.focus();
-        try {Module.callMain(["--race-now","--track=lighthouse","--kart=tux","--mode=1","--numkarts=1","--laps=1","--screensize=800x600","--windowed","--no-sound","--disable-addon-karts","--disable-addon-tracks","--log=0"]);}
+        try {Module._stk_fenix_set_quality(Number(quality.value));Module.callMain(["--race-now","--track=lighthouse","--kart=tux","--mode=1","--numkarts=1","--laps=1","--screensize=800x600","--windowed","--no-sound","--disable-addon-karts","--disable-addon-tracks","--log=0"]);}
         catch(e){if(e!=="unwind"){status.textContent="Startup failed: "+e.message;console.error(e);}}
     });
     const ctx=screen.getContext("2d",{alpha:false}), image=ctx.createImageData(640,480);
     function restoreGame(message) {
         visible=false;screen.hidden=true;canvas.style.visibility="";
-        controls.hidden=false;
+        controls.hidden=false;qualityControls.hidden=false;
         if(paused){Module._stk_pocketos_resume();paused=false;}
         canvas.focus();
         status.textContent=message||"FENIX RGB565 · Session only";
@@ -98,7 +107,7 @@
                 if(!(shell.HEAPU16 instanceof Uint16Array))throw Error("Silk RGB565 heap unavailable");
             }
             release();Module._stk_pocketos_pause();paused=true;
-            visible=true;armed=false;controls.hidden=true;canvas.style.visibility="hidden";screen.hidden=false;
+            visible=true;armed=false;controls.hidden=true;qualityControls.hidden=true;canvas.style.visibility="hidden";screen.hidden=false;
             shell._nb_shell_home();draw();
         }catch(e){silkError(e);}
         finally{pending=false;}

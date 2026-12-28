@@ -10,6 +10,9 @@
 [hidden]{display:none!important}
 #silk-screen{z-index:10}
 #status{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;background:#17222cdd;padding:8px 12px;border-radius:8px;z-index:30}
+#quality-controls{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:35;display:flex;align-items:center;gap:6px;background:#17222cdd;border-radius:8px;padding:4px}
+#quality{font:600 14px system-ui;color:white;background:#253846;border:1px solid #ffffff50;border-radius:6px;padding:6px;max-width:130px}#fps{font-size:12px;min-width:45px;text-align:right}
+@media(max-width:650px){#quality-controls{top:calc(50px + env(safe-area-inset-top));left:12px;transform:none}}
 #home{position:absolute;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:40}
 #source{position:absolute;left:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:25;color:white;background:#17222cdd;padding:5px 8px;border-radius:4px;font-size:12px;text-decoration:none}
 #start{position:absolute;z-index:50;top:50%;left:50%;transform:translate(-50%,-50%);padding:16px 30px}
@@ -26,6 +29,14 @@ button:active{background:#567d73}button:disabled{opacity:.5}
 <div id="status" role="status">Downloading SuperTuxKart and FENIX…</div>
 <button id="start" disabled>Loading…</button>
 <a id="source" href="source.html">Source &amp; licenses</a>
+<div id="quality-controls">
+  <select id="quality" aria-label="FENIX render quality" disabled>
+    <option value="0">FAST</option>
+    <option value="1" selected>QUALITY</option>
+    <option value="2">QUALITY + AA</option>
+  </select>
+  <output id="fps" aria-label="Measured frames per second">— FPS</output>
+</div>
 <button id="home" hidden>HOME</button>
 <div id="controls" hidden>
   <div><button id="left" aria-label="Steer left">←</button><button id="right" aria-label="Steer right">→</button></div>

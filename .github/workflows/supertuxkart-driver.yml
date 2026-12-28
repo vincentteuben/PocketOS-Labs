@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'tools/supertuxkart/driver/**'
+      - 'tools/supertuxkart/quality/**'
       - 'tools/supertuxkart/driver-fast.sh'
       - 'tools/supertuxkart/prepare.sh'
       - 'tools/supertuxkart/probe.html'
@@ -37,47 +38,8 @@ jobs:
         with:
           name: STK-FENIX-driver-probe
           path: build/supertuxkart-driver/probe-web
-      # Preserve the last successful Pages release; the diagnostic is not a game.
-      - name: Find current successful Pages baseline
-        id: baseline
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=30" --jq '.[] | [.id,.sha] | @tsv' > /tmp/deployments.tsv
-          while IFS="$(printf '\t')" read -r id sha; do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[0].state')
-            if [ "$state" = success ]; then break; fi
-          done < /tmp/deployments.tsv
-          test "$state" = success
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&per_page=30" --jq '.workflow_runs[] | select(.conclusion=="success" or .id==52183503372) | .id' > /tmp/runs
-          while read -r run; do
-            artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name=="github-pages" and .expired==false) | .id')
-            if [ -n "$artifact" ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; exit 0; fi
-          done < /tmp/runs
-          exit 1
-      - uses: actions/download-artifact@v4
-        with:
-          name: github-pages
-          run-id: ${{ steps.baseline.outputs.run }}
-          github-token: ${{ github.token }}
-          path: previous
-      - name: Overlay verified diagnostic only
-        run: |
-          mkdir -p site
-          tar --extract --file previous/artifact.tar --directory site --no-same-owner --no-same-permissions
-          test -s site/index.html
-          test -s site/neverball-fenix/neverball.wasm
-          rm -rf site/supertuxkart-fenix-probe
-          cp -a build/supertuxkart-driver/probe-web site/supertuxkart-fenix-probe
-          cp tools/supertuxkart/driver/CFenixDriver.{cpp,h} site/supertuxkart-fenix-probe/
-          cp tests/supertuxkart/driver_fast.cpp site/supertuxkart-fenix-probe/
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-    outputs:
-      baseline: ${{ steps.baseline.outputs.sha }}
+  # Preserve whichever release actually won the shared Pages lock, including
+  # the already accepted STK race and other Labs apps.
   deploy-probe:
     needs: driver
     runs-on: ubuntu-24.04
@@ -86,6 +48,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+      actions: read
       deployments: read
       pages: write
       id-token: write
@@ -93,20 +56,43 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Confirm baseline and main have not moved
+      - uses: actions/checkout@v4
+      - name: Check tested driver inputs still match main
         env:
           GH_TOKEN: ${{ github.token }}
-          BASELINE: ${{ needs.driver.outputs.baseline }}
         run: |
-          set -eu
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
-          gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=30" --jq '.[] | [.id,.sha] | @tsv' > /tmp/deployments.tsv
-          while IFS="$(printf '\t')" read -r id sha; do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[0].state')
-            if [ "$state" = success ]; then break; fi
-          done < /tmp/deployments.tsv
-          test "$state" = success
-          test "$sha" = "$BASELINE"
+          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          git fetch --depth=1 origin "$main"
+          git diff --exit-code "$GITHUB_SHA" "$main" -- tools/supertuxkart/driver tools/supertuxkart/quality tools/supertuxkart/prepare.sh tests/supertuxkart/driver_fast.cpp
+      - name: Find current successful Pages baseline inside the release lock
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/supertuxkart/pages-baseline.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: ${{ steps.baseline.outputs.run }}
+          github-token: ${{ github.token }}
+          path: previous
+      - uses: actions/download-artifact@v4
+        with:
+          name: STK-FENIX-driver-probe
+          path: probe
+      - name: Overlay only the verified diagnostic
+        run: |
+          mkdir -p site
+          tar --extract --file previous/artifact.tar --directory site --no-same-owner --no-same-permissions
+          test -s site/index.html
+          test -s site/neverball-fenix/neverball.wasm
+          rm -rf site/supertuxkart-fenix-probe
+          cp -a probe site/supertuxkart-fenix-probe
+          cp tools/supertuxkart/driver/CFenixDriver.{cpp,h} site/supertuxkart-fenix-probe/
+          cp tests/supertuxkart/driver_fast.cpp site/supertuxkart-fenix-probe/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          retention-days: 30
+          path: site
       - name: Publish STK renderer probe, not the game
         id: deployment
         uses: actions/deploy-pages@v4

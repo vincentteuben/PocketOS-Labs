@@ -1,5 +1,7 @@
 #include "CFenixDriver.h"
 #include "adapter.h"
+#include "stk_adapter.h"
+#include <vector>
 #include <cassert>
 #include <cstdio>
 
@@ -58,6 +60,45 @@ int main()
     assert(nb_fenix_pixels()[21*64+21]==0x07e0);
     assert(nb_fenix_frames()==1);
     puts("PASS offscreen FENIX target and preserved main framebuffer");
+    // Use the real driver and repeat an identical draw on FAST -> QUALITY -> FAST.
+    auto render=[&] {
+        driver->beginScene(true,true,video::SColor(255,0,0,0),{},nullptr);
+        driver->drawVertexPrimitiveList(vertices,3,indices,1,video::EVT_STANDARD,scene::EPT_TRIANGLES,video::EIT_16BIT);
+        return std::vector<uint16_t>(nb_fenix_pixels(),nb_fenix_pixels()+64*64);
+    };
+    for(auto& v:vertices)v.Pos.Z=3.f;
+    vertices[0].Color=red;vertices[1].Color=green;vertices[2].Color=video::SColor(255,0,0,255);
+    driver->setMaterial(m);
+    auto original=render();
+    stk_fenix_set_quality(1);
+    auto smooth=render();
+    assert(stk_fenix_quality_mode()==1&&stk_fenix_quality_stats().triangles>0);
+    assert(original!=smooth);
+    stk_fenix_set_quality(0);
+    assert(render()==original);
+    // Actual Irrlicht material: two texture layers with vertex-alpha blend.
+    auto* a=new video::CFenixTexture("red-layer",{1,1});
+    auto* b=new video::CFenixTexture("blue-layer",{1,1});
+    u32 rp=0xffff0000,bp=0xff0000ff;
+    a->updateTexture(&rp,video::ECF_A8R8G8B8,1,1,0,0);
+    b->updateTexture(&bp,video::ECF_A8R8G8B8,1,1,0,0);
+    m.MaterialType=video::EMT_SOLID_2_LAYER;m.setTexture(0,a);m.setTexture(1,b);
+    for(auto& v:vertices)v.Color=video::SColor(128,255,255,255);
+    driver->setMaterial(m);
+    stk_fenix_set_quality(1);
+    auto layers=render();
+    auto mid=layers[32*64+32];
+    assert((mid>>11)>10&&(mid>>11)<22&&(mid&31)>10&&(mid&31)<22);
+    assert(stk_fenix_quality_stats().multitextured>0);
+    m.setTexture(0,nullptr);m.setTexture(1,nullptr);m.MaterialType=video::EMT_SOLID;
+    m.Lighting=true;driver->setMaterial(m);
+    a->drop();b->drop();
+    stk_fenix_set_quality(2);
+    render();stk_fenix_quality_end();
+    assert(stk_fenix_quality_stats().lit>0&&stk_fenix_quality_stats().casters>0&&stk_fenix_quality_stats().aa==1);
+    render();
+    assert(stk_fenix_quality_stats().receivers>0);
+    puts("PASS actual STK driver FAST identity, Gouraud, two-layer material, shadow and AA profiles");
     driver->drop();
     puts("PASS actual STK Irrlicht CNullDriver subclass, perspective, FENIX RGB565 and GUI");
 }

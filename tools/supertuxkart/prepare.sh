@@ -50,4 +50,5 @@ sys.path.insert(0, "tools/neverball/fenix")
 from extend import generate
 generate(Path(sys.argv[1]), Path(sys.argv[2]))
 PY
+python3 tools/supertuxkart/quality/generate.py "$FENIX" "$ROOT/tools/neverball/fenix/adapter.cpp"
 export ROOT OUT STK_CODE POCKETOS_CORE GL_HEADERS FENIX STK_PIN CORE_PIN GL_PIN
