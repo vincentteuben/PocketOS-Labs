@@ -1,31 +1,98 @@
-# GRAVITOM – a PocketOS FENIX test robot
+# GRAVITOM – official design reference
+
+**ARENA V2 · Design baseline 02 — owner approved 2026-12-29**
+
+The previous [Cinema Loop baseline 01](gravitom-design/GRAVITOM-design-overview.png)
+and its individual captures remain archived. Its game build
+[`b93550b`](https://github.com/vincentteuben/PocketOS-Labs/commit/b93550bc6e3b0d30ef137a2bf47846a34e07c62b)
+was accepted on iPad. ARENA V2 supersedes the visual baseline, not its gameplay.
 
 Original procedural arcade app, no imported game geometry, artwork or music.
 Uses the pinned RC1 native app context, PocketGUI and Silk, and FENIX triangle
 rasterization into its RGB565 framebuffer. The browser only provides display,
 touch, audio transport, and best-score storage. No WebGL.
 
-- AIM or touch the view: camera pans to the robot's back.
-- Drag horizontally or vertically in the view to adjust yaw/pitch. FORCE sets the impulse.
-- DISMOUNT: camera pans back to the overview, then the articulated body launches.
-- RESET restores the robot to the landing.
+## Official design reference — ARENA V2
+
+Six actual 1280 × 720 PocketOS framebuffer captures from the approved arena
+prototype define the visual baseline: light and dark for all three stable
+player states. Each pair uses a matched camera, robot pose and ring phase.
+AIM uses 75% force; both result captures show 3,789 points, 6 steps and 3
+damaged components. The prototype froze ring phase only for paired stills;
+the playable build animates it continuously. No mockups or separate web UI.
+
+![GRAVITOM ARENA V2: three screens in light and dark](gravitom-design/arena-v2/GRAVITOM-Arena-V2-design.png)
+
+[Full-resolution design board](gravitom-design/arena-v2/GRAVITOM-Arena-V2-design.png).
+
+| State | Light | Dark | Primary action |
+| --- | --- | --- | --- |
+| Overview | [PNG](gravitom-design/arena-v2/overview-light.png) | [PNG](gravitom-design/arena-v2/overview-dark.png) | AIM |
+| Aim | [PNG](gravitom-design/arena-v2/aim-light.png) | [PNG](gravitom-design/arena-v2/aim-dark.png) | DISMOUNT |
+| Dismount result | [PNG](gravitom-design/arena-v2/result-light.png) | [PNG](gravitom-design/arena-v2/result-dark.png) | TRY AGAIN |
+
+### Visual and interaction rules
+
+- One PocketOS identity: shared theme controls, typography and blue accent.
+- Keep the 3D viewport primary, a compact header and minimal footer.
+- Fixed bottom-right primary action: AIM → DISMOUNT → TRY AGAIN → AIM.
+- The arrow and FORCE are exclusive to aim. The overview and result remain uncluttered.
+- The final score and highlighted damage must remain readable in both themes.
+- Do not silently change physics, score persistence or camera flow when iterating artwork.
+
+- Use a circular machined arena, titanium staircase with dark stringers,
+  inset treads and red/blue safety lights. Keep the standing blue dummy,
+  soft grey joints, dark feet and white accents. Damaged parts turn red.
+- Two segmented light rings counter-rotate (6 s and 9 s per revolution);
+  inner deck arcs turn at half outer speed (12 s). Red and blue panels pulse
+  smoothly in opposition over 3 s, without abrupt flashing. Layered
+  coloured faces/edges simulate glow using ordinary RGB565 FENIX geometry.
+- Dark theme uses deep navy; light theme uses pale aluminium with contrasting
+  steel trim. Saturated red/blue lights and dummy identity remain consistent.
+- The presentation clock advances independently of fixed-step physics and
+  persists across rounds, including AIM and result. The arena rim is
+  decorative; the existing stair/ground collision system is unchanged.
+
+### 1. Overview
+
+Full circular arena, complete staircase and standing dummy. The camera waits for AIM; no arrow or FORCE
+slider is shown. Best score remains visible.
+
+### 2. AIM
+
+A smooth camera flight reveals the arrow. Drag the arrow to aim and tap or drag
+FORCE from 10–100%. The default is 100%; the chosen force is carried into the
+next attempt, but returns to 100% when the app is freshly loaded. The slider is
+shown and active only once the AIM camera has arrived. DISMOUNT launches the
+articulated robot at the selected force after pulling the camera back.
+
+### 3. Dismount result
+
+A cinematic follow camera, impact-only slow motion and original PCM crack and
+cartoon vocal cues lead to the close-up score reveal and highlighted damaged
+parts. TRY AGAIN flies back to the full overview, where the reset dummy waits
+for another AIM press. No slider or reset clutter appears here.
+
+## Behaviour
+
 - HOME returns to the real Silk Launcher; Resume keeps the native app state.
 - Theme button calls the PocketOS THEME service; PULSE still handles volume.
-- Score represents impact energy and simulated component wear, not real injury.
-  The best result is saved locally through the PocketOS storage API.
-- Placeholder push / clink / thud effects reuse the Labs native PCM synth;
-  browser audio unlocks on a user gesture.
+- The V2 score rewards distinct stair contacts and simulated component wear;
+  floor and outer side contacts earn at most 120 points in a round. This is
+  fictional crash-test damage, not real injury. Best score is saved locally
+  through the PocketOS storage API. Changes to aiming power do not change the
+  scoring rules or saved score format.
+- Eight original synthetic PCM cues; browser audio unlocks on a user gesture.
 
 3D physics is experimental: fixed 120 Hz position constraints on 13 masses,
-spherical contacts with 3D stair boxes, compliant braces, restitution/friction, bounded nine
-second trials. This is not a full rigid-body physics engine or an anatomical
-model. Limbs articulate but do not detach. Simplified stair contact may not
-capture every lateral collision. The RC1 2D Game library updates the little
-impact-feedback entities; FENIX draws the 3D scene. The visual renderer uses
-flat-faceted procedural geometry and simple contact shadows, not the mockup's
-high-detail render. No protected Core or contract changes.
+spherical contacts with 3D stair boxes, compliant braces, restitution/friction,
+bounded trials. This is not a full rigid-body physics engine or an anatomical
+model. Limbs articulate but do not detach. FENIX renders the faceted procedural
+geometry, contact shadows and impact particles. No Core or contract changes.
 
-FAST checks deterministic physics, articulation, bounded simulations and actual
-FENIX pixels; native acceptance covers touch, camera, PCM, score and Silk
-navigation. Browser acceptance runs on Chromium and WebKit before Pages.
-Physical iPad acceptance remains an owner test.
+FAST checks deterministic physics, 952 launch combinations, articulation,
+bounded simulations, arena framing, phase/rotation/pulse checks and actual FENIX pixels; native acceptance covers touch,
+slider endpoints and drag, the actual selected impulse against a deterministic
+physics reference, camera cycle, PCM, score and Silk navigation. Browser
+acceptance runs on Chromium and WebKit before Pages. Physical iPad acceptance
+remains an owner test.
