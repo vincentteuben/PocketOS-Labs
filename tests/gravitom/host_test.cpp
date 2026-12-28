@@ -21,11 +21,15 @@ void shot(const char* name){
 }
 int main(){
     assert(start());ticks(8000);assert(home_state()==0&&frames()>0&&ready());
-    assert(gravitom::mode()==1&&gravitom::camera()>.99f);
-    shot("light");
-    tap(1210,31);ticks(1000);shot("dark");
-    assert(gravitom::mode()==1&&gravitom::camera()>.99f);
-    tap(70,680);tap(225,680);assert(gravitom::mode()==1&&gravitom::robot().score==0);
+    assert(gravitom::mode()==0&&gravitom::camera()<.01f);
+    shot("overview-light");
+    tap(1210,31);ticks(1000);shot("overview-dark");
+    assert(gravitom::mode()==0&&gravitom::camera()<.01f);
+    tap(70,680);tap(225,680);assert(gravitom::mode()==0&&gravitom::robot().score==0);
+    tap(1145,680);
+    assert(gravitom::mode()==1&&gravitom::camera()>0&&gravitom::camera()<.99f);
+    ticks(1000);
+    assert(gravitom::mode()==1&&gravitom::camera()>.99f&&gravitom::robot().ticks==0);
     float before=gravitom::direction_yaw(),pitch_before=gravitom::direction_pitch();
     touch(640,350,true);ticks(170);touch(675,340,true);ticks(150);touch(675,340,false);ticks(300);
     assert(gravitom::direction_yaw()<before&&gravitom::direction_pitch()<pitch_before);
@@ -49,8 +53,14 @@ int main(){
     assert(gravitom::mode()==5&&gravitom::robot().score==score&&gravitom::camera()>0&&gravitom::camera()<1);
     shot("returning");
     ticks(1500);
-    assert(gravitom::mode()==1&&gravitom::camera()>.99f&&gravitom::robot().score==0);
+    assert(gravitom::mode()==0&&gravitom::camera()<.01f&&gravitom::robot().score==0);
     assert(gravitom::high_score()>=score);
-    shot("retry");
+    assert(gravitom::robot().nodes[gravitom::Head].p.y>gravitom::TOP+1.9f);
+    ticks(1300);
+    assert(gravitom::mode()==0&&gravitom::camera()<.01f&&gravitom::robot().ticks==0);
+    shot("retry-overview");
+    tap(1145,680);ticks(1000);
+    assert(gravitom::mode()==1&&gravitom::camera()>.99f&&gravitom::robot().ticks==0);
+    shot("retry-aim");
     std::cout<<"GRAVITOM real PocketOS / touch / camera / PCM / score / Silk HOME PASS\n";
 }

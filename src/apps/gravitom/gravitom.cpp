@@ -10,12 +10,12 @@ namespace gravitom {
 namespace {
 using Theme=PocketOSThemeColor;
 using Size=PocketOSTextSize;
-enum Mode { Ready,Aiming,Launching,Running,Result,Returning };
+enum Mode { Overview,Aiming,Launching,Running,Result,Returning };
 Robot body;
 Renderer renderer;
 Sound sound;
 Particles sparks{};
-Mode state=Ready;
+Mode state=Overview;
 constexpr float FORCE=1.f; // One fair, full-power launch for every player.
 float blend=0,closeup=0,flight=0,yaw=0,pitch=.12f,accum=0,flash=0;
 float slow=0,slow_cooldown=0,voice_cooldown=0,hit_cooldown=0,cinema_time=0;
@@ -46,12 +46,16 @@ View current_view(){
     }
     return view_between(overview_view(),aim_view(),blend);
 }
-void reset_round(float starting_blend){
-    body.reset();state=Aiming;blend=starting_blend;closeup=flight=accum=0;
+void reset_round(){
+    body.reset();state=Overview;blend=0;closeup=flight=accum=0;
     yaw=0;pitch=.12f;clear_effects();drag=false;
 }
 bool can_aim(){return state==Aiming&&blend>=.999f;}
-void return_to_aim(){
+void enter_aim(){
+    if(state!=Overview)return;
+    state=Aiming;drag=false;sfx(Cue::Whoosh);
+}
+void return_to_overview(){
     if(state!=Result)return;
     flight_from=current_view();
     state=Returning;flight=0;drag=false;clear_effects();
@@ -140,17 +144,18 @@ void draw(PocketOSAppContext& c){
             c.fill_rect((w-width)/2,72,width,46,8,0x1082);
             centered(c,79,32,0xff45,reaction);
         }
-    }else if(state==Aiming){
+    }else if(state==Overview||state==Aiming){
         c.text_at_height(w-c.text_width_at_height(record,Size::Normal,28)-18,76,Size::Normal,28,overlay,record);
         if(can_aim())c.text_at_height(20,y+26,Size::Small,23,ink(c),"Drag the arrow to aim");
     }
-    const char* action=state==Result?"TRY AGAIN":state==Returning?"RETURNING":state==Running?"IMPACT":state==Launching?"DISMOUNTING":"DISMOUNT";
-    button(c,w-244,y+9,232,58,action,can_aim()||state==Result);
+    const char* action=state==Overview?"AIM":state==Result?"TRY AGAIN":state==Returning?"RETURNING":
+        state==Running?"IMPACT":state==Launching?"DISMOUNTING":can_aim()?"DISMOUNT":"AIMING";
+    button(c,w-244,y+9,232,58,action,state==Overview||can_aim()||state==Result);
 }
 
 void init(PocketOSAppContext& c){
     if(!initialized){
-        reset_round(0);initialized=true;
+        reset_round();initialized=true;
         Save s{};size_t bytes=0;
         // Scoring changed: never compare a V1 record earned by a floor exploit.
         if(c.read_file(SAVE_PATH,&s,sizeof(s),bytes)&&bytes==sizeof(s)&&!std::memcmp(s.tag,"GRV2",4)&&s.score<=10000000)best=int(s.score);
@@ -170,12 +175,13 @@ void update(PocketOSAppContext& c){
     theme_dark=c.service_bool("THEME","dark");cinema_time+=dt;
     if(state==Returning){
         flight=std::min(1.f,flight+dt/1.35f);blend=flight;
-        if(flight>=1.f)reset_round(1);
+        if(flight>=1.f)reset_round();
     }else if(state==Result){
         closeup=std::min(1.f,closeup+dt/1.75f);
     }else{
         const float target=state==Aiming?1.f:0.f;
-        float move=dt*2.7f;blend+=std::clamp(target-blend,-move,move);
+        // The overview waits for a new press; the aim flight is deliberate.
+        float move=dt*(state==Aiming?1.1f:2.7f);blend+=std::clamp(target-blend,-move,move);
     }
     if(state==Launching&&blend<=.001f){
         body.launch(yaw,pitch,FORCE);sfx(Cue::Launch);sfx(Cue::Ooh);
@@ -219,7 +225,9 @@ bool event(PocketOSAppContext& c,const PocketOSEvent& e){
             if(e.x<100)c.launch_app("LAUNCHER");
             else if(e.x>w-126)c.service_set_bool("THEME","toggle",true);
         }else if(e.y>=y&&e.x>=w-244){
-            if(state==Result)return_to_aim();else launch();
+            if(state==Overview)enter_aim();
+            else if(state==Result)return_to_overview();
+            else launch();
         }
         break;
     case PocketOSEventType::DragStart:

@@ -13,7 +13,8 @@ inline View view_between(View a,View b,float t){
     t=ease(t);
     return {mix(a.eye,b.eye,t),mix(a.at,b.at,t),a.focal*(1-t)+b.focal*t};
 }
-inline View overview_view(){return {{12,7.8f,-3.6f},{0,2.7f,2.3f},126};}
+// Frame the whole flight, standing dummy and landing with head/foot room.
+inline View overview_view(){return {{12,7.8f,-3.6f},{0,2.f,2.3f},108};}
 inline View aim_view(){return {{-.62f,TOP+4,-5.1f},{0,TOP+.9f,.9f},104};}
 
 inline View result_view(const Robot& robot){
@@ -48,8 +49,8 @@ inline View cinema_result_view(const Robot& robot,float progress){
 }
 
 inline View return_view(View from,float progress){
-    View v=view_between(from,aim_view(),progress);
-    // A small crane-like arc clears the stairs on the flight back to AIM.
+    View v=view_between(from,overview_view(),progress);
+    // A small crane-like arc clears the stairs on the flight back to the full overview.
     float lift=1.6f*std::sin(ease(progress)*3.14159265f);
     v.eye.y+=lift;
     v.at.y+=lift;

@@ -94,12 +94,32 @@ int main(){
     for(const auto& n:a.nodes)assert(length(n.p-result.at)<length(result.eye-result.at)*.5f);
     View beginning=return_view(result,0),end=return_view(result,1);
     assert(length(beginning.eye-result.eye)<.00001f);
-    assert(length(end.eye-view.eye)<.00001f&&length(end.at-view.at)<.00001f);
+    const auto overview=overview_view();
+    assert(length(end.eye-overview.eye)<.00001f&&length(end.at-overview.at)<.00001f);
+    // FENIX perspective, normalized to viewport height. All stair corners and
+    // the whole standing dummy must fit with room above/below in the overview.
+    const V oz=unit(overview.at-overview.eye),ox=unit(cross({0,1,0},oz)),oy=cross(oz,ox);
+    const auto visible=[&](V point){
+        V q=point-overview.eye;
+        assert(dot(q,oz)>.05f);
+        float f=.5f*overview.focal/36.f;
+        assert(std::abs(f*dot(q,oy)/dot(q,oz))<.43f);
+        assert(std::abs(f*dot(q,ox)/dot(q,oz))<.80f);
+    };
+    for(float side:{-HALF_WIDTH,HALF_WIDTH}){
+        visible({side,0,-2});visible({side,TOP,-2});visible({side,0,STEPS*RUN});
+        for(int i=0;i<STEPS;++i){
+            visible({side,TOP-i*RISE,i*RUN});
+            visible({side,TOP-(i+1)*RISE,(i+1)*RUN});
+        }
+    }
+    for(const auto& n:base.nodes)for(float sx:{-1.f,1.f})for(float sy:{-1.f,1.f})for(float sz:{-1.f,1.f})
+        visible(n.p+V{sx,sy,sz}*(n.radius*1.06f));
     auto middle=return_view(result,.5f);
     assert(length(middle.eye-beginning.eye)>.5f&&length(middle.eye-end.eye)>.5f);
     Renderer renderer;
     std::vector<uint16_t> image(640*360);
-    assert(renderer.draw(image.data(),640,360,640,base,overview_view(),0,.12f,true,false));
+    assert(renderer.draw(image.data(),640,360,640,base,overview_view(),0,.12f,false,false));
     assert(std::set<uint16_t>(image.begin(),image.end()).size()>12);
     auto light=image;
     assert(renderer.draw(image.data(),640,360,640,base,aim_view(),.4f,.1f,true,true));
