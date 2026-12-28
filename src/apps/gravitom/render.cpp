@@ -40,7 +40,7 @@ void shaft(Mesh& m,V a,V b,float r,float end_r) {
 }
 }
 
-bool Renderer::draw(uint16_t* pixels,int w,int h,int stride,const Robot& robot,const View& view,float yaw,float pitch,bool arrow,bool dark) {
+bool Renderer::draw(uint16_t* pixels,int w,int h,int stride,const Robot& robot,const View& view,float yaw,float pitch,bool arrow,bool dark,const Particles* particles) {
     if(!pixels||w<=0||h<=0||stride<w)return false;
     for(auto& m:mesh_)m.clear();
     // Exactly one straight flight. Individual slab faces catch FENIX lighting.
@@ -66,7 +66,10 @@ bool Renderer::draw(uint16_t* pixels,int w,int h,int stride,const Robot& robot,c
     }
     for(int i=0;i<Count;++i) {
         const auto& n=robot.nodes[i];
-        sphere(mesh_[i==Head||i==Chest||i==Pelvis||i==LFoot||i==RFoot?3:4],n.p,n.radius,i==Head?1.06f:1.f);
+        int material=(i==Head||i==Chest||i==Pelvis||i==LFoot||i==RFoot)?3:4;
+        // Crash-test joints light up when their cartoon damage threshold is crossed.
+        if(n.damage>=BREAK_DAMAGE)material=6;
+        sphere(mesh_[material],n.p,n.radius,i==Head?1.06f:1.f);
     }
     // Eye sockets track head/torso orientation; bold blue aiming arrow.
     V head=robot.nodes[Head].p;
@@ -77,6 +80,11 @@ bool Renderer::draw(uint16_t* pixels,int w,int h,int stride,const Robot& robot,c
         V d=Robot::direction(yaw,pitch),tip=robot.nodes[Chest].p-d*.32f,tail=tip-d*1.52f;
         shaft(mesh_[5],tail,tip-d*.46f,.11f,.11f);
         shaft(mesh_[5],tip-d*.46f,tip,.30f,0);
+    }
+    if(particles)for(const auto& particle:*particles){
+        if(particle.life<=0)continue;
+        float r=.035f+.045f*std::min(1.f,particle.life/.35f);
+        box(mesh_[7],particle.p-V{r,r,r},particle.p+V{r,r,r});
     }
     // Interpolate complete eye and look-at vectors, rather than snapping Euler angles.
     V eye=view.eye,at=view.at;
@@ -92,7 +100,7 @@ bool Renderer::draw(uint16_t* pixels,int w,int h,int stride,const Robot& robot,c
     std::fill_n(pixels,size_t(stride)*h,dark?0x00c5:0xdedc);
     depth_.resize(size_t(w)*h);
     uint16_t colors[]={uint16_t(dark?0x8c73:0xbdf7),uint16_t(dark?0x3188:0x9cf3),
-        uint16_t(dark?0x08e7:0xc618),0xfd24,0x2965,0x259f};
+        uint16_t(dark?0x08e7:0xc618),0xfd24,0x2965,0x259f,0xf9a4,0xff45};
     fenix::camera_t cam{};cam.pos={0,0,0};cam.focal_length=view.focal;
     fenix::config_t cfg{};cfg.backface_culling=false;cfg.ambient=.70f;
     cfg.light=transform({-.8f,1,-.6f},true);

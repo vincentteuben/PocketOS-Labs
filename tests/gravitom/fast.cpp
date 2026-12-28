@@ -1,5 +1,6 @@
 #include "../../src/apps/gravitom/physics.h"
 #include "../../src/apps/gravitom/render.h"
+#include "../../src/apps/gravitom/sound.h"
 #include <cassert>
 #include <iostream>
 #include <set>
@@ -20,6 +21,39 @@ int main(){
     assert(a.nodes[0].p.z!=c.nodes[0].p.z&&a.score!=c.score);
     assert(a.nodes[0].p.z>.2f); // actually leaves the top landing
     for(float yaw:{-.75f,-.3f,0.f,.3f,.75f})for(float pitch:{-.45f,.1f,.8f})run(yaw,pitch,.85f);
+    // Reproduce the reported exploit at full power: a high diagonal arc
+    // damages more joints yet never out-scores a real staircase descent.
+    auto descent=run(0,.12f,1),arc=run(.78f,.85f,1);
+    assert(arc.damaged>descent.damaged&&arc.stair_steps==0&&arc.score<=GROUND_SCORE_CAP);
+    assert(descent.stair_steps>=3&&descent.score>arc.score*10);
+    auto glancing=run(.78f,.12f,1);
+    assert(glancing.stair_steps==1&&glancing.score<descent.score);
+    Robot repeated;repeated.reset();
+    repeated.record_contact(Head,20,0,{});
+    const int first=repeated.score;
+    for(int i=0;i<20;++i){repeated.nodes[Head].cooldown=0;repeated.record_contact(Head,20,0,{});}
+    assert(repeated.score==first&&repeated.stair_hits==1&&repeated.stair_steps==1);
+    for(int i=0;i<20;++i){repeated.nodes[Head].cooldown=0;repeated.record_contact(Head,80,-1,{});}
+    assert(repeated.ground_score==GROUND_SCORE_CAP&&repeated.score==first+GROUND_SCORE_CAP);
+    std::cout<<"Score exploit regression PASS: stair "<<descent.score<<" vs diagonal "<<arc.score<<" ("<<arc.damaged<<" damaged)"<<"\n";
+    // All eight original PCM cues produce distinct non-clipping clips,
+    // stereo frames and silence after their bounded duration.
+    std::set<uint64_t> cue_hashes;
+    std::array<int16_t,44100*2> clip{};
+    for(auto cue:{Cue::Launch,Cue::Hit,Cue::Crack,Cue::Ooh,Cue::Ouch,Cue::Ah,Cue::Finale,Cue::Whoosh}){
+        Sound sound;sound.play(cue);sound.render(clip.data(),44100);
+        int peak=0;uint64_t hash=1469598103934665603ull;
+        for(size_t i=0;i<clip.size();i+=2){
+            assert(clip[i]==clip[i+1]);
+            peak=std::max(peak,std::abs(int(clip[i])));
+            hash=(hash^uint16_t(clip[i]))*1099511628211ull;
+        }
+        assert(peak>100&&peak<30000);
+        for(size_t i=clip.size()-1000;i<clip.size();++i)assert(clip[i]==0);
+        cue_hashes.insert(hash);
+    }
+    assert(cue_hashes.size()==8);
+    std::cout<<"8 original PCM cues PASS\n";
     float max_stretch=0;
     int cases=0;
     for(int y=-8;y<=8;++y)for(int p=-5;p<=8;++p)for(float f:{.1f,.4f,.7f,1.f}){
@@ -30,7 +64,11 @@ int main(){
             for(auto& l:r.links)if(l.visible)
                 max_stretch=std::max(max_stretch,std::abs(length(r.nodes[l.a].p-r.nodes[l.b].p)-l.distance));
         }
-        assert(r.finished);++cases;
+        assert(r.finished&&r.ground_score<=GROUND_SCORE_CAP);
+        assert(r.score==r.ground_score+r.stair_score);
+        if(r.stair_steps==0)assert(r.score<=GROUND_SCORE_CAP);
+        assert(r.stair_hits<=Count*STEPS&&r.stair_steps<=STEPS);
+        ++cases;
     }
     assert(max_stretch<.08f);
     std::cout<<cases<<" launch stress cases: max articulation stretch "<<max_stretch<<" m\n";
@@ -49,6 +87,9 @@ int main(){
     drag_arrow(yaw,pitch,-35,-25);
     assert(std::abs(yaw)<.00001f&&std::abs(pitch-.12f)<.00001f);
     View result=result_view(a);
+    auto cinematic=cinema_result_view(a,1);
+    assert(length(cinematic.at-result.at)<.001f&&length(cinematic.eye-result.eye)>.2f);
+    assert(length(tracking_view(arc).at-overview_view().at)>.2f);
     assert(length(result.at-a.nodes[Pelvis].p)<2.f);
     for(const auto& n:a.nodes)assert(length(n.p-result.at)<length(result.eye-result.at)*.5f);
     View beginning=return_view(result,0),end=return_view(result,1);

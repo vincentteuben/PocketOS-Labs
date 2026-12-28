@@ -29,6 +29,24 @@ inline View result_view(const Robot& robot){
     return {center+offset*std::max(4.5f,length(hi-lo)*2.1f),center,112};
 }
 
+inline View tracking_view(const Robot& robot){
+    V center=robot.nodes[Pelvis].p*.55f+robot.nodes[Chest].p*.45f;
+    V at=mix(overview_view().at,center,.68f);
+    // Wide dolly that follows the fall, keeping multiple steps in frame.
+    return {at+V{10.2f,5.3f,-5.1f},at,122};
+}
+
+inline View cinema_result_view(const Robot& robot,float progress){
+    View v=result_view(robot);
+    V offset=v.eye-v.at;
+    float t=ease(progress),angle=(offset.x<0?-1.f:1.f)*(.30f*t);
+    float c=std::cos(angle),s=std::sin(angle);
+    V orbit{offset.x*c+offset.z*s,offset.y,offset.z*c-offset.x*s};
+    v.eye=v.at+orbit*(1-.09f*t);
+    v.focal=112+9*t;
+    return v;
+}
+
 inline View return_view(View from,float progress){
     View v=view_between(from,aim_view(),progress);
     // A small crane-like arc clears the stairs on the flight back to AIM.

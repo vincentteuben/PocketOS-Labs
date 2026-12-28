@@ -24,6 +24,10 @@ EMSCRIPTEN_KEEPALIVE int gravitom_mode(){return gravitom::mode();}
 EMSCRIPTEN_KEEPALIVE int gravitom_score(){return gravitom::robot().score;}
 EMSCRIPTEN_KEEPALIVE int gravitom_best(){return gravitom::high_score();}
 EMSCRIPTEN_KEEPALIVE int gravitom_hits(){return gravitom::robot().hits;}
+EMSCRIPTEN_KEEPALIVE int gravitom_stair_hits(){return gravitom::robot().stair_hits;}
+EMSCRIPTEN_KEEPALIVE int gravitom_stair_steps(){return gravitom::robot().stair_steps;}
+EMSCRIPTEN_KEEPALIVE int gravitom_stair_breaks(){return gravitom::robot().stair_breaks;}
+EMSCRIPTEN_KEEPALIVE int gravitom_ground_score(){return gravitom::robot().ground_score;}
 EMSCRIPTEN_KEEPALIVE int gravitom_ticks(){return gravitom::robot().ticks;}
 EMSCRIPTEN_KEEPALIVE float gravitom_camera(){return gravitom::camera();}
 EMSCRIPTEN_KEEPALIVE float gravitom_result_camera(){return gravitom::result_camera();}

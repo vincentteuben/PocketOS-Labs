@@ -6,8 +6,8 @@ const { chromium,webkit }=require("playwright");
 
 (async()=>{
     const root=path.resolve("build/gravitom/web");
-    const prefix="/preview/gravitom-flow/gravitom/";
-    const shim=fs.readFileSync("tools/fastlane/preview-storage.js","utf8").replace("__FASTLANE_PREFIX__",JSON.stringify("pocketos.preview.gravitom-flow."));
+    const prefix="/preview/gravitom-cinematic/gravitom/";
+    const shim=fs.readFileSync("tools/fastlane/preview-storage.js","utf8").replace("__FASTLANE_PREFIX__",JSON.stringify("pocketos.preview.gravitom-cinematic."));
     const server=http.createServer((req,res)=>{
         if(!req.url.startsWith(prefix)){res.writeHead(404).end();return;}
         const name=req.url.slice(prefix.length).split("?")[0]||"index.html";
@@ -38,7 +38,9 @@ const { chromium,webkit }=require("playwright");
             await page.waitForTimeout(settle);
         }
         await wait(()=>gravitom.state().mode===1&&gravitom.state().camera>.99);
+        await tap(70,680);await tap(225,680);
         const before=await state();
+        assert.equal(before.mode,1);
         await page.mouse.move(canvas.x+640*canvas.width/1280,canvas.y+350*canvas.height/720);
         await page.mouse.down();await page.waitForTimeout(200);
         await page.mouse.move(canvas.x+690*canvas.width/1280,canvas.y+325*canvas.height/720,{steps:5});
@@ -50,9 +52,10 @@ const { chromium,webkit }=require("playwright");
         console.log("auto AIM, drag, launch PASS",process.env.BROWSER||"chromium");
         await wait(()=>gravitom.state().mode===4&&gravitom.state().resultCamera>.99);
         const result=await state();
-        assert.ok(result.score>0&&result.hits>0&&result.best>=result.score&&result.camera<.01&&result.focusError<.01);
+        assert.ok(result.score>0&&result.hits>0&&result.best>=result.score&&result.camera<.01&&result.focusError<.01&&result.stairHits>0&&result.stairSteps>0&&result.groundScore<=120);
         await page.screenshot({path:"build/gravitom/"+(process.env.BROWSER||"chromium")+"-result.png"});
         console.log("close-up PASS",JSON.stringify(result));
+        await tap(225,680);assert.equal((await state()).mode,4);
         await page.locator("#arcade-home").click();await wait(()=>gravitom.state().home===1);
         await page.locator("#arcade-home").click();await wait(()=>gravitom.state().home===0&&gravitom.state().ready);
         // Silk switches the logical app before completing its visual transition.
