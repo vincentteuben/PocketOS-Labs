@@ -280,13 +280,15 @@ int main() {
     {
         Drawing gap( { "@.F....G", "####..##" } );
         Drawing no_flag( { "@......G", "####..##" } );
-        for ( int with_flag = 0; with_flag < 2; ++with_flag ) {
+        for ( int n = 0; n < 6; ++n ) {
+            const int with_flag = n % 2, power = n / 2;
             Game game;
-            CHECK( game.start( with_flag ? gap.level : no_flag.level ) );
+            CHECK( game.start( with_flag ? gap.level : no_flag.level, power ) );
             const int32_t start_x = game.x;
             int guard = 0;
             while ( !( game.events & Fell ) && ++guard < 600 ) game.step( game.x < units( 4 ) ? RIGHT : NONE );
             CHECK( guard < 600 && game.hearts == MAX_HEARTS - 1 && !( game.events & Hurt ) );
+            CHECK( game.power == Small && ( ( game.events & Shrunk ) != 0 ) == ( power > 0 ) ); // She begins again as a small one.
             if ( with_flag ) CHECK( game.x / ( TILE * ONE ) == 2 );
             else CHECK( game.x == start_x );
             run( game, NONE, 30 );
@@ -491,6 +493,28 @@ int main() {
             CHECK( guard < 400 && game.hearts == MAX_HEARTS && game.power == Big && !( game.events & Fell ) );
             CHECK( game.x / ( TILE * ONE ) == door );
         }
+        // A crab beside the burrow does not hurt who comes back, not even when she stands in it.
+        Drawing near_crab( { "@.uc...G", "########" } );
+        near_crab.level.rooms = ROOMS;
+        near_crab.level.room_count = 1;
+        for ( int wait = 3; wait < 63; ++wait ) {
+            CHECK( game.start( near_crab.level ) );
+            game.x = units( 2 ) + 8 * ONE;
+            game.safe_steps = 1000;
+            run( game, NONE, wait );
+            game.safe_steps = 0;
+            game.step( DOWN );
+            game.step( NONE );
+            game.step( DOWN );
+            CHECK( game.room == -1 );
+            run( game, NONE, 55 );
+            CHECK( game.hearts == MAX_HEARTS );
+        }
+        // The first burrow from the left goes to the first room, also when another one is higher.
+        Drawing two( { ".....u..", ".....==.", "@.u....G", "########" } );
+        two.level.rooms = ROOMS;
+        two.level.room_count = 2;
+        CHECK( game.start( two.level ) && game.rooms[0].in_column == 2 && game.rooms[1].in_column == 5 );
         // Each level burrow has a room, each room one burrow and one golden mango.
         field.level.room_count = 1;
         CHECK( !game.start( field.level ) );
@@ -545,6 +569,23 @@ int main() {
         game.x = units( 9 );
         run( game, RIGHT, 60 );
         CHECK( game.state == State::Won );
+        // Dizzy: he stands still, does not hurt, and a landing does not count.
+        CHECK( game.start( arena.level ) );
+        const auto drop = [&] {
+            game.x = game.king()->x + 40 * ONE;
+            game.y = game.king()->y - ( BODY_H + 2 ) * ONE;
+            game.vy = 1500;
+            uint32_t events = 0;
+            for ( int i = 0; i < 6; ++i ) game.step( NONE ), events |= game.events;
+            return events;
+        };
+        CHECK( ( drop() & HitKing ) && game.king()->phase > 0 );
+        const int32_t stands = game.king()->x;
+        CHECK( !( drop() & ( HitKing | Hurt ) ) && game.king()->lives == 2 );
+        game.y = ( game.king()->y / ONE + 72 - BODY_H ) * ONE;
+        game.x = game.king()->x + 40 * ONE;
+        run( game, NONE, 20 );
+        CHECK( game.king()->x == stands && game.king()->phase > 0 && game.hearts == MAX_HEARTS );
         // From the side he hurts.
         CHECK( game.start( arena.level ) );
         for ( int i = 0; i < 400 && !( game.events & Hurt ); ++i ) game.step( RIGHT );

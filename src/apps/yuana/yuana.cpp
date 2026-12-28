@@ -47,7 +47,7 @@ int number = 0, chosen = 0;
 int loading = 0;
 int screen_w = 0, screen_h = 0;
 int power = Small; // What Yuana takes along to the next level.
-uint32_t hint_until = 0;
+int hint_steps = 0;
 const char* hint = nullptr;
 uint32_t last_ms = 0, behind = 0;
 uint32_t since = 0; // Steps on this screen.
@@ -71,7 +71,10 @@ struct Hands {
 uint32_t old_fingers[MAX_FINGERS]{};
 int old_finger_count = 0;
 uint32_t old_pad = 0;
-bool high_finger[MAX_FINGERS]{}; // It began above the buttons, for example to pull PULSE down.
+// Where a finger began decides what it does until it is let go. Running and jumping may change on the way.
+// High is above the buttons, for example to pull PULSE down.
+enum class Role : uint8_t { Free, High, Tongue, Dig };
+Role old_roles[MAX_FINGERS]{};
 bool jump_down = false;
 bool jump_waits = false; // Jump was still down in a menu; it counts again after it is let go.
 bool fingers_new = true; // Fingers that are down already when the app opens do not count.
@@ -153,7 +156,7 @@ void go_there() {
 
 void say( const char* text ) {
     hint = text;
-    hint_until = since + 260;
+    hint_steps = 260;
 }
 
 void begin( int n ) {
@@ -233,7 +236,9 @@ Hands read_hands( PocketOSAppContext& c ) {
         uint32_t held = pad.buttons;
         if ( pad.left_x < -12000 ) held |= Gamepad::Left;
         if ( pad.left_x > 12000 ) held |= Gamepad::Right;
-        if ( pad.left_y > 16000 ) held |= Gamepad::Down;
+        // Up is positive. Down has to be meant: walking may not end in a burrow.
+        if ( pad.left_y < -20000 ) held |= Gamepad::Down;
+        if ( pad.left_y > 20000 ) held |= Gamepad::Up;
         const uint32_t fresh = held & ~old_pad;
         old_pad = held;
         hands.left = hands.left || ( held & Gamepad::Left );
@@ -255,23 +260,26 @@ Hands read_hands( PocketOSAppContext& c ) {
     // Each finger on its own: one runs while the other jumps.
     Touch::Contact fingers[MAX_FINGERS]{};
     const int count = std::clamp( read_fingers( c, fingers ), 0, MAX_FINGERS );
-    bool high[MAX_FINGERS]{};
+    Role roles[MAX_FINGERS]{};
     for ( int i = 0; i < count; ++i ) {
         const auto& finger = fingers[i];
         const auto* const old = std::find( old_fingers, old_fingers + old_finger_count, finger.id );
         const bool known = old != old_fingers + old_finger_count;
-        high[i] = known ? high_finger[old - old_fingers] : finger.y < px( 100 );
+        if ( known ) roles[i] = old_roles[old - old_fingers];
+        else if ( finger.y < px( 100 ) ) roles[i] = Role::High;
+        else if ( now == Screen::Play && play.power == LongTongue && near( tongue_spot(), finger.x, finger.y ) ) roles[i] = Role::Tongue;
+        else if ( now == Screen::Play && play.at_burrow() && near( down_spot(), finger.x, finger.y ) ) roles[i] = Role::Dig;
         if ( !known && !fingers_new ) {
             hands.tap = true;
             hands.x = finger.x;
             hands.y = finger.y;
             finger_buttons = true;
         }
-        if ( high[i] ) continue;
-        if ( now == Screen::Play && play.power == LongTongue && near( tongue_spot(), finger.x, finger.y ) ) {
+        if ( roles[i] == Role::High ) continue;
+        if ( roles[i] == Role::Tongue ) {
             hands.tongue = true;
             if ( !known && !fingers_new ) hands.tongue_tap = true;
-        } else if ( now == Screen::Play && play.at_burrow() && near( down_spot(), finger.x, finger.y ) ) {
+        } else if ( roles[i] == Role::Dig ) {
             hands.dig = true;
             if ( !known && !fingers_new ) hands.dig_tap = true;
         } else if ( finger.x > screen_w / 2 ) {
@@ -281,7 +289,7 @@ Hands read_hands( PocketOSAppContext& c ) {
         else hands.right = true;
     }
     old_finger_count = count;
-    for ( int i = 0; i < count; ++i ) old_fingers[i] = fingers[i].id, high_finger[i] = high[i];
+    for ( int i = 0; i < count; ++i ) old_fingers[i] = fingers[i].id, old_roles[i] = roles[i];
     fingers_new = false;
     return hands;
 }
@@ -417,7 +425,7 @@ void draw_words( PocketOSAppContext& c ) {
 
     if ( now == Screen::Play && since < 150 ) words( c, wide() / 2, 92, 44, level( number ).name, white, 1 );
     if ( now == Screen::Play && play.at_burrow() && !finger_buttons ) words( c, wide() / 2, 96, 28, "Pijltje omlaag", yellow, 1 );
-    else if ( now == Screen::Play && hint && since >= 150 && since < hint_until ) words( c, wide() / 2, 96, 28, hint, yellow, 1 );
+    else if ( now == Screen::Play && hint && hint_steps && since >= 150 ) words( c, wide() / 2, 96, 28, hint, yellow, 1 );
 
     if ( now == Screen::Title ) {
         const float x = wide() < 800 ? wide() / 2 : wide() * 0.65f;
@@ -513,6 +521,7 @@ void step_play( PocketOSAppContext& c, Hands hands, int steps ) {
         view.step( play );
         sound.notice( play.events );
         ++since;
+        if ( hint_steps && since > 150 ) --hint_steps;
         if ( play.events & Burrowed ) go_there();
         if ( play.power > before && play.power == Big ) say( "Groot! Kapotte blokken breken nu" );
         if ( play.power > before && play.power == LongTongue ) say( finger_buttons ? "Lange tong! Tik op de tong" : "Lange tong! Druk op X" );

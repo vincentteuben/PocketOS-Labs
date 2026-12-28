@@ -26,7 +26,9 @@ EMSCRIPTEN_KEEPALIVE uint32_t yuana_frames() { return yuana_host::frames(); }
 EMSCRIPTEN_KEEPALIVE const int16_t* yuana_pcm() { return yuana_host::pull(); }
 EMSCRIPTEN_KEEPALIVE void yuana_finger( uint32_t id, int x, int y, int down ) { yuana_host::finger( id, x, y, down != 0 ); }
 EMSCRIPTEN_KEEPALIVE void yuana_key( int code, int down ) { yuana_host::key( uint16_t( code ), down != 0 ); }
-EMSCRIPTEN_KEEPALIVE void yuana_pad( int there, uint32_t buttons, int left_x ) { yuana_host::pad( there != 0, buttons, left_x ); }
+EMSCRIPTEN_KEEPALIVE void yuana_pad( int there, uint32_t buttons, int left_x, int left_y ) {
+    yuana_host::pad( there != 0, buttons, left_x, left_y );
+}
 EMSCRIPTEN_KEEPALIVE void yuana_let_go() { yuana_host::let_go(); }
 
 // Progress: the page gives what it kept before the start.

@@ -384,6 +384,32 @@ int main( int argc, char** argv ) {
         yuana_host::pad( true, 0, 0 );
         CHECK( moved.room == 0 );
         tick( 40 );
+        // The stick: up does nothing, down goes back.
+        yuana_host::pad( true, 0, 0, 32767 );
+        tick( 3 );
+        CHECK( moved.room == 0 );
+        yuana_host::pad( true, 0, 0, -32767 );
+        tick( 3 );
+        yuana_host::pad( true, 0, 0 );
+        CHECK( moved.room == -1 );
+        // A finger that was running already does not dive, and one that was jumping does not lick.
+        moved.power = LongTongue;
+        yuana_host::finger( 6, 150, 480, true );
+        yuana_host::finger( 8, 860, 460, true );
+        tick( 3 );
+        stand();
+        yuana_host::finger( 6, 150, 400, true );
+        yuana_host::finger( 8, 754, 478, true );
+        tick( 1 );
+        CHECK( moved.room == -1 && moved.tongue_length() == 0 );
+        yuana_host::finger( 6, 150, 400, false );
+        yuana_host::finger( 8, 754, 478, false );
+        tick( 80 );
+        moved.power = Small;
+        stand();
+        press( 81 );
+        CHECK( moved.room == 0 );
+        tick( 40 );
 
         // The tongue: nothing without it, and with it by key, finger and gamepad.
         const auto out = [&] {
@@ -456,8 +482,10 @@ int main( int argc, char** argv ) {
         bool carried = false;
         for ( int n = 1; n < LEVELS; ++n ) {
             open( n );
+            if ( n == 1 ) const_cast<Game&>( game() ).gold = 1; // The routes do not visit the rooms.
             play_route( n );
             CHECK( screen() == Screen::Won && !save_failed() && written == n );
+            CHECK( saved_gold( n ) == ( n == 1 ) && ( yuana_host::file_data()[3 + n] & 8 ) == ( n == 1 ? 8 : 0 ) );
             CHECK( finished( n ) && saved_flowers( n ) == 7 );
             CHECK( count( 0xa8f08a ) > 30 ); // "Bewaard" in green; the orange also is in the sky of the coast.
             const int power = game().power;
@@ -490,6 +518,33 @@ int main( int argc, char** argv ) {
         tick( 5 );
         picture( "map-done" );
         CHECK( yuana_host::file_size() == SAVE_BYTES );
+
+        // Without hearts, and once more: a big Yuana begins small.
+        press( ENTER );
+        CHECK( screen() == Screen::Play );
+        const_cast<Game&>( game() ).power = LongTongue;
+        const_cast<Game&>( game() ).hearts = 0;
+        tick( 40 );
+        CHECK( screen() == Screen::Lost );
+        press( ENTER );
+        CHECK( screen() == Screen::Play && game().power == Small && game().hearts == MAX_HEARTS );
+        press( ESCAPE );
+        yuana_host::finger( 5, 350, 392, true );
+        tick( 4 );
+        yuana_host::finger( 5, 350, 392, false );
+        tick( 4 );
+        CHECK( screen() == Screen::Map );
+
+        // Again without the golden mango: it is not lost.
+        for ( int i = 0; i < 2; ++i ) press( 82 );
+        press( 80 );
+        for ( int i = 0; i < LEVELS; ++i ) press( 80 );
+        press( ESCAPE );
+        press( SPACE );
+        press( RIGHT );
+        open( 1 );
+        play_route( 1 );
+        CHECK( screen() == Screen::Won && game().gold == 0 && saved_gold( 1 ) && ( yuana_host::file_data()[4] & 8 ) );
 
         // The kept file is good: leaving and coming back reads it again.
         const auto* bytes = yuana_host::file_data();

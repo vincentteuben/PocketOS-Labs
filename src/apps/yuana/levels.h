@@ -1,7 +1,7 @@
 //
 //  PocketOS Labs - YUANA - the levels
 //
-//  Rules L1 to L5 of doc/YUANA-CONTRACT.md.
+//  Rules L1 to L6 of doc/YUANA-CONTRACT.md.
 //
 
 #pragma once

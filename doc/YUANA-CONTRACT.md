@@ -12,7 +12,9 @@ One tile is 48 units. The game takes 60 steps per second.
 **Before:** a level is a rectangle of 14 rows with exactly one start and one
 goal, known signs only, and at most
 240 columns, 96 moving things, 32 loose planks and 32 flowers. It has at most two
-secret rooms. A level has one burrow for each room and each room has one burrow.
+secret rooms of at most 48 columns. A level has one burrow for each room, numbered from
+the left, and no golden mango. A room has one burrow and one golden mango, and no
+start, goal, flag, flower, papaya, stone or king crab.
 When that is not so, `start()` returns false and the game does not change.
 
 | Rule | Promise |
@@ -23,14 +25,14 @@ When that is not so, `start()` returns false and the game does not change.
 | G4 | A jump still works 6 steps after leaving an edge, and when pressed up to 6 steps before landing |
 | G5 | A hit costs a small Yuana exactly one heart. The next 90 steps no animal or sharp thing can hurt Yuana |
 | G6 | Landing on top of an animal removes it, makes Yuana bounce and costs nothing, also when two animals are in the same place |
-| G7 | Falling out of the level costs one heart and brings Yuana back to the last flag, or to the start |
+| G7 | Falling out of the level costs one heart and brings Yuana back to the last flag, or to the start. She is small again, whatever she was. After the last heart a level also begins small |
 | G8 | A mango counts once. Every 25th mango gives one heart back, never more than 3 hearts |
 | G9 | At the goal the level is won, without hearts it is lost. After that no button changes the result |
 | G10 | A papaya makes Yuana big. A cactus fruit does that too, and gives a big Yuana the long tongue. What she has already counts as a mango. A hit then takes the last of these away and not a heart |
 | G11 | With the long tongue she takes animals, mangoes and flowers up to 3 tiles in front of her, never through a wall. Without it the button does nothing |
 | G12 | A cracked block breaks when a big Yuana jumps against it, and gives a mango. For a small Yuana it is a wall |
-| G13 | Down on a burrow brings her to its room, and down on the burrow of the room brings her back. Falling out of a room brings her back too and costs nothing |
-| G14 | While the king crab lives, the goal does not work. Three landings on his back chase him away; the tongue does not |
+| G13 | Down on a burrow brings her to its room, and down on the burrow of the room brings her back. Falling out of a room brings her back too and costs nothing. For a second after a burrow nothing can hurt her |
+| G14 | While the king crab lives, the goal does not work. Three landings on his back chase him away; the tongue does not. After a landing he is dizzy: he stands still, does not hurt, and a landing does not count |
 
 ## The levels (`levels.h`)
 
@@ -55,7 +57,7 @@ Each of them may be missing.
 
 | Rule | Promise |
 | --- | --- |
-| A1 | Two fingers work at the same time: one runs, the other jumps |
+| A1 | Two fingers work at the same time: one runs, the other jumps. The extra buttons for down and the tongue only listen to a finger that begins on them |
 | A2 | Leaving the app, losing the window or PULSE lying over the game pauses it. Then no step is taken, no button stays pressed, and what is touched in PULSE does nothing in the game |
 | A3 | Finished levels, flowers and golden mangoes are kept, also from a file of version 1.0. A damaged or missing file means a new start, never a crash |
 | A4 | When saving fails, the app says so. It never says that something was saved when it was not |

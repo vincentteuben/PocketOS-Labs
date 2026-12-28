@@ -4,6 +4,7 @@
 
 // Includes
 #include "game.h"
+#include <algorithm>
 #include <cstring>
 
 namespace yuana {
@@ -136,6 +137,7 @@ bool Game::start( const Level& level, int with_power ) {
         if ( !read( level.parts[n], -1, MAX_COLUMNS - next.all_columns ) ) return false;
     if ( starts != 1 || goals != 1 || burrows != level.room_count ) return false;
     next.columns = next.all_columns;
+    std::sort( next.rooms.begin(), next.rooms.begin() + burrows, []( const Area& a, const Area& b ) { return a.in_column != b.in_column ? a.in_column < b.in_column : a.in_row < b.in_row; } );
 
     // Then the rooms, with an empty column before each.
     next.room_count = level.room_count;
@@ -368,6 +370,7 @@ void Game::travel( int to_room ) {
     own_jump_ = false;
     tongue_steps_ = early_steps_ = edge_steps_ = 0;
     carried_by_ = -1;
+    safe_steps = std::max( safe_steps, 60 ); // An animal may stand right there.
     events |= Burrowed;
 }
 
@@ -467,7 +470,7 @@ void Game::step( Buttons buttons ) {
     if ( dive ) {
         int to = -1;
         for ( int i = 0; i < room_count && room < 0; ++i )
-            if ( rooms[size_t( i )].in_column == ( x + BODY_W * ONE / 2 ) / CELL ) to = i;
+            if ( rooms[size_t( i )].in_column == ( x + BODY_W * ONE / 2 ) / CELL && rooms[size_t( i )].in_row == ( y + BODY_H * ONE - 1 ) / CELL ) to = i;
         jump_held_ = buttons.jump;
         travel( to );
         return;
@@ -590,8 +593,9 @@ void Game::step( Buttons buttons ) {
         events &= ~uint32_t( Hurt );
         travel( -1 );
     } else if ( y > ROWS * CELL ) {
-        events = ( events & ~uint32_t( Hurt ) ) | Fell;
+        events = ( events & ~uint32_t( Hurt ) ) | Fell | ( power ? uint32_t( Shrunk ) : 0 );
         --hearts;
+        power = Small;
         x = flag_x;
         y = flag_y;
         vx = vy = 0;

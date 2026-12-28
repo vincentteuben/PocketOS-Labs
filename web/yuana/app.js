@@ -154,7 +154,9 @@
         if (!pad && !hadPad) return;
         hadPad = !!pad;
         const buttons = pad && document.hasFocus() ? PAD.reduce((sum, from, bit) => sum | (pad.buttons[from]?.pressed ? 1 << bit : 0), 0) : 0;
-        engine._yuana_pad(pad ? 1 : 0, buttons, pad && document.hasFocus() ? Math.round((pad.axes[0] || 0) * 32767) : 0);
+        // A browser counts down as positive, PocketOS counts up.
+        const stick = axis => pad && document.hasFocus() ? Math.round((pad.axes[axis] || 0) * 32767) : 0;
+        engine._yuana_pad(pad ? 1 : 0, buttons, stick(0), -stick(1));
     };
 
     // A phone that stands up.

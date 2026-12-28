@@ -24,7 +24,8 @@ flowers.
 
 A papaya makes Yuana big: she breaks cracked blocks, and a hit costs her size and
 not a heart. A cactus fruit gives her a long tongue that takes mangoes and animals
-from three tiles away. What she is goes along to the next level.
+from three tiles away. What she is goes along to the next level. After a
+fall she is small again.
 
 Every level but the last has one burrow. Some are under a stone that glitters. It
 leads to a cave or up to the clouds, where a golden mango waits. At the lighthouse

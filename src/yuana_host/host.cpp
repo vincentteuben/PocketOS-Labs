@@ -101,12 +101,13 @@ public:
         state = {};
         state.buttons = buttons;
         state.left_x = left_x;
+        state.left_y = left_y;
         return there;
     }
 
     bool there = false;
     uint32_t buttons = 0;
-    int16_t left_x = 0;
+    int16_t left_x = 0, left_y = 0;
 };
 
 Fingers fingers;
@@ -267,10 +268,11 @@ void finger( uint32_t id, int x, int y, bool down ) {
 
 void key( uint16_t code, bool down ) { keys.set( code, down ); }
 
-void pad( bool there, uint32_t buttons, int left_x ) {
+void pad( bool there, uint32_t buttons, int left_x, int left_y ) {
     gamepad.there = there;
     gamepad.buttons = buttons;
     gamepad.left_x = int16_t( std::clamp( left_x, -32767, 32767 ) );
+    gamepad.left_y = int16_t( std::clamp( left_y, -32767, 32767 ) );
 }
 
 void let_go() {

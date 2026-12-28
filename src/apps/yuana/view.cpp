@@ -210,7 +210,8 @@ void View::draw( const Target& target, const Art& art, const Game& game ) const 
 
     for ( int i = 0; i < game.thing_count; ++i ) {
         const Thing& thing = game.things[size_t( i )];
-        if ( !thing.alive ) continue;
+        const int home = thing.from_x / ( TILE * ONE );
+        if ( !thing.alive || home < here || home >= after ) continue;
         const float x = units( thing.x ), y = units( thing.y );
         const int frame = int( time_ / 7 + unsigned( i ) ) % 4, mx = px( x + float( thing.w ) / 2 ), my = py( y + float( thing.h ) );
         const bool mirror = thing.way < 0;
