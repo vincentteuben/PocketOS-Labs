@@ -141,6 +141,7 @@ void Fight::start( const Arena& arena, uint32_t seed ) {
 // -- Walking.
 
 bool Fight::blocked( const Arena& arena, const Spot& at ) const {
+    if ( arena.edge && ( std::abs( at.x ) + BODY > arena.edge || std::abs( at.z ) + BODY > arena.edge ) ) return true;
     for ( int i = 0; i < arena.solid_count; ++i )
         if ( overlap( at, arena.solids[i].low, arena.solids[i].high ) ) return true;
     for ( int i = 0; i < arena.barrel_count; ++i ) {

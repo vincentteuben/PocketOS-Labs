@@ -62,7 +62,9 @@ struct Built {
         both( 700, 0, -1500, 600, 260, 240, Look::Green, Look::Red );
         both( 1300, 0, -1480, 100, 100, 200, Look::Crate );
         both( -900, 0, -1900, 240, 260, 600, Look::Yellow, Look::Blue );
-        both( 1650, 0, -950, 240, 260, 350, Look::Red, Look::Yellow );
+        // These two keep the corners out of each other's sight.
+        both( 1960, 0, -950, 240, 260, 600, Look::Red, Look::Yellow );
+        both( 200, 0, -2200, 240, 260, 420, Look::Blue, Look::Green );
 
         // Machines, blocks to hide behind and crates.
         both( -1050, 0, -550, 300, 420, 300, Look::Machine );
@@ -88,14 +90,14 @@ struct Built {
         store( -600, 0, -1050, Supply::Bullets );
         store( 1450, 260, -130, Supply::Dynamite );
         store( -1100, 0, 1000, Supply::Bullets );
-        store( 2050, 0, -350, Supply::Health );
+        store( 2050, 0, -200, Supply::Health );
 
         // From the corners up to the deck and the high containers.
-        pads.push_back( { { -8200, 0, -1200 }, 195 } ), pads.push_back( { { 8200, 0, 1200 }, 195 } );
+        pads.push_back( { { -8200, 0, -2050 }, 200 } ), pads.push_back( { { 8200, 0, 2050 }, 200 } );
         pads.push_back( { { -11500, 0, -11500 }, 240 } ), pads.push_back( { { 11500, 0, 11500 }, 240 } );
 
         arena = { solids.data(), int( solids.size() ), barrels.data(), int( barrels.size() ), stores.data(), int( stores.size() ), pads.data(), int( pads.size() ),
-            { { { -20000, 0, -20000 }, 8192 }, { { 20000, 0, 20000 }, 40960 }, { { 20000, 0, -20000 }, 57344 }, { { -20000, 0, 20000 }, 24576 } } };
+            { { { -20000, 0, -20000 }, 8192 }, { { 20000, 0, 20000 }, 40960 }, { { 20000, 0, -20000 }, 57344 }, { { -20000, 0, 20000 }, 24576 } }, ARENA_HALF };
     }
 };
 

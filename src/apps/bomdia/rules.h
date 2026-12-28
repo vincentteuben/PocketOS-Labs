@@ -40,6 +40,7 @@ struct Arena {
     const Store* stores; int store_count;
     const Pad* pads; int pad_count;
     Start starts[STARTS];
+    int32_t edge = 0; // Nobody goes further than this from the middle, however high he flies. 0 is no edge.
 };
 
 // -- Hands.

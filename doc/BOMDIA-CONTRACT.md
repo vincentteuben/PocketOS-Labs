@@ -16,7 +16,7 @@ walk (-100 to 100 on both axes), where to look, which weapon, and which buttons 
 | Rule | Promise |
 | --- | --- |
 | R1 | The same start and the same hands give the same fight, bit for bit, on every device. Whole numbers only; no clock and no other chance |
-| R2 | Everybody walks equally fast in every direction: at most 130 mm in a step. Nobody ends up inside a wall |
+| R2 | Everybody walks equally fast in every direction: at most 130 mm in a step. Nobody ends up inside a wall or, thrown by an explosion, outside the arena |
 | R3 | A step of 450 mm is walked up. A jump reaches a crate of 1000 mm, never one of 1500 mm |
 | R4 | Armour takes half of the damage as long as there is any. Without health a fighter is out, and the other one gets one point, once |
 | R5 | Who blows himself up gives the point to the other one. Your own explosion does half the damage to you |
