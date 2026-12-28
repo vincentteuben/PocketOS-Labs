@@ -6,13 +6,11 @@ import hashlib
 import zipfile
 import os
 import shutil
-import urllib.request
 
 from build_web import CORE_PIN, ROOT, checkout, run
 
 ENGINE_PIN = "93b9a74b4a89d80222dbaa91d446e42ae3c3c6f8"
 SDL_PIN = "d41fef40d74ecd63378130b8f820f2c8a24809c8"
-BLAST_URL = "https://raw.githubusercontent.com/madler/zlib/v1.3.1/contrib/blast/"
 BLAST = {
     "blast.c": "1ab3e479d342bfc144167b808fb00142264bc50f24a110ca88cc774e351c218e",
     "blast.h": "9c1c422b76311d4cb06863ffc056668b6240f3dd998bc02e89ee590d482bfdc2"}
@@ -25,23 +23,15 @@ def engine_sources(engine):
     return [engine / "src" / name for name in names]
 
 
-def fetch(url, target, sha256):
-    if not target.exists():
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(url) as response:
-            target.write_bytes(response.read())
-    if hashlib.sha256(target.read_bytes()).hexdigest() != sha256:
-        raise SystemExit(f"Not the pinned file: {target}")
-
-
 def main():
     vendor = ROOT / "vendor"
     core = checkout(vendor / "pocketos", "https://github.com/vincentteuben/PocketOS.git", CORE_PIN)
     engine = checkout(vendor / "intenseflow", "https://github.com/fabiangreffrath/wolf4sdl.git", ENGINE_PIN)
     sdl = checkout(vendor / "sdl3", "https://github.com/libsdl-org/SDL.git", SDL_PIN)
-    blast = vendor / "blast"
+    blast = ROOT / "src/wolf/blast"
     for name, sha256 in BLAST.items():
-        fetch(BLAST_URL + name, blast / name, sha256)
+        if hashlib.sha256((blast / name).read_bytes()).hexdigest() != sha256:
+            raise SystemExit(f"Not the pinned source: {blast / name}")
 
     output, objdir = ROOT / "build/wolf", ROOT / "build/wolf-objects"
     # Do not let a previous local build leave a game archive in the distribution.
@@ -98,7 +88,7 @@ def main():
     code = {".c", ".h", ".cpp", ".hpp", ".cc", ".inc", ".s", ".asm", ".cmake", ".in", ".txt", ".md", ".py", ".js", ".css", ".html", ".json", ".sh", ".svg", ".ttf"}
     with zipfile.ZipFile(output / "source.zip", "w", zipfile.ZIP_DEFLATED) as archive:
         for folder, prefix in ((core_src, "PocketOS/src"), (engine / "src", "Intenseflow/src"), (sdl / "include", "SDL/include"),
-                               (blast, "blast"), (ROOT / "src/wolf", "PocketOS-Labs/src/wolf"), (ROOT / "web/wolf", "PocketOS-Labs/web/wolf"),
+                               (ROOT / "src/wolf", "PocketOS-Labs/src/wolf"), (ROOT / "web/wolf", "PocketOS-Labs/web/wolf"),
                                (ROOT / "tests/wolf", "PocketOS-Labs/tests/wolf")):
             for path in folder.rglob("*"):
                 if path.is_file() and path.suffix.lower() in code:
