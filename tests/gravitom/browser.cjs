@@ -23,7 +23,7 @@ const { chromium,webkit }=require("playwright");
         await page.goto("http://127.0.0.1:"+server.address().port);
         const state=()=>page.evaluate(()=>gravitom.state());
         const wait=fn=>page.waitForFunction(fn,{},{timeout:90000});
-        await wait(()=>window.gravitom?.state()?.home===0);
+        await wait(()=>window.gravitom?.state()?.home===0);await page.waitForTimeout(1000);
         const canvas=await page.locator("#screen").boundingBox();
         async function tap(x,y){
             await page.mouse.move(canvas.x+x*canvas.width/1280,canvas.y+y*canvas.height/720);
@@ -47,7 +47,7 @@ const { chromium,webkit }=require("playwright");
         await page.locator("#arcade-home").click();await wait(()=>gravitom.state().home===1);
         await page.locator("#arcade-home").click();await wait(()=>gravitom.state().home===0);
         assert.equal((await state()).score,result.score);
-        await page.reload();await wait(()=>window.gravitom?.state()?.home===0);
+        await page.reload();await wait(()=>window.gravitom?.state()?.home===0);await page.waitForTimeout(1000);
         assert.equal((await state()).best,result.best);
         assert.deepEqual(errors,[]);
         console.log("GRAVITOM browser PocketOS/FENIX aim / impact / HOME / persistent record PASS",process.env.BROWSER||"chromium");

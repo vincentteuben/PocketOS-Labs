@@ -17,7 +17,7 @@ touch, audio transport, and best-score storage. No WebGL.
   browser audio unlocks on a user gesture.
 
 3D physics is experimental: fixed 120 Hz position constraints on 13 masses,
-spherical tread contacts, compliant braces, restitution/friction, bounded nine
+spherical contacts with 3D stair boxes, compliant braces, restitution/friction, bounded nine
 second trials. This is not a full rigid-body physics engine or an anatomical
 model. Limbs articulate but do not detach. Simplified stair contact may not
 capture every lateral collision. The RC1 2D Game library updates the little

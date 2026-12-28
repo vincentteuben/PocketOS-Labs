@@ -82,7 +82,7 @@ public:
         }
         // Distance constraints keep each rigid segment attached. The cross braces
         // stabilise the torso; limb bend remains intentionally compliant.
-        for(int iteration=0;iteration<9;++iteration) {
+        for(int iteration=0;iteration<24;++iteration) {
             for(unsigned k=0;k<links.size();++k) {
                 auto l=links[k]; auto& a=nodes[l.a]; auto& b=nodes[l.b];
                 V d=b.p-a.p; float dist=length(d);
@@ -93,29 +93,48 @@ public:
                 a.p+=q; b.p+=q*(-1);
             }
             for(auto& n:nodes) {
-                // Sphere against tread, riser and side edges. Swept sampling of
-                // the horizontal footprint avoids dropping through stair noses.
-                float floor=0;
-                for(float dx:{-n.radius*.7f,0.f,n.radius*.7f})
-                    for(float dz:{-n.radius*.7f,0.f,n.radius*.7f})
-                        floor=std::max(floor,floor_at(n.p.x+dx,n.p.z+dz));
-                float min_y=floor+n.radius;
-                if(n.p.y>=min_y)continue;
-                float speed=std::max(0.f,(n.old.y-n.p.y)/DT);
-                n.p.y=min_y;
-                if(iteration==0 || n.old.y>min_y+.015f) {
-                    V d=n.p-n.old;
-                    n.old={n.p.x-d.x*.78f,n.p.y+speed*DT*.20f,n.p.z-d.z*.78f};
-                    if(speed>1.3f && n.cooldown<=0) {
-                        n.cooldown=.18f;
-                        float energy=speed*speed;
-                        score+=int(energy*7); ++hits;
-                        float before=n.damage;
-                        n.damage+=energy;
-                        if(before<28 && n.damage>=28) { ++damaged; score+=120; }
-                        if(speed>impact.force)impact={n.p,speed};
-                    }
-                }
+                // A sphere collides with real 3D step boxes. In contrast to a
+                // heightfield, approaching the side of a tall step cannot
+                // teleport a limb onto the top of the staircase.
+                auto contact=[&](V normal,float penetration){
+                    if(penetration<=0)return;
+                    V displacement=n.p-n.old;
+                    float speed=std::max(0.f,-dot(displacement,normal)/DT);
+                    n.p+=normal*penetration;
+                    if(speed>0){
+                        V tangent=displacement-normal*dot(displacement,normal);
+                        V outgoing=tangent*.78f+normal*(speed*DT*.20f);
+                        n.old=n.p-outgoing;
+                        if(speed>1.3f && n.cooldown<=0){
+                            n.cooldown=.18f;
+                            float energy=speed*speed;
+                            score+=int(energy*7); ++hits;
+                            float before=n.damage;
+                            n.damage+=energy;
+                            if(before<28 && n.damage>=28){++damaged;score+=120;}
+                            if(speed>impact.force)impact={n.p,speed};
+                        }
+                    }else n.old+=normal*penetration;
+                };
+                if(n.p.y<n.radius)contact({0,1,0},n.radius-n.p.y);
+                auto block=[&](float lo,float hi,float top){
+                    if(n.p.z+n.radius<lo||n.p.z-n.radius>hi||
+                       std::abs(n.p.x)>HALF_WIDTH+n.radius||n.p.y>top+n.radius)return;
+                    V q{std::clamp(n.p.x,-HALF_WIDTH,HALF_WIDTH),
+                        std::clamp(n.p.y,0.f,top),std::clamp(n.p.z,lo,hi)};
+                    V delta=n.p-q;float dist=length(delta);
+                    if(dist>=n.radius)return;
+                    if(dist>.00001f){contact(delta*(1.f/dist),n.radius-dist);return;}
+                    // In the solid: choose the nearest exterior face. Bottom
+                    // is excluded because the ground already supports it.
+                    const float depths[]={top-n.p.y,n.p.x+HALF_WIDTH,HALF_WIDTH-n.p.x,n.p.z-lo,hi-n.p.z};
+                    const V normals[]={{0,1,0},{-1,0,0},{1,0,0},{0,0,-1},{0,0,1}};
+                    int face=0;
+                    for(int i=1;i<5;++i)if(depths[i]<depths[face])face=i;
+                    contact(normals[face],n.radius+depths[face]);
+                };
+                block(-2,0,TOP);
+                for(int i=0;i<STEPS-1;++i)block(i*RUN,(i+1)*RUN,TOP-(i+1)*RISE);
             }
         }
         float motion=0;
