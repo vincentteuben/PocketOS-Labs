@@ -1,0 +1,74 @@
+//
+//  PocketOS Labs - KNALHARD - the app
+//
+//  Rules P of doc/KNALHARD-CONTRACT.md.
+//
+//      Touch, Keyboard, Gamepad, Outside  ->  Hands  ->  Fight or Link  ->  View (FENIX) -> screen
+//                                                              |
+//                                                              +--->  Sound -> PCM16
+//
+
+#pragma once
+
+// Includes
+#include "link.h"
+#include "pocketos/app.h"
+#include "pocketos/contracts/Gamepad.h"
+#include "pocketos/contracts/Keyboard.h"
+#include "pocketos/contracts/Touch.h"
+
+namespace knalhard {
+
+// What a shooting game needs and PocketOS has no contract for: a mouse that
+// turns without end, and packets to one other device.
+class Outside {
+public:
+    virtual ~Outside() = default;
+
+    // How far the mouse went since the last call, in pixels, and what is down now.
+    struct Moved { int x = 0, y = 0, wheel = 0; bool left = false, right = false, there = false; };
+    virtual Moved mouse() = 0;
+
+    virtual bool can_link() const = 0;
+    virtual void want_link( bool wanted ) = 0; // The player looks for somebody, or stops with it.
+    virtual int linked() const = 0; // -1 is nobody; 0 and 1 are the two players.
+    virtual void send( const uint8_t* data, size_t size ) = 0;
+    virtual size_t receive( uint8_t* data, size_t capacity ) = 0; // 0 when there is nothing.
+};
+
+PocketOSApp descriptor();
+
+// The target hands over what it has; null means "not there".
+void connect( const Touch* touch, Keyboard* keyboard, const Gamepad* gamepad, Outside* outside );
+
+// The window is no longer looked at (rule P2).
+void pause();
+
+// Is this place part of the fight now? Then the finger does not work PocketOS itself.
+bool is_control( int x, int y );
+
+enum class Screen : uint8_t { Title, Level, Invite, Fight, Paused, Won, Alone, WrongSize };
+
+struct Kept { // On the device.
+    uint8_t sound = 0; // Everything, no music, nothing.
+    uint8_t speed = 5; // Of the mouse, 1 to 9.
+    uint8_t skill = 1;
+    uint16_t won[3]{}; // Fights won from the computer.
+};
+
+// For the target and the tests.
+Screen screen();
+const Fight& fight();
+int me();
+bool together(); // Two people.
+uint16_t looks_yaw();
+int16_t looks_pitch();
+const Kept& kept();
+bool save_failed();
+Link::State link_state();
+int detail(); // Of 100: the picture has fewer points when the device is slow.
+
+constexpr const char* SAVE_FILE = "apps/knalhard.save";
+constexpr size_t SAVE_BYTES = 13;
+
+} // namespace knalhard

@@ -1,0 +1,1023 @@
+//
+//  #   # #   #  ###  #     #   #  ###  ####  ####
+//  #  #  ##  # #   # #     #   # #   # #   # #   #
+//  ###   # # # ##### #     ##### ##### ####  #   #
+//  #  #  #  ## #   # #     #   # #   # #  #  #   #
+//  #   # #   # #   # ##### #   # #   # #   # ####
+//
+//  PocketOS Labs - KNALHARD - the app: menus, hands, and what stands over the picture
+//
+
+// Includes
+#include "knalhard.h"
+#include "apps/app_support.h"
+#include "arena.h"
+#include "rival.h"
+#include "sound.h"
+#include "view.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <string>
+
+namespace knalhard {
+
+// Made from sounds.bin by tools/build_knalhard.py.
+extern const uint64_t SOUND_BANK[];
+extern const size_t SOUND_BANK_BYTES;
+
+namespace {
+
+// USB HID numbers of the keys.
+enum Key : uint16_t {
+    KeyA = 4, KeyD = 7, KeyE = 8, KeyF = 9, KeyG = 10, KeyM = 16, KeyP = 19, KeyQ = 20, KeyR = 21, KeyS = 22, KeyW = 26, Key1 = 30, Key4 = 33,
+    KeyEnter = 40, KeyEscape = 41, KeySpace = 44, KeyRight = 79, KeyLeft = 80, KeyDown = 81, KeyUp = 82, KeyControl = 224
+};
+
+constexpr int MOST_FINGERS = 8, PCM_RATE = 44100;
+constexpr float STICK = 62; // Units from the middle of the stick to its edge.
+constexpr float FINGER_TURN = .0058f; // Radians for each unit of a drag.
+constexpr float MOUSE_TURN = .00044f; // Radians for each pixel, times the chosen speed.
+constexpr float PAD_TURN = .052f, KEY_TURN = .034f; // Radians in a step.
+constexpr uint16_t WHITE = 0xffff, BLACK = 0, YELLOW = rgb( 0xffb52e ), RED = rgb( 0xff3b1f ), GREY = rgb( 0xb9b2b0 ), DARK = rgb( 0x120808 ), IRON = rgb( 0x2b2527 );
+constexpr const char* HEROES[2]{ "SLOPER", "BEUL" };
+constexpr const char* WEAPON_NAMES[WEAPONS]{ "HAGELBUI", "RATEL", "VUURPIJL", "BLIKSEM" };
+constexpr const char* SKILL_NAMES[3]{ "RUSTIG", "GEWOON", "PITTIG" };
+constexpr uint16_t HERO_COLOURS[2]{ rgb( 0xff5a3c ), rgb( 0xffc24a ) };
+
+const Touch* touch = nullptr;
+Keyboard* keyboard = nullptr;
+const Gamepad* gamepad = nullptr;
+Outside* outside = nullptr;
+
+View view;
+Sound sound;
+std::unique_ptr<Ways> ways;
+Fight alone; // Against the computer, and the fight behind the menus.
+Link link;
+Rival rival, other_rival;
+
+Screen now = Screen::Title;
+Kept keeps;
+bool failed_to_save = false, streaming = false, active = false;
+int screen_w = 0, screen_h = 0;
+uint32_t last_ms = 0, behind = 0, since = 0, seeds = 1; // `since` counts steps on this screen.
+bool two = false; // Two people; otherwise the computer.
+bool shows = true; // The computer plays against itself, behind a menu.
+bool asked = false; // For another fight.
+int chosen = 0;
+
+float yaw = 0, pitch = 0; // Where the player looks. The fight follows two steps later.
+int weapon = Hagelbui, last_weapon = Hagelbui;
+float orbit = 0;
+
+// What was just hit, for the middle of the screen.
+int hit_for = 0, news_for = 0, short_for = 0;
+bool hit_out = false;
+std::string news;
+uint16_t news_colour = WHITE;
+
+float unit_px() { return float( std::min( screen_w, screen_h ) ) / 540; }
+int px( float units ) { return int( std::lround( units * unit_px() ) ); }
+float wide() { return float( screen_w ) / unit_px(); }
+float high() { return float( screen_h ) / unit_px(); }
+bool upright() { return screen_h > screen_w; }
+
+const Fight& seen() { return two ? link.fight() : alone; }
+int my() { return two ? link.me() : 0; }
+bool in_fight() { return now == Screen::Fight || ( two && now == Screen::Paused ); }
+
+
+// -- What is kept: 'K', 'H', version, sound, speed, skill, three times two bytes, sum.
+
+uint8_t sum_of( const uint8_t* bytes, size_t count ) {
+    uint8_t sum = 7;
+    for ( size_t i = 0; i < count; ++i ) sum = uint8_t( sum * 31 + bytes[i] );
+    return sum;
+}
+
+Kept read_kept( PocketOSAppContext& c ) {
+    uint8_t b[SAVE_BYTES + 1]{};
+    size_t size = 0;
+    if ( !c.read_file( SAVE_FILE, b, sizeof( b ), size ) || size != SAVE_BYTES || b[0] != 'K' || b[1] != 'H' || b[2] != 1 || sum_of( b, size - 1 ) != b[size - 1] ) return {};
+    Kept k;
+    k.sound = uint8_t( std::min<int>( b[3], 2 ) ), k.speed = uint8_t( std::clamp<int>( b[4], 1, 9 ) ), k.skill = uint8_t( std::min<int>( b[5], 2 ) );
+    for ( int i = 0; i < 3; ++i ) k.won[i] = uint16_t( b[6 + i * 2] | b[7 + i * 2] << 8 );
+    return k;
+}
+
+void write_kept( PocketOSAppContext& c ) {
+    uint8_t b[SAVE_BYTES]{ 'K', 'H', 1, keeps.sound, keeps.speed, keeps.skill };
+    for ( int i = 0; i < 3; ++i ) b[6 + i * 2] = uint8_t( keeps.won[i] ), b[7 + i * 2] = uint8_t( keeps.won[i] >> 8 );
+    b[SAVE_BYTES - 1] = sum_of( b, SAVE_BYTES - 1 );
+    failed_to_save = !c.write_file( SAVE_FILE, b, sizeof( b ) );
+}
+
+
+// -- From one screen to the next.
+
+void loudness() { sound.music( keeps.sound ? 0 : in_fight() ? .34f : .5f ); }
+
+void show( Screen next ) {
+    now = next;
+    since = 0, chosen = 0;
+    sound.pause( now == Screen::WrongSize || ( now == Screen::Paused && !two ) );
+    loudness();
+}
+
+void click() { sound.play( Cue::Ping1, .35f, 0, .7f ); }
+
+void tell( const std::string& text, uint16_t colour, int steps = 110 ) { news = text, news_colour = colour, news_for = steps; }
+
+void look_like( const Fighter& f ) { yaw = float( f.yaw ) * RADIANS, pitch = 0; }
+
+void fresh_fight() {
+    view.start( seen(), my() );
+    sound.start( ++seeds * 7919u, my() );
+    look_like( seen().fighters[size_t( my() )] );
+    weapon = last_weapon = Hagelbui;
+    hit_for = short_for = news_for = 0;
+    asked = false;
+}
+
+// Two computers fight behind the menus.
+void open_show() {
+    two = false, shows = true;
+    alone.start( refinery(), ++seeds );
+    rival.start( refinery(), *ways, 1, SKILLS[1], seeds + 1 );
+    other_rival.start( refinery(), *ways, 0, SKILLS[2], seeds + 2 );
+    view.start( alone, 0 );
+}
+
+void stop_link() {
+    link.close();
+    if ( outside ) outside->want_link( false );
+    two = false;
+}
+
+void open_title() {
+    stop_link();
+    if ( !shows ) open_show();
+    show( Screen::Title );
+}
+
+void begin_alone() {
+    two = shows = false;
+    alone.start( refinery(), ++seeds );
+    rival.start( refinery(), *ways, 1, SKILLS[keeps.skill], seeds );
+    fresh_fight();
+    show( Screen::Fight );
+}
+
+void begin_together( int number ) {
+    two = true, shows = false;
+    link.open( refinery(), number, ( last_ms * 2654435761u ) ^ ( seeds << 20 ) );
+    fresh_fight();
+    show( Screen::Fight );
+}
+
+
+// -- Menus. Every screen is a list of buttons.
+
+struct Box { float x, y, w, h; };
+enum class Does : uint8_t { Computer, Together, Skill0, Skill1, Skill2, Back, Go, Quit, Again, Noise, Slower, Faster };
+struct Choice { Box box; std::string text; Does does; bool main; };
+
+const char* noise_name() { return keeps.sound == 0 ? "GELUID: ALLES" : keeps.sound == 1 ? "GELUID: GEEN MUZIEK" : "GELUID: UIT"; }
+
+std::vector<Choice> choices() {
+    std::vector<Choice> list;
+    const float middle = wide() / 2, w = std::min( 420.f, wide() - 60 );
+    const auto column = [&]( float y, std::initializer_list<std::pair<std::string, Does>> rows ) {
+        for ( const auto& row : rows ) list.push_back( { { middle - w / 2, y, w, 58 }, row.first, row.second, list.empty() } ), y += 70;
+    };
+    const float top = upright() ? high() * .46f : 262;
+    char text[48];
+    switch ( now ) {
+    case Screen::Title: column( top, { { "TEGEN DE COMPUTER", Does::Computer }, { "TEGEN ELKAAR", Does::Together }, { noise_name(), Does::Noise } } ); break;
+    case Screen::Level: {
+        const auto name = [&]( int i ) {
+            if ( keeps.won[i] ) std::snprintf( text, sizeof( text ), "%s (%u KEER GEWONNEN)", SKILL_NAMES[i], unsigned( keeps.won[i] ) );
+            else std::snprintf( text, sizeof( text ), "%s", SKILL_NAMES[i] );
+            return std::string( text );
+        };
+        column( top - 30, { { name( 0 ), Does::Skill0 }, { name( 1 ), Does::Skill1 }, { name( 2 ), Does::Skill2 }, { "TERUG", Does::Back } } );
+        break;
+    }
+    case Screen::Invite: column( high() - 84, { { "TERUG", Does::Back } } ); break;
+    case Screen::Paused:
+        column( top - 40, { { "VERDER", Does::Go }, { noise_name(), Does::Noise } } );
+        std::snprintf( text, sizeof( text ), "MUIS: %d", int( keeps.speed ) );
+        list.push_back( { { middle - w / 2, top + 100, 72, 58 }, "-", Does::Slower, false } );
+        list.push_back( { { middle + w / 2 - 72, top + 100, 72, 58 }, "+", Does::Faster, false } );
+        list.push_back( { { middle - w / 2, top + 170, w, 58 }, "STOPPEN", Does::Quit, false } );
+        break;
+    case Screen::Won: column( high() - 160, { { two && asked ? "WACHTEN OP DE ANDER..." : "NOG EEN KEER", Does::Again }, { "STOPPEN", Does::Quit } } ); break;
+    case Screen::Alone: column( top + 40, { { "TERUG", Does::Back } } ); break;
+    default: break;
+    }
+    return list;
+}
+
+void act( PocketOSAppContext& c, Does does ) {
+    click();
+    switch ( does ) {
+    case Does::Computer: show( Screen::Level ), chosen = keeps.skill; break;
+    case Does::Together:
+        show( Screen::Invite );
+        if ( outside && outside->can_link() ) outside->want_link( true );
+        break;
+    case Does::Skill0: case Does::Skill1: case Does::Skill2:
+        keeps.skill = uint8_t( int( does ) - int( Does::Skill0 ) );
+        write_kept( c );
+        begin_alone();
+        break;
+    case Does::Back: case Does::Quit: open_title(); break;
+    case Does::Go: show( Screen::Fight ), since = 999; break;
+    case Does::Again: two ? void( asked = true ) : begin_alone(); break;
+    case Does::Noise: keeps.sound = uint8_t( ( keeps.sound + 1 ) % 3 ), loudness(), write_kept( c ); break;
+    case Does::Slower: case Does::Faster: keeps.speed = uint8_t( std::clamp( keeps.speed + ( does == Does::Faster ? 1 : -1 ), 1, 9 ) ), write_kept( c ); break;
+    }
+}
+
+
+// -- Hands.
+
+// One finger, and what it holds since it came down.
+struct Finger {
+    enum Role : uint8_t { Nothing, Walks, Looks, Fires, Jumps, Throws };
+    uint32_t id = 0;
+    bool there = false, seen = false;
+    Role role = Nothing;
+    float from_x = 0, from_y = 0, x = 0, y = 0;
+};
+Finger fingers[MOST_FINGERS];
+uint32_t old_pad = 0;
+bool hands_new = true, by_finger = false; // Buttons on the screen are only for fingers.
+
+struct Input {
+    float side = 0, ahead = 0, turn = 0, tilt = 0; // Up to 1; turn and tilt are held.
+    float now_turn = 0, now_tilt = 0; // Radians, at once.
+    uint8_t buttons = 0;
+    int next = 0, pick = -1; // Weapons.
+    int menu = 0, across = 0; // A row down, a button to the right.
+    bool go = false, back = false, noise = false, tap = false, helps = false; // `helps`: thumbs aim a little less precisely than a mouse.
+    float x = 0, y = 0;
+};
+
+Box fire_box() { return { wide() - 158, high() - 172, 124, 124 }; }
+Box jump_box() { return { wide() - 256, high() - 104, 84, 84 }; }
+Box throw_box() { return { wide() - 112, high() - 268, 76, 76 }; }
+Box pause_box() { return { wide() - 68, 14, 54, 54 }; }
+Box slot_box( int i ) {
+    const float w = 84, y = upright() ? 104 : high() - 62;
+    return { wide() / 2 - 2 * w + float( i ) * w + 3, y, w - 6, 50 };
+}
+bool on( const Box& b, float x, float y, float more = 0 ) { return x >= b.x - more && x < b.x + b.w + more && y >= b.y - more && y < b.y + b.h + more; }
+
+void touch_down( Finger& f, Input& in ) {
+    in.tap = true, in.x = f.x, in.y = f.y;
+    if ( now != Screen::Fight ) return;
+    by_finger = true;
+    if ( on( pause_box(), f.x, f.y, 10 ) ) {
+        in.back = true;
+        return;
+    }
+    for ( int i = 0; i < WEAPONS; ++i )
+        if ( on( slot_box( i ), f.x, f.y, 3 ) ) {
+            in.pick = i;
+            return;
+        }
+    const bool walks = std::any_of( std::begin( fingers ), std::end( fingers ), []( const Finger& one ) { return one.there && one.role == Finger::Walks; } );
+    f.role = on( fire_box(), f.x, f.y, 8 ) ? Finger::Fires : on( jump_box(), f.x, f.y, 8 ) ? Finger::Jumps : on( throw_box(), f.x, f.y, 8 ) ? Finger::Throws : f.x < wide() * .45f && !walks ? Finger::Walks : Finger::Looks;
+}
+
+void read_touch( PocketOSAppContext& c, Input& in ) {
+    Touch::Contact contacts[MOST_FINGERS]{};
+    int count = 0;
+    if ( touch ) count = int( std::min<uint32_t>( touch->get( contacts, MOST_FINGERS ), MOST_FINGERS ) );
+    else if ( c.service_bool( "INPUT", "touching" ) ) contacts[0] = { 1, c.service_int( "INPUT", "x" ), c.service_int( "INPUT", "y" ) }, count = 1;
+
+    for ( Finger& f : fingers ) f.seen = false;
+    for ( int i = 0; i < count; ++i ) {
+        const float x = float( contacts[i].x ) / unit_px(), y = float( contacts[i].y ) / unit_px();
+        Finger* f = std::find_if( std::begin( fingers ), std::end( fingers ), [&]( const Finger& one ) { return one.there && one.id == uint32_t( contacts[i].id ); } );
+        if ( f != std::end( fingers ) ) {
+            f->seen = true;
+            // The finger that shoots or jumps turns too.
+            if ( f->role >= Finger::Looks ) in.now_turn += ( x - f->x ) * FINGER_TURN, in.now_tilt -= ( y - f->y ) * FINGER_TURN;
+            f->x = x, f->y = y;
+            continue;
+        }
+        f = std::find_if( std::begin( fingers ), std::end( fingers ), []( const Finger& one ) { return !one.there; } );
+        if ( f == std::end( fingers ) ) continue;
+        *f = Finger();
+        f->id = uint32_t( contacts[i].id ), f->there = f->seen = true;
+        f->x = f->from_x = x, f->y = f->from_y = y;
+        if ( !hands_new ) touch_down( *f, in ); // A finger from before the app does nothing.
+    }
+    for ( Finger& f : fingers ) {
+        f.there = f.there && f.seen;
+        if ( !f.there || now != Screen::Fight ) continue;
+        in.helps = in.helps || f.role != Finger::Nothing;
+        if ( f.role == Finger::Fires ) in.buttons |= Fire;
+        if ( f.role == Finger::Jumps ) in.buttons |= Jump;
+        if ( f.role == Finger::Throws ) in.buttons |= Throw;
+        if ( f.role != Finger::Walks ) continue;
+        float dx = f.x - f.from_x, dy = f.from_y - f.y;
+        const float far = std::hypot( dx, dy );
+        // The middle comes along with a thumb that goes too far, so that turning back works at once.
+        if ( far > STICK ) f.from_x += dx * ( 1 - STICK / far ), f.from_y -= dy * ( 1 - STICK / far ), dx *= STICK / far, dy *= STICK / far;
+        if ( far > 8 ) in.side = dx / STICK, in.ahead = dy / STICK;
+    }
+}
+
+void read_keys( Input& in ) {
+    Keyboard::Event event;
+    for ( int i = 0; keyboard && i < 64 && keyboard->read( event ); ++i ) {
+        if ( !event.pressed || hands_new ) continue;
+        by_finger = false;
+        if ( event.key >= Key1 && event.key <= Key4 ) in.pick = event.key - Key1;
+        switch ( event.key ) {
+        case KeyEnter: in.go = true; break;
+        case KeySpace: in.go = true, in.buttons |= Jump; break;
+        case KeyEscape: case KeyP: in.back = true; break;
+        case KeyM: in.noise = true; break;
+        case KeyE: in.next = 1; break;
+        case KeyQ: in.pick = last_weapon; break;
+        case KeyG: case KeyF: in.buttons |= Throw; break;
+        case KeyControl: in.buttons |= Fire; break;
+        case KeyUp: case KeyW: in.menu = -1; break;
+        case KeyDown: case KeyS: in.menu = 1; break;
+        case KeyLeft: in.across = -1; break;
+        case KeyRight: in.across = 1; break;
+        default: break;
+        }
+    }
+    if ( !keyboard ) return;
+    const auto held = [&]( Key key ) { return keyboard->is_down( key ) ? 1.f : 0.f; };
+    in.side += held( KeyD ) - held( KeyA ), in.ahead += held( KeyW ) - held( KeyS );
+    in.turn += held( KeyRight ) - held( KeyLeft ), in.tilt += held( KeyUp ) - held( KeyDown );
+    if ( keyboard->is_down( KeySpace ) ) in.buttons |= Jump;
+    if ( keyboard->is_down( KeyG ) || keyboard->is_down( KeyF ) ) in.buttons |= Throw;
+    if ( keyboard->is_down( KeyControl ) ) in.buttons |= Fire;
+}
+
+float curve( int value ) { // Slow around the middle, for aiming.
+    const float v = float( value ) / 32767, far = std::max( 0.f, ( std::fabs( v ) - .14f ) / .86f );
+    return ( v < 0 ? -1.f : 1.f ) * far * ( .35f + .65f * far );
+}
+
+void read_pad( Input& in ) {
+    Gamepad::State pad{};
+    if ( !gamepad || !gamepad->get( pad ) ) {
+        old_pad = 0;
+        return;
+    }
+    const uint32_t fresh = hands_new ? 0 : pad.buttons & ~old_pad;
+    old_pad = pad.buttons;
+    const auto walk = []( int v ) { return std::abs( v ) > 6000 ? float( v ) / 32767 : 0.f; };
+    in.side += walk( pad.left_x ), in.ahead += walk( pad.left_y );
+    in.turn += curve( pad.right_x ) * PAD_TURN / KEY_TURN, in.tilt += curve( pad.right_y ) * PAD_TURN / KEY_TURN * .7f;
+    in.helps = in.helps || pad.buttons || pad.left_x || pad.right_x;
+    if ( fresh ) by_finger = false;
+    if ( pad.right_trigger > 20000 || ( pad.buttons & Gamepad::R1 ) ) in.buttons |= Fire;
+    if ( pad.left_trigger > 20000 || ( pad.buttons & Gamepad::L1 ) ) in.buttons |= Throw;
+    if ( pad.buttons & Gamepad::A ) in.buttons |= Jump;
+    if ( fresh & ( Gamepad::Y | Gamepad::Right ) ) in.next = 1;
+    if ( fresh & ( Gamepad::X | Gamepad::Left ) ) in.next = -1;
+    if ( fresh & Gamepad::Left ) in.across = -1;
+    if ( fresh & Gamepad::Right ) in.across = 1;
+    if ( fresh & Gamepad::Up ) in.menu = -1;
+    if ( fresh & Gamepad::Down ) in.menu = 1;
+    if ( fresh & Gamepad::A ) in.go = true;
+    if ( fresh & Gamepad::Start ) in.back = true;
+    if ( ( fresh & Gamepad::B ) && now != Screen::Fight ) in.back = true;
+}
+
+void read_mouse( Input& in ) {
+    if ( !outside ) return;
+    const Outside::Moved m = outside->mouse();
+    if ( !m.there || now != Screen::Fight || hands_new ) return;
+    by_finger = false;
+    in.now_turn += float( m.x ) * MOUSE_TURN * float( keeps.speed ), in.now_tilt -= float( m.y ) * MOUSE_TURN * float( keeps.speed );
+    if ( m.left ) in.buttons |= Fire;
+    if ( m.right ) in.buttons |= Throw;
+    if ( m.wheel ) in.next = m.wheel > 0 ? 1 : -1;
+}
+
+Input read_input( PocketOSAppContext& c ) {
+    Input in;
+    read_touch( c, in ), read_keys( in ), read_pad( in ), read_mouse( in );
+    hands_new = false;
+    return in;
+}
+
+void forget_hands() {
+    Keyboard::Event event;
+    for ( int i = 0; keyboard && i < 64 && keyboard->read( event ); ++i ) {}
+    for ( Finger& f : fingers ) f.there = false;
+    if ( outside ) outside->mouse();
+    hands_new = true;
+    old_pad = ~0u;
+}
+
+
+// -- The fight.
+
+bool can_shoot( const Fighter& f, int kind ) { return kind == Hagelbui || f.ammo[kind] > 0; }
+
+void take( int kind ) {
+    if ( kind == weapon ) return;
+    last_weapon = weapon, weapon = kind;
+}
+
+void pick_weapon( const Input& in ) {
+    const Fighter& f = seen().fighters[size_t( my() )];
+    if ( in.pick >= 0 && in.pick < WEAPONS ) can_shoot( f, in.pick ) ? take( in.pick ) : tell( std::string( WEAPON_NAMES[in.pick] ) + " IS LEEG", GREY, 50 );
+    for ( int i = 1, kind = weapon; in.next && i < WEAPONS; ++i ) {
+        kind = ( kind + in.next + WEAPONS ) % WEAPONS;
+        if ( !can_shoot( f, kind ) ) continue;
+        take( kind );
+        break;
+    }
+    // Empty: back to the one that never is.
+    if ( !f.out && f.weapon == weapon && !f.wait && !can_shoot( f, weapon ) ) take( Hagelbui );
+}
+
+// A thumb close to the other one is drawn a little towards him.
+void help_aim( const Fight& f ) {
+    const Fighter &a = f.fighters[size_t( my() )], &b = f.fighters[size_t( 1 - my() )];
+    if ( a.out || b.out ) return;
+    const Spot eyes{ a.at.x, a.at.y + EYES, a.at.z }, chest{ b.at.x, b.at.y + 1100, b.at.z };
+    const V3 to = metres( chest ) - metres( eyes );
+    const float flat = std::hypot( to.x, to.z ), way = std::remainder( std::atan2( to.x, to.z ) - yaw, 6.2831853f ), up = std::atan2( to.y, flat ) - pitch;
+    if ( std::fabs( way ) > .16f || std::fabs( up ) > .22f || first_solid( refinery(), eyes, chest ) != CLEAR ) return;
+    yaw += way * .075f, pitch += up * .06f;
+}
+
+Hands hands_from( const Input& in, bool still ) {
+    Hands h;
+    h.yaw = uint16_t( int32_t( std::lround( std::remainder( yaw, 6.2831853f ) / RADIANS ) ) );
+    h.pitch = int16_t( std::lround( pitch / RADIANS ) );
+    h.weapon = uint8_t( weapon );
+    if ( asked ) h.buttons = Again;
+    if ( still ) return h;
+    float side = in.side, ahead = in.ahead;
+    const float far = std::hypot( side, ahead );
+    if ( far > 1 ) side /= far, ahead /= far;
+    h.side = int8_t( std::lround( side * 100 ) ), h.ahead = int8_t( std::lround( ahead * 100 ) );
+    h.buttons |= in.buttons;
+    return h;
+}
+
+void notice( PocketOSAppContext& c, const Fight& f, const Event* events, int count ) {
+    const int mine = my();
+    for ( int i = 0; i < count; ++i ) {
+        const Event& e = events[i];
+        switch ( e.what ) {
+        case What::Hurt:
+            if ( e.who != mine && e.kind == mine ) hit_for = 12, hit_out = false;
+            break;
+        case What::Out:
+            if ( e.who != mine ) hit_for = 26, hit_out = true;
+            if ( e.kind == e.who ) tell( e.who == mine ? "JE BLIES JEZELF OP" : std::string( HEROES[e.who] ) + " BLIES ZICHZELF OP", e.who == mine ? RED : YELLOW );
+            else tell( std::string( HEROES[e.who] ) + " IS GESLOOPT", e.who == mine ? RED : YELLOW );
+            break;
+        case What::Back:
+            if ( e.who == mine ) look_like( f.fighters[size_t( mine )] ), weapon = Hagelbui, last_weapon = Hagelbui;
+            break;
+        case What::Took: {
+            static constexpr const char* NAMES[]{ "GEZONDHEID", "HARNAS", "KOGELS", "RAKETTEN", "BLIKSEM", "DYNAMIET" };
+            if ( e.who == mine ) tell( std::string( "+ " ) + NAMES[e.kind % 6], WHITE, 60 );
+            break;
+        }
+        case What::Started:
+            fresh_fight();
+            if ( now == Screen::Won ) show( Screen::Fight );
+            break;
+        case What::Won:
+            if ( !two && e.who == mine && keeps.won[keeps.skill] < 65535 ) ++keeps.won[keeps.skill], write_kept( c );
+            break;
+        default: break;
+        }
+    }
+}
+
+// One step of the fight, with everything that comes with it.
+void step_once( PocketOSAppContext& c, const Input& in, bool still ) {
+    if ( !still ) {
+        yaw += in.turn * KEY_TURN, pitch += in.tilt * KEY_TURN * .8f;
+        if ( in.helps ) help_aim( seen() );
+        pitch = std::clamp( pitch, -1.5f, 1.5f );
+    }
+    const uint16_t ear = uint16_t( int32_t( std::lround( std::remainder( yaw, 6.2831853f ) / RADIANS ) ) );
+    const Hands mine = hands_from( in, still );
+    hit_for = std::max( 0, hit_for - 1 ), news_for = std::max( 0, news_for - 1 );
+    if ( two ) {
+        const Link::State before = link.state();
+        link.step( mine );
+        if ( before == Link::State::Greeting && link.state() == Link::State::Fighting ) fresh_fight();
+        uint8_t packet[MOST_PACKET];
+        const size_t size = link.send( packet, sizeof( packet ) );
+        if ( size && outside ) outside->send( packet, size );
+        const std::vector<Event> fresh = link.fresh();
+        view.step( link.fight(), fresh.data(), int( fresh.size() ) );
+        sound.step( link.fight(), fresh.data(), int( fresh.size() ), ear );
+        notice( c, link.fight(), fresh.data(), int( fresh.size() ) );
+    } else {
+        const Hands both[2]{ mine, rival.think( alone ) };
+        alone.step( refinery(), both );
+        view.step( alone, alone.events.data(), alone.event_count );
+        sound.step( alone, alone.events.data(), alone.event_count, ear );
+        notice( c, alone, alone.events.data(), alone.event_count );
+    }
+    if ( seen().winner >= 0 && now != Screen::Won ) short_for = std::min( short_for + 1, 100 );
+    else short_for = 0;
+    if ( short_for == 100 ) show( Screen::Won ), asked = false; // First see how it ended.
+}
+
+void read_packets() {
+    uint8_t packet[MOST_PACKET];
+    for ( int i = 0; i < 64; ++i ) {
+        const size_t size = outside->receive( packet, sizeof( packet ) );
+        if ( !size ) return;
+        link.receive( packet, size );
+    }
+}
+
+void step_fight( PocketOSAppContext& c, const Input& in, int steps ) {
+    if ( now == Screen::Fight ) {
+        if ( in.back ) {
+            click(), show( Screen::Paused );
+            return;
+        }
+        yaw += in.now_turn, pitch = std::clamp( pitch + in.now_tilt, -1.5f, 1.5f );
+        pick_weapon( in );
+    }
+    if ( two && outside ) read_packets();
+    for ( int i = 0; i < steps; ++i ) ++since, step_once( c, in, now != Screen::Fight );
+    if ( !two ) return;
+    const Link::State state = link.state();
+    if ( !outside || outside->linked() < 0 || state == Link::State::Lost || state == Link::State::Differs || state == Link::State::OtherVersion ) {
+        news = state == Link::State::OtherVersion ? "De ander heeft een andere versie van het spel" : state == Link::State::Differs ? "De twee gevechten liepen niet meer gelijk" : "De verbinding met de ander is weg";
+        stop_link();
+        open_show();
+        show( Screen::Alone );
+    }
+}
+
+void step_show( int steps ) {
+    for ( int i = 0; i < steps; ++i ) {
+        ++since;
+        const Hands both[2]{ other_rival.think( alone ), rival.think( alone ) };
+        alone.step( refinery(), both );
+        view.step( alone, alone.events.data(), alone.event_count );
+        sound.step_quiet();
+        if ( alone.winner >= 0 ) open_show();
+    }
+}
+
+void step_menu( PocketOSAppContext& c, const Input& in, int steps ) {
+    if ( two || now == Screen::Won ) step_fight( c, in, steps );
+    else if ( shows ) step_show( steps );
+    else since += uint32_t( steps );
+    orbit += float( steps ) * .0016f;
+    if ( now == Screen::Fight || now == Screen::WrongSize ) return; // Another fight began.
+
+    if ( now == Screen::Invite && outside && outside->linked() >= 0 ) {
+        click(), begin_together( outside->linked() );
+        return;
+    }
+    const std::vector<Choice> list = choices();
+    if ( in.noise ) act( c, Does::Noise );
+    if ( list.empty() || ( now == Screen::Won && since < 30 ) ) return;
+    const int count = int( list.size() );
+    if ( in.menu || in.across ) chosen = ( chosen + ( in.menu ? in.menu : in.across ) + count ) % count;
+    chosen = std::clamp( chosen, 0, count - 1 );
+    if ( in.back ) act( c, now == Screen::Paused ? Does::Go : Does::Back );
+    else if ( in.go ) act( c, list[size_t( chosen )].does );
+    else if ( in.tap )
+        for ( const Choice& one : list )
+            if ( on( one.box, in.x, in.y ) ) {
+                act( c, one.does );
+                break;
+            }
+}
+
+
+// -- The picture. A slow device gets fewer points; the words stay sharp.
+
+constexpr int DETAILS[]{ 100, 80, 65, 50 };
+int detail_now = 0, slow_for = 0, fast_for = 0, try_after = 240;
+float took = 16;
+std::vector<uint16_t> small;
+std::vector<Box> shades; // Darker places, for the words over them.
+bool dimmed = false;
+
+void judge_speed( uint32_t ms ) {
+    if ( ms > 200 ) return; // Not a picture but a pause.
+    took += ( float( ms ) - took ) * .08f;
+    slow_for = took > 21 ? slow_for + 1 : 0, fast_for = took < 17.6f ? fast_for + 1 : 0;
+    if ( slow_for > 45 && detail_now + 1 < int( std::size( DETAILS ) ) ) ++detail_now, slow_for = fast_for = 0, took = 16, try_after = std::min( try_after * 2, 7200 );
+    if ( fast_for > try_after && detail_now > 0 ) --detail_now, fast_for = 0;
+}
+
+// Around a fight, but not through a wall.
+Frame eye_around( V3 at, float turn, float far, float up ) {
+    const auto spot = []( V3 v ) { return Spot{ int32_t( v.x * 1000 ), int32_t( v.y * 1000 ), int32_t( v.z * 1000 ) }; };
+    const V3 way{ std::sin( turn ) * far, up, std::cos( turn ) * far };
+    float t = float( std::min( first_solid( refinery(), spot( at ), spot( at + way ) ), 65536 ) ) / 65536;
+    const V3 eye = at + way * std::max( .12f, t - .06f ), to = unit( at - eye );
+    return look( eye, std::atan2( to.x, to.z ), std::asin( to.y ) );
+}
+
+void draw_scene( uint16_t* pixels, int w, int h ) {
+    const uint16_t y = uint16_t( int32_t( std::lround( std::remainder( yaw, 6.2831853f ) / RADIANS ) ) );
+    if ( shows ) {
+        const V3 eye{ std::sin( orbit ) * 17, 8.5f, std::cos( orbit ) * 17 }, to = unit( V3{ 0, 2.6f, 0 } - eye );
+        view.draw_from( pixels, w, h, alone, look( eye, std::atan2( to.x, to.z ), std::asin( to.y ) ), upright() ? .9f : .7f );
+    } else if ( now == Screen::Won ) {
+        const Fight& f = seen();
+        view.draw_from( pixels, w, h, f, eye_around( metres( f.fighters[size_t( std::max<int>( 0, f.winner ) )].at ) + V3{ 0, 1.25f, 0 }, orbit * 4, 3.4f, .5f ), .7f );
+    } else view.draw( pixels, w, h, seen(), y, int16_t( std::lround( pitch / RADIANS ) ) );
+}
+
+void darken( uint16_t* pixels, int x0, int y0, int x1, int y1 ) {
+    for ( int y = std::max( 0, y0 ); y < std::min( screen_h, y1 ); ++y )
+        for ( uint16_t *p = pixels + y * screen_w + std::max( 0, x0 ), *end = pixels + y * screen_w + std::min( screen_w, x1 ); p < end; ++p ) *p = uint16_t( ( *p >> 1 & 0x7bef ) - ( *p >> 3 & 0x18e3 ) );
+}
+
+void redden( uint16_t* pixels, float much ) {
+    const float rim = float( std::min( screen_w, screen_h ) ) * .3f;
+    for ( int y = 0; y < screen_h; ++y ) {
+        const float v = float( std::min( y, screen_h - 1 - y ) );
+        for ( int x = 0; x < screen_w; ++x ) {
+            const float near = std::min( v, float( std::min( x, screen_w - 1 - x ) ) );
+            if ( near >= rim ) {
+                x = std::max( x, screen_w - 1 - int( rim ) );
+                continue;
+            }
+            const int k = int( ( 1 - near / rim ) * ( 1 - near / rim ) * much * 32 );
+            uint16_t& p = pixels[size_t( y ) * size_t( screen_w ) + size_t( x )];
+            const int r = p >> 11, g = p >> 5 & 63, b = p & 31;
+            p = uint16_t( ( r + ( ( 29 - r ) * k >> 5 ) ) << 11 | ( g - ( g * k >> 5 ) ) << 5 | ( b - ( b * k >> 5 ) ) );
+        }
+    }
+}
+
+bool draw_picture( void*, uint16_t* pixels ) {
+    const int part = DETAILS[detail_now], w = std::max( 160, screen_w * part / 100 ), h = std::max( 135, screen_h * part / 100 );
+    if ( part == 100 ) draw_scene( pixels, screen_w, screen_h );
+    else {
+        small.resize( size_t( w ) * size_t( h ) );
+        draw_scene( small.data(), w, h );
+        static std::vector<int> column;
+        column.resize( size_t( screen_w ) );
+        for ( int x = 0; x < screen_w; ++x ) column[size_t( x )] = x * w / screen_w;
+        for ( int y = 0, old = -1; y < screen_h; ++y ) {
+            uint16_t* to = pixels + size_t( y ) * size_t( screen_w );
+            const int row = y * h / screen_h;
+            if ( row == old ) std::copy( to - screen_w, to, to );
+            else {
+                const uint16_t* from = small.data() + size_t( row ) * size_t( w );
+                for ( int x = 0; x < screen_w; ++x ) to[x] = from[column[size_t( x )]];
+            }
+            old = row;
+        }
+    }
+    const Fighter& f = seen().fighters[size_t( my() )];
+    const float hurt = shows || now == Screen::Won ? 0 : std::max( view.hurt() * .8f, f.health < 30 && !f.out ? .22f + .1f * std::sin( float( since ) * .12f ) : 0.f );
+    if ( hurt > .04f ) redden( pixels, hurt );
+    if ( dimmed ) darken( pixels, 0, 0, screen_w, screen_h );
+    for ( const Box& b : shades ) darken( pixels, px( b.x ), px( b.y ), px( b.x + b.w ), px( b.y + b.h ) );
+    return true;
+}
+
+
+// -- Words over the picture.
+
+constexpr PocketOSTextSize FONT = PocketOSTextSize::Normal;
+
+// align: 0 begins at x, 1 has x in the middle, 2 ends at x.
+void words( PocketOSAppContext& c, float x, float y, float size, const std::string& text, uint16_t colour, int align = 0, bool edge = true ) {
+    int h = std::max( 9, px( size ) ), w = c.text_width_at_height( text.c_str(), FONT, h );
+    const int room = screen_w - px( 20 );
+    if ( w > room ) h = std::max( 8, h * room / w ), w = c.text_width_at_height( text.c_str(), FONT, h );
+    const int left = px( x ) - ( align == 0 ? 0 : align == 1 ? w / 2 : w ), top = px( y );
+    if ( edge ) c.text_at_height( left + std::max( 1, h / 14 ), top + std::max( 1, h / 12 ), FONT, h, DARK, text.c_str() );
+    c.text_at_height( left, top, FONT, h, colour, text.c_str() );
+}
+
+void ring( PocketOSAppContext& c, float x, float y, float r, float thick, uint16_t colour ) {
+    constexpr int PARTS = 26;
+    const auto at = [&]( int i, float far, bool down ) {
+        const float a = float( i % PARTS ) / PARTS * 6.2831853f;
+        return down ? px( y + std::sin( a ) * far ) : px( x + std::cos( a ) * far );
+    };
+    for ( int i = 0; i < PARTS; ++i ) {
+        const float in = r - thick;
+        c.fill_triangle( at( i, r, false ), at( i, r, true ), at( i + 1, r, false ), at( i + 1, r, true ), at( i, in, false ), at( i, in, true ), colour );
+        c.fill_triangle( at( i + 1, r, false ), at( i + 1, r, true ), at( i + 1, in, false ), at( i + 1, in, true ), at( i, in, false ), at( i, in, true ), colour );
+    }
+}
+
+// The name of the game, in our own iron letters: slanted, burning at the top.
+struct Plank { char letter; float p[8]; };
+constexpr Plank PLANKS[]{
+    { 'K', { 0, 0, 1.3f, 0, 1.3f, 6, 0, 6 } }, { 'K', { 2.7f, 0, 4.2f, 0, 2.3f, 3.5f, 1.2f, 2.9f } }, { 'K', { 2.1f, 2.2f, 4.3f, 6, 2.8f, 6, 1.2f, 3.3f } },
+    { 'N', { 0, 0, 1.3f, 0, 1.3f, 6, 0, 6 } }, { 'N', { 2.9f, 0, 4.1f, 0, 4.1f, 6, 2.9f, 6 } }, { 'N', { 0, 0, 1.3f, 0, 4.1f, 6, 2.8f, 6 } },
+    { 'A', { 1.3f, 0, 2.2f, 0, 1.25f, 6, 0, 6 } }, { 'A', { 2, 0, 2.9f, 0, 4.2f, 6, 2.95f, 6 } }, { 'A', { 1, 3.6f, 3.2f, 3.6f, 3.4f, 4.7f, .8f, 4.7f } },
+    { 'L', { 0, 0, 1.3f, 0, 1.3f, 6, 0, 6 } }, { 'L', { 0, 4.8f, 3.5f, 4.8f, 3.5f, 6, 0, 6 } },
+    { 'H', { 0, 0, 1.3f, 0, 1.3f, 6, 0, 6 } }, { 'H', { 2.8f, 0, 4.1f, 0, 4.1f, 6, 2.8f, 6 } }, { 'H', { 0, 2.4f, 4, 2.4f, 4, 3.6f, 0, 3.6f } },
+    { 'R', { 0, 0, 1.3f, 0, 1.3f, 6, 0, 6 } }, { 'R', { 1, 0, 3.4f, 0, 4, .7f, 1, 1.2f } }, { 'R', { 2.8f, .6f, 4, .7f, 4, 2.8f, 2.8f, 2.6f } }, { 'R', { 1, 2.4f, 4, 2.4f, 3.4f, 3.6f, 1, 3.6f } }, { 'R', { 1.6f, 3.3f, 3, 3.3f, 4.2f, 6, 2.8f, 6 } },
+    { 'D', { 0, 0, 1.3f, 0, 1.3f, 6, 0, 6 } }, { 'D', { 1, 0, 3.1f, 0, 4.1f, 1, 1, 1.2f } }, { 'D', { 2.8f, .8f, 4.1f, 1, 4.1f, 5, 2.8f, 5.2f } }, { 'D', { 1, 4.8f, 4.1f, 5, 3.1f, 6, 1, 6 } } };
+
+// The part of a plank between two heights, as triangles.
+void plank( PocketOSAppContext& c, const float* p, float x, float y, float size, float top, float bottom, uint16_t colour ) {
+    float in[24], out[24];
+    int count = 4;
+    std::copy( p, p + 8, in );
+    for ( int side = 0; side < 2; ++side ) {
+        const float edge = side ? bottom : top, sign = side ? -1.f : 1.f;
+        int n = 0;
+        for ( int i = 0; i < count; ++i ) {
+            const float *a = in + i * 2, *b = in + ( i + 1 ) % count * 2, da = ( a[1] - edge ) * sign, db = ( b[1] - edge ) * sign;
+            if ( da >= 0 ) out[n * 2] = a[0], out[n * 2 + 1] = a[1], ++n;
+            if ( ( da >= 0 ) != ( db >= 0 ) ) out[n * 2] = a[0] + ( b[0] - a[0] ) * da / ( da - db ), out[n * 2 + 1] = edge, ++n;
+        }
+        std::copy( out, out + n * 2, in ), count = n;
+    }
+    const auto sx = [&]( int i ) { return px( x + ( in[i * 2] - in[i * 2 + 1] * .16f + 1 ) * size ); };
+    const auto sy = [&]( int i ) { return px( y + in[i * 2 + 1] * size ); };
+    for ( int i = 2; i < count; ++i ) c.fill_triangle( sx( 0 ), sy( 0 ), sx( i - 1 ), sy( i - 1 ), sx( i ), sy( i ), colour );
+}
+
+void logo( PocketOSAppContext& c, float middle, float y, float width ) {
+    static constexpr char NAME[] = "KNALHARD";
+    const float size = width / ( 8 * 4.75f ), left = middle - width / 2;
+    const auto all = [&]( float dx, float dy, float top, float bottom, uint16_t colour ) {
+        for ( int i = 0; i < 8; ++i )
+            for ( const Plank& one : PLANKS )
+                if ( one.letter == NAME[i] ) plank( c, one.p, left + float( i ) * 4.75f * size + dx, y + dy, size, top, bottom, colour );
+    };
+    const float rim = size * .42f;
+    for ( int i = 0; i < 8; ++i ) all( std::cos( float( i ) * .785f ) * rim, std::sin( float( i ) * .785f ) * rim + size * .25f, 0, 6, DARK );
+    static constexpr uint32_t BANDS[10]{ 0xfff3c4, 0xffe28e, 0xffcf5c, 0xffb52e, 0xff9620, 0xe8501a, 0xcf3012, 0xa81c10, 0x82120e, 0x5e0c0c };
+    for ( int i = 0; i < 10; ++i ) all( 0, 0, float( i ) * .6f, float( i + 1 ) * .6f + .02f, rgb( BANDS[i] ) );
+}
+
+void draw_choices( PocketOSAppContext& c ) {
+    const std::vector<Choice> list = choices();
+    for ( int i = 0; i < int( list.size() ); ++i ) {
+        const Choice& one = list[size_t( i )];
+        const bool lit = i == chosen;
+        c.ui_round_rect( px( one.box.x - 3 ), px( one.box.y - 3 ), px( one.box.w + 6 ), px( one.box.h + 6 ), px( 7 ), lit ? rgb( 0xffe28e ) : DARK );
+        c.ui_round_rect( px( one.box.x ), px( one.box.y ), px( one.box.w ), px( one.box.h ), px( 5 ), lit ? rgb( 0xd8330f ) : IRON );
+        const float size = one.text.size() > 22 ? 21.f : 27.f;
+        words( c, one.box.x + one.box.w / 2, one.box.y + one.box.h / 2 - size / 2, size, one.text, WHITE, 1, false );
+    }
+    if ( now == Screen::Paused ) words( c, wide() / 2, list[2].box.y + 16, 26, "MUIS: " + std::to_string( keeps.speed ), WHITE, 1 );
+}
+
+void bar( PocketOSAppContext& c, float y, int value, int most, uint16_t colour, bool cross ) {
+    c.fill_rect( px( 52 ), px( y ), px( 180 ), px( 20 ), 0, DARK );
+    if ( value > 0 ) c.fill_rect( px( 54 ), px( y + 2 ), std::max( 1, px( 176.f * float( std::min( value, most ) ) / float( most ) ) ), px( 16 ), 0, colour );
+    if ( cross ) c.fill_rect( px( 30 ), px( y + 1 ), px( 6 ), px( 18 ), 0, WHITE ), c.fill_rect( px( 24 ), px( y + 7 ), px( 18 ), px( 6 ), 0, WHITE );
+    else {
+        c.fill_triangle( px( 24 ), px( y + 1 ), px( 42 ), px( y + 1 ), px( 33 ), px( y + 20 ), WHITE );
+        c.fill_rect( px( 24 ), px( y + 1 ), px( 18 ), px( 7 ), 0, WHITE );
+    }
+    words( c, 240, y - 1, 22, std::to_string( value ), WHITE );
+}
+
+void draw_stand( PocketOSAppContext& c ) {
+    const Fight& f = seen();
+    const int mine = my();
+    const float middle = wide() / 2, y = upright() ? 62 : 14;
+    char text[24];
+    std::snprintf( text, sizeof( text ), "%d - %d", f.fighters[size_t( mine )].points, f.fighters[size_t( 1 - mine )].points );
+    words( c, middle, y, 38, text, WHITE, 1 );
+    words( c, middle - 74, y + 8, 24, HEROES[mine], HERO_COLOURS[mine], 2 );
+    words( c, middle + 74, y + 8, 24, HEROES[1 - mine], HERO_COLOURS[1 - mine] );
+}
+
+void draw_slots( PocketOSAppContext& c, const Fighter& f ) {
+    static constexpr const char* SHORT[WEAPONS]{ "HAGEL", "RATEL", "PIJL", "FLITS" };
+    for ( int i = 0; i < WEAPONS; ++i ) {
+        const Box b = slot_box( i );
+        const bool mine = i == weapon, full = can_shoot( f, i );
+        c.fill_rect( px( b.x ), px( b.y + b.h - 4 ), px( b.w ), px( 4 ), 0, mine ? YELLOW : IRON );
+        words( c, b.x + b.w / 2, b.y + 4, 15, SHORT[i], mine ? YELLOW : full ? WHITE : rgb( 0x7a6f6d ), 1, false );
+        if ( i ) words( c, b.x + b.w / 2, b.y + 20, 22, std::to_string( f.ammo[i] ), full ? WHITE : rgb( 0x7a6f6d ), 1, false );
+        else words( c, b.x + b.w / 2, b.y + 22, 18, "ALTIJD", WHITE, 1, false );
+    }
+}
+
+void draw_buttons( PocketOSAppContext& c, const Fighter& f ) {
+    const Box fire = fire_box(), jump = jump_box(), stick = throw_box();
+    const auto down = []( Finger::Role role ) { return std::any_of( std::begin( fingers ), std::end( fingers ), [&]( const Finger& one ) { return one.there && one.role == role; } ); };
+    ring( c, fire.x + 62, fire.y + 62, 62, 6, down( Finger::Fires ) ? YELLOW : RED );
+    c.ui_fill_circle( px( fire.x + 62 ), px( fire.y + 62 ), px( 20 ), down( Finger::Fires ) ? YELLOW : RED );
+    ring( c, jump.x + 42, jump.y + 42, 42, 5, down( Finger::Jumps ) ? YELLOW : WHITE );
+    c.fill_triangle( px( jump.x + 42 ), px( jump.y + 20 ), px( jump.x + 22 ), px( jump.y + 54 ), px( jump.x + 62 ), px( jump.y + 54 ), down( Finger::Jumps ) ? YELLOW : WHITE );
+    ring( c, stick.x + 38, stick.y + 38, 38, 5, f.dynamite ? WHITE : IRON );
+    c.fill_rect( px( stick.x + 31 ), px( stick.y + 22 ), px( 14 ), px( 32 ), px( 2 ), f.dynamite ? RED : IRON );
+    float x = 100, y = high() - 110, dx = 0, dy = 0;
+    for ( const Finger& one : fingers )
+        if ( one.there && one.role == Finger::Walks ) x = one.from_x, y = one.from_y, dx = one.x - x, dy = one.y - y;
+    ring( c, x, y, STICK, 4, WHITE );
+    ring( c, x + dx, y + dy, 26, 26, WHITE );
+}
+
+void draw_fight( PocketOSAppContext& c ) {
+    const Fight& f = seen();
+    const Fighter& mine = f.fighters[size_t( my() )];
+    const float middle = wide() / 2, centre = high() / 2;
+    draw_stand( c );
+    const int health = std::max<int>( 0, mine.health );
+    bar( c, 18, health, FULL, health < 30 ? RED : rgb( 0x5fd13c ), true );
+    bar( c, 46, mine.armour, FULL, rgb( 0x4aa3ff ), false );
+    draw_slots( c, mine );
+    words( c, upright() ? wide() - 24 : slot_box( 3 ).x + 96, upright() ? 160 : high() - 50, 22, "DYNAMIET " + std::to_string( mine.dynamite ), mine.dynamite ? WHITE : GREY, upright() ? 2 : 0 );
+
+    if ( !mine.out ) {
+        // The cross is as wide as the shots spread.
+        const float gap = weapon == Hagelbui ? 20 : weapon == Ratel ? 11 : 6, arm = 9;
+        const uint16_t colour = hit_for ? hit_out ? RED : YELLOW : WHITE;
+        for ( int i = 0; i < 2; ++i ) {
+            const float s = i ? 1.f : -1.f, far = s > 0 ? gap : -gap - arm;
+            c.fill_rect( px( middle + far ) - 1, px( centre - 1.5f ) - 1, px( arm ) + 2, px( 3 ) + 2, 0, BLACK ), c.fill_rect( px( middle - 1.5f ) - 1, px( centre + far ) - 1, px( 3 ) + 2, px( arm ) + 2, 0, BLACK );
+            c.fill_rect( px( middle + far ), px( centre - 1.5f ), px( arm ), std::max( 1, px( 3 ) ), 0, colour ), c.fill_rect( px( middle - 1.5f ), px( centre + far ), std::max( 1, px( 3 ) ), px( arm ), 0, colour );
+        }
+        if ( hit_for )
+            for ( const float sx : { -1.f, 1.f } )
+                for ( const float sy : { -1.f, 1.f } ) {
+                    const float a = hit_out ? 14 : 10, b = hit_out ? 30 : 20;
+                    c.fill_triangle( px( middle + sx * a ), px( centre + sy * a ), px( middle + sx * b - 3 ), px( centre + sy * b ), px( middle + sx * b ), px( centre + sy * b - 3 ), colour );
+                }
+    } else words( c, middle, high() * .62f, 28, "JE BENT ZO TERUG", WHITE, 1 );
+
+    if ( f.winner >= 0 ) words( c, middle, high() * .26f, 56, f.winner == my() ? "GEWONNEN" : "VERLOREN", f.winner == my() ? YELLOW : RED, 1 );
+    else if ( two && link.state() == Link::State::Greeting ) words( c, middle, high() * .26f, 34, "DE ANDER KOMT ERAAN...", YELLOW, 1 );
+    else if ( news_for ) words( c, middle, high() * .26f, news_for > 90 ? 38.f + float( news_for - 90 ) * .5f : 38.f, news, news_colour, 1 );
+    else if ( since < 420 && !f.fighters[0].points && !f.fighters[1].points ) words( c, middle, high() * .26f, 30, since < 210 ? "WIE HET EERST 10 KEER RAAK IS, WINT" : by_finger ? "LINKS LOPEN, RECHTS RICHTEN" : "W A S D LOPEN, MUIS RICHTEN", YELLOW, 1 );
+
+    if ( by_finger ) draw_buttons( c, mine );
+    if ( by_finger || !outside ) {
+        const Box b = pause_box();
+        c.fill_rect( px( b.x + 15 ), px( b.y + 14 ), px( 8 ), px( 26 ), 0, WHITE ), c.fill_rect( px( b.x + 31 ), px( b.y + 14 ), px( 8 ), px( 26 ), 0, WHITE );
+    }
+}
+
+void draw_words( PocketOSAppContext& c ) {
+    const float middle = wide() / 2, top = upright() ? high() * .46f : 262;
+    const float across = std::min( wide() - 60, 820.f );
+    switch ( now ) {
+    case Screen::Title:
+        logo( c, middle, upright() ? high() * .2f : 62, across );
+        words( c, wide() - 12, high() - 24, 15, "Met FENIX van Vincent. Muziek en stemmen: AI", WHITE, 2 );
+        break;
+    case Screen::Level:
+        words( c, middle, top - 150, 48, "HOE HARD WIL JE HET?", YELLOW, 1 );
+        words( c, middle, top - 84, 24, "Jij bent Sloper. De computer is Beul.", WHITE, 1 );
+        break;
+    case Screen::Invite:
+        words( c, middle, 40, 44, "TEGEN ELKAAR", YELLOW, 1 );
+        if ( !outside || !outside->can_link() ) words( c, middle, high() * .4f, 26, "Dit apparaat kan nog geen verbinding maken", WHITE, 1 );
+        break;
+    case Screen::Fight: draw_fight( c ); return;
+    case Screen::Paused:
+        draw_stand( c );
+        words( c, middle, top - 134, 48, two ? "HET GEVECHT GAAT DOOR" : "PAUZE", YELLOW, 1 );
+        words( c, middle, top - 74, 19, by_finger ? "Links lopen, rechts richten en schieten" : "Lopen W A S D. Springen spatie. Schieten links. Dynamiet rechts of G. Wapens 1 tot 4", WHITE, 1 );
+        break;
+    case Screen::Won: {
+        const int winner = std::max<int>( 0, seen().winner );
+        draw_stand( c );
+        words( c, middle, upright() ? 130 : 76, 58, std::string( HEROES[winner] ) + " WINT", HERO_COLOURS[winner], 1 );
+        if ( !two && failed_to_save ) words( c, middle, high() - 24, 16, "Bewaren lukte niet", RED, 1 );
+        break;
+    }
+    case Screen::Alone: words( c, middle, top - 70, 30, news, WHITE, 1 ); break;
+    default: break;
+    }
+    draw_choices( c );
+}
+
+
+// -- PocketOS.
+
+bool fits( int w, int h ) { return w >= 320 && w <= 1280 && h >= 270 && h <= 1280 && w * 5 <= h * 12 && h * 5 <= w * 12; }
+
+void init( PocketOSAppContext& c ) {
+    c.set_core_mode( PocketOSCoreMode::NoBrakes );
+    last_ms = c.millis();
+    behind = 0;
+    active = true, streaming = false;
+    forget_hands();
+    keeps = read_kept( c );
+    if ( !view.made() ) {
+        view.make( refinery() );
+        ways = std::make_unique<Ways>( refinery() );
+        sound.open( reinterpret_cast<const uint8_t*>( SOUND_BANK ), SOUND_BANK_BYTES, PCM_RATE );
+    }
+    seeds += last_ms;
+    if ( c.width() != screen_w || c.height() != screen_h ) {
+        screen_w = c.width(), screen_h = c.height();
+        if ( fits( screen_w, screen_h ) ) open_show(), open_title();
+        else show( Screen::WrongSize );
+    } else show( now == Screen::Fight ? Screen::Paused : now );
+}
+
+void leave( PocketOSAppContext& c ) {
+    if ( two || now == Screen::Invite ) open_title(); // The other one hears it from the connection.
+    pause();
+    sound.stop();
+    c.stream_pcm( nullptr, nullptr );
+    streaming = active = false;
+    c.set_core_mode( PocketOSCoreMode::SleepyCore );
+}
+
+void fill( void*, int16_t* out, size_t frames ) {
+    sound.render( out, frames );
+    if ( keeps.sound == 2 ) std::fill( out, out + frames * 2, int16_t( 0 ) );
+}
+
+void update( PocketOSAppContext& c ) {
+    c.invalidate();
+    if ( now == Screen::WrongSize ) {
+        c.clear( DARK );
+        c.center_text( "KNALHARD past niet op dit scherm", c.height() / 2 - 8, PocketOSTextSize::Small, WHITE );
+        return;
+    }
+    // PocketOS refuses the stream while it is muted, so ask again.
+    if ( !streaming && c.supports_stream_pcm() ) streaming = c.stream_pcm( fill, nullptr );
+
+    // PULSE lies over the game: its taps and keys are not for us.
+    const bool covered = c.hidden();
+    if ( covered ) pause(), forget_hands();
+
+    const uint32_t ms = c.millis(), passed = ms - last_ms;
+    last_ms = ms;
+    judge_speed( passed );
+    // Two people share one clock: a slow moment has to be made up for.
+    behind += std::min<uint32_t>( passed, two ? 1500 : 250 ) * uint32_t( STEPS_PER_SECOND );
+    const int steps = std::min( int( behind / 1000 ), two ? 90 : 4 );
+    behind = two ? behind - uint32_t( steps ) * 1000 : behind % 1000;
+
+    Input in = covered ? Input{} : read_input( c );
+    // A picture without a step keeps the presses for the next one.
+    static uint8_t waiting = 0;
+    in.buttons |= waiting;
+    waiting = steps || now != Screen::Fight ? 0 : in.buttons;
+
+    if ( now == Screen::Fight ) step_fight( c, in, steps );
+    else step_menu( c, in, steps );
+
+    dimmed = now == Screen::Paused || now == Screen::Invite || now == Screen::Alone || now == Screen::Level;
+    shades.clear();
+    if ( now == Screen::Fight ) {
+        shades.push_back( { 14, 10, 278, 64 } );
+        shades.push_back( { slot_box( 0 ).x - 3, slot_box( 0 ).y, 336, 50 } );
+    }
+    c.draw_rgb565_frame( uint16_t( screen_w ), uint16_t( screen_h ), draw_picture, nullptr, true );
+    draw_words( c );
+}
+
+// Taps are read from the contacts; do not let PocketOS use them for something else.
+bool event( PocketOSAppContext&, const PocketOSEvent& e ) { return e.type == PocketOSEventType::Tap; }
+
+} // namespace
+
+
+PocketOSApp descriptor() {
+    return pocketos_app::make_descriptor( "KNALHARD", "Sloper tegen Beul", pocket_os_app_icon( "DOOM" ), init, update, leave, event,
+        nullptr, 0, nullptr, 0, RED, true, true, PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite );
+}
+
+void connect( const Touch* t, Keyboard* k, const Gamepad* g, Outside* o ) { touch = t, keyboard = k, gamepad = g, outside = o; }
+
+void pause() {
+    if ( now == Screen::Fight ) show( Screen::Paused );
+}
+
+// The upper edge stays free for PULSE and the lower edge for HOME.
+bool is_control( int x, int y ) {
+    if ( !active || now != Screen::Fight ) return false;
+    return on( pause_box(), float( x ) / unit_px(), float( y ) / unit_px(), 10 ) || ( y > screen_h / 12 && y < screen_h - screen_h / 40 );
+}
+
+Screen screen() { return now; }
+const Fight& fight() { return seen(); }
+int me() { return my(); }
+bool together() { return two; }
+uint16_t looks_yaw() { return uint16_t( int32_t( std::lround( std::remainder( yaw, 6.2831853f ) / RADIANS ) ) ); }
+int16_t looks_pitch() { return int16_t( std::lround( pitch / RADIANS ) ); }
+const Kept& kept() { return keeps; }
+bool save_failed() { return failed_to_save; }
+Link::State link_state() { return link.state(); }
+int detail() { return DETAILS[detail_now]; }
+
+} // namespace knalhard

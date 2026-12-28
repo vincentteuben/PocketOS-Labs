@@ -25,7 +25,7 @@ public:
     static constexpr int RATE = 48000, VOICES = 24;
 
     // The bank has to stay where it is. False when it is not a whole bank.
-    bool open( const uint8_t* bank, size_t size );
+    bool open( const uint8_t* bank, size_t size, int rate = RATE );
     bool ready() const { return bank_ != nullptr; }
 
     void start( uint32_t seed, int me ); // A new fight; the music goes on.
@@ -59,6 +59,7 @@ private:
     float dice() { dice_ = dice_ * 1664525u + 1013904223u; return float( dice_ >> 8 ) / 16777216; }
 
     const uint8_t* bank_ = nullptr;
+    float rate_ = RATE;
     Kept kept_[size_t( Cue::CUES )]{};
     Voice voices_[VOICES];
     int me_ = 0, quiet_for_ = 0, rack_in_ = 0, last_line_[2]{ -1, -1 };

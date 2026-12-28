@@ -19,8 +19,8 @@ uint32_t number( const uint8_t* p ) { return uint32_t( p[0] ) | uint32_t( p[1] )
 Cue later( Cue first, int by ) { return Cue( int( first ) + by ); }
 }
 
-bool Sound::open( const uint8_t* bank, size_t size ) {
-    bank_ = nullptr;
+bool Sound::open( const uint8_t* bank, size_t size, int rate ) {
+    bank_ = nullptr, rate_ = float( rate );
     const size_t count = size_t( Cue::CUES );
     if ( !bank || size < HEAD + count * ENTRY || std::memcmp( bank, "KNAL", 4 ) || number( bank + 4 ) != count ) return false;
     for ( size_t i = 0; i < count; ++i ) {
@@ -66,7 +66,7 @@ void Sound::play( Cue cue, float loud, float side, float speed, float dull ) {
     if ( !free ) return;
     const Kept& k = kept_[size_t( cue )];
     *free = {};
-    free->data = bank_ + k.offset, free->samples = k.samples, free->cue = cue, free->speed = speed * float( k.rate ) / RATE, free->dull = std::clamp( dull, 0.f, .95f );
+    free->data = bank_ + k.offset, free->samples = k.samples, free->cue = cue, free->speed = speed * float( k.rate ) / rate_, free->dull = std::clamp( dull, 0.f, .95f );
     side = std::clamp( side, -1.f, 1.f );
     free->left = loud * std::sqrt( ( 1 - side * .8f ) * .5f ) * 1.414f, free->right = loud * std::sqrt( ( 1 + side * .8f ) * .5f ) * 1.414f;
     free->loops = cue == Cue::Music, free->talks = cue >= Cue::Sloper0 && cue <= Cue::Beul6;

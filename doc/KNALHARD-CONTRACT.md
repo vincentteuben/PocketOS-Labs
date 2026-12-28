@@ -76,7 +76,7 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 | Rule | Promise |
 | --- | --- |
 | P1 | Keys and mouse, a gamepad, and fingers each can do everything |
-| P2 | Leaving the app or the window pauses a fight against the computer. A fight between two people goes on, and you stand still |
+| P2 | Leaving the app or the window pauses a fight against the computer. A fight between two people goes on while you are in another window or in the pause menu, and you stand still. Leaving the app ends it, and the other one is told |
 | P3 | The picture never changes the fight |
 | P4 | It works on every screen from 320 by 270 up to 1280 by 1280 |
 | P5 | An explosion lights its surroundings, makes smoke and debris, and is gone after 6 seconds. Only its soot stays until the next fight |
