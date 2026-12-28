@@ -9,6 +9,7 @@
 #include "cards.h"
 #include "runner.h"
 #include "walk_cards.h"
+#include "view_cards.h"
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
@@ -286,6 +287,37 @@ void walk_cards( int left, int top ) {
     }
 }
 
+// The camera, from above or from aside, with what it sees.
+void view_cards( int left, int top ) {
+    for ( int n = 0; n < yuana3d_cards::VIEW_CARD_COUNT; ++n ) {
+        const auto& card = yuana3d_cards::VIEW_CARDS[n];
+        const int x = left + n * 580, y = top;
+        svg( "<g id=\"belofte-%s-camera-%d\">\n", card.promise, n + 1 );
+        box( x, y, 560, 250, 14, "#1d4552" );
+        svg( "<circle cx=\"%d\" cy=\"%d\" r=\"16\" fill=\"#ffcf4a\"/>\n", x + 28, y + 27 );
+        words( x + 28, y + 32, "nr", card.promise );
+        words( x + 54, y + 34, "name", card.title );
+        svg( "<text x=\"%d\" y=\"%d\" class=\"small\" text-anchor=\"end\">%s</text>\n", x + 544, y + 33, card.above ? "van boven" : "van opzij" );
+        for ( int f = 0; f < 3; ++f ) {
+            const auto& frame = card.frames[f];
+            const int fx = x + 16 + f * 180, fy = y + 50;
+            box( fx, fy, 168, 160, 3, card.above ? "#e6c98c" : "#58b7f2" );
+            if ( !card.above ) box( fx, fy + 130, 168, 30, 3, "#f3d793" );
+            // The camera stands on a circle around her and looks at her.
+            const double angle = frame.angle * 3.14159265 / 180, back = card.above ? 58 : 100;
+            const double hx = card.above ? fx + 84 : fx + 130, hy = card.above ? fy + 84 : fy + 118;
+            const double dx = card.above ? std::sin( angle ) : std::cos( angle ), dy = card.above ? -std::cos( angle ) : std::sin( angle );
+            const double cx = hx - dx * back, cy = hy - dy * back;
+            svg( "<path d=\"M%.0f %.0fL%.0f %.0fL%.0f %.0fz\" fill=\"#fff\" opacity=\".45\"/>\n", cx, cy, hx + dx * 16 - dy * 30, hy + dy * 16 + dx * 30, hx + dx * 16 + dy * 30, hy + dy * 16 - dx * 30 );
+            svg( "<circle cx=\"%.0f\" cy=\"%.0f\" r=\"9\" fill=\"#12303a\" stroke=\"#fff\" stroke-width=\"3\"/>\n", cx, cy );
+            use( "run", int( hx ) - 14, int( hy ) - 16, 28 );
+            words( fx, y + 232, "small", frame.caption );
+            if ( f ) svg( "<path d=\"M%d %dl8 7l-8 7z\" fill=\"#ffcf4a\"/>\n", fx - 11, fy + 72 );
+        }
+        svg( "</g>\n" );
+    }
+}
+
 void screen( int x, int y, const char* id, const char* title ) {
     svg( "<g id=\"%s\">\n", id );
     words( x, y - 12, "name", title );
@@ -314,7 +346,7 @@ void panel( int x, int y, const char* head, const char* one, const char* two, co
 
 int main( int argc, char** argv ) {
     if ( argc < 2 || !( out = std::fopen( argv[1], "wb" ) ) ) return 1;
-    constexpr int HIGH = 3826;
+    constexpr int HIGH = 4168;
 
     svg( "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1780\" height=\"%d\" viewBox=\"0 0 1780 %d\">\n", HIGH, HIGH );
     svg( "<title>YUANA 3D, het grafische contract</title>\n<desc>Gemaakt door tests/yuana3d/design.cpp. Elke tekening bij een belofte wordt door tests/yuana3d/drawings_test.cpp met de echte spelregels nagespeeld.</desc>\n" );
@@ -399,6 +431,11 @@ int main( int argc, char** argv ) {
     words( 30, y + 26, "small", "Eerst getekend, daarna pas gebouwd. De computer speelt elke tekening na; klopt het spel niet, dan wordt de test rood." );
     walk_cards( 30, y + 48 );
     y += 48 + ( yuana3d_cards::WALK_CARD_COUNT + 2 ) / 3 * 246 + 48;
+
+    words( 30, y, "head", "De camera" );
+    words( 30, y + 26, "small", "Veeg rechts op het scherm, sleep met de muis, gebruik Q E R F of de rechterstick. Vooruit is steeds waar de camera kijkt." );
+    view_cards( 30, y + 44 );
+    y += 44 + 250 + 48;
 
     words( 30, y, "head", "4. De renbaan: ren naar de vuurtoren" );
     // The four places, up to the finish.

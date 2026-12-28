@@ -35,7 +35,7 @@ three lanes of 1800 mm. A row is one place on the track with things to avoid.
 | T2 | There are at least 64 steps between two rows, at the speed she has there |
 | T3 | Every mango can be taken, without losing a heart on the way |
 | T4 | A run begins with one crab, one rock, one log and one net, so that each can be learned |
-| T5 | At most 192 things exist at the same time, and nothing appears closer than 100 metres ahead |
+| T5 | At most 320 things exist at the same time, and nothing appears closer than 200 metres ahead |
 
 ## Free levels (`walk.h`)
 
@@ -45,7 +45,7 @@ written before the code.
 
 A level is a map of cells of 2000 mm. A letter is the height of a cell in steps of
 500 mm, or water. The hands give a direction in the world, from -100 to 100 on both
-axes, and a press to jump. Which way the camera looks is not a rule.
+axes, and a press to jump. The camera has its own rules below.
 
 | Rule | Promise |
 | --- | --- |
@@ -63,6 +63,16 @@ axes, and a press to jump. Which way the camera looks is not a rule.
 | --- | --- |
 | L1 | Every level can be finished without losing a heart, and every mango in it can be taken on the way |
 | L2 | A map is closed: around it lies water, and every thing stands on dry land, but for lianas and what floats over the slide |
+
+## The camera and the picture (`view.h`)
+
+| Rule | Promise |
+| --- | --- |
+| V1 | In a level the player turns the camera all the way round, and up and down between 4 and 63 degrees: a finger on the right side, Q E R F, a mouse that drags while keys walk, or the right stick |
+| V2 | The camera stays 120 steps where the hands put it. After that it comes behind her again while she walks |
+| V3 | Nothing jumps into the picture of the run: a new thing begins in the colour of the haze and comes closer from there |
+| V4 | Yuana 3D prepares its triangles itself: every corner once, and nothing for what cannot be seen. The picture is the same, pixel for pixel, as when FENIX does all the work |
+| V5 | Around each level lie other islands. Whichever way she looks, there is more than sea |
 
 ## The app (`yuana3d.h`)
 
@@ -83,19 +93,20 @@ of them may be missing. The picture is made by FENIX of the pinned PocketOS Core
 | A5 | Sound is silent when paused or switched off |
 | A6 | A picture is a function of the game: drawing never changes the game |
 | A7 | From the title she goes to the choice: three free levels and the run as the fourth, with a finger, keys or a gamepad. After a level comes the next one |
-| A8 | In a level the left thumb is a stick wherever it lands, and forward is where the camera looks. A second finger on the right jumps meanwhile. Arrows with the space bar and a gamepad do the same |
+| A8 | In a level the left thumb is a stick wherever it lands, and forward is where the camera looks. A second finger on the right jumps meanwhile: at once on the button, elsewhere with a tap. Arrows with the space bar and a gamepad do the same |
 | A9 | The best of each level is kept: most mangoes and least time. Records of the first versions, without all levels, are still read |
 
 ## The graphic contract
 
 `src/apps/yuana3d/design.svg` shows the maps of the levels, the screens and the
 start of the run, and the rules R2 to R9 as pictures of before and after. The pictures are written by hand in
-`tests/yuana3d/cards.h` and `walk_cards.h`, with W2 to W9; the sheet is drawn from them.
+`tests/yuana3d/cards.h` and `walk_cards.h`, with W2 to W9, and V1 and V2 in `view_cards.h`; the sheet is drawn from them.
 
 | Rule | Promise |
 | --- | --- |
 | G1 | Every picture of before and after happens exactly so in the game |
 | G2 | Every picture of the free levels happens so in the game, at most 800 mm from the drawn place |
+| G3 | Every picture of the camera happens so in the game, at most 8 degrees from the drawn angle |
 
 The screens on the sheet are sketches. Whether the app looks like that, a person
 judges from the pictures that `tests/yuana3d/app_test.cpp` makes. After a change:
