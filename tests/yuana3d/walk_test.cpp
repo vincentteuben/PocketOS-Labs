@@ -6,6 +6,7 @@
 #include "check.h"
 #include "walker.h"
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>

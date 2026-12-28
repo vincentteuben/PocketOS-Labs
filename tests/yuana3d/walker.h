@@ -9,7 +9,9 @@
 
 // Includes
 #include "../../src/apps/yuana3d/walk.h"
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <queue>
 #include <tuple>
 #include <unordered_set>

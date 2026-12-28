@@ -9,6 +9,8 @@
 #include "view.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <utility>
 
 namespace yuana3d {
 namespace {

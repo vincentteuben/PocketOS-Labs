@@ -6,8 +6,11 @@
 #include "check.h"
 #include "runner.h"
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <set>
+#include <utility>
 #include <vector>
 
 using namespace yuana3d;

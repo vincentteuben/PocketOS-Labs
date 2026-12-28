@@ -49,7 +49,14 @@ jobs:
           hdiutil create -quiet -size 2g -type SPARSE -fs 'Case-sensitive APFS' -volname core "$RUNNER_TEMP/core"
           hdiutil attach -quiet "$RUNNER_TEMP/core.sparseimage"
       - name: Every rule of the contract
-        run: CXX=${{ matrix.cxx }} sh build.sh yuana3d-fast ${{ matrix.extra }}
+        shell: bash
+        run: |
+          set -o pipefail
+          CXX=${{ matrix.cxx }} sh build.sh yuana3d-fast ${{ matrix.extra }} 2>&1 | tee contract.log || {
+            # The reason, visible on the page of the run without opening the log.
+            grep -E 'error:|^FAIL|^Contract|out of date|ERROR|SUMMARY|drawn' contract.log | head -8 | sed 's/^/::error::/'
+            exit 1
+          }
 
   browser:
     name: Page in Chromium

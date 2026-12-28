@@ -8,6 +8,7 @@
 #include "check.h"
 #include "walk_cards.h"
 #include "../../src/apps/yuana3d/walk.h"
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>

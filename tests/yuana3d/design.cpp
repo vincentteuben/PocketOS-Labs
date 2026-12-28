@@ -11,6 +11,7 @@
 #include "walk_cards.h"
 #include "view_cards.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -208,7 +209,7 @@ void map( const Level& level, int x, int y ) {
             const int high = height_of( level.ground[row][column] );
             if ( high < 0 ) continue;
             const int below = row + 1 < level.rows ? height_of( level.ground[row + 1][column] ) : -1;
-            char colour[8];
+            char colour[32];
             std::snprintf( colour, sizeof( colour ), "#%02x%02x%02x", 222 + high * 2, 186 + high * 4, 120 + high * 8 );
             box( x + column * cell, y + row * cell, cell, cell, 0, colour );
             if ( below < high ) box( x + column * cell, y + ( row + 1 ) * cell - std::min( 7, 2 + ( high - below ) ), cell, std::min( 7, 2 + ( high - below ) ), 0, "#a8763a" );

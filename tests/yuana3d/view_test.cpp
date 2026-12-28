@@ -10,6 +10,7 @@
 #include "view_cards.h"
 #include "../../src/apps/yuana3d/view.h"
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <memory>

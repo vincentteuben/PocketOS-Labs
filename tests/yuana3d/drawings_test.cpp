@@ -8,6 +8,7 @@
 #include "cards.h"
 #include "check.h"
 #include "../../src/apps/yuana3d/game.h"
+#include <cstdio>
 #include <cstring>
 
 using namespace yuana3d;
