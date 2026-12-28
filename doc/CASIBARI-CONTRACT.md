@@ -1,6 +1,6 @@
 # CASIBARI: het contract
 
-Klant: Michel. Vraag van 28 december 2026: een spelletje voor Labs waarin je met
+Vraag van 28 december 2026: een spelletje voor Labs waarin je met
 een rood happertje groene veldjes opeet, waarin ronde stenen vallen en waarin
 soms iets ontploft, in de stijl van Supaplex. Eigen naam, tekeningen en velden.
 
