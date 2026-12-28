@@ -2,7 +2,7 @@
 (() => {
     const $ = id => document.getElementById(id);
     const screen = $("screen"), status = $("status"), soundButton = $("sound");
-    const W = screen.width, H = screen.height, BLOCK = 256, SAVE = "pocketos.gravitom.save.v1";
+    const W = screen.width, H = screen.height, BLOCK = 256, SAVE = "pocketos.gravitom.save.v2";
     const gfx = screen.getContext("2d", {alpha: false});
     const frame = gfx.createImageData(W, H), rgba = new Uint32Array(frame.data.buffer);
     const colors = new Uint32Array(65536);
@@ -115,9 +115,11 @@
     // Read-only evidence for the browser test.
     globalThis.gravitom = {state: () => wasm ? {
         ready: !!wasm._gravitom_ready(), home:wasm._gravitom_home_state(), mode:wasm._gravitom_mode(),
-        camera:wasm._gravitom_camera(), yaw:wasm._gravitom_yaw(), pitch:wasm._gravitom_pitch(),
+        camera:wasm._gravitom_camera(), resultCamera:wasm._gravitom_result_camera(),
+        focusError:wasm._gravitom_camera_focus_error(), yaw:wasm._gravitom_yaw(), pitch:wasm._gravitom_pitch(), force:wasm._gravitom_force(),
         ticks:wasm._gravitom_ticks(), score:wasm._gravitom_score(), best:wasm._gravitom_best(),
-        hits:wasm._gravitom_hits(), frames:wasm._gravitom_frames(), audio:ctx?ctx.state:"locked"} : null};
+        hits:wasm._gravitom_hits(), stairHits:wasm._gravitom_stair_hits(), stairSteps:wasm._gravitom_stair_steps(),
+        stairBreaks:wasm._gravitom_stair_breaks(), groundScore:wasm._gravitom_ground_score(), frames:wasm._gravitom_frames(), audio:ctx?ctx.state:"locked"} : null};
     createGravitom().then(module => {
         wasm = module;
         restore();
