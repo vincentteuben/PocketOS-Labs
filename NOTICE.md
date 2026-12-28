@@ -36,3 +36,12 @@
   page link PocketOS Core (MIT) and no GPL code.
   KiCad is made by the KiCad developers; RIZZISTA is not their product and is
   not endorsed by them.
+
+- **SuperTux 0.6.3** (`tools/supertux`, `tests/supertux`) is a modified browser
+  build of https://github.com/SuperTux/supertux at commit
+  c1ddb4f28c54de77f07aa9965231a91c0ed06708, Copyright (c) 2003-2021 SuperTux
+  Devel Team. The engine and this build are GPL-3.0-or-later. The game files are
+  under the GPL and/or Creative Commons licences of their makers. The build
+  writes the licence, the makers' list, a licence note per file and the complete
+  source next to the game. No game file is stored in this repository. This is
+  not an official SuperTux release and is not endorsed by the SuperTux team.

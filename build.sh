@@ -30,6 +30,7 @@ case "${1:-fast}" in
             node tests/registry_cold_boot_test.cjs --schema-only
         fi
         python3 tests/neverball/test_build.py
+        python3 tests/supertux/test_build.py
         python3 tools/shareware.py
         node tests/wad_cache_test.cjs
         node tests/web_audio_test.cjs
@@ -47,6 +48,9 @@ case "${1:-fast}" in
         ;;
     neverball-fenix-web)
         python3 tools/neverball/fenix/build.py
+        ;;
+    supertux-web)
+        python3 tools/supertux/build.py
         ;;
     neverball-web)
         shift
@@ -123,7 +127,7 @@ case "${1:-fast}" in
         exec pio run -e raith_linux -t pocketos_run
         ;;
     *)
-        echo "Usage: sh build.sh {fast|neverball-web|neverball-fenix-web|supertuxkart-fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
+        echo "Usage: sh build.sh {fast|neverball-web|neverball-fenix-web|supertux-web|supertuxkart-fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
         exit 2
         ;;
 esac
