@@ -32,9 +32,10 @@
 <section id="setup">
   <h1>Wolfenstein 3D</h1>
   <p>Shareware, deel 1. Gemaakt door id Software, uitgegeven door Apogee Software.</p>
-  <p>Gebruik je eigen ongewijzigde, geautoriseerde shareware-archief. Er worden geen spelbestanden geladen van internet of naar een server gestuurd.</p>
-  <label class="picker">Kies 1wolf14.zip<input id="archive" type="file" accept=".zip,application/zip,application/octet-stream"></label>
-  <p id="archiveName" class="muted">Geen spelbestand geselecteerd.</p>
+  <p>Gebruik je eigen ongewijzigde, geautoriseerde shareware-archief. De ZIP wordt na controle alleen in deze browser bewaard en bij volgende bezoeken automatisch geladen. Er worden geen spelbestanden geladen van internet of naar een server gestuurd.</p>
+  <label class="picker">Kies 1wolf14.zip<input id="archive" disabled type="file" accept=".zip,application/zip,application/octet-stream"></label>
+  <p id="archiveName" class="muted" aria-live="polite">Lokale ZIP controleren…</p>
+  <button id="forgetArchive" hidden disabled>Vergeet lokale ZIP</button>
   <button id="start" disabled>Start PocketOS met geluid</button>
   <p class="muted">Kies daarna de tegel WOLF 3D. Pijltjes of WASD lopen, spatie schiet, E opent deuren, Shift rent, Esc is het menu.</p>
   <p class="muted">Een oud schietspel met bloed en nazi-symbolen, in 1992 bedoeld voor 13 jaar en ouder.</p>

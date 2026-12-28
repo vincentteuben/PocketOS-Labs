@@ -4,7 +4,7 @@
 
 **In:** the original shareware archive `1wolf14.zip` (episode 1, version 1.4), and the player's keys or touches.
 
-1. **Original data or nothing.** The page starts only with the archive whose SHA-256 is pinned. The user must select their own complete, unmodified authorized archive from their device. Apogee is named and `VENDOR.DOC` is readable after local selection. If the archive is missing or different, the page says so and does not start.
+1. **Original data or nothing.** The page starts only with the archive whose SHA-256 is pinned. The user selects their own complete, unmodified authorized archive from their device once. The browser stores only that verified original ZIP in IndexedDB and checks its size and SHA-256 again whenever it restores it. Apogee is named and `VENDOR.DOC` is readable after local selection. If the archive is missing or different, the page says so and does not start.
 2. **A PocketOS app.** The game is a tile in the original launcher. Opening it leads to level 1, where the player can walk, shoot and open doors.
 3. **HOME pauses.** Outside the app the game clock stands still and no sound is made. Coming back continues at the same place. The same holds when the player clicks outside the page while playing: the page says it is paused, and a click continues the game.
 4. **Sound.** The game's own music and effects are heard, and follow the PocketOS volume.
@@ -35,7 +35,7 @@ The browser checks `1wolf14.zip`, opens it and reads Apogee's installer file wit
 
 ## Build and test
 
-The build includes the existing engine and browser adapter only. No game archive is necessary to build or test the loader. On iPad, select your own authorized original `1wolf14.zip` using Safari Files. The ZIP is checked locally and is not uploaded; you select it again after reload. Saved games stay in browser storage.
+The build includes the existing engine and browser adapter only. No game archive is necessary to build or test the loader. On iPad, select your own authorized original `1wolf14.zip` using Safari Files. The ZIP is checked locally and is not uploaded; the verified ZIP is cached in IndexedDB and restored automatically after reload. The Start button remains necessary for Safari audio activation. If storage is unavailable or cleared, select the ZIP again. The Forget local ZIP button clears only the archive, not saved games. Saved games stay in their separate browser storage.
 
 ```sh
 python3 tools/build_wolf.py
@@ -45,7 +45,7 @@ BROWSER=webkit node tests/wolf/loader.cjs
 WOLF_ARCHIVE=/path/to/your/1wolf14.zip node tests/wolf/acceptance.cjs
 ```
 
-The data-free tests verify file rejection, no game-data network requests, true Silk boot, and the fullscreen controls. They do not prove gameplay or sound acceptance.
+The data-free tests verify file rejection, local archive storage and reload, revalidation, deletion, storage-failure fallback, no game-data network requests, true Silk boot, and the fullscreen controls. They do not prove gameplay or sound acceptance.
 
 ## Not included
 

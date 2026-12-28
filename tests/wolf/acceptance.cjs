@@ -53,7 +53,9 @@ async function test(name, body) {
     const hold = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
     async function boot() {
         await page.goto(url);
-        await page.locator("#archive").setInputFiles(archivePath);
+        await page.waitForSelector("#start:enabled");
+        assert.match(await page.locator("#archiveName").innerText(), /automatisch lokaal geladen/);
+        assert.equal(await page.locator("#archive").evaluate(node => node.files.length), 0);
         await page.click("#start:enabled");
         await until(() => WolfLab.state().mode === "launcher");
     }
@@ -246,6 +248,18 @@ async function test(name, body) {
         await shot("quit");
         await page.keyboard.press("y", {delay: 110});
         await page.waitForSelector("#start:enabled", {state: "visible"});
+    });
+
+    await test("rule 5: forgetting the local ZIP does not erase saved games", async () => {
+        await page.click("#forgetArchive");
+        await until(() => !document.querySelector("#archive").disabled);
+        assert.equal(await page.isEnabled("#start"), false);
+        await page.reload();
+        await until(() => !document.querySelector("#archive").disabled);
+        assert.equal(await page.isEnabled("#start"), false);
+        await page.locator("#archive").setInputFiles(archivePath);
+        await page.waitForSelector("#start:enabled");
+        assert.deepEqual(await page.evaluate(() => WolfLab.saves()), saved);
     });
 
     await test("always true: pinned sources are unmodified and no game data is in the repository", async () => {

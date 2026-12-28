@@ -2,6 +2,7 @@
 "use strict";
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), http = require("node:http");
 const playwright = require("playwright");
+const crypto = require("node:crypto");
 const root = path.resolve(__dirname, "../../build/wolf");
 const server = http.createServer((req,res) => {
     const name = decodeURIComponent(new URL(req.url,"http://localhost").pathname);
@@ -22,6 +23,7 @@ const server = http.createServer((req,res) => {
         page.on("request",r=>requests.push(r.url()));
         page.on("pageerror",e=>errors.push(String(e)));
         await page.goto(base);
+        await page.waitForFunction(()=>!document.querySelector("#archive").disabled);
         assert.equal(await page.locator("#start").isDisabled(),true);
         assert.match(await page.locator("#status").innerText(),/Selecteer/);
         const picker=page.locator("#archive");
@@ -31,6 +33,14 @@ const server = http.createServer((req,res) => {
         await picker.setInputFiles({name:"fake.zip",mimeType:"application/zip",buffer:Buffer.alloc(856401)});
         await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("SHA-256"));
         assert.equal(await page.locator("#start").isDisabled(),true);
+        assert.equal(await page.evaluate(()=>cachedArchive()),undefined,"bad files are not cached");
+        // Seed corrupt local bytes to verify that the real restore path rechecks the digest.
+        await page.evaluate(()=>rememberArchive(new ArrayBuffer(856401)));
+        await page.reload();
+        await page.waitForFunction(()=>!document.querySelector("#archive").disabled);
+        assert.equal(await page.locator("#start").isDisabled(),true);
+        assert.match(await page.locator("#status").innerText(),/ongeldig/);
+        assert.equal(await page.evaluate(()=>cachedArchive()),undefined,"bad cache removed");
         assert.ok(!requests.some(url=>/\.zip(?:$|\?)|shareware\.json/i.test(url)), "no archive network request");
         assert.ok(requests.every(url=>url.startsWith(base)||url.startsWith("data:")||url.startsWith("blob:")));
         // Instantiate the existing linked engine, but boot only the genuine PocketOS launcher.
@@ -51,6 +61,61 @@ const server = http.createServer((req,res) => {
         await page.locator("#immersiveExit").click();
         await page.waitForFunction(()=>document.getElementById("immersiveHud").hidden);
         assert.deepEqual(errors,[]);
-        console.log("PASS local archive missing/wrong size/wrong hash, no data network, real Silk boot, fullscreen exit");
+        console.log("PASS local archive missing/wrong size/wrong hash, corrupt cache removed, no data network, real Silk boot, fullscreen exit");
+
+        // Test the unchanged cache controller with harmless synthetic bytes. Only
+        // this intercepted test script substitutes the fixture hash and engine
+        // preparation; the shipped loader always requires the original hash.
+        const fixture = Buffer.alloc(856401, 37);
+        const hash = crypto.createHash("sha256").update(fixture).digest("hex");
+        const app = fs.readFileSync(path.join(root,"app.js"),"utf8");
+        const fixtureApp = app.replace(/const ARCHIVE_SHA256 = "[a-f0-9]{64}";/,
+            'const ARCHIVE_SHA256 = "'+hash+'";').replace(
+            /async function prepare\(zip\) \{[\s\S]*?\n\}\nlet engineMessage/,
+            'async function prepare(zip) { window.fixturePrepared = zip.byteLength; status(""); }\nlet engineMessage');
+        assert.notEqual(fixtureApp,app);
+        assert.ok(fixtureApp.includes("window.fixturePrepared"));
+        await context.route("**/app.js",route=>route.fulfill({contentType:"application/javascript",body:fixtureApp}));
+        const cached = await context.newPage();
+        cached.on("request",r=>requests.push(r.url()));
+        cached.on("pageerror",e=>errors.push(String(e)));
+        await cached.goto(base);
+        await cached.waitForFunction(()=>!document.querySelector("#archive").disabled);
+        await cached.locator("#archive").setInputFiles({name:"fixture.zip",mimeType:"application/zip",buffer:fixture});
+        await cached.waitForFunction(()=>!document.querySelector("#start").disabled);
+        assert.match(await cached.locator("#archiveName").innerText(),/lokaal bewaard/);
+        assert.equal(await cached.evaluate(()=>fixturePrepared),fixture.length);
+        await cached.close();
+        const reopened = await context.newPage();
+        reopened.on("request",r=>requests.push(r.url()));
+        reopened.on("pageerror",e=>errors.push(String(e)));
+        await reopened.goto(base);
+        await reopened.waitForFunction(()=>!document.querySelector("#start").disabled);
+        assert.match(await reopened.locator("#archiveName").innerText(),/automatisch/);
+        assert.equal(await reopened.evaluate(()=>fixturePrepared),fixture.length);
+        assert.equal(await reopened.evaluate(()=>document.querySelector("#archive").files.length),0);
+        await reopened.locator("#forgetArchive").click();
+        await reopened.waitForFunction(()=>!document.querySelector("#archive").disabled);
+        assert.equal(await reopened.locator("#start").isDisabled(),true);
+        assert.equal(await reopened.evaluate(()=>cachedArchive()),undefined);
+        await reopened.reload();
+        await reopened.waitForFunction(()=>!document.querySelector("#archive").disabled);
+        assert.equal(await reopened.locator("#start").isDisabled(),true);
+        assert.match(await reopened.locator("#status").innerText(),/Selecteer/);
+        console.log("PASS verified synthetic ZIP cached, restored in a new tab, forgotten, stays forgotten");
+
+        const denied = await context.newPage();
+        denied.on("pageerror",e=>errors.push(String(e)));
+        await denied.addInitScript(()=>Object.defineProperty(window,"indexedDB",{get(){throw Error("Storage unavailable");}}));
+        await denied.goto(base);
+        await denied.waitForFunction(()=>!document.querySelector("#archive").disabled);
+        assert.match(await denied.locator("#status").innerText(),/opslag niet beschikbaar/);
+        await denied.locator("#archive").setInputFiles({name:"fixture.zip",mimeType:"application/zip",buffer:fixture});
+        await denied.waitForFunction(()=>!document.querySelector("#start").disabled);
+        assert.match(await denied.locator("#archiveName").innerText(),/bewaren lukt niet/);
+        assert.equal(await denied.evaluate(()=>fixturePrepared),fixture.length);
+        assert.ok(!requests.some(url=>/\.zip(?:$|\?)|shareware\.json/i.test(url)));
+        assert.deepEqual(errors,[]);
+        console.log("PASS denied IndexedDB falls back to local picker, still no game-data network requests");
     } finally { await browser.close(); server.close(); }
 })().catch(error=>{console.error(error);process.exit(1)});
