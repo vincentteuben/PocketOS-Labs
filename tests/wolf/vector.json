@@ -1,0 +1,15 @@
+{
+  "archive_sha256": "cb2a2ef7ecef14152c65ff93cc3b84fbd3e8eb0c5c1de41a6fc8cdef559451a8",
+  "files": {
+    "audiohed.wl1": 1156,
+    "audiot.wl1": 132613,
+    "gamemaps.wl1": 27425,
+    "maphead.wl1": 402,
+    "vgadict.wl1": 1024,
+    "vgagraph.wl1": 326568,
+    "vgahead.wl1": 471,
+    "vswap.wl1": 742912,
+    "wolf3d.exe": 109959
+  },
+  "start": {"health": 100, "ammo": 8}
+}

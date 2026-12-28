@@ -311,3 +311,7 @@ See [volatile/persistent Registry](doc/REGISTRY_LIFETIME.md) for the local, opt-
 These are separate WASM instances with the real pinned Silk Launcher and native app registration. Use HOME, the launcher tile or Resume, and Fullscreen; if Safari denies fullscreen, add the page to the Home Screen. No Android APK is distributed through this Arcade integration. Original contributions: Team Dushi, PRs #9 and #10.
 
 `sh build.sh casibari-fast` / `sh build.sh yuana-fast` run the native contracts. The matching `-web` targets build the browser apps.
+
+## Wolf3D adapter (bring your own authorized archive)
+
+[Open Wolf3D adapter](https://vincentteuben.github.io/PocketOS-Labs/wolf/) after Pages deployment. The existing Team Dushi port requires the unmodified `1wolf14.zip`, selected from the device. It is never downloaded by Labs, shipped, or uploaded. Select the ZIP, start PocketOS, and open WOLF 3D from Silk. The loader and native launcher are tested without game data; actual gameplay requires the original archive. See [the adapter contract](doc/WOLF3D.md).

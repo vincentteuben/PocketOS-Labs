@@ -74,6 +74,13 @@ jobs:
           BROWSER=webkit node tests/casibari_web_test.cjs
           node tests/yuana/browser_test.js
           node tests/arcade_web_test.cjs
+      - name: Build Wolf3D source-only adapter
+        run: |
+          python3 tools/build_wolf.py
+          node tests/wolf/loader.cjs
+          BROWSER=webkit node tests/wolf/loader.cjs
+          mkdir -p build/web/wolf
+          cp -a build/wolf/. build/web/wolf/
       - name: Build Neverball with bundled level data
         run: |
           sudo apt-get update
