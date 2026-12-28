@@ -1,0 +1,614 @@
+//
+//  #   # #   #  ###  #   #  ###
+//   # #  #   # #   # ##  # #   #
+//    #   #   # ##### # # # #####
+//    #   #   # #   # #  ## #   #
+//    #    ###  #   # #   # #   #
+//
+//  PocketOS Labs - YUANA - the app: menus, buttons, progress
+//
+
+// Includes
+#include "yuana.h"
+#include "apps/app_support.h"
+#include "levels.h"
+#include "sound.h"
+#include "view.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+namespace yuana {
+namespace {
+
+// USB HID numbers of the keys.
+enum Key : uint16_t {
+    KeyA = 4, KeyD = 7, KeyM = 16, KeyP = 19, KeyW = 26, KeyZ = 29, KeyEnter = 40, KeyEscape = 41, KeySpace = 44,
+    KeyRight = 79, KeyLeft = 80, KeyDown = 81, KeyUp = 82
+};
+
+constexpr int MAX_FINGERS = 8;
+constexpr int MOST_STEPS = 4; // In one picture; a slow moment makes the game slow, not wild.
+constexpr uint8_t DONE = 128;
+
+const Touch* touch = nullptr;
+Keyboard* keyboard = nullptr;
+const Gamepad* gamepad = nullptr;
+
+Art art;
+View view;
+Game play;
+Sound sound;
+
+Screen now = Screen::Loading;
+int number = 0, chosen = 0;
+int loading = 0;
+int screen_w = 0, screen_h = 0;
+int painted = -1; // The theme that is in the art.
+uint32_t last_ms = 0, behind = 0;
+uint32_t since = 0; // Steps on this screen.
+bool finger_buttons = false;
+bool streaming = false;
+bool active = false;
+
+uint8_t progress[LEVELS]{};
+bool failed_to_save = false;
+
+// What the hands do.
+struct Hands {
+    bool left = false, right = false, jump = false;
+    // Only true in the picture where it starts.
+    bool go = false, back = false, less = false, more = false, up = false, down = false, mute = false, jump_tap = false;
+    bool tap = false;
+    int x = 0, y = 0;
+};
+
+uint32_t old_fingers[MAX_FINGERS]{};
+int old_finger_count = 0;
+uint32_t old_pad = 0;
+bool fingers_new = true; // Fingers that are down already when the app opens do not count.
+
+float unit() { return art.scale; }
+float wide() { return float( screen_w ) / unit(); }
+int px( float units ) { return int( std::lround( units * unit() ) ); }
+bool small_cards() { return wide() < 4 * CARD_W + 100; }
+
+
+// -- Progress: 'Y', 'U', version, one byte per level, sum.
+
+void read_progress( PocketOSAppContext& c ) {
+    uint8_t bytes[SAVE_BYTES + 1]{};
+    size_t size = 0;
+    std::fill( std::begin( progress ), std::end( progress ), uint8_t( 0 ) );
+    if ( !c.read_file( SAVE_FILE, bytes, sizeof( bytes ), size ) || size != SAVE_BYTES ) return;
+    if ( bytes[0] != 'Y' || bytes[1] != 'U' || bytes[2] != 1 ) return;
+
+    uint8_t sum = 0;
+    for ( size_t i = 0; i + 1 < SAVE_BYTES; ++i ) sum = uint8_t( sum * 31 + bytes[i] );
+    if ( sum != bytes[SAVE_BYTES - 1] ) return;
+    for ( int i = 0; i < LEVELS; ++i ) progress[i] = bytes[3 + i] & uint8_t( DONE | 7 );
+}
+
+void write_progress( PocketOSAppContext& c ) {
+    uint8_t bytes[SAVE_BYTES]{ 'Y', 'U', 1 };
+    for ( int i = 0; i < LEVELS; ++i ) bytes[3 + i] = progress[i];
+    uint8_t sum = 0;
+    for ( size_t i = 0; i + 1 < SAVE_BYTES; ++i ) sum = uint8_t( sum * 31 + bytes[i] );
+    bytes[SAVE_BYTES - 1] = sum;
+    failed_to_save = !c.write_file( SAVE_FILE, bytes, sizeof( bytes ) );
+}
+
+bool open_level( int n ) { return n == 0 || ( progress[n - 1] & DONE ); }
+
+
+// -- Screens.
+
+void show( Screen next ) {
+    now = next;
+    since = 0;
+    // The music plays on in the menus, and stops when the game is paused.
+    sound.pause( next == Screen::Paused || next == Screen::Loading || next == Screen::WrongSize );
+}
+
+void paint( int n ) {
+    const Theme theme = level( n ).theme;
+    if ( painted == int( theme ) ) return;
+    paint_world( art, theme, screen_w, screen_h );
+    painted = int( theme );
+}
+
+void begin( int n ) {
+    number = chosen = n;
+    paint( n );
+    if ( !play.start( level( n ) ) ) return;
+    view.open( play, screen_w, screen_h );
+    sound.tune( n );
+    show( Screen::Play );
+}
+
+void go_to_map() {
+    sound.tune( 4 );
+    show( Screen::Map );
+}
+
+void open_title() {
+    paint( 0 );
+    play.start( level( 0 ) );
+    view.open( play, screen_w, screen_h );
+    sound.tune( 4 );
+    show( Screen::Title );
+}
+
+
+// -- Hands.
+
+int read_fingers( PocketOSAppContext& c, Touch::Contact* fingers ) {
+    if ( touch ) return int( touch->get( fingers, MAX_FINGERS ) );
+    if ( !c.service_bool( "INPUT", "touching" ) ) return 0;
+    fingers[0] = { 1, c.service_int( "INPUT", "x" ), c.service_int( "INPUT", "y" ) };
+    return 1;
+}
+
+bool on_pause_button( int x, int y ) { return x > screen_w - px( 84 ) && y < px( 84 ); }
+
+Hands read_hands( PocketOSAppContext& c ) {
+    Hands hands;
+
+    if ( keyboard ) {
+        const auto down = [&]( Key key ) { return keyboard->is_down( key ); };
+        hands.left = down( KeyLeft ) || down( KeyA );
+        hands.right = down( KeyRight ) || down( KeyD );
+        hands.jump = down( KeySpace ) || down( KeyUp ) || down( KeyW ) || down( KeyZ );
+
+        Keyboard::Event event;
+        for ( int i = 0; i < 64 && keyboard->read( event ); ++i ) {
+            if ( !event.pressed ) continue;
+            finger_buttons = false;
+            switch ( event.key ) {
+            case KeySpace: case KeyZ: hands.jump_tap = hands.go = true; break;
+            case KeyEnter: hands.go = true; break;
+            case KeyEscape: case KeyP: hands.back = true; break;
+            case KeyLeft: case KeyA: hands.less = true; break;
+            case KeyRight: case KeyD: hands.more = true; break;
+            case KeyUp: case KeyW: hands.up = hands.jump_tap = true; break;
+            case KeyDown: hands.down = true; break;
+            case KeyM: hands.mute = true; break;
+            default: break;
+            }
+        }
+    }
+
+    Gamepad::State pad{};
+    if ( gamepad && gamepad->get( pad ) ) {
+        uint32_t held = pad.buttons;
+        if ( pad.left_x < -12000 ) held |= Gamepad::Left;
+        if ( pad.left_x > 12000 ) held |= Gamepad::Right;
+        const uint32_t fresh = held & ~old_pad;
+        old_pad = held;
+        hands.left = hands.left || ( held & Gamepad::Left );
+        hands.right = hands.right || ( held & Gamepad::Right );
+        hands.jump = hands.jump || ( held & ( Gamepad::A | Gamepad::B ) );
+        hands.go = hands.go || ( fresh & Gamepad::A );
+        hands.jump_tap = hands.jump_tap || ( fresh & ( Gamepad::A | Gamepad::B ) );
+        hands.back = hands.back || ( fresh & Gamepad::Start );
+        hands.less = hands.less || ( fresh & Gamepad::Left );
+        hands.more = hands.more || ( fresh & Gamepad::Right );
+        hands.up = hands.up || ( fresh & Gamepad::Up );
+        hands.down = hands.down || ( fresh & Gamepad::Down );
+    } else old_pad = 0;
+
+    // Each finger on its own: one runs while the other jumps.
+    Touch::Contact fingers[MAX_FINGERS]{};
+    const int count = std::clamp( read_fingers( c, fingers ), 0, MAX_FINGERS );
+    for ( int i = 0; i < count; ++i ) {
+        const auto& finger = fingers[i];
+        const bool known = std::find( old_fingers, old_fingers + old_finger_count, finger.id ) != old_fingers + old_finger_count;
+        if ( !known && !fingers_new ) {
+            hands.tap = true;
+            hands.x = finger.x;
+            hands.y = finger.y;
+            finger_buttons = true;
+        }
+        if ( finger.y < px( 100 ) ) continue;
+        if ( finger.x > screen_w / 2 ) {
+            hands.jump = true;
+            if ( !known && !fingers_new ) hands.jump_tap = true;
+        } else if ( finger.x < px( 142 ) ) hands.left = true;
+        else hands.right = true;
+    }
+    old_finger_count = count;
+    for ( int i = 0; i < count; ++i ) old_fingers[i] = fingers[i].id;
+    fingers_new = false;
+    return hands;
+}
+
+
+// -- Words over the picture.
+
+constexpr PocketOSTextSize FONT = PocketOSTextSize::Normal;
+
+void words( PocketOSAppContext& c, float x, float y, float height, const char* text, Color color, int align = 0, bool edge = true ) {
+    const int h = std::max( 10, px( height ) ), w = c.text_width_at_height( text, FONT, h );
+    const int left = px( x ) - ( align == 0 ? 0 : align == 1 ? w / 2 : w ), top = px( y );
+    if ( edge ) c.text_at_height( left + std::max( 1, h / 14 ), top + std::max( 1, h / 12 ), FONT, h, rgb565( hex( 0x123440 ) ), text );
+    c.text_at_height( left, top, FONT, h, rgb565( color ), text );
+}
+
+struct Box { float x, y, w, h; };
+
+bool inside( const Box& box, const Hands& hands ) {
+    return hands.tap && hands.x >= px( box.x ) && hands.x < px( box.x + box.w ) && hands.y >= px( box.y ) && hands.y < px( box.y + box.h );
+}
+
+void panel( PocketOSAppContext& c, const Box& box, Color color, float round = 18 ) {
+    c.ui_round_rect( px( box.x ), px( box.y ), px( box.w ), px( box.h ), px( round ), rgb565( color ) );
+}
+
+void button( PocketOSAppContext& c, const Box& box, const char* text, bool main ) {
+    panel( c, { box.x, box.y + 4, box.w, box.h }, hex( 0x0f2a35 ), 16 );
+    panel( c, box, main ? hex( 0xffcf4a ) : hex( 0x3f7f92 ), 16 );
+    words( c, box.x + box.w / 2, box.y + box.h / 2 - 13, 26, text, main ? hex( 0x3a2408 ) : hex( 0xffffff ), 1, false );
+}
+
+Box sound_box() { return { wide() - 66, 14, 52, 52 }; }
+
+void sound_button( PocketOSAppContext& c ) {
+    const Box box = sound_box();
+    panel( c, box, hex( 0x1d4a5a ), 14 );
+    const uint16_t white = rgb565( hex( 0xffffff ) );
+    c.fill_rect( px( box.x + 11 ), px( box.y + 20 ), px( 8 ), px( 12 ), 0, white );
+    c.fill_triangle( px( box.x + 15 ), px( box.y + 26 ), px( box.x + 28 ), px( box.y + 12 ), px( box.x + 28 ), px( box.y + 40 ), white );
+    if ( sound.muted() ) {
+        for ( int i = 0; i < std::max( 2, px( 3 ) ); ++i ) {
+            c.ui_line( px( box.x + 33 ) + i, px( box.y + 19 ), px( box.x + 43 ) + i, px( box.y + 33 ), white );
+            c.ui_line( px( box.x + 43 ) + i, px( box.y + 19 ), px( box.x + 33 ) + i, px( box.y + 33 ), white );
+        }
+    } else {
+        c.fill_rect( px( box.x + 33 ), px( box.y + 20 ), px( 3 ), px( 12 ), 1, white );
+        c.fill_rect( px( box.x + 40 ), px( box.y + 15 ), px( 3 ), px( 22 ), 1, white );
+    }
+}
+
+Box panel_box() {
+    const float w = std::min( 500.0f, wide() - 24 );
+    return { ( wide() - w ) / 2, 122, w, 320 };
+}
+
+// Two buttons at the bottom of a panel. The first is the one for Enter.
+Box choice( int i ) {
+    const Box box = panel_box();
+    const float w = ( box.w - 60 ) / 2;
+    return { box.x + 20 + float( 1 - i ) * ( w + 20 ), box.y + box.h - 78, w, 56 };
+}
+
+Box card_box( int n ) {
+    if ( small_cards() ) {
+        const float left = ( wide() - SMALL_CARD * 2 - 14 ) / 2;
+        return { left + float( n % 2 ) * ( SMALL_CARD + 14 ), 100 + float( n / 2 ) * ( SMALL_CARD + 16 ), SMALL_CARD, SMALL_CARD };
+    }
+    const float gap = 24, left = ( wide() - CARD_W * 4 - gap * 3 ) / 2;
+    return { left + float( n ) * ( CARD_W + gap ), 176, CARD_W, CARD_H };
+}
+
+
+// -- The picture under the words. It writes every pixel.
+
+bool draw_picture( void*, uint16_t* pixels ) {
+    const Target target{ pixels, screen_w, screen_h };
+    view.draw( target, art, play );
+    const auto put = [&]( const Picture& picture, float x, float y, int alpha = 255 ) { draw( target, picture, px( x ), px( y ), false, alpha ); };
+
+    if ( now == Screen::Title ) {
+        const float bob = 5 * std::sin( float( view.time() ) * 0.045f );
+        const bool narrow = wide() < 800;
+        if ( !narrow ) put( art.big, wide() * 0.24f, 468 );
+        put( art.logo, narrow ? wide() / 2 : wide() * 0.65f, 170 + bob );
+    }
+
+    if ( now == Screen::Map ) {
+        for ( int n = 0; n < LEVELS; ++n ) {
+            const Box box = card_box( n );
+            const bool small = small_cards();
+            if ( n == chosen ) put( small ? art.small_card_frame : art.card_frame, box.x, box.y );
+            put( ( small ? art.small_card : art.card )[n], box.x, box.y, open_level( n ) ? 255 : 120 );
+            for ( int i = 0; i < FLOWERS; ++i )
+                put( progress[n] >> i & 1 ? art.flower : art.no_flower, box.x + box.w / 2 + 40.0f * float( i - 1 ), box.y + ( small ? 26.0f : 30.0f ) );
+        }
+    }
+
+    if ( now == Screen::Play || now == Screen::Paused || now == Screen::Won || now == Screen::Lost ) {
+        for ( int i = 0; i < MAX_HEARTS; ++i ) put( i < play.hearts ? art.heart : art.no_heart, 32 + 32.0f * float( i ), 32 );
+        put( art.mango, 148, 34 );
+        for ( int i = 0; i < FLOWERS; ++i ) put( play.flowers >> i & 1 ? art.flower : art.no_flower, 256 + 40.0f * float( i ), 32 );
+    }
+
+    if ( now == Screen::Play ) {
+        put( art.button_pause, wide() - 40, 40 );
+        if ( finger_buttons ) {
+            put( art.button_left, 78, 540 - 74 );
+            put( art.button_right, 206, 540 - 74 );
+            put( art.button_jump, wide() - 88, 540 - 82 );
+        }
+    }
+    return true;
+}
+
+void draw_words( PocketOSAppContext& c ) {
+    char text[64];
+    constexpr Color white = hex( 0xffffff ), yellow = hex( 0xffe27a );
+
+    if ( now == Screen::Play || now == Screen::Paused || now == Screen::Won || now == Screen::Lost ) {
+        std::snprintf( text, sizeof( text ), "%d", play.mangoes );
+        words( c, 168, 18, 28, text, white );
+    }
+
+    if ( now == Screen::Play && since < 150 ) words( c, wide() / 2, 92, 44, level( number ).name, white, 1 );
+
+    if ( now == Screen::Title ) {
+        const float x = wide() < 800 ? wide() / 2 : wide() * 0.65f;
+        words( c, x, 256, 26, "Een leguaantje op weg naar de vuurtoren", white, 1 );
+        if ( since / 32 % 4 ) words( c, x, 318, 30, finger_buttons ? "Tik om te beginnen" : "Druk op spatie of tik", yellow, 1 );
+        words( c, wide() - 12, 512, 16, "YUANA 1.0  Team Dushi", white, 2 );
+        sound_button( c );
+    }
+
+    if ( now == Screen::Map ) {
+        words( c, wide() / 2, small_cards() ? 34.0f : 74.0f, 40, "Waar gaan we heen?", white, 1 );
+        for ( int n = 0; n < LEVELS; ++n ) {
+            const Box box = card_box( n );
+            const bool small = small_cards();
+            words( c, box.x + box.w / 2, box.y + box.h - ( small ? 44.0f : 53.0f ), small ? 18.0f : 23.0f, level( n ).name, white, 1, false );
+            const char* state = !open_level( n ) ? "Nog op slot" : progress[n] & DONE ? "Gehaald" : "Nieuw";
+            words( c, box.x + box.w / 2, box.y + box.h - ( small ? 24.0f : 27.0f ), small ? 14.0f : 17.0f, state, progress[n] & DONE ? hex( 0xa8f08a ) : yellow, 1, false );
+        }
+        if ( !small_cards() ) words( c, wide() / 2, 418, 22, "Zoek in elk level de 3 hibiscusbloemen", white, 1 );
+        sound_button( c );
+    }
+
+    if ( now == Screen::Paused || now == Screen::Won || now == Screen::Lost ) {
+        const Box box = panel_box();
+        const float x = box.x + box.w / 2;
+        panel( c, { box.x - 4, box.y - 4, box.w + 8, box.h + 8 }, hex( 0xffcf4a ), 26 );
+        panel( c, box, hex( 0x173d4b ), 22 );
+
+        if ( now == Screen::Paused ) {
+            words( c, x, box.y + 34, 46, "Even pauze", white, 1 );
+            words( c, x, box.y + 112, 22, "Lopen: pijltjes. Springen: spatie.", white, 1, false );
+            words( c, x, box.y + 144, 22, "Lang drukken is hoger springen.", white, 1, false );
+            words( c, x, box.y + 176, 22, "Geluid aan of uit: M", white, 1, false );
+            button( c, choice( 0 ), "Verder", true );
+            button( c, choice( 1 ), "Kaart", false );
+            sound_button( c );
+        } else if ( now == Screen::Won ) {
+            const int flowers = int( play.flowers & 1 ) + int( play.flowers >> 1 & 1 ) + int( play.flowers >> 2 & 1 );
+            words( c, x, box.y + 30, 50, flowers == FLOWERS ? "Dushi!" : "Gehaald!", yellow, 1 );
+            std::snprintf( text, sizeof( text ), "%d mango's, %d van de 3 bloemen", play.mangoes, flowers );
+            words( c, x, box.y + 112, 24, text, white, 1, false );
+            const unsigned seconds = play.steps / STEPS_PER_SECOND;
+            std::snprintf( text, sizeof( text ), "Tijd %u:%02u", seconds / 60, seconds % 60 );
+            words( c, x, box.y + 146, 24, text, white, 1, false );
+            words( c, x, box.y + 184, 18, failed_to_save ? "Bewaren lukte niet" : "Bewaard", failed_to_save ? hex( 0xff9f8a ) : hex( 0xa8f08a ), 1, false );
+            button( c, choice( 0 ), "Verder", true );
+            button( c, choice( 1 ), "Nog een keer", false );
+        } else {
+            words( c, x, box.y + 34, 46, "Oei!", yellow, 1 );
+            words( c, x, box.y + 118, 24, "De hartjes zijn op.", white, 1, false );
+            words( c, x, box.y + 150, 24, "Yuana wil het nog een keer proberen.", white, 1, false );
+            button( c, choice( 0 ), "Nog een keer", true );
+            button( c, choice( 1 ), "Kaart", false );
+        }
+    }
+
+    if ( now == Screen::Ending ) {
+        int flowers = 0;
+        for ( const auto value : progress ) flowers += ( value & 1 ) + ( value >> 1 & 1 ) + ( value >> 2 & 1 );
+        words( c, wide() / 2, 74, 58, "Masha danki!", yellow, 1 );
+        words( c, wide() / 2, 152, 28, "Yuana is bij de vuurtoren.", white, 1 );
+        std::snprintf( text, sizeof( text ), flowers == LEVELS * FLOWERS ? "Alle %d bloemen gevonden. Wat een kampioen!" : "%d van de 12 bloemen gevonden.", flowers );
+        words( c, wide() / 2, 192, 24, text, white, 1 );
+        if ( since > 90 && since / 32 % 4 ) words( c, wide() / 2, 236, 22, "Tik of druk op spatie", yellow, 1 );
+    }
+}
+
+
+// -- What a picture of time does.
+
+void step_play( PocketOSAppContext& c, const Hands& hands, int steps ) {
+    if ( hands.back || ( hands.tap && on_pause_button( hands.x, hands.y ) ) ) {
+        sound.click();
+        show( Screen::Paused );
+        return;
+    }
+
+    for ( int i = 0; i < steps; ++i ) {
+        // A tap that began and ended between two pictures still jumps, once.
+        play.step( { hands.left, hands.right, hands.jump || ( hands.jump_tap && i == 0 ) } );
+        view.step( play );
+        sound.notice( play.events );
+        ++since;
+
+        if ( play.state == State::Won ) {
+            progress[number] |= uint8_t( DONE | play.flowers );
+            write_progress( c );
+            show( Screen::Won );
+            return;
+        }
+        if ( play.state == State::Lost ) {
+            show( Screen::Lost );
+            return;
+        }
+    }
+}
+
+void step_menu( PocketOSAppContext& c, const Hands& hands, int steps ) {
+    for ( int i = 0; i < steps; ++i ) {
+        if ( now != Screen::Paused ) view.wait();
+        ++since;
+    }
+
+    const bool has_sound_button = now == Screen::Title || now == Screen::Map || now == Screen::Paused;
+    if ( has_sound_button && inside( sound_box(), hands ) ) {
+        sound.mute( !sound.muted() );
+        return;
+    }
+
+    if ( now == Screen::Title ) {
+        if ( hands.go || hands.tap ) sound.click(), go_to_map();
+        return;
+    }
+
+    if ( now == Screen::Map ) {
+        const int before = chosen;
+        if ( hands.back ) return open_title();
+        if ( hands.less && chosen > 0 ) --chosen;
+        if ( hands.more && chosen + 1 < LEVELS ) ++chosen;
+        if ( small_cards() && hands.up && chosen > 1 ) chosen -= 2;
+        if ( small_cards() && hands.down && chosen < 2 ) chosen += 2;
+        bool go = hands.go;
+        for ( int n = 0; n < LEVELS; ++n )
+            if ( inside( card_box( n ), hands ) ) chosen = n, go = true;
+        if ( chosen != before ) sound.click();
+        if ( go && open_level( chosen ) ) begin( chosen );
+        return;
+    }
+
+    if ( now == Screen::Ending ) {
+        if ( since > 60 && ( hands.go || hands.back || hands.tap ) ) go_to_map();
+        return;
+    }
+
+    // A panel with two buttons. Wait a moment: the jump button may still be down.
+    if ( since < 20 && now != Screen::Paused ) return;
+    const bool first = hands.go || inside( choice( 0 ), hands ), second = hands.back || inside( choice( 1 ), hands );
+    if ( !first && !second ) return;
+    sound.click();
+
+    if ( now == Screen::Paused ) {
+        // Escape goes back to the game; only the button leaves it.
+        if ( first || hands.back ) show( Screen::Play ), since = 200;
+        else go_to_map();
+    } else if ( now == Screen::Won ) {
+        if ( first && number + 1 == LEVELS ) show( Screen::Ending ), sound.tune( 0 );
+        else if ( first ) chosen = number + 1, go_to_map();
+        else if ( hands.back ) go_to_map();
+        else begin( number );
+    } else if ( first ) begin( number );
+    else go_to_map();
+    (void)c;
+}
+
+bool fits( int w, int h ) { return w >= 480 && w <= 1280 && h >= 270 && h <= 960 && h * 4 <= w * 3; }
+
+void init( PocketOSAppContext& c ) {
+    c.set_core_mode( PocketOSCoreMode::NoBrakes );
+    last_ms = c.millis();
+    behind = 0;
+    fingers_new = active = true;
+    old_finger_count = 0;
+    streaming = false;
+    read_progress( c );
+    if ( now == Screen::Play ) show( Screen::Paused );
+    if ( c.width() != screen_w || c.height() != screen_h ) {
+        screen_w = c.width();
+        screen_h = c.height();
+        loading = 0;
+        show( fits( screen_w, screen_h ) ? Screen::Loading : Screen::WrongSize );
+    }
+    // Old key presses do not count.
+    Keyboard::Event event;
+    for ( int i = 0; keyboard && i < 64 && keyboard->read( event ); ++i ) {}
+}
+
+void leave( PocketOSAppContext& c ) {
+    pause();
+    c.stream_pcm( nullptr, nullptr );
+    streaming = active = false;
+    c.set_core_mode( PocketOSCoreMode::SleepyCore );
+}
+
+void update( PocketOSAppContext& c ) {
+    c.invalidate();
+
+    if ( now == Screen::WrongSize ) {
+        c.clear( rgb565( hex( 0x173d4b ) ) );
+        c.center_text( c.height() > c.width() ? "Draai het scherm: YUANA is breed" : "YUANA past niet op dit scherm", c.height() / 2 - 8, PocketOSTextSize::Small, 0xffff );
+        return;
+    }
+
+    if ( now == Screen::Loading ) {
+        // First the words, then the painting, one part per picture.
+        c.clear( rgb565( hex( 0x2fa8e6 ) ) );
+        c.center_text( "Yuana wordt wakker...", c.height() / 2 - 16, PocketOSTextSize::Normal, 0xffff );
+        if ( loading == 2 ) paint_figures( art, drawing_scale( screen_h ) ), painted = -1;
+        if ( loading == 3 ) paint_cards( art );
+        if ( loading == 4 ) open_title();
+        ++loading;
+        last_ms = c.millis();
+        return;
+    }
+
+    // PocketOS refuses the stream while it is muted, so ask again.
+    if ( !streaming && c.supports_stream_pcm() )
+        streaming = c.stream_pcm( []( void*, int16_t* out, size_t frames ) { sound.fill( out, frames ); }, nullptr );
+
+    if ( c.hidden() ) pause();
+
+    const uint32_t ms = c.millis();
+    behind += std::min<uint32_t>( ms - last_ms, 250 ) * STEPS_PER_SECOND;
+    last_ms = ms;
+    int steps = int( behind / 1000 );
+    behind %= 1000;
+    steps = std::min( steps, MOST_STEPS );
+
+    static Hands waiting;
+    Hands hands = read_hands( c );
+    // A picture without a step keeps the taps for the next one.
+    hands.jump_tap = hands.jump_tap || waiting.jump_tap;
+    waiting = {};
+    if ( !steps ) waiting.jump_tap = hands.jump_tap;
+
+    if ( hands.mute ) sound.mute( !sound.muted() );
+    if ( now == Screen::Play ) step_play( c, hands, steps );
+    else step_menu( c, hands, steps );
+
+    c.draw_rgb565_frame( uint16_t( screen_w ), uint16_t( screen_h ), draw_picture, nullptr, true );
+    draw_words( c );
+}
+
+// Taps are read from the contacts; do not let PocketOS use them for something else.
+bool event( PocketOSAppContext&, const PocketOSEvent& e ) { return e.type == PocketOSEventType::Tap; }
+
+} // namespace
+
+
+PocketOSApp descriptor() {
+    return pocketos_app::make_descriptor( "YUANA", "Leguaantje op avontuur", pocket_os_app_icon( "FLAPPY" ), init, update,
+        leave, event, nullptr, 0, nullptr, 0, 0x55eb, true, true,
+        PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite );
+}
+
+void connect( const Touch* t, Keyboard* k, const Gamepad* g ) {
+    touch = t;
+    keyboard = k;
+    gamepad = g;
+}
+
+void pause() {
+    if ( now == Screen::Play ) show( Screen::Paused );
+    else if ( !active ) sound.pause( true );
+}
+
+bool is_control( int x, int y ) {
+    if ( !active || now != Screen::Play ) return false;
+    return y > screen_h - px( 190 ) || on_pause_button( x, y );
+}
+
+Screen screen() { return now; }
+const Game& game() { return play; }
+int level_number() { return number; }
+unsigned saved_flowers( int n ) { return n >= 0 && n < LEVELS ? progress[n] & 7u : 0; }
+bool finished( int n ) { return n >= 0 && n < LEVELS && ( progress[n] & DONE ); }
+bool save_failed() { return failed_to_save; }
+
+} // namespace yuana

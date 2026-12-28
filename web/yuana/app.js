@@ -1,0 +1,167 @@
+// Page around the native game: shows its pixels, passes on fingers and keys,
+// plays its PCM16 and keeps its progress in this browser. No game rules here.
+(async function() {
+    "use strict";
+    const WIDTH = 1280, HEIGHT = 720, STORE = "yuana.save";
+    const canvas = document.getElementById("screen"), note = document.getElementById("note");
+    const pen = canvas.getContext("2d", { alpha: false });
+
+    const say = text => {
+        note.textContent = text;
+        note.hidden = !text;
+    };
+
+    // Progress. A browser may refuse to keep anything; the game then tells so.
+    const readKept = () => {
+        try {
+            const bytes = JSON.parse(localStorage.getItem(STORE));
+            return Array.isArray(bytes) ? Uint8Array.from(bytes) : null;
+        } catch (_) { return null; }
+    };
+    const keepFile = bytes => {
+        try {
+            localStorage.setItem(STORE, JSON.stringify([...bytes]));
+            return true;
+        } catch (_) { return false; }
+    };
+
+    let engine;
+    try {
+        engine = await createYuana({ keepFile });
+        const kept = readKept();
+        if (kept && kept.length <= 64) {
+            engine.HEAPU8.set(kept, engine._yuana_file_buffer());
+            engine._yuana_file_set(kept.length);
+        }
+        if (!engine._yuana_start(WIDTH, HEIGHT)) throw new Error("PocketOS did not start");
+    } catch (error) {
+        console.error(error);
+        say("Het spel kan hier niet starten. Probeer een andere browser.");
+        return;
+    }
+
+    // Picture: RGB565 to the colours of the canvas.
+    const image = pen.createImageData(WIDTH, HEIGHT), colours = new Uint32Array(image.data.buffer);
+    const table = new Uint32Array(65536);
+    for (let v = 0; v < 65536; v++) {
+        const r = v >> 11, g = v >> 5 & 63, b = v & 31;
+        table[v] = (255 << 24 | (b << 3 | b >> 2) << 16 | (g << 2 | g >> 4) << 8 | r << 3 | r >> 2) >>> 0;
+    }
+    let shown = -1;
+    const paint = () => {
+        const frame = engine._yuana_frames();
+        if (frame === shown) return;
+        shown = frame;
+        const start = engine._yuana_pixels() >> 1, pixels = engine.HEAPU16.subarray(start, start + WIDTH * HEIGHT);
+        for (let i = 0; i < pixels.length; i++) colours[i] = table[pixels[i]];
+        pen.putImageData(image, 0, 0);
+    };
+
+    // Sound. A browser only allows it after a touch or a key.
+    let audio = null, speaker = null;
+    const wakeSound = () => {
+        try {
+            if (!audio) {
+                const Context = window.AudioContext || window.webkitAudioContext;
+                if (!Context) return;
+                audio = new Context();
+                speaker = new PCMDirect(audio, audio.destination, () => {
+                    const start = engine._yuana_pcm() >> 1;
+                    return engine.HEAP16.subarray(start, start + 512);
+                });
+                speaker.prime();
+            }
+            if (audio.state !== "running") audio.resume().catch(() => {});
+        } catch (error) { console.warn("No sound:", error); }
+    };
+    setInterval(() => { if (speaker && !document.hidden) speaker.pump(); }, 15);
+
+    // Fingers. Every finger has its own number, so running and jumping go together.
+    const fingers = new Map();
+    let nextFinger = 1;
+    const place = event => {
+        const box = canvas.getBoundingClientRect();
+        return [(event.clientX - box.left) * WIDTH / box.width | 0, (event.clientY - box.top) * HEIGHT / box.height | 0];
+    };
+    const lift = event => {
+        const finger = fingers.get(event.pointerId);
+        if (!finger) return;
+        fingers.delete(event.pointerId);
+        engine._yuana_finger(finger, ...place(event), 0);
+    };
+    canvas.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        canvas.focus({ preventScroll: true });
+        wakeSound();
+        if (event.button > 0) return;
+        try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
+        const finger = nextFinger++;
+        fingers.set(event.pointerId, finger);
+        engine._yuana_finger(finger, ...place(event), 1);
+    });
+    canvas.addEventListener("pointermove", event => {
+        const finger = fingers.get(event.pointerId);
+        if (finger) engine._yuana_finger(finger, ...place(event), 1);
+    });
+    for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(name, lift);
+    // Safari only unlocks sound at the end of a touch.
+    canvas.addEventListener("pointerup", wakeSound);
+    canvas.addEventListener("contextmenu", event => event.preventDefault());
+
+    // Keys as on a USB keyboard. Only the keys of the game are taken from the page.
+    const KEYS = { ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, Space: 44, Enter: 40, Escape: 41,
+        KeyA: 4, KeyD: 7, KeyM: 16, KeyP: 19, KeyW: 26, KeyZ: 29 };
+    const key = down => event => {
+        const code = KEYS[event.code];
+        if (!code || event.ctrlKey || event.metaKey || event.altKey) {
+            if (code && !down) engine._yuana_key(code, 0);
+            return;
+        }
+        event.preventDefault();
+        if (down) wakeSound();
+        if (!event.repeat) engine._yuana_key(code, down);
+    };
+    window.addEventListener("keydown", key(1));
+    window.addEventListener("keyup", key(0));
+
+    // Away from the page: let everything go. The game then pauses by itself.
+    const leave = () => {
+        fingers.clear();
+        engine._yuana_let_go();
+        if (audio && document.hidden) audio.suspend().catch(() => {});
+    };
+    window.addEventListener("blur", leave);
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) leave();
+        else if (audio) audio.resume().catch(() => {});
+    });
+
+    // A phone that stands up.
+    const upright = matchMedia("(orientation: portrait) and (pointer: coarse)");
+    const askToTurn = () => {
+        note.className = "turn";
+        say(upright.matches ? "Draai je telefoon, dan is Yuana groter." : "");
+    };
+    upright.addEventListener("change", askToTurn);
+
+    const start = performance.now();
+    let stopped = false;
+    const frame = time => {
+        if (stopped) return;
+        requestAnimationFrame(frame);
+        try {
+            engine._yuana_step(Math.max(0, time - start));
+            paint();
+        } catch (error) {
+            stopped = true;
+            console.error(error);
+            say("Het spel is gestopt. Laad de pagina opnieuw.");
+        }
+    };
+    askToTurn();
+    canvas.focus({ preventScroll: true });
+    requestAnimationFrame(frame);
+
+    // For the browser test.
+    window.yuana = { engine, get audio() { return audio; }, get speaker() { return speaker; } };
+})();

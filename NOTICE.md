@@ -36,3 +36,9 @@
   page link PocketOS Core (MIT) and no GPL code.
   KiCad is made by the KiCad developers; RIZZISTA is not their product and is
   not endorsed by them.
+
+- **YUANA** (`src/apps/yuana`, `src/yuana_host`, `web/yuana`, `tests/yuana`,
+  `tools/build_yuana.py`) is original work under the MIT License. Figures,
+  levels, music and sounds are made by its own code; there are no picture or
+  sound files and nothing comes from another game. The program and the browser
+  page link PocketOS Core (MIT) and no GPL code.

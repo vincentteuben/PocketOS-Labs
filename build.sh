@@ -69,6 +69,13 @@ case "${1:-fast}" in
     rizzista-web)
         python3 tools/build_koper.py web
         ;;
+    yuana-fast)
+        shift
+        CXX="${CXX:-c++}" python3 tools/build_yuana.py test "$@"
+        ;;
+    yuana-web)
+        python3 tools/build_yuana.py web
+        ;;
     runtime)
         shift
         python3 tools/build_runtime.py "$@"
@@ -123,7 +130,7 @@ case "${1:-fast}" in
         exec pio run -e raith_linux -t pocketos_run
         ;;
     *)
-        echo "Usage: sh build.sh {fast|neverball-web|neverball-fenix-web|supertuxkart-fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
+        echo "Usage: sh build.sh {fast|neverball-web|neverball-fenix-web|supertuxkart-fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|yuana-fast|yuana-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
         exit 2
         ;;
 esac

@@ -59,6 +59,11 @@ jobs:
           cp build/koper/web/studio.html build/web/rizzista/index.html
           cp build/koper/web/index.html build/web/rizzista/classic.html
           cp build/koper/web/LICENSE build/koper/web/NOTICE.md build/web/rizzista/
+      - name: Build YUANA
+        run: |
+          sh build.sh yuana-web
+          mkdir -p build/web/yuana
+          cp build/yuana/web/* build/web/yuana/
       - name: Build Neverball with bundled level data
         run: |
           sudo apt-get update

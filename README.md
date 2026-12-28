@@ -291,6 +291,16 @@ demo and layout. User files stay in browser memory and Save downloads them.
   No external 3D library/models are downloaded.
 
 
+## YUANA
+
+A side-scrolling platform game: a little iguana runs from the beach of Aruba to
+the lighthouse. Native C++ on the pinned PocketOS Core, four levels, keyboard,
+gamepad and several fingers at once. The game is made from a contract: every
+rule in [the contract](doc/YUANA-CONTRACT.md) has a test. See [YUANA](doc/YUANA.md).
+
+- `sh build.sh yuana-fast`: all rules, all levels played to the end, several screen sizes.
+- `sh build.sh yuana-web`: one page, `build/yuana/web/index.html`, that also works from a disk.
+
 ## Experiment — RIDDIM Live Synth
 
 [Open the earlier web prototype](https://vincentteuben.github.io/PocketOS-Labs/riddim-prototype/) after Pages deploys. Four-drum demo; shared editable FM128 bank; audio-thread synthesis with live editing. See [RIDDIM Live Synth](doc/RIDDIM-LIVE.md). The native RC1 is not changed.
