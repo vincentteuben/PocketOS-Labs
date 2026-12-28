@@ -208,6 +208,7 @@ void CFenixDriver::draw(const void* ptr,u32 vc,const void* ix,u32 n,E_VERTEX_TYP
     if(vt!=EVT_STANDARD&&vt!=EVT_2TCOORDS&&vt!=EVT_TANGENTS)return;
     const bool quality=stk_fenix_quality_mode()!=0&&!screen&&!target_;
     STKQualityDraw q;
+    bool foliage=false;
     q.enabled=quality;
     const auto type=material_.MaterialType;
     const bool lightmap=type==EMT_LIGHTMAP||type==EMT_LIGHTMAP_ADD||type==EMT_LIGHTMAP_M2||type==EMT_LIGHTMAP_M4;
@@ -260,8 +261,14 @@ void CFenixDriver::draw(const void* ptr,u32 vc,const void* ix,u32 n,E_VERTEX_TYP
         // The soft alpha transition of terrain decals needs blending, not
         // a binary silhouette. Foliage keeps correct alpha-test depth.
         auto* first=material_.getTexture(0);
-        q.soft_cutout=type==EMT_TRANSPARENT_ALPHA_CHANNEL_REF&&first&&
-            core::stringc(first->getName()).find("_blend")!=-1;
+        const core::stringc name=first?core::stringc(first->getName()):core::stringc();
+        q.soft_cutout=type==EMT_TRANSPARENT_ALPHA_CHANNEL_REF&&name.find("_blend")!=-1;
+        // Alpha-tested vegetation has thin, two-sided surfaces; preserve
+        // diffuse sky/transmitted light even when the billboard faces away.
+        foliage=type==EMT_TRANSPARENT_ALPHA_CHANNEL_REF&&
+            (name.find("tree")!=-1||name.find("grass")!=-1||name.find("plant")!=-1||
+             name.find("bush")!=-1||name.find("leaf")!=-1||name.find("foliage")!=-1);
+        if(foliage)q.shadow_weight=.45f;
         if(q.soft_cutout)q.cast_shadow=false;
     }
     vertices_.resize(vc);
@@ -280,10 +287,15 @@ void CFenixDriver::draw(const void* ptr,u32 vc,const void* ix,u32 n,E_VERTEX_TYP
                 auto normal=v.Normal;normal_matrix.rotateVect(normal);normal.normalize();
                 // Bounded ambient/diffuse with scene sun direction and color.
                 // Keep the legacy baked diffuse colors rather than double-darken.
-                const float ndotl=std::max(0.f,normal.dotProduct(sun));
+                const float facing=normal.dotProduct(sun);
+                const float ndotl=foliage?.35f+.65f*std::abs(facing):std::max(0.f,facing);
                 const float a[]={ambient_.r,ambient_.g,ambient_.b};
                 const float l[]={sun_color.r,sun_color.g,sun_color.b};
-                for(int j=0;j<3;++j)dst.rgba[j]*=std::clamp(.42f+.28f*a[j]+ndotl*(.30f+.28f*l[j]),0.f,1.15f);
+                for(int j=0;j<3;++j) {
+                    const float sky=(foliage?.78f:.60f)+.22f*a[j];
+                    const float direct=ndotl*(.30f+.28f*l[j]);
+                    dst.rgba[j]*=std::clamp(sky+direct,0.f,foliage?1.30f:1.15f);
+                }
             }
         }
         for(float f:dst.pos)if(!std::isfinite(f))return;

@@ -77,6 +77,7 @@ s = edit(s, "    cfg.show_textures=material!=nullptr;", """    cfg.show_textures
             quality.textures[1].repeat_v=qdraw.repeat2v;
         }
         quality.shadow=qdraw.receive_shadow&&qprev.ready?&qprev:nullptr;
+        quality.shadow_weight=qdraw.shadow_weight;
         quality.fog=qdraw.fog&&perspective;
         quality.fog_start=qdraw.fog_start;quality.fog_end=qdraw.fog_end;
         quality.fog_color={qdraw.fog_color[0],qdraw.fog_color[1],qdraw.fog_color[2],1};

@@ -21,6 +21,7 @@ struct STKQualityDraw {
     float world[16]{},texture_matrix[16]{},camera[3]{},sun[3]{0,1,0};
     const float* uv2=nullptr;
     unsigned stride=0;
+    float shadow_weight=1.f;
     float fog_start=20,fog_end=160,fog_color[3]{.1f,.2f,.3f};
 };
 extern "C" void stk_fenix_set_quality(int mode);

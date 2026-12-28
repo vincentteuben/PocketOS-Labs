@@ -99,6 +99,26 @@ int main()
     render();
     assert(stk_fenix_quality_stats().receivers>0);
     puts("PASS actual STK driver FAST identity, Gouraud, two-layer material, shadow and AA profiles");
+    // Thin foliage under the same sun stays readable on both billboard faces.
+    auto* tree=new video::CFenixTexture("tree_test.png",{1,1});
+    auto* stone=new video::CFenixTexture("stone_test.png",{1,1});
+    u32 leaf=0xff70a040;
+    tree->updateTexture(&leaf,video::ECF_A8R8G8B8,1,1,0,0);
+    stone->updateTexture(&leaf,video::ECF_A8R8G8B8,1,1,0,0);
+    m.MaterialType=video::EMT_TRANSPARENT_ALPHA_CHANNEL_REF;
+    m.setTexture(0,tree);driver->setMaterial(m);
+    for(auto& v:vertices){v.Color=video::SColor(255,255,255,255);v.Normal={.35f,-.85f,-.40f};}
+    stk_fenix_set_quality(1);
+    const auto back=render()[32*64+32];
+    for(auto& v:vertices)v.Normal={-.35f,.85f,.40f};
+    const auto front=render()[32*64+32];
+    assert(front==back&&back!=0);
+    for(auto& v:vertices)v.Normal={.35f,-.85f,-.40f};
+    m.setTexture(0,stone);driver->setMaterial(m);
+    const auto opaque_back=render()[32*64+32];
+    assert(((back>>5)&63)>((opaque_back>>5)&63));
+    m.setTexture(0,nullptr);driver->setMaterial(m);tree->drop();stone->drop();
+    puts("PASS foliage two-sided diffuse, brighter shaded leaves and ordinary-material distinction");
     driver->drop();
     puts("PASS actual STK Irrlicht CNullDriver subclass, perspective, FENIX RGB565 and GUI");
 }

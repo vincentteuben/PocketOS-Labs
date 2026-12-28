@@ -11,9 +11,13 @@ if(cfg.quality) {
         make(q.vertices[0].color.g,q.vertices[1].color.g,q.vertices[2].color.g),
         make(q.vertices[0].color.b,q.vertices[1].color.b,q.vertices[2].color.b),
         make(q.vertices[0].color.a,q.vertices[1].color.a,q.vertices[2].color.a)};
-    Plane world[]={make(q.vertices[0].world[0],q.vertices[1].world[0],q.vertices[2].world[0]),
-                   make(q.vertices[0].world[1],q.vertices[1].world[1],q.vertices[2].world[1]),
-                   make(q.vertices[0].world[2],q.vertices[1].world[2],q.vertices[2].world[2])};
+    // Shadow projection is affine in world space; project once per vertex,
+    // then perspective-correct the shadow coordinates with the same planes.
+    quality::Vec3 sp[3]{};
+    if(q.shadow)for(int j=0;j<3;++j)sp[j]=q.shadow->project(q.vertices[j].world);
+    Plane shadow[]={make(sp[0][0],sp[1][0],sp[2][0]),
+                    make(sp[0][1],sp[1][1],sp[2][1]),
+                    make(sp[0][2],sp[1][2],sp[2][2])};
     Plane az(a.z,b.z,c.z,gradient);
     const bool layer2=q.combine!=quality::Combine::None&&q.textures[1].base.pixels;
     const bool layer1=q.textures[0].base.pixels;
@@ -27,7 +31,7 @@ if(cfg.quality) {
         iz.set_row(dy);u1.set_row(dy);v1.set_row(dy);az.set_row(dy);
         if(layer2){u2.set_row(dy);v2.set_row(dy);}
         for(auto& p:channels)p.set_row(dy);
-        if(q.shadow)for(auto& p:world)p.set_row(dy);
+        if(q.shadow)for(auto& p:shadow)p.set_row(dy);
         // Select a mip from UV derivatives once per short span, not per texel.
         auto footprint=[&](const Plane& u,const Plane& v,const quality::Texture& t,float dx,float z) {
             const float den=q.affine?1.f:z;
@@ -54,8 +58,9 @@ if(cfg.quality) {
                       q.textures[1].repeat_u,q.textures[1].repeat_v),q.combine,tint.a);
             const float alpha=quality::clamp(pixel.a*(q.combine==quality::Combine::Alpha?1.f:tint.a));
             if(alpha<=(q.soft_cutout?.08f:cfg.alpha_cutoff))continue;
-            const float lit=light/65536.f*(q.shadow?q.shadow->visibility({world[0].at(dx)*w,
-                world[1].at(dx)*w,world[2].at(dx)*w}):1.f);
+            const float visibility=q.shadow?q.shadow->visibility_projected({shadow[0].at(dx)*w,
+                shadow[1].at(dx)*w,shadow[2].at(dx)*w}):1.f;
+            const float lit=light/65536.f*(1.f-(1.f-visibility)*q.shadow_weight);
             pixel.r*=tint.r*lit;pixel.g*=tint.g*lit;pixel.b*=tint.b*lit;
             if(q.fog&&q.fog_end>q.fog_start) {
                 const float f=quality::clamp((z-q.fog_start)/(q.fog_end-q.fog_start))*q.fog_max;
