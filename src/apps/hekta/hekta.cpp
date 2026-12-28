@@ -385,8 +385,9 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         if (!dragging) return false;
         travel+=std::abs(e.dx)+std::abs(e.dy);
         if (mode!=Sketch) {
-            yaw+=e.dx*.008f;
-            pitch=std::clamp(pitch+e.dy*.008f,-1.45f,1.45f);
+            // Grab the body: screen-space motion follows the finger, not the camera.
+            yaw-=e.dx*.008f;
+            pitch=std::clamp(pitch-e.dy*.008f,-1.45f,1.45f);
         }
         break;
     case PocketOSEventType::SwipeLeft:
@@ -438,6 +439,8 @@ void saved() { dirty=false; message="Project saved to the device."; }
 int stage() { return mode; }
 int texture_resolution() { return renderer.texture_size(); }
 int selection() { return selected; }
+float orbit_pitch() { return pitch; }
+float orbit_yaw() { return yaw; }
 } // namespace hekta
 
 

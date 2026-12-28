@@ -31,6 +31,8 @@
         get side(){return engine._hekta_side();},
         get depth(){return engine._hekta_depth();},
         get selected(){return engine._hekta_selection();},
+        get pitch(){return engine._hekta_orbit_pitch();},
+        get yaw(){return engine._hekta_orbit_yaw();},
         get material(){return engine._hekta_material();},
         get texture(){return engine._hekta_texture_resolution();},
         get frames(){return engine._hekta_frames();}

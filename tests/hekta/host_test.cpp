@@ -18,6 +18,11 @@ void tap(int x,int y) {
     hekta_host::touch(x,y,true); ticks(170);
     hekta_host::touch(x,y,false); ticks(400);
 }
+void drag(int x,int y,int dx,int dy) {
+    hekta_host::touch(x,y,true); ticks(170);
+    hekta_host::touch(x+dx,y+dy,true); ticks(170);
+    hekta_host::touch(x+dx,y+dy,false); ticks(400);
+}
 void image(const char* path) {
     std::ofstream out(path,std::ios::binary);
     out<<"P6\n1280 800\n255\n";
@@ -50,6 +55,23 @@ int main(int argc,char** argv) {
         tap(1138,682);
         assert(hekta::document().material==hekta::Base&&hekta::texture_resolution()>=64);
         image("build/hekta/crown.ppm");
+        // Real Silk touch events must map to the native body-grab orbit.
+        const auto yaw=hekta::orbit_yaw(), pitch=hekta::orbit_pitch();
+        drag(620,400,60,0);
+        const auto right=hekta::orbit_yaw();
+        assert(right<yaw&&hekta::orbit_pitch()==pitch);
+        drag(620,400,-60,0);
+        const auto left=hekta::orbit_yaw();
+        assert(left>right&&hekta::orbit_pitch()==pitch);
+        drag(620,400,0,60);
+        const auto down=hekta::orbit_pitch();
+        assert(down<pitch&&hekta::orbit_yaw()==left);
+        drag(620,400,0,-60);
+        assert(hekta::orbit_pitch()>down&&hekta::orbit_yaw()==left);
+        assert(hekta::stage()==2&&hekta::document().material==hekta::Base);
+        tap(12+8*110+52,89); // Fit restores the original orbit.
+        assert(hekta::orbit_yaw()==yaw&&hekta::orbit_pitch()==pitch);
+        std::cout<<"HEKTA native direction regression PASS (left/right/up/down)\n";
         const auto saved=hekta::export_document();
         auto d=hekta::document();d.width=60;
         assert(hekta::import_document(hekta::save(d)));

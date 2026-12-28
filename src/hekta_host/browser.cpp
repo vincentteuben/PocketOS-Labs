@@ -33,6 +33,8 @@ EMSCRIPTEN_KEEPALIVE void hekta_saved() { hekta::saved(); hekta_host::refresh();
 EMSCRIPTEN_KEEPALIVE int hekta_stage() { return hekta::stage(); }
 EMSCRIPTEN_KEEPALIVE int hekta_texture_resolution() { return hekta::texture_resolution(); }
 EMSCRIPTEN_KEEPALIVE int hekta_selection() { return hekta::selection(); }
+EMSCRIPTEN_KEEPALIVE float hekta_orbit_pitch() { return hekta::orbit_pitch(); }
+EMSCRIPTEN_KEEPALIVE float hekta_orbit_yaw() { return hekta::orbit_yaw(); }
 EMSCRIPTEN_KEEPALIVE float hekta_side() { return hekta::document().width; }
 EMSCRIPTEN_KEEPALIVE float hekta_depth() { return hekta::document().d(); }
 EMSCRIPTEN_KEEPALIVE int hekta_material() { return hekta::document().material; }
