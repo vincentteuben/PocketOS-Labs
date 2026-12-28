@@ -38,10 +38,9 @@ void shaft(Mesh& m,V a,V b,float r,float end_r) {
         if(end_r>0)tri(m,b,b+x*end_r,b+y*end_r);
     }
 }
-V mix(V a,V b,float t){return a*(1-t)+b*t;}
 }
 
-bool Renderer::draw(uint16_t* pixels,int w,int h,int stride,const Robot& robot,float aim,float yaw,float pitch,bool arrow,bool dark) {
+bool Renderer::draw(uint16_t* pixels,int w,int h,int stride,const Robot& robot,const View& view,float yaw,float pitch,bool arrow,bool dark) {
     if(!pixels||w<=0||h<=0||stride<w)return false;
     for(auto& m:mesh_)m.clear();
     // Exactly one straight flight. Individual slab faces catch FENIX lighting.
@@ -80,8 +79,7 @@ bool Renderer::draw(uint16_t* pixels,int w,int h,int stride,const Robot& robot,f
         shaft(mesh_[5],tip-d*.46f,tip,.30f,0);
     }
     // Interpolate complete eye and look-at vectors, rather than snapping Euler angles.
-    V eye=mix({12.0f,7.8f,-3.6f},{-.62f,TOP+4.0f,-5.1f},aim);
-    V at=mix({0,2.7f,2.3f},{0,TOP+.9f,.9f},aim);
+    V eye=view.eye,at=view.at;
     V z=unit(at-eye),x=unit(cross({0,1,0},z)),y=cross(z,x);
     auto transform=[&](fenix::vertex_3d_t p,bool normal){
         V v{p.x,p.y,p.z}; if(!normal)v=v-eye;
@@ -95,7 +93,7 @@ bool Renderer::draw(uint16_t* pixels,int w,int h,int stride,const Robot& robot,f
     depth_.resize(size_t(w)*h);
     uint16_t colors[]={uint16_t(dark?0x8c73:0xbdf7),uint16_t(dark?0x3188:0x9cf3),
         uint16_t(dark?0x08e7:0xc618),0xfd24,0x2965,0x259f};
-    fenix::camera_t cam{};cam.pos={0,0,0};cam.focal_length=126-aim*22;
+    fenix::camera_t cam{};cam.pos={0,0,0};cam.focal_length=view.focal;
     fenix::config_t cfg{};cfg.backface_culling=false;cfg.ambient=.70f;
     cfg.light=transform({-.8f,1,-.6f},true);
     for(unsigned i=0;i<mesh_.size();++i){

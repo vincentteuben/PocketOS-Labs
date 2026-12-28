@@ -26,6 +26,8 @@ EMSCRIPTEN_KEEPALIVE int gravitom_best(){return gravitom::high_score();}
 EMSCRIPTEN_KEEPALIVE int gravitom_hits(){return gravitom::robot().hits;}
 EMSCRIPTEN_KEEPALIVE int gravitom_ticks(){return gravitom::robot().ticks;}
 EMSCRIPTEN_KEEPALIVE float gravitom_camera(){return gravitom::camera();}
+EMSCRIPTEN_KEEPALIVE float gravitom_result_camera(){return gravitom::result_camera();}
+EMSCRIPTEN_KEEPALIVE float gravitom_camera_focus_error(){return gravitom::camera_focus_error();}
 EMSCRIPTEN_KEEPALIVE float gravitom_yaw(){return gravitom::direction_yaw();}
 EMSCRIPTEN_KEEPALIVE float gravitom_pitch(){return gravitom::direction_pitch();}
 }

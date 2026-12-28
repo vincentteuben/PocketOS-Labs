@@ -115,7 +115,8 @@
     // Read-only evidence for the browser test.
     globalThis.gravitom = {state: () => wasm ? {
         ready: !!wasm._gravitom_ready(), home:wasm._gravitom_home_state(), mode:wasm._gravitom_mode(),
-        camera:wasm._gravitom_camera(), yaw:wasm._gravitom_yaw(), pitch:wasm._gravitom_pitch(),
+        camera:wasm._gravitom_camera(), resultCamera:wasm._gravitom_result_camera(),
+        focusError:wasm._gravitom_camera_focus_error(), yaw:wasm._gravitom_yaw(), pitch:wasm._gravitom_pitch(),
         ticks:wasm._gravitom_ticks(), score:wasm._gravitom_score(), best:wasm._gravitom_best(),
         hits:wasm._gravitom_hits(), frames:wasm._gravitom_frames(), audio:ctx?ctx.state:"locked"} : null};
     createGravitom().then(module => {

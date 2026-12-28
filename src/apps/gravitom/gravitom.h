@@ -7,6 +7,8 @@ PocketOSApp descriptor();
 const Robot& robot();
 int mode();
 float camera();
+float result_camera();
+float camera_focus_error();
 float direction_yaw();
 float direction_pitch();
 int high_score();
