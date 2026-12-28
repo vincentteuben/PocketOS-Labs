@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title description">
+<title id="title">PocketOS Labs — RIDDIM Factory Songs sprint crown</title>
+<desc id="description">Red, gold and green pixel crown with five musical jewels, native synthesis, live editing and iPad owner acceptance.</desc>
+<defs>
+  <radialGradient id="back" cx=".5" cy=".4" r=".75"><stop stop-color="#293c40"/><stop offset=".62" stop-color="#15242b"/><stop offset="1" stop-color="#080e15"/></radialGradient>
+  <radialGradient id="halo"><stop stop-color="#ffc75f" stop-opacity=".21"/><stop offset="1" stop-color="#ffc75f" stop-opacity="0"/></radialGradient>
+  <linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffab98"/><stop offset=".46" stop-color="#e55f55"/><stop offset="1" stop-color="#962d46"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffefb8"/><stop offset=".46" stop-color="#f0bb58"/><stop offset="1" stop-color="#9d6834"/></linearGradient>
+  <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b3f1c7"/><stop offset=".43" stop-color="#62c998"/><stop offset="1" stop-color="#287d61"/></linearGradient>
+  <linearGradient id="band" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f1ca78"/><stop offset="1" stop-color="#a16b39"/></linearGradient>
+  <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#263c41"/><stop offset="1" stop-color="#0b171c"/></linearGradient>
+  <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#71949a" stroke-opacity=".14"/></pattern>
+</defs>
+<rect width="1200" height="1200" fill="url(#back)"/>
+<rect x="34" y="34" width="1132" height="1132" rx="8" fill="none" stroke="#bd9b61" stroke-width="2"/>
+<rect x="46" y="46" width="1108" height="1108" rx="4" fill="none" stroke="#bd9b61" stroke-opacity=".34"/>
+<path d="M34 140V34H140 M1060 34H1166V140 M34 1060V1166H140 M1060 1166H1166V1060" fill="none" stroke="#e4c78b" stroke-width="4"/>
+<circle cx="600" cy="500" r="418" fill="url(#halo)"/>
+<circle cx="600" cy="459" r="316" fill="url(#grid)" stroke="#bfa678" stroke-opacity=".22"/>
+<circle cx="600" cy="459" r="344" fill="none" stroke="#bfa678" stroke-opacity=".42" stroke-dasharray="3 12"/>
+<g font-family="DejaVu Sans" text-anchor="middle">
+  <text x="600" y="108" font-size="26" letter-spacing="9" font-weight="bold" fill="#efe9d3">POCKETOS LABS</text>
+  <text x="600" y="145" font-size="16" letter-spacing="4" fill="#b9c9c4">SPRINT CROWN • 28 DEC 2026</text>
+  <text x="600" y="209" font-size="53" font-weight="bold" letter-spacing="5" fill="#f3e5b7">RIDDIM</text>
+  <text x="600" y="245" font-size="19" letter-spacing="6" fill="#a8cfbf">FACTORY SONGS</text>
+</g>
+<!-- Three pixel-cut panels and five independent jewels, designed as a studio crown. -->
+<g transform="translate(0 11)" fill="#080d12" opacity=".8">
+  <path d="M152 315H228V351H262V387H300V423H338V459H384V497H425V678H225V636H187V562H152Z"/>
+  <path d="M399 492V407H443V363H487V319H531V275H669V319H713V363H757V407H801V492V678H399Z"/>
+  <path d="M775 497H816V459H862V423H900V387H938V351H972V315H1048V562H1013V636H975V678H775Z"/>
+</g>
+<path d="M152 315H228V351H262V387H300V423H338V459H384V497H425V678H225V636H187V562H152Z" fill="url(#red)" stroke="#ffb5a2" stroke-width="3"/>
+<path d="M775 497H816V459H862V423H900V387H938V351H972V315H1048V562H1013V636H975V678H775Z" fill="url(#green)" stroke="#b8f5ce" stroke-width="3"/>
+<path d="M399 492V407H443V363H487V319H531V275H669V319H713V363H757V407H801V492V678H399Z" fill="url(#gold)" stroke="#ffefb8" stroke-width="3"/>
+<!-- Native oscillator oscilloscope -->
+<g transform="translate(202 484)">
+  <rect x="0" y="0" width="166" height="111" rx="7" fill="#361f2b" stroke="#ffd0b6" stroke-width="2"/>
+  <path d="M6 22H160M6 55H160M6 87H160M33 6V105M83 6V105M133 6V105" stroke="#ffc2a3" stroke-opacity=".19"/>
+  <path d="M8 56C19 56 24 18 42 18S60 93 83 92 104 18 125 18 145 56 158 56" fill="none" stroke="#ffb8a2" stroke-width="4" stroke-linecap="round"/>
+  <text x="83" y="137" text-anchor="middle" font-family="DejaVu Sans" font-size="17" font-weight="bold" fill="#ffe1ce">LIVE SYNTH</text>
+</g>
+<!-- Central pentad of notes -->
+<rect x="459" y="390" width="282" height="210" rx="10" fill="url(#face)" stroke="#ffeaac" stroke-width="3"/>
+<g stroke="#86aca8" stroke-opacity=".22" fill="none"><path d="M473 432H727M473 474H727M473 516H727M473 558H727"/></g>
+<g fill="#eac878">
+  <rect x="481" y="535" width="39" height="18" rx="4"/><rect x="531" y="506" width="39" height="47" rx="4"/><rect x="581" y="476" width="39" height="77" rx="4"/><rect x="631" y="456" width="39" height="97" rx="4"/><rect x="681" y="420" width="39" height="133" rx="4"/>
+</g>
+<g fill="#fff0b6" font-family="DejaVu Sans" font-weight="bold" font-size="16" text-anchor="middle"><text x="500" y="577">84</text><text x="550" y="577">124</text><text x="600" y="577">150</text><text x="650" y="577">155</text><text x="700" y="577">200</text></g>
+<text x="600" y="628" font-family="DejaVu Sans" font-weight="bold" font-size="21" text-anchor="middle" fill="#382520">FIVE ORIGINAL SONGS</text>
+<!-- Local project bank -->
+<g transform="translate(831 484)">
+  <rect width="166" height="111" rx="7" fill="#153d35" stroke="#c3ffcf" stroke-width="2"/>
+  <g fill="#a8e8bd">
+    <rect x="14" y="14" width="38" height="35" rx="3"/><rect x="64" y="14" width="38" height="35" rx="3"/><rect x="114" y="14" width="38" height="35" rx="3"/>
+    <rect x="14" y="63" width="38" height="35" rx="3"/><rect x="64" y="63" width="38" height="35" rx="3"/><rect x="114" y="63" width="38" height="35" rx="3" opacity=".55"/>
+  </g>
+  <g stroke="#173c36" stroke-width="3" fill="none"><path d="M23 32l7 7 12-15M73 32l7 7 12-15M123 32l7 7 12-15M23 81l7 7 12-15M73 81l7 7 12-15"/></g>
+  <text x="83" y="137" text-anchor="middle" font-family="DejaVu Sans" font-size="17" font-weight="bold" fill="#e3ffe5">6 SAVE SLOTS</text>
+</g>
+<!-- Gold crown band with five faceted gems -->
+<rect x="206" y="653" width="788" height="107" rx="10" fill="url(#band)" stroke="#ffe8b1" stroke-width="3"/>
+<rect x="224" y="671" width="752" height="70" rx="5" fill="#372f2a" stroke="#e7bc6c" stroke-width="2"/>
+<g stroke="#f8dfa2" stroke-width="2.5">
+  <path d="M352 678L380 706 352 734 324 706Z" fill="#ef7168"/><path d="M476 678L504 706 476 734 448 706Z" fill="#ffce73"/>
+  <path d="M600 674L632 706 600 738 568 706Z" fill="#fff1bc"/><path d="M724 678L752 706 724 734 696 706Z" fill="#86ddaa"/><path d="M848 678L876 706 848 734 820 706Z" fill="#5ac498"/>
+</g>
+<g fill="#fff" opacity=".24"><path d="M352 678L324 706H352Z"/><path d="M476 678L448 706H476Z"/><path d="M600 674L568 706H600Z"/><path d="M724 678L696 706H724Z"/><path d="M848 678L820 706H848Z"/></g>
+<g font-family="DejaVu Sans" text-anchor="middle">
+  <text x="600" y="820" fill="#f3e9ce" font-weight="bold" font-size="32" letter-spacing="3">5 / 5 SONGS • iPAD ACCEPTED</text>
+  <text x="600" y="858" fill="#99c6b6" font-size="19" letter-spacing="2">NATIVE POCKETGUI • C++ SYNTHESIS • WASM</text>
+</g>
+<!-- Three acceptance tiles -->
+<g font-family="DejaVu Sans" text-anchor="middle">
+  <rect x="126" y="903" width="304" height="106" rx="8" fill="#291e28" stroke="#d87c72"/>
+  <rect x="448" y="903" width="304" height="106" rx="8" fill="#352c23" stroke="#d6b36f"/>
+  <rect x="770" y="903" width="304" height="106" rx="8" fill="#1b332f" stroke="#79caa2"/>
+  <text x="278" y="943" fill="#ffc2ab" font-size="23" font-weight="bold">SYNTH FROM ZERO</text><text x="278" y="977" fill="#d8c8bc" font-size="17">Editable while playing</text>
+  <text x="600" y="943" fill="#f8d792" font-size="23" font-weight="bold">FAST + WEBKIT</text><text x="600" y="977" fill="#dfceae" font-size="17">Green • no PCM clipping*</text>
+  <text x="922" y="943" fill="#a0e8bb" font-size="23" font-weight="bold">RC1 INTACT</text><text x="922" y="977" fill="#c2dbcf" font-size="17">Labs owner accepted</text>
+  <text x="600" y="1041" fill="#b4c3b9" font-size="13">* Native full-arrangement render checks; not a calibrated device measurement.</text>
+  <path d="M262 1078H938" stroke="#a98b56" stroke-opacity=".6"/>
+  <text x="600" y="1119" fill="#dfc993" font-size="21" letter-spacing="3" font-weight="bold">ONE OS — ONE STYLE — EVERY DEVICE</text>
+</g>
+</svg>
