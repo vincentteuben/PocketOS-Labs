@@ -13,6 +13,8 @@
 #include "../../src/apps/yuana/yuana.h"
 #include "../../src/yuana_host/host.h"
 #include "pocketos/contracts/Audio.h"
+#include "pocketos/contracts/Gamepad.h"
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -59,6 +61,12 @@ void picture( const char* name ) {
         std::fwrite( rgb, 1, 3, out );
     }
     std::fclose( out );
+}
+
+// How often a colour is on the screen, given as 0xrrggbb.
+int count( uint32_t colour ) {
+    const uint16_t wanted = rgb565( hex( colour ) );
+    return int( std::count( yuana_host::pixels(), yuana_host::pixels() + W * H, wanted ) );
 }
 
 int loudest( int blocks ) {
@@ -118,6 +126,22 @@ int main( int argc, char** argv ) {
             picture( ( "size-" + std::string( argv[1] ) + "x" + argv[2] + "-play" ).c_str() );
         }
         pass( "before: the screen size" );
+        return 0;
+    }
+
+    if ( argc == 2 ) {
+        // A new start with a file: "kept" is a good one, "long" has a byte too many.
+        const bool good = argv[1][0] == 'k';
+        uint8_t bytes[SAVE_BYTES + 1]{ 'Y', 'U', 1, 128 | 5, 128 | 7, 0, 0 };
+        uint8_t sum = 0;
+        for ( size_t i = 0; i + 1 < SAVE_BYTES; ++i ) sum = uint8_t( sum * 31 + bytes[i] );
+        bytes[SAVE_BYTES - 1] = sum;
+        CHECK( yuana_host::set_file( bytes, SAVE_BYTES + !good ) );
+        CHECK( yuana_host::start( W, H ) );
+        for ( int i = 0; i < 900 && screen() != Screen::Title; ++i ) tick();
+        CHECK( finished( 0 ) == good && finished( 1 ) == good && !finished( 2 ) );
+        CHECK( saved_flowers( 0 ) == ( good ? 5u : 0u ) && saved_flowers( 1 ) == ( good ? 7u : 0u ) );
+        pass( good ? "A3: a new start reads what was kept" : "A3: a file of another size is a new start" );
         return 0;
     }
 
@@ -183,10 +207,70 @@ int main( int argc, char** argv ) {
         yuana_host::finger( 12, 860, 460, false );
         tick( 80 );
         CHECK( game().on_ground );
+
+        // A gamepad does the same.
+        yuana_host::pad( true, Gamepad::Right, 0 );
+        tick( 20 );
+        CHECK( game().vx > 0 );
+        yuana_host::pad( true, Gamepad::A, -30000 );
+        tick( 20 );
+        CHECK( game().vx < 0 && !game().on_ground );
+        yuana_host::pad( true, 0, 0 );
+        tick( 80 );
+        CHECK( game().vx == 0 && game().on_ground );
+        yuana_host::pad( true, Gamepad::Start, 0 );
+        tick( 3 );
+        CHECK( screen() == Screen::Paused );
+        yuana_host::pad( true, 0, 0 );
+        tick( 3 );
+        yuana_host::pad( true, Gamepad::A, 0 );
+        tick( 3 );
+        CHECK( screen() == Screen::Play );
+        yuana_host::pad( false, 0, 0 );
+        tick( 10 );
         pass( "A1: two fingers at the same time" );
     }
 
     {
+        // PULSE, pulled down from the upper edge. The finger is not a game button on its way.
+        tick( 60 );
+        const auto pull = [&]( int from, int to ) {
+            yuana_host::finger( 3, 700, from, true );
+            tick( 3 );
+            for ( int i = 1; i <= 8; ++i ) yuana_host::finger( 3, 700, from + ( to - from ) * i / 8, true ), tick();
+            yuana_host::finger( 3, 700, to, false );
+            tick( 60 );
+        };
+        const int32_t stood = game().x, height = game().y;
+        pull( 2, 400 );
+        CHECK( screen() == Screen::Paused && game().x == stood && game().y == height );
+        const uint32_t under = game().steps;
+        picture( "pulse" );
+        // Everywhere where the menu of the game has a button.
+        for ( const int x : { 350, 600, 920 } )
+            for ( const int y : { 392, 40 } ) {
+                yuana_host::finger( 4, x, y, true );
+                tick( 4 );
+                yuana_host::finger( 4, x, y, false );
+                tick( 4 );
+                CHECK( screen() == Screen::Paused && game().steps == under );
+            }
+        press( ENTER );
+        CHECK( screen() == Screen::Paused && game().steps == under );
+        pull( 538, 100 );
+        CHECK( screen() == Screen::Paused );
+        // Back with the jump button: she does not jump before it is pressed again.
+        yuana_host::key( SPACE, true );
+        tick( 12 );
+        CHECK( screen() == Screen::Play && game().on_ground && game().steps > under );
+        yuana_host::key( SPACE, false );
+        tick( 2 );
+        yuana_host::key( SPACE, true );
+        tick( 4 );
+        CHECK( !game().on_ground );
+        yuana_host::key( SPACE, false );
+        tick( 80 );
+
         // Losing the window.
         yuana_host::key( RIGHT, true );
         tick( 5 );
@@ -263,6 +347,7 @@ int main( int argc, char** argv ) {
         play_route( 0 );
         CHECK( screen() == Screen::Won );
         CHECK( save_failed() && written == 0 );
+        CHECK( count( 0xff9f8a ) > 50 && count( 0xa8f08a ) == 0 ); // "Bewaren lukte niet", not "Bewaard".
         picture( "won-not-saved" );
         // It can be played again and is kept in memory until the app closes.
         CHECK( finished( 0 ) && saved_flowers( 0 ) == 7 );
@@ -276,6 +361,7 @@ int main( int argc, char** argv ) {
             play_route( n );
             CHECK( screen() == Screen::Won && !save_failed() && written == n );
             CHECK( finished( n ) && saved_flowers( n ) == 7 );
+            CHECK( count( 0xa8f08a ) > 30 ); // "Bewaard" in green; the orange also is in the sky of the coast.
             press( ENTER );
         }
         CHECK( screen() == Screen::Ending );
@@ -311,8 +397,19 @@ int main( int argc, char** argv ) {
         for ( int n = 0; n < 5; ++n ) {
             sound.tune( n );
             CHECK( peak( 1500, 0 ) > 2000 );
-            // Everything at once, all the time: loud, but within PCM16.
-            CHECK( peak( 200, 0x1fff ) <= 32000 );
+            // Everything at once, all the time: loud, but it never reaches the limit of 32000.
+            CHECK( peak( 200, 0x1fff ) < 32000 );
+            // Two sides that are both there and not the same.
+            int left = 0, right = 0, other = 0;
+            for ( int i = 0; i < 400; ++i ) {
+                sound.fill( block.data(), 256 );
+                for ( size_t f = 0; f < 512; f += 2 ) {
+                    left = std::max( left, std::abs( int( block[f] ) ) );
+                    right = std::max( right, std::abs( int( block[f + 1] ) ) );
+                    other = std::max( other, std::abs( block[f] - block[f + 1] ) );
+                }
+            }
+            CHECK( left > 1000 && right > 1000 && other > 100 );
         }
         sound.mute( true );
         peak( 3, 0 );

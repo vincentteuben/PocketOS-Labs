@@ -106,6 +106,33 @@ async function main() {
         });
         check(sound.state === "running" && sound.most > 0.02 && sound.most <= 1, "music reaches the speaker: " + sound.most.toFixed(2));
 
+        // A gamepad, as browsers describe it: button 15 is right, 9 is start.
+        const pad = pressed => page.evaluate(pressed => {
+            const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === pressed }));
+            navigator.getGamepads = () => [null, { connected: true, mapping: "standard", axes: [0, 0, 0, 0], buttons }];
+        }, pressed);
+        const stood = await x(page);
+        await pad(15);
+        await page.waitForTimeout(400);
+        await pad(9);
+        await until(page, PAUSED);
+        check(await x(page) > stood + 30, "a gamepad walks and pauses");
+        await pad(-1);
+        await page.waitForTimeout(100);
+        await pad(0);
+        await until(page, PLAY);
+        await pad(-1);
+
+        // Command on a Mac hides the end of other keys.
+        await page.keyboard.down("ArrowRight");
+        await page.keyboard.down("Meta");
+        await page.waitForTimeout(500);
+        const still = await x(page);
+        await page.waitForTimeout(200);
+        check(await x(page) === still, "no key stays down behind Command");
+        await page.keyboard.up("Meta");
+        await page.keyboard.up("ArrowRight");
+
         await page.keyboard.down("ArrowRight");
         await page.evaluate(() => window.dispatchEvent(new Event("blur")));
         await until(page, PAUSED);
@@ -159,6 +186,21 @@ async function main() {
         pages.push(again);
         await until(again, TITLE);
         check(await again.evaluate(() => yuana.engine._yuana_finished(0) === 1 && yuana.engine._yuana_finished(1) === 0), "the next visit knows what was finished");
+
+        // Two windows at once: what one saves, the other keeps.
+        const late = await context.newPage();
+        await late.addInitScript(holdClock);
+        await late.goto(PAGE);
+        await late.waitForFunction(() => window.yuana);
+        await again.evaluate(() => { // As if this window finished level 2 with one flower.
+            const bytes = [89, 85, 1, 135, 129, 0, 0];
+            bytes.push(bytes.reduce((sum, byte) => (sum * 31 + byte) & 255, 0));
+            localStorage.setItem("yuana.save", JSON.stringify(bytes));
+        });
+        await late.waitForTimeout(300);
+        const second = await playRoute(late, ROUTES[0]);
+        const kept = await late.evaluate(() => JSON.parse(localStorage.getItem("yuana.save")));
+        check(second.screen === WON && kept[3] === 135 && kept[4] === 129, "two windows do not wipe each other's progress: " + kept);
         await context.close();
     }
 

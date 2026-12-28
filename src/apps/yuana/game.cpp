@@ -65,7 +65,7 @@ bool Game::start( const Level& level ) {
     if ( !level.parts || level.part_count < 1 ) return false;
 
     for ( auto& row : next.map_ ) row.fill( '.' );
-    int starts = 0, goals = 0;
+    int starts = 0, goals = 0, flowers_here = 0;
 
     // Part after part, from left to right.
     for ( int n = 0; n < level.part_count; ++n ) {
@@ -103,6 +103,7 @@ bool Game::start( const Level& level ) {
                     next.loose_[size_t( next.loose_count_++ )] = { int16_t( column ), int16_t( row ), 0 };
                 }
 
+                if ( sign == 'h' && ++flowers_here > MAX_FLOWERS ) return false;
                 goals += sign == 'G';
                 next.map_[size_t( row )][size_t( column )] = sign;
 
@@ -206,21 +207,27 @@ void Game::move_things() {
 }
 
 void Game::meet_things( int32_t old_bottom ) {
-    for ( int i = 0; i < thing_count && state == State::Playing; ++i ) {
+    const int32_t falling = vy;
+    bool scratched = false;
+
+    for ( int i = 0; i < thing_count; ++i ) {
         Thing& thing = things[size_t( i )];
         if ( !thing.alive || thing.kind == Kind::SidePlank || thing.kind == Kind::LiftPlank ) continue;
         if ( x + BODY_W * ONE <= thing.x + 4 * ONE || x >= thing.x + ( thing.w - 4 ) * ONE ) continue;
         if ( y + BODY_H * ONE <= thing.y || y >= thing.y + thing.h * ONE ) continue;
 
-        if ( vy > 0 && old_bottom <= thing.y + 16 * ONE ) {
+        if ( falling > 0 && old_bottom <= thing.y + 16 * ONE ) {
             thing.alive = false;
             events |= Stomped;
             vy = jump_held_ ? -BOUNCE_HELD : -BOUNCE;
             own_jump_ = false;
             on_ground = false;
             edge_steps_ = LATE_STEPS + 1;
-        } else hurt();
+        } else scratched = true;
     }
+
+    // Animals can walk through each other. Landing on one of them costs nothing.
+    if ( scratched && !( events & Stomped ) ) hurt();
 }
 
 void Game::take_signs() {
@@ -230,6 +237,7 @@ void Game::take_signs() {
     for ( int row = first_row; row <= last_row; ++row ) {
         for ( int column = first; column <= last; ++column ) {
             if ( row >= ROWS || column >= columns ) continue;
+            if ( hearts <= 0 ) return; // Lost: no mango or goal helps any more.
             char& sign = map_[size_t( row )][size_t( column )];
             // The place of Yuana, seen from the corner of this tile.
             const int left = ( x - column * CELL ) / ONE, top = ( y - row * CELL ) / ONE;

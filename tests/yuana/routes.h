@@ -16,7 +16,7 @@ constexpr const char* ROUTES[] = {
     "cbccgccccccccccccccc",
     "ggggcccgggggcgggggccccgggggcccggggcccgggggcccgggggccccccccgggggcgggggccccgcccgggggcacccggggccggggcaa"
     "gggggcccccccgccccccgccceggggcccggggcccgggggcccccgggggcggcaagggggccccbbbcaacccccgcccccgccbgcgccccgccc"
-    "cgggcccgcabgcccccccgccccccccbceccccccccgggggcccggggcccccgccccgcgccccggggcccgggggcccgggggcccccccccccb"
+    "cgggcccgcabgcccccccgccccccccbceccccccccgggggcccggggcccccgccccgcgccccgggggcccgccccccgggggcccccccccccb"
     "cggcccccccccccccaccfbfaccgeffbcccggggccccgbeaageabbbcccgggfbbbcccgggccccccccccccccccccgccccccccccccc"
     "cccccccccc",
 };

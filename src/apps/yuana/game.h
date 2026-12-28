@@ -25,6 +25,8 @@ constexpr int ONE = 256; // Fine steps per unit; positions are whole fine steps.
 constexpr int ROWS = 14;
 constexpr int MAX_COLUMNS = 256;
 constexpr int MAX_THINGS = 96;
+constexpr int MAX_LOOSE = 24;
+constexpr int MAX_FLOWERS = 32;
 constexpr int MAX_HEARTS = 3;
 constexpr int MANGOES_PER_HEART = 25;
 constexpr int STEPS_PER_SECOND = 60;
@@ -139,7 +141,7 @@ private:
     void take_signs();
 
     std::array<std::array<char, MAX_COLUMNS>, ROWS> map_{};
-    std::array<Loose, 24> loose_{};
+    std::array<Loose, MAX_LOOSE> loose_{};
     int loose_count_ = 0;
     int edge_steps_ = 0; // Steps since the ground was left.
     int early_steps_ = 0; // Steps since jump was pressed.

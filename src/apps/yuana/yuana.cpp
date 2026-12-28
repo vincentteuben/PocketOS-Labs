@@ -67,6 +67,9 @@ struct Hands {
 uint32_t old_fingers[MAX_FINGERS]{};
 int old_finger_count = 0;
 uint32_t old_pad = 0;
+bool high_finger[MAX_FINGERS]{}; // It began above the buttons, for example to pull PULSE down.
+bool jump_down = false;
+bool jump_waits = false; // Jump was still down in a menu; it counts again after it is let go.
 bool fingers_new = true; // Fingers that are down already when the app opens do not count.
 
 float unit() { return art.scale; }
@@ -91,6 +94,12 @@ void read_progress( PocketOSAppContext& c ) {
 }
 
 void write_progress( PocketOSAppContext& c ) {
+    // Another window may have saved more since the start.
+    uint8_t mine[LEVELS];
+    std::copy( std::begin( progress ), std::end( progress ), mine );
+    read_progress( c );
+    for ( int i = 0; i < LEVELS; ++i ) progress[i] |= mine[i];
+
     uint8_t bytes[SAVE_BYTES]{ 'Y', 'U', 1 };
     for ( int i = 0; i < LEVELS; ++i ) bytes[3 + i] = progress[i];
     uint8_t sum = 0;
@@ -104,11 +113,14 @@ bool open_level( int n ) { return n == 0 || ( progress[n - 1] & DONE ); }
 
 // -- Screens.
 
+// The music plays on in the menus, and stops when the game is paused.
+void set_music() { sound.pause( now == Screen::Paused || now == Screen::Loading || now == Screen::WrongSize ); }
+
 void show( Screen next ) {
     now = next;
     since = 0;
-    // The music plays on in the menus, and stops when the game is paused.
-    sound.pause( next == Screen::Paused || next == Screen::Loading || next == Screen::WrongSize );
+    jump_waits = jump_down;
+    set_music();
 }
 
 void paint( int n ) {
@@ -201,16 +213,19 @@ Hands read_hands( PocketOSAppContext& c ) {
     // Each finger on its own: one runs while the other jumps.
     Touch::Contact fingers[MAX_FINGERS]{};
     const int count = std::clamp( read_fingers( c, fingers ), 0, MAX_FINGERS );
+    bool high[MAX_FINGERS]{};
     for ( int i = 0; i < count; ++i ) {
         const auto& finger = fingers[i];
-        const bool known = std::find( old_fingers, old_fingers + old_finger_count, finger.id ) != old_fingers + old_finger_count;
+        const auto* const old = std::find( old_fingers, old_fingers + old_finger_count, finger.id );
+        const bool known = old != old_fingers + old_finger_count;
+        high[i] = known ? high_finger[old - old_fingers] : finger.y < px( 100 );
         if ( !known && !fingers_new ) {
             hands.tap = true;
             hands.x = finger.x;
             hands.y = finger.y;
             finger_buttons = true;
         }
-        if ( finger.y < px( 100 ) ) continue;
+        if ( high[i] ) continue;
         if ( finger.x > screen_w / 2 ) {
             hands.jump = true;
             if ( !known && !fingers_new ) hands.jump_tap = true;
@@ -218,7 +233,7 @@ Hands read_hands( PocketOSAppContext& c ) {
         else hands.right = true;
     }
     old_finger_count = count;
-    for ( int i = 0; i < count; ++i ) old_fingers[i] = fingers[i].id;
+    for ( int i = 0; i < count; ++i ) old_fingers[i] = fingers[i].id, high_finger[i] = high[i];
     fingers_new = false;
     return hands;
 }
@@ -414,12 +429,15 @@ void draw_words( PocketOSAppContext& c ) {
 
 // -- What a picture of time does.
 
-void step_play( PocketOSAppContext& c, const Hands& hands, int steps ) {
+void step_play( PocketOSAppContext& c, Hands hands, int steps ) {
     if ( hands.back || ( hands.tap && on_pause_button( hands.x, hands.y ) ) ) {
         sound.click();
         show( Screen::Paused );
         return;
     }
+
+    if ( jump_waits && !hands.jump ) jump_waits = false;
+    if ( jump_waits ) hands.jump = hands.jump_tap = false;
 
     for ( int i = 0; i < steps; ++i ) {
         // A tap that began and ended between two pictures still jumps, once.
@@ -500,12 +518,19 @@ void step_menu( PocketOSAppContext& c, const Hands& hands, int steps ) {
 
 bool fits( int w, int h ) { return w >= 480 && w <= 1280 && h >= 270 && h <= 960 && h * 4 <= w * 3; }
 
+// Old key presses do not count.
+void forget_keys() {
+    Keyboard::Event event;
+    for ( int i = 0; keyboard && i < 64 && keyboard->read( event ); ++i ) {}
+}
+
 void init( PocketOSAppContext& c ) {
     c.set_core_mode( PocketOSCoreMode::NoBrakes );
     last_ms = c.millis();
     behind = 0;
     fingers_new = active = true;
     old_finger_count = 0;
+    old_pad = ~0u; // Buttons that are down already do not count.
     streaming = false;
     read_progress( c );
     if ( now == Screen::Play ) show( Screen::Paused );
@@ -515,9 +540,8 @@ void init( PocketOSAppContext& c ) {
         loading = 0;
         show( fits( screen_w, screen_h ) ? Screen::Loading : Screen::WrongSize );
     }
-    // Old key presses do not count.
-    Keyboard::Event event;
-    for ( int i = 0; keyboard && i < 64 && keyboard->read( event ); ++i ) {}
+    set_music();
+    forget_keys();
 }
 
 void leave( PocketOSAppContext& c ) {
@@ -552,7 +576,16 @@ void update( PocketOSAppContext& c ) {
     if ( !streaming && c.supports_stream_pcm() )
         streaming = c.stream_pcm( []( void*, int16_t* out, size_t frames ) { sound.fill( out, frames ); }, nullptr );
 
-    if ( c.hidden() ) pause();
+    // PULSE lies over the game: its taps and keys are not for us.
+    if ( c.hidden() ) {
+        pause();
+        forget_keys();
+        fingers_new = true;
+        old_finger_count = 0;
+        old_pad = ~0u;
+        last_ms = c.millis();
+        return;
+    }
 
     const uint32_t ms = c.millis();
     behind += std::min<uint32_t>( ms - last_ms, 250 ) * STEPS_PER_SECOND;
@@ -568,6 +601,7 @@ void update( PocketOSAppContext& c ) {
     waiting = {};
     if ( !steps ) waiting.jump_tap = hands.jump_tap;
 
+    jump_down = hands.jump;
     if ( hands.mute ) sound.mute( !sound.muted() );
     if ( now == Screen::Play ) step_play( c, hands, steps );
     else step_menu( c, hands, steps );

@@ -45,8 +45,8 @@ one that RIZZISTA uses. Nothing in PocketOS is changed.
 | `src/yuana_host` | A PocketOS device made of memory, for the tests and the page |
 | `web/yuana` | The page around it. It passes on pixels, fingers, keys and sound |
 
-The figures are painted once per screen size. After that a picture is only
-copying, so the game keeps 60 pictures per second in a browser.
+The figures are painted once, and the world again when a level looks different.
+After that a picture is only copying, so the game keeps 60 pictures per second in a browser.
 
 ## Changing a level
 

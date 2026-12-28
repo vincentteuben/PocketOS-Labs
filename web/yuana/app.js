@@ -26,19 +26,24 @@
     };
 
     let engine;
+    const giveKept = () => {
+        const kept = readKept();
+        if (!kept || kept.length > 64) return;
+        engine.HEAPU8.set(kept, engine._yuana_file_buffer());
+        engine._yuana_file_set(kept.length);
+    };
     try {
         engine = await createYuana({ keepFile });
-        const kept = readKept();
-        if (kept && kept.length <= 64) {
-            engine.HEAPU8.set(kept, engine._yuana_file_buffer());
-            engine._yuana_file_set(kept.length);
-        }
+        giveKept();
         if (!engine._yuana_start(WIDTH, HEIGHT)) throw new Error("PocketOS did not start");
     } catch (error) {
         console.error(error);
         say("Het spel kan hier niet starten. Probeer een andere browser.");
         return;
     }
+
+    // The game may be open twice: show it what the other page has saved.
+    window.addEventListener("storage", event => { if (event.key === STORE) giveKept(); });
 
     // Picture: RGB565 to the colours of the canvas.
     const image = pen.createImageData(WIDTH, HEIGHT), colours = new Uint32Array(image.data.buffer);
@@ -103,7 +108,7 @@
         const finger = fingers.get(event.pointerId);
         if (finger) engine._yuana_finger(finger, ...place(event), 1);
     });
-    for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(name, lift);
+    for (const name of ["pointerup", "lostpointercapture"]) canvas.addEventListener(name, lift);
     // Safari only unlocks sound at the end of a touch.
     canvas.addEventListener("pointerup", wakeSound);
     canvas.addEventListener("contextmenu", event => event.preventDefault());
@@ -112,6 +117,8 @@
     const KEYS = { ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, Space: 44, Enter: 40, Escape: 41,
         KeyA: 4, KeyD: 7, KeyM: 16, KeyP: 19, KeyW: 26, KeyZ: 29 };
     const key = down => event => {
+        // A Mac tells nothing about keys that come up while Command is down.
+        if (event.key === "Meta") for (const code of Object.values(KEYS)) engine._yuana_key(code, 0);
         const code = KEYS[event.code];
         if (!code || event.ctrlKey || event.metaKey || event.altKey) {
             if (code && !down) engine._yuana_key(code, 0);
@@ -131,10 +138,23 @@
         if (audio && document.hidden) audio.suspend().catch(() => {});
     };
     window.addEventListener("blur", leave);
+    canvas.addEventListener("pointercancel", leave);
     document.addEventListener("visibilitychange", () => {
         if (document.hidden) leave();
         else if (audio) audio.resume().catch(() => {});
     });
+
+    // Gamepad: the standard buttons of a browser, in the order of the PocketOS contract.
+    const PAD = [0, 1, 2, 3, 12, 13, 14, 15, 4, 5, 9, 8, 10, 11];
+    let hadPad = false;
+    const readPad = () => {
+        let pad = null;
+        try { pad = [...navigator.getGamepads()].find(one => one && one.connected && one.mapping === "standard"); } catch (_) {}
+        if (!pad && !hadPad) return;
+        hadPad = !!pad;
+        const buttons = pad && document.hasFocus() ? PAD.reduce((sum, from, bit) => sum | (pad.buttons[from]?.pressed ? 1 << bit : 0), 0) : 0;
+        engine._yuana_pad(pad ? 1 : 0, buttons, pad && document.hasFocus() ? Math.round((pad.axes[0] || 0) * 32767) : 0);
+    };
 
     // A phone that stands up.
     const upright = matchMedia("(orientation: portrait) and (pointer: coarse)");
@@ -150,6 +170,7 @@
         if (stopped) return;
         requestAnimationFrame(frame);
         try {
+            readPad();
             engine._yuana_step(Math.max(0, time - start));
             paint();
         } catch (error) {

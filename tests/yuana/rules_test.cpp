@@ -73,7 +73,8 @@ int main() {
         for ( const auto& bad : std::vector<std::vector<std::string>>{ { "...G", "####" }, { "@...", "####" },
                   { "@@.G", "####" }, { "@..G", "###" }, { "@?.G", "####" }, { "@.GG", "####" }, {},
                   std::vector<std::string>( 20, "@..G" ), { "@.G" + std::string( 97, 'c' ), std::string( 100, '#' ) },
-                  { "@.G" + std::string( 300, '.' ), std::string( 303, '#' ) } } )
+                  { "@.G" + std::string( 300, '.' ), std::string( 303, '#' ) },
+                  { "@.G" + std::string( 25, '-' ), std::string( 28, '#' ) }, { "@.G" + std::string( 33, 'h' ), std::string( 36, '#' ) } } )
             CHECK( !game.start( Drawing( bad ).level ) );
 
         CHECK( !game.start( Level{ "none", Theme::Beach, nullptr, 0 } ) );
@@ -217,6 +218,21 @@ int main() {
             }
             CHECK( hits == wanted );
         }
+
+        // Under a low ceiling she cannot get on top, so the same animal hits again: after 90 steps, not before.
+        for ( const char* row : { "@.c.G", "@.s.G" } ) {
+            Drawing low( { "BBBBB", row, "#####" } );
+            Game game;
+            CHECK( game.start( low.level ) );
+            int hit_at = -1, hits = 0;
+            for ( int i = 0; i < 1500 && hits < 2; ++i ) {
+                game.step( game.x < game.things[0].x ? RIGHT : LEFT );
+                if ( !( game.events & Hurt ) ) continue;
+                if ( ++hits == 2 ) CHECK( i - hit_at > 90 );
+                hit_at = i;
+            }
+            CHECK( hits == 2 && game.hearts == MAX_HEARTS - 2 );
+        }
         pass( "G5: one hit is one heart, then 90 safe steps" );
     }
 
@@ -241,6 +257,22 @@ int main() {
             }
             CHECK( stomped );
         }
+
+        // Two animals in one place: landing on them costs nothing.
+        int both = 0;
+        for ( int wait = 0; wait < 400; ++wait ) {
+            Drawing field( { "...@....", "...=....", "........", "........", "........", "Bs...sBG", "########" } );
+            Game game;
+            CHECK( game.start( field.level ) );
+            run( game, NONE, wait );
+            game.y += units( 1 ) + ONE;
+            for ( int i = 0; i < 60 && !( game.events & ( Stomped | Hurt ) ); ++i ) game.step( NONE );
+            if ( game.events & Stomped ) {
+                CHECK( game.hearts == MAX_HEARTS && !( game.events & Hurt ) );
+                both += !game.things[0].alive && !game.things[1].alive;
+            }
+        }
+        CHECK( both > 0 );
         pass( "G6: on top of an animal: gone, bounce, no heart" );
     }
 
@@ -259,6 +291,16 @@ int main() {
             run( game, NONE, 30 );
             CHECK( game.on_ground && game.hearts == MAX_HEARTS - 1 );
         }
+
+        // The last flag counts, also after she walked back.
+        Drawing flags( { "@.F...F....F..G", "########..#####" } );
+        Game game;
+        CHECK( game.start( flags.level ) );
+        while ( game.x < units( 7 ) ) game.step( RIGHT );
+        while ( game.x > units( 1 ) ) game.step( LEFT );
+        int guard = 0;
+        while ( !( game.events & Fell ) && ++guard < 900 ) game.step( RIGHT );
+        CHECK( guard < 900 && game.x / ( TILE * ONE ) == 6 );
         pass( "G7: falling costs one heart, back to the flag" );
     }
 
@@ -299,6 +341,25 @@ int main() {
             CHECK( game.x == x && game.hearts == hearts && game.state == ( lose ? State::Lost : State::Won ) );
             CHECK( game.events == 0 );
         }
+
+        // The last heart is gone in the same step as the goal or the 25th mango: lost is lost.
+        int close = 0;
+        for ( const char last : { 'o', 'G' } ) {
+            for ( int wait = 0; wait < 300; ++wait ) {
+                Drawing field( { std::string( "@..c" ) + last + ( last == 'G' ? "." : "G" ), "######" } );
+                Game game;
+                CHECK( game.start( field.level ) );
+                game.hearts = 1;
+                game.mangoes = 24;
+                run( game, NONE, wait % 60 );
+                for ( int i = 0; i < 300 && game.state == State::Playing; ++i ) {
+                    game.step( i % 60 < wait / 60 * 12 ? NONE : RIGHT );
+                    if ( game.events & Hurt ) CHECK( game.state == State::Lost && game.hearts == 0 && !( game.events & ( WonLevel | GotHeart ) ) );
+                    close += ( game.events & LostLevel ) != 0;
+                }
+            }
+        }
+        CHECK( close > 0 );
         pass( "G9: won at the goal, lost without hearts, and it stays so" );
     }
 

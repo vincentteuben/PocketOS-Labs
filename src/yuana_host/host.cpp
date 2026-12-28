@@ -95,8 +95,23 @@ private:
     std::deque<Event> events;
 };
 
+class Pad : public Gamepad {
+public:
+    bool get( State& state ) const override {
+        state = {};
+        state.buttons = buttons;
+        state.left_x = left_x;
+        return there;
+    }
+
+    bool there = false;
+    uint32_t buttons = 0;
+    int16_t left_x = 0;
+};
+
 Fingers fingers;
 Keys keys;
+Pad gamepad;
 
 // The first finger that is not on a game button also works PocketOS itself.
 struct Finger { int x = 0, y = 0; bool down = false; };
@@ -185,7 +200,7 @@ bool start( int w, int h ) {
     screen_h = h;
     framebuffer.assign( size_t( w ) * size_t( h ), 0 );
     presented = framebuffer;
-    yuana::connect( &fingers, &keys, nullptr );
+    yuana::connect( &fingers, &keys, &gamepad );
 
     PocketOSPlatform p{};
     p.video_width = uint16_t( w );
@@ -252,9 +267,16 @@ void finger( uint32_t id, int x, int y, bool down ) {
 
 void key( uint16_t code, bool down ) { keys.set( code, down ); }
 
+void pad( bool there, uint32_t buttons, int left_x ) {
+    gamepad.there = there;
+    gamepad.buttons = buttons;
+    gamepad.left_x = int16_t( std::clamp( left_x, -32767, 32767 ) );
+}
+
 void let_go() {
     fingers.clear();
     keys.clear();
+    pad( gamepad.there, 0, 0 );
     if ( shell_busy || shell.down ) push_shell( { shell.x, shell.y, false } );
     shell_busy = false;
     yuana::pause();

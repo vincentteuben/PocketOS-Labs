@@ -21,6 +21,7 @@ HOST = ROOT / "src/yuana_host"
 TESTS = ROOT / "tests/yuana"
 CONTRACT = ROOT / "doc/YUANA-CONTRACT.md"
 LEVELS = 4
+TEST_NAMES = ("rules_test", "route_test", "mango_test", "app_test")
 STRICT = ["-Wall", "-Wextra", "-Werror"]
 SIZES = [(1280, 720), (800, 480), (480, 270), (640, 480), (480, 800), (320, 240)]
 
@@ -35,6 +36,9 @@ def coverage(output):
     rules = set(re.findall(r"^\| ([GLA]\d+) \|", CONTRACT.read_text(), re.M))
     passed = set(re.findall(r"^PASS ([GLA]\d+):", output, re.M))
     missing, unknown = sorted(rules - passed), sorted(passed - rules)
+    before = {name for name in ("a wrong level", "the screen size") if f"PASS before: {name}" not in output}
+    if before:
+        raise SystemExit(f"Contract: no test for {before}")
     if not rules or missing or unknown:
         raise SystemExit(f"Contract: no test for {missing}, unknown rules {unknown}")
     print(f"Contract: {len(rules)} of {len(rules)} rules have a passed test")
@@ -63,9 +67,9 @@ def routes(compiler):
 def test(core, compiler, sanitize):
     extra = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if sanitize else []
     flags = ["-std=c++17", "-O2", *extra, "-I", HOST, "-isystem", core]
-    own = [*sorted(APP.glob("*.cpp")), HOST / "host.cpp", *(TESTS / n for n in ("rules_test.cpp", "route_test.cpp", "app_test.cpp"))]
+    own = [*sorted(APP.glob("*.cpp")), HOST / "host.cpp", *(TESTS / n for n in (n + ".cpp" for n in TEST_NAMES))]
     objects = compile_all(compiler, flags, core_sources(core) + own, BUILD / ("sanitize" if sanitize else "native"), core)
-    tests = {n: [o for o in objects if o.name.startswith(n)] for n in ("rules_test", "route_test", "app_test")}
+    tests = {n: [o for o in objects if o.name.startswith(n)] for n in TEST_NAMES}
     shared = [o for o in objects if not any(o in t for t in tests.values())]
 
     output = ""
@@ -74,6 +78,7 @@ def test(core, compiler, sanitize):
         run(compiler, *extra, *objects_of_test, *shared, "-lm", "-pthread", "-o", program)
     jobs = [[BUILD / (n + ("-sanitize" if sanitize else ""))] for n in tests]
     jobs += [[BUILD / ("app_test" + ("-sanitize" if sanitize else "")), str(w), str(h)] for w, h in SIZES]
+    jobs += [[BUILD / ("app_test" + ("-sanitize" if sanitize else "")), start] for start in ("kept", "long")]
     running = [subprocess.Popen(job, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for job in jobs]
     failed = False
     for job, process in zip(jobs, running):
