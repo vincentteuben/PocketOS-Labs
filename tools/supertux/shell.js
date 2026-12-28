@@ -105,6 +105,8 @@
             });
             module.FS.writeFile('/supertux.zip', data);
             restore(module.FS);
+            // HOME must open at once, so prepare the launcher before the game runs.
+            await prepareSilk().catch(error => console.error(error));
             game = module;
             const code = module.callMain(window.superTuxLabs.arguments);
             if (code) throw Error('SuperTux kon niet starten.');
@@ -118,6 +120,13 @@
         }
     }
 
+    async function prepareSilk() {
+        if (silk) return;
+        const module = await createSuperTuxSilk();
+        if (!module._nb_shell_start()) throw Error('Silk did not start');
+        silk = module;
+    }
+
     // Contract rule 3: HOME freezes the game and opens the pinned launcher.
     async function openHome() {
         if (!game || busy) return;
@@ -128,11 +137,7 @@
         busy = true;
         game._labs_pause(1);
         try {
-            if (!silk) {
-                const module = await createSuperTuxSilk();
-                if (!module._nb_shell_start()) throw Error('Silk did not start');
-                silk = module;
-            }
+            await prepareSilk();
             save();
             silkOpen = true;
             launcherSeen = false;

@@ -4,7 +4,6 @@
 #include <SDL.h>
 #include <emscripten.h>
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <sstream>
@@ -24,9 +23,6 @@ std::array<uint16_t, pocketlabs::WIDTH * pocketlabs::HEIGHT> framebuffer{};
 unsigned frames = 0;
 bool is_paused = false;
 bool was_resumed = false;
-double frame_started = 0;
-double frame_ended = 0;
-double owed = 0;
 
 } // namespace
 
@@ -91,27 +87,8 @@ bool resumed()
 
 bool has_touch()
 {
-  return EM_ASM_INT({ return navigator.maxTouchPoints > 0; }) != 0;
-}
-
-bool frame_begin()
-{
-  // On a slow device drawing can fill all the time, and then the browser
-  // hands over touches many seconds late. Keep a sixth of the time free.
-  constexpr double LONGEST_DEBT = 60;
-  constexpr double SKIP_AT = 12;
-  frame_started = emscripten_get_now();
-  const double left = owed - 5 * (frame_started - frame_ended);
-  if (left > SKIP_AT)
-    return false;
-  owed = std::clamp(left, 0.0, LONGEST_DEBT);
-  return true;
-}
-
-void frame_end()
-{
-  frame_ended = emscripten_get_now();
-  owed += frame_ended - frame_started;
+  // Not every WebKit reports touch points.
+  return EM_ASM_INT({ return navigator.maxTouchPoints > 0 || 'ontouchstart' in window; }) != 0;
 }
 
 void saved()

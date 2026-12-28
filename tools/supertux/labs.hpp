@@ -22,10 +22,6 @@ bool resumed();
 
 bool has_touch();
 
-/** False when this frame must be skipped to leave the browser time for input. */
-bool frame_begin();
-void frame_end();
-
 /** Tell the page that a settings or progress file was written. */
 void saved();
 

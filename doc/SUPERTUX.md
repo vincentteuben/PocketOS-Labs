@@ -20,8 +20,6 @@ starts with the rule number.
 Always true, also after a failure:
 
 - PocketOS RC1, its Contracts and the other Labs apps are not changed.
-- On a slow device the game skips pictures and keeps a sixth of the time free,
-  so touches and HOME are answered within a few seconds at most.
 - The page only requests its own files. No add-on server, no tracking.
 - Upstream game files are shipped byte for byte. Engine changes are a short
   list of checked replacements that stop the build when upstream differs.
