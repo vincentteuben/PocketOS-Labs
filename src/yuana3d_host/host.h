@@ -27,8 +27,8 @@ const int16_t* pull();
 void finger( uint32_t id, int x, int y, bool down );
 // USB HID number of a key.
 void key( uint16_t code, bool down );
-// A gamepad: the bits of Gamepad::Button and the left stick to the side.
-void pad( bool there, uint32_t buttons, int left_x, int left_y = 0 );
+// A gamepad: the bits of Gamepad::Button and the two sticks.
+void pad( bool there, uint32_t buttons, int left_x, int left_y = 0, int right_x = 0, int right_y = 0 );
 // All fingers and keys are gone, for example because the window lost them.
 void let_go();
 

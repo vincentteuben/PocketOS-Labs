@@ -27,8 +27,8 @@ PROGRAM = ".exe" if os.name == "nt" else ""
 
 def coverage(output):
     """Each rule in the contract needs a passed test with its number."""
-    rules = set(re.findall(r"^\| ([RTAGWL]\d+) \|", CONTRACT.read_text(encoding="utf-8"), re.M))
-    passed = set(re.findall(r"^PASS ([RTAGWL]\d+):", output, re.M))
+    rules = set(re.findall(r"^\| ([RTAGWLV]\d+) \|", CONTRACT.read_text(encoding="utf-8"), re.M))
+    passed = set(re.findall(r"^PASS ([RTAGWLV]\d+):", output, re.M))
     missing, unknown = sorted(rules - passed), sorted(passed - rules)
     if "PASS before: the screen size" not in output:
         raise SystemExit("Contract: no test for the screen size")
@@ -50,7 +50,7 @@ def test(core, compiler, sanitize):
         raise SystemExit("design.svg is out of date: run python3 tools/build_yuana3d.py design")
     extra = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if sanitize else []
     flags = ["-std=c++17", "-O2", *extra, "-I", HOST, "-isystem", core]
-    names = ("rules_test", "drawings_test", "walk_drawings_test", "walk_test", "app_test")
+    names = ("rules_test", "drawings_test", "walk_drawings_test", "walk_test", "view_test", "app_test")
     own = [*sorted(APP.glob("*.cpp")), BAND, HOST / "host.cpp", *(TESTS / (n + ".cpp") for n in names)]
     objects = compile_all(compiler, flags, core_sources(core) + own, BUILD / ("sanitize" if sanitize else "native"), core)
     shared = [o for o in objects if not o.name.startswith(names)]
@@ -76,14 +76,14 @@ def test(core, compiler, sanitize):
 
 def web(core):
     compiler = shutil.which("em++") or "em++"
-    flags = ["-std=c++17", "-O2", "-I", HOST, "-isystem", core]
+    flags = ["-std=c++17", "-O3", "-I", HOST, "-isystem", core]
     sources = core_sources(core) + sorted(APP.glob("*.cpp")) + [BAND, HOST / "host.cpp", HOST / "browser.cpp"]
     objects = compile_all(compiler, flags, sources, BUILD / "web-objects", core)
     engine = BUILD / "engine.js"
     # The list of objects is too long for one command on some systems.
     listed = BUILD / "web-objects.txt"
     listed.write_text("\n".join(f'"{o.as_posix()}"' for o in objects))
-    run(compiler, "-O2", f"@{listed}", "--no-entry", "-sMODULARIZE=1", "-sEXPORT_NAME=createYuana3d", "-sSINGLE_FILE=1",
+    run(compiler, "-O3", f"@{listed}", "--no-entry", "-sMODULARIZE=1", "-sEXPORT_NAME=createYuana3d", "-sSINGLE_FILE=1",
         "-sENVIRONMENT=web", "-sALLOW_MEMORY_GROWTH=1", "-sINITIAL_MEMORY=67108864", "-sMAXIMUM_MEMORY=268435456",
         "-sSTACK_SIZE=1048576", "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPU16,HEAP16", "-lm", "-o", engine)
 

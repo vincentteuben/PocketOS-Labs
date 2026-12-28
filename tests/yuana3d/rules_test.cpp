@@ -327,7 +327,7 @@ void tracks() {
     CHECK( most < MOST_THINGS ); // Never full, so nothing was left out.
     pass( "T2: at least 64 steps between two rows" );
     pass( "T4: a run begins with a crab, a rock, a log and a net" );
-    pass( "T5: at most 192 things, and nothing new nearby" );
+    pass( "T5: at most 320 things, and nothing new nearby" );
 }
 
 } // namespace

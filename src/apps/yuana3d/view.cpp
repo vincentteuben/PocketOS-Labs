@@ -10,7 +10,7 @@
 namespace yuana3d {
 namespace {
 
-constexpr float TURN = 6.2831853f, FAR = 118, SEA_LEVEL = -0.35f;
+constexpr float TURN = 6.2831853f, SEA_LEVEL = -0.35f;
 
 struct Look { uint32_t top, low, tint, sand, land, sea; float night; };
 constexpr Look LOOKS[PLACES]{
@@ -43,8 +43,6 @@ uint16_t pack( float r, float g, float b ) {
     const auto whole = []( float v ) { return uint32_t( std::clamp( v, 0.0f, 255.0f ) ); };
     return rgb( whole( r ) << 16 | whole( g ) << 8 | whole( b ) );
 }
-
-int haze_at( float z ) { return std::clamp( int( ( z - 30 ) / 11 ), 0, HAZE - 1 ); }
 
 } // namespace
 
@@ -138,7 +136,8 @@ void View::mix_colours( float metres ) {
         const auto lit = [&]( float value, float tinted ) { return value * mix( from ? mix( 1, tinted / 255, 0.4f ) : tinted / 255, 1, glow ); };
         c = { lit( c.r, tint.r ), lit( c.g, tint.g ), lit( c.b, tint.b ) };
         for ( int haze = 0; haze < HAZE; ++haze ) {
-            const float far = float( haze ) / float( HAZE - 1 ) * 0.8f * ( 1 - glow * night_ * 0.7f );
+            const float t = float( haze ) / float( HAZE - 1 );
+            const float far = t * ( 1 - glow * night_ * 0.7f * ( 1 - t ) );
             table_[haze * TABLE_W + paint] = pack( mix( c.r, sky_low_.r, far ), mix( c.g, sky_low_.g, far ), mix( c.b, sky_low_.b, far ) );
         }
     }
@@ -189,7 +188,7 @@ void View::sky() {
         for ( int i = 0; i < w_; ++i ) out[i] = ( i + row ) & 1 ? one : two;
     }
 
-    const float unit = float( std::min( w_, h_ ) ) / 540, slide = free_ ? -turn_ * float( h_ ) * 1.2f : -curve_ * 60000 * unit;
+    const float unit = float( std::min( w_, h_ ) ) / 540, slide = free_ ? -turn_ * float( h_ ) * 1.2f : -curve_ * 132000 * unit;
     if ( night_ > 0.02f )
         for ( uint32_t i = 0; i < 90; ++i ) {
             const uint32_t n = hash( i + 7 );
@@ -241,7 +240,6 @@ void View::ground( const Game& game ) {
         { -2.8f, 2.8f, Path, PathDark, false, false }, { 2.8f, 8, Sand, SandLight, false, false }, { 8, 30, Land, LandDark, false, false }, { 30, 190, Land, Land, false, false },
     };
 
-    light_.flat_shading = false;
     const int pieces = int( FAR / PIECE ) + 4;
     const bool back = std::cos( camera_.rotate.y ) < 0;
     for ( int i = 0; i < pieces; ++i ) {
@@ -261,15 +259,13 @@ void View::ground( const Game& game ) {
             const Spot3 inside{ 0, -50, z0 };
             mesh.quad( a, b, c, d, piece & 1 ? s.odd : s.even, &inside );
         }
-        const fenix::texture_t colours{ table_ + haze * TABLE_W, TABLE_W, TABLE_W, 1 };
-        fenix::fenix3d_render_model( light_, target_, { uint32_t( mesh.faces.size() ), mesh.faces.data(), {} }, &colours, camera_ );
+        painter_.put( mesh, {}, haze, false, false );
     }
-    light_.flat_shading = true;
 }
 
 // `at` is seen from Yuana; the world bends away under it.
 // `whole` turns the figure once more around its upright line, after its own turns.
-void View::put( const Mesh& mesh, Spot3 at, Spot3 turn, Spot3 size, float whole ) {
+void View::put( const Mesh& mesh, Spot3 at, Spot3 turn, Spot3 size, float whole, bool lit ) {
     float far = at.z;
     if ( free_ ? !seen( at, mesh.reach * std::max( { size.x, size.y, size.z } ), far ) : at.z < camera_.pos.z - 3 && std::cos( camera_.rotate.y ) > 0 ) return;
     fenix::transformation_t t;
@@ -285,12 +281,11 @@ void View::put( const Mesh& mesh, Spot3 at, Spot3 turn, Spot3 size, float whole 
     }
     t.rotate = { turn.x, turn.y, turn.z };
     t.scale = { size.x, size.y, size.z };
-    const fenix::texture_t colours{ table_ + haze_at( far ) * TABLE_W, TABLE_W, TABLE_W, 1 };
-    fenix::fenix3d_render_model( light_, target_, { uint32_t( mesh.faces.size() ), mesh.faces.data(), t }, &colours, camera_, depth_.data(), depth_.size() );
+    painter_.put( mesh, t, haze_at( far ), lit, true );
 }
 
 void View::shadow( float x, float z, float w, float l ) {
-    if ( z > 60 || z < -8 ) return;
+    if ( z > FAR || z < -8 ) return;
     if ( shade_.faces.empty() ) {
         const Spot3 inside{ 0, -1, 0 };
         for ( int i = 0; i < 10; ++i ) {
@@ -301,10 +296,7 @@ void View::shadow( float x, float z, float w, float l ) {
     fenix::transformation_t t;
     t.translate = { x + bend_x( z ), 0.01f + bend_y( z ), z };
     t.scale = { w, 1, l };
-    const fenix::texture_t colours{ table_ + haze_at( z ) * TABLE_W, TABLE_W, TABLE_W, 1 };
-    light_.flat_shading = false;
-    fenix::fenix3d_render_model( light_, target_, { uint32_t( shade_.faces.size() ), shade_.faces.data(), t }, &colours, camera_ );
-    light_.flat_shading = true;
+    painter_.put( shade_, t, haze_at( z ), false, false );
 }
 
 // What stands beside the way depends only on the place, so it is always the same walk.
@@ -347,12 +339,12 @@ void View::scenery( const Game& game ) {
 
 void View::things( const Game& game ) {
     const float finish = float( FINISH - game.way ) / 1000;
-    if ( finish < FAR - 8 ) put( shapes_.arch, { 0, 0, finish } );
+    if ( finish < FAR ) put( shapes_.arch, { 0, 0, finish } );
     for ( const bool only_shadow : { true, false } )
         for ( const Thing& thing : game.things ) {
             if ( thing.kind == Kind::None ) continue;
             const float z = float( thing.at - game.way ) / 1000, x = float( thing.lane * LANE ) / 1000;
-            if ( z > FAR - 8 ) continue;
+            if ( z > FAR ) continue;
             const float beat = float( time_ ) * 0.16f + float( thing.at % 1000 );
             const uint32_t n = hash( uint32_t( thing.at ) );
             switch ( thing.kind ) {
@@ -458,12 +450,12 @@ void View::draw( uint16_t* pixels, const Game& game ) {
     target( pixels );
     free_ = false;
     metres_ = float( game.way ) / 1000;
-    curve_ = 0.0011f * std::sin( metres_ / 95 ) * ( 1 - face_ );
+    curve_ = 0.0005f * std::sin( metres_ / 95 ) * ( 1 - face_ );
     mix_colours( metres_ );
 
     // Behind her and a little above. A screen that stands up needs more distance to show three lanes.
     const float x = float( game.x ) / 1000, y = float( game.y ) / 1000;
-    const float upright = std::clamp( 1.25f - float( w_ ) / float( h_ ), 0.0f, 0.75f );
+    const float upright = this->upright();
     const float shake = shake_ ? 0.05f * float( shake_ ) / 22 * std::sin( float( shake_ ) * 2.3f ) : 0;
     camera_.pos = { x * 0.72f + shake, 2.75f + 2.6f * upright + y * 0.25f + shake, -4.3f - 4.2f * upright };
     camera_.rotate = { 0.2f + 0.07f * upright, 0, 0 };
@@ -475,6 +467,7 @@ void View::draw( uint16_t* pixels, const Game& game ) {
     }
 
     std::fill( depth_.begin(), depth_.end(), 1e9f );
+    painter_.begin( target_, camera_, light_, table_, depth_ );
     sky();
     ground( game );
     const float far = 1 - std::min( 0.5f, y * 0.25f );
@@ -482,6 +475,7 @@ void View::draw( uint16_t* pixels, const Game& game ) {
     scenery( game );
     things( game );
     yuana( game );
+    painter_.flush();
     sparks();
 }
 

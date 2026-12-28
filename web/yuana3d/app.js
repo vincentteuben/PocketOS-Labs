@@ -125,7 +125,7 @@
 
     // Keys as on a USB keyboard. Only the keys of the game are taken from the page.
     const KEYS = { ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, Space: 44, Enter: 40, Escape: 41,
-        KeyA: 4, KeyD: 7, KeyM: 16, KeyP: 19, KeyS: 22, KeyW: 26 };
+        KeyA: 4, KeyD: 7, KeyE: 8, KeyF: 9, KeyQ: 20, KeyR: 21, KeyM: 16, KeyP: 19, KeyS: 22, KeyW: 26 };
     const key = down => event => {
         // A Mac tells nothing about keys that come up while Command is down.
         if (event.key === "Meta") for (const code of Object.values(KEYS)) engine._yuana3d_key(code, 0);
@@ -165,7 +165,7 @@
         const buttons = pad && document.hasFocus() ? PAD.reduce((sum, from, bit) => sum | (pad.buttons[from]?.pressed ? 1 << bit : 0), 0) : 0;
         // A browser counts down as positive, PocketOS counts up.
         const stick = axis => pad && document.hasFocus() ? Math.round((pad.axes[axis] || 0) * 32767) : 0;
-        engine._yuana3d_pad(pad ? 1 : 0, buttons, stick(0), -stick(1));
+        engine._yuana3d_pad(pad ? 1 : 0, buttons, stick(0), -stick(1), stick(2), -stick(3));
     };
 
     // A phone that is turned gets a picture of the other shape, but never in the middle of a run.

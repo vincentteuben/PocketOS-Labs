@@ -25,7 +25,7 @@ enum Paint : uint8_t {
     PAINTS
 };
 
-constexpr int TABLE_W = 64, HAZE = 8;
+constexpr int TABLE_W = 64, HAZE = 16;
 static_assert( PAINTS < TABLE_W );
 
 struct Spot3 { float x, y, z; };
@@ -33,6 +33,10 @@ struct Spot3 { float x, y, z; };
 struct Mesh {
     std::vector<fenix::triangle_face_t> faces;
     float reach = 0; // The point furthest from the middle.
+    // For a figure that stays as it is: every corner once, and which three each face has.
+    std::vector<fenix::vertex_3d_t> points;
+    std::vector<uint32_t> corners;
+    void share();
 
     // Seen from both sides when there is no inside.
     void triangle( Spot3 a, Spot3 b, Spot3 c, Paint paint, const Spot3* inside = nullptr );

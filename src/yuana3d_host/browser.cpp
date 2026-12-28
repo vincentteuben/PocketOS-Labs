@@ -28,8 +28,8 @@ EMSCRIPTEN_KEEPALIVE uint32_t yuana3d_frames() { return yuana3d_host::frames(); 
 EMSCRIPTEN_KEEPALIVE const int16_t* yuana3d_pcm() { return yuana3d_host::pull(); }
 EMSCRIPTEN_KEEPALIVE void yuana3d_finger( uint32_t id, int x, int y, int down ) { yuana3d_host::finger( id, x, y, down != 0 ); }
 EMSCRIPTEN_KEEPALIVE void yuana3d_key( int code, int down ) { yuana3d_host::key( uint16_t( code ), down != 0 ); }
-EMSCRIPTEN_KEEPALIVE void yuana3d_pad( int there, uint32_t buttons, int left_x, int left_y ) {
-    yuana3d_host::pad( there != 0, buttons, left_x, left_y );
+EMSCRIPTEN_KEEPALIVE void yuana3d_pad( int there, uint32_t buttons, int left_x, int left_y, int right_x, int right_y ) {
+    yuana3d_host::pad( there != 0, buttons, left_x, left_y, right_x, right_y );
 }
 EMSCRIPTEN_KEEPALIVE void yuana3d_let_go() { yuana3d_host::let_go(); }
 
@@ -52,6 +52,7 @@ EMSCRIPTEN_KEEPALIVE int yuana3d_walk( int part ) {
     const auto& w = yuana3d::walk();
     return part == 0 ? w.at.x : part == 1 ? w.at.y : part == 2 ? w.at.z : w.mangoes;
 }
+EMSCRIPTEN_KEEPALIVE double yuana3d_turned() { return yuana3d::view_turned(); }
 EMSCRIPTEN_KEEPALIVE int yuana3d_record() { return int( yuana3d::record().metres ); }
 EMSCRIPTEN_KEEPALIVE int yuana3d_save_failed() { return yuana3d::save_failed(); }
 

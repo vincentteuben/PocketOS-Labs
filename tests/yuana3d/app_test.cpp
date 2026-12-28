@@ -12,6 +12,7 @@
 #include "../../src/yuana3d_host/host.h"
 #include "pocketos/contracts/Audio.h"
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -254,12 +255,13 @@ void sticks() {
     CHECK( walk().at.x > from.x + 800 && walk().at.z > from.z + 800 );
     // The other hand jumps while the first keeps walking.
     from = walk().at;
-    yuana3d_host::finger( 2, W * 4 / 5, y, true );
+    const int u = std::min( W, H ), jump_x = W - 76 * u / 540, jump_y = H - 98 * u / 540; // The middle of the button.
+    yuana3d_host::finger( 2, jump_x, jump_y, true );
     tick( 3 );
     CHECK( walk().in_air() );
     tick( 10 );
     CHECK( far( from, walk().at ) > 1000 );
-    yuana3d_host::finger( 2, W * 4 / 5, y, false );
+    yuana3d_host::finger( 2, jump_x, jump_y, false );
     yuana3d_host::finger( 1, x, y - H / 6, false );
     tick( 50 );
     from = walk().at;
@@ -289,6 +291,57 @@ void sticks() {
     yuana3d_host::pad( true, 0, 0, 0 );
     tick( 20 );
     CHECK( screen() == Screen::Walk && yuana3d_host::home_state() == 0 );
+    CHECK( walk().load( LEVELS[0] ) );
+    yuana3d_host::pad( false, 0, 0, 0 );
+    tick( 620 ); // The keys are long ago: the left side is a stick again.
+    // Elsewhere on the right a drag turns the camera and does not jump; a tap jumps.
+    const int side = W * 3 / 4, up = H * 2 / 5;
+    float looks = view_turned();
+    const float tilts = view_tilted();
+    yuana3d_host::finger( 3, side, up, true );
+    tick( 2 );
+    yuana3d_host::finger( 3, side - u / 5, up + u / 5, true );
+    tick( 3 );
+    CHECK( view_turned() > looks + 0.4f && view_tilted() > tilts + 0.3f && walk().ground );
+    yuana3d_host::finger( 3, side - u / 5, up + u / 5, false );
+    tick( 3 );
+    CHECK( walk().ground );
+    yuana3d_host::finger( 4, side, up, true );
+    tick( 3 );
+    yuana3d_host::finger( 4, side, up, false );
+    tick( 3 );
+    CHECK( walk().in_air() );
+    tick( 60 );
+    // Forward is where the camera looks now.
+    looks = view_turned();
+    from = walk().at;
+    yuana3d_host::pad( true, 0, 0, 32000 );
+    tick( 30 );
+    yuana3d_host::pad( true, 0, 0, 0 );
+    CHECK( std::fabs( std::remainder( std::atan2( float( walk().at.x - from.x ), float( walk().at.z - from.z ) ) - looks, 6.2831853f ) ) < 0.2f );
+    // The right stick and the keys turn it too.
+    yuana3d_host::pad( true, 0, 0, 0, -32000, 0 );
+    tick( 20 );
+    yuana3d_host::pad( true, 0, 0, 0, 0, 0 );
+    CHECK( std::remainder( view_turned() - looks, 6.2831853f ) < -0.5f );
+    looks = view_turned();
+    yuana3d_host::key( 8, true ); // E
+    tick( 20 );
+    yuana3d_host::key( 8, false );
+    CHECK( std::remainder( view_turned() - looks, 6.2831853f ) > 0.5f );
+    yuana3d_host::pad( false, 0, 0, 0 );
+    tick( 30 );
+    // While keys walk, a mouse turns the camera on the left side as well.
+    press( DOWN );
+    tick( 30 );
+    looks = view_turned();
+    yuana3d_host::finger( 5, W / 4, up, true );
+    tick( 2 );
+    yuana3d_host::finger( 5, W / 4 + u / 5, up, true );
+    tick( 3 );
+    yuana3d_host::finger( 5, W / 4 + u / 5, up, false );
+    tick( 3 );
+    CHECK( view_turned() < looks - 0.4f && walk().ground );
     pass( "A8: a stick for one thumb, a jump for the other, and keys and a gamepad" );
     yuana3d_host::pad( false, 0, 0, 0 );
 }

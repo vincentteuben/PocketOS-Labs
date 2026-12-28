@@ -25,13 +25,14 @@ namespace {
 
 // USB HID numbers of the keys.
 enum Key : uint16_t {
-    KeyA = 4, KeyD = 7, KeyM = 16, KeyP = 19, KeyS = 22, KeyW = 26, KeyEnter = 40, KeyEscape = 41, KeySpace = 44,
+    KeyA = 4, KeyD = 7, KeyE = 8, KeyF = 9, KeyM = 16, KeyP = 19, KeyQ = 20, KeyR = 21, KeyS = 22, KeyW = 26, KeyEnter = 40, KeyEscape = 41, KeySpace = 44,
     KeyRight = 79, KeyLeft = 80, KeyDown = 81, KeyUp = 82
 };
 
 constexpr int MAX_FINGERS = 8;
 constexpr int MOST_STEPS = 4; // In one picture; a slow moment makes the game slow, not wild.
 constexpr float STICK = 62; // Units from the middle to the edge.
+constexpr float LOOK = 0.0055f, LOOK_FAST = 0.045f; // The camera: radians for each unit of a drag, and for each step of a key.
 constexpr int SWIPE = 30; // Units; a shorter way is a tap.
 constexpr uint16_t WHITE = 0xffff, YELLOW = rgb( 0xffe27a ), DARK = rgb( 0x123440 );
 
@@ -157,10 +158,14 @@ void begin() {
 
 // -- Hands.
 
+struct Box { float x, y, w, h; };
+
 struct Hands {
     Press press;
     float stick_x = 0, stick_y = 0; // To the right and forward, up to 1.
     bool jump = false; // In a free level.
+    float drag_x = 0, drag_y = 0; // The camera: a drag in units,
+    float look_x = 0, look_y = 0; // and a key or a stick that is held, up to 1.
     bool go = false, back = false, mute = false, tap = false;
     int x = 0, y = 0;
 };
@@ -172,11 +177,13 @@ struct Finger {
     float x = 0, y = 0; // Where the swipe begins.
     int last_x = 0, last_y = 0, side = 0, up = 0; // The swipe that already counted goes on this way.
     int still = 0, age = 0;
-    bool stick = false;
+    bool stick = false, look = false, taps = false; // In a free level: walks, turns the camera, and may still be a tap.
     float from_x = 0, from_y = 0;
 };
 Finger fingers[MAX_FINGERS];
 uint32_t old_pad = 0;
+bool steered = false; // The player knows how to turn the camera.
+int keys_walk = 0; // Pictures since the keys walked: until then a mouse only turns the camera.
 bool hands_new = true; // What is down already when the app opens does not count.
 
 int read_fingers( PocketOSAppContext& c, Touch::Contact* contacts ) {
@@ -185,6 +192,8 @@ int read_fingers( PocketOSAppContext& c, Touch::Contact* contacts ) {
     contacts[0] = { 1, c.service_int( "INPUT", "x" ), c.service_int( "INPUT", "y" ) };
     return 1;
 }
+
+Box jump_box() { return { wide() - 128, high() - 150, 104, 104 }; }
 
 bool on_pause_button( int x, int y ) { return x > screen_w - px( 84 ) && y < px( 84 ); }
 
@@ -237,12 +246,16 @@ Hands read_hands( PocketOSAppContext& c ) {
         const auto held = [&]( Key one, Key two ) { return keyboard->is_down( one ) || keyboard->is_down( two ) ? 1.0f : 0.0f; };
         hands.stick_x = held( KeyRight, KeyD ) - held( KeyLeft, KeyA );
         hands.stick_y = held( KeyUp, KeyW ) - held( KeyDown, KeyS );
+        hands.look_x = held( KeyE, KeyE ) - held( KeyQ, KeyQ );
+        hands.look_y = held( KeyR, KeyR ) - held( KeyF, KeyF );
+        keys_walk = now == Screen::Walk && ( hands.stick_x != 0 || hands.stick_y != 0 ) ? 600 : std::max( 0, keys_walk - 1 );
     }
 
     Gamepad::State pad{};
     if ( gamepad && gamepad->get( pad ) ) {
         uint32_t held = pad.buttons;
         if ( std::abs( pad.left_x ) + std::abs( pad.left_y ) > 6000 ) hands.stick_x = float( pad.left_x ) / 32767, hands.stick_y = float( pad.left_y ) / 32767;
+        if ( std::abs( pad.right_x ) + std::abs( pad.right_y ) > 6000 ) hands.look_x = float( pad.right_x ) / 32767, hands.look_y = -float( pad.right_y ) / 32767;
         if ( held & Gamepad::Left ) hands.stick_x = -1;
         if ( held & Gamepad::Right ) hands.stick_x = 1;
         if ( held & Gamepad::Down ) hands.stick_y = -1;
@@ -274,6 +287,15 @@ Hands read_hands( PocketOSAppContext& c ) {
                 f->last_x = contact.x, f->last_y = contact.y;
                 continue;
             }
+            if ( f->look ) {
+                if ( std::hypot( float( contact.x ) - f->from_x, float( contact.y ) - f->from_y ) > float( px( 12 ) ) ) f->taps = false;
+                ++f->age;
+                if ( !f->taps ) {
+                    hands.drag_x += float( contact.x - f->last_x ) / unit(), hands.drag_y += float( contact.y - f->last_y ) / unit();
+                    f->last_x = contact.x, f->last_y = contact.y;
+                }
+                continue;
+            }
             move_finger( *f, contact.x, contact.y, press );
             continue;
         }
@@ -288,18 +310,24 @@ Hands read_hands( PocketOSAppContext& c ) {
         f->idle = hands_new || now != Screen::Play || on_pause_button( contact.x, contact.y );
         if ( hands_new ) continue;
         if ( now == Screen::Walk && !on_pause_button( contact.x, contact.y ) ) {
-            // The left side is the stick, wherever the thumb lands; the right side jumps.
+            // The left side is the stick, wherever the thumb lands. The right side turns the camera; its button and a tap jump.
             const bool taken = std::any_of( std::begin( fingers ), std::end( fingers ), []( const Finger& one ) { return one.there && one.stick; } );
-            f->stick = !taken && contact.x < screen_w / 2;
+            f->stick = !taken && !keys_walk && contact.x < screen_w / 2;
             f->from_x = f->x, f->from_y = f->y;
-            if ( !f->stick ) hands.jump = true;
+            const Box jump = jump_box();
+            const bool on_jump = !keys_walk && std::hypot( f->x / unit() - jump.x - 52, f->y / unit() - jump.y - 52 ) < 66;
+            f->look = !f->stick;
+            f->taps = f->look && !on_jump;
+            hands.jump = hands.jump || ( f->look && on_jump );
         }
-        hands.tap = used_finger = true;
+        hands.tap = true;
+        used_finger = !keys_walk || now != Screen::Walk; // A mouse needs no buttons on the screen.
         hands.x = contact.x, hands.y = contact.y;
     }
     for ( Finger& f : fingers ) {
         if ( !f.there || f.seen ) continue;
         if ( !f.idle && !f.fired && f.age < 24 ) press.jump = true; // A tap.
+        if ( f.look && f.taps && f.age < 24 ) hands.jump = true;
         f.there = false;
     }
     for ( Finger& f : fingers ) {
@@ -336,8 +364,6 @@ void words( PocketOSAppContext& c, float x, float y, float size, const char* tex
     if ( edge ) c.text_at_height( left + std::max( 1, h / 14 ), top + std::max( 1, h / 12 ), FONT, h, DARK, text );
     c.text_at_height( left, top, FONT, h, colour, text );
 }
-
-struct Box { float x, y, w, h; };
 
 bool inside( const Box& box, const Hands& hands ) {
     return hands.tap && hands.x >= px( box.x ) && hands.x < px( box.x + box.w ) && hands.y >= px( box.y ) && hands.y < px( box.y + box.h );
@@ -424,6 +450,7 @@ void draw_choice( PocketOSAppContext& c ) {
 const char* walk_hint() {
     if ( opened ) return "De vuurtoren is open!";
     if ( since < 260 ) return LEVELS[level_now].hint;
+    if ( level_now == 0 && since < 620 && !steered ) return used_finger ? "Veeg rechts om rond te kijken" : "Sleep met de muis om rond te kijken";
     if ( stroll.liana >= 0 ) return used_finger ? "Duw mee met de zwaai, tik rechts: loslaten" : "Duw mee met de zwaai, spatie: loslaten";
     if ( stroll.slide >= 0 || best.levels[level_now].seconds ) return nullptr;
     for ( const Item& item : stroll.items ) {
@@ -462,7 +489,7 @@ void ring( PocketOSAppContext& c, float x, float y, float r ) {
 
 void draw_touch( PocketOSAppContext& c ) {
     if ( !used_finger ) return;
-    const Box jump{ wide() - 128, high() - 150, 104, 104 };
+    const Box jump = jump_box();
     c.ui_fill_circle( px( jump.x + 52 ), px( jump.y + 52 ), px( 52 ), rgb( 0x1d4a5a ) );
     ring( c, jump.x + 52, jump.y + 52, 52 );
     c.fill_triangle( px( jump.x + 52 ), px( jump.y + 26 ), px( jump.x + 26 ), px( jump.y + 62 ), px( jump.x + 78 ), px( jump.y + 62 ), WHITE );
@@ -549,6 +576,7 @@ void draw_words( PocketOSAppContext& c ) {
         words( c, middle, box.y + 106, 22, roams ? "Lopen: linkerduim of pijltjes" : "Opzij: veeg of pijltjes", WHITE, 1, false );
         words( c, middle, box.y + 140, 22, roams ? "Springen: tik rechts of spatie" : "Springen: tik, veeg omhoog of spatie", WHITE, 1, false );
         words( c, middle, box.y + 174, 22, roams ? "Liaan: spring erheen, spring weer los" : "Duiken: veeg omlaag of pijltje omlaag", WHITE, 1, false );
+        if ( roams ) words( c, middle, box.y + 208, 22, "Camera: veeg rechts, of Q E R F", WHITE, 1, false );
         button( c, choice( 0 ), "Verder", true );
         button( c, choice( 1 ), "Stoppen", false );
         sound_button( c );
@@ -658,7 +686,11 @@ void step_walk( PocketOSAppContext& c, const Hands& hands, int steps ) {
         show( Screen::Paused );
         return;
     }
+    if ( hands.drag_x != 0 || hands.look_x != 0 ) steered = true;
+    // The world comes along with the finger.
+    view.steer( -hands.drag_x * LOOK, hands.drag_y * LOOK );
     for ( int i = 0; i < steps; ++i ) {
+        view.steer( hands.look_x * LOOK_FAST, hands.look_y * LOOK_FAST * 0.45f );
         // Forward is where the camera looks.
         const float x = hands.stick_x, y = hands.stick_y, s = std::sin( view.turned() ), co = std::cos( view.turned() );
         Hold hold;
@@ -853,6 +885,8 @@ bool is_control( int x, int y ) {
 Screen screen() { return now; }
 Game& game() { return play; }
 Walk& walk() { return stroll; }
+float view_turned() { return view.turned(); }
+float view_tilted() { return view.tilted(); }
 int level() { return level_now; }
 bool roaming() { return roams; }
 const Record& record() { return best; }

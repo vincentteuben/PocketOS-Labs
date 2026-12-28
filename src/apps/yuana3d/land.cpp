@@ -13,12 +13,14 @@
 namespace yuana3d {
 namespace {
 
-constexpr float TURN = 6.2831853f, SEA_LEVEL = -0.35f, FAR = 100;
+constexpr float TURN = 6.2831853f, SEA_LEVEL = -0.35f;
 
 float metres( int mm ) { return float( mm ) / 1000; }
 Spot3 metres( const Point& p ) { return { metres( p.x ), metres( p.y ), metres( p.z ) }; }
+constexpr float LOWEST = 0.07f, HIGHEST = 1.1f; // How far the camera can look down.
+constexpr int HOLD = 120;
+
 float wrap( float angle ) { return std::remainder( angle, TURN ); }
-int haze_at( float far ) { return std::clamp( int( ( far - 30 ) / 11 ), 0, HAZE - 1 ); }
 
 } // namespace
 
@@ -30,8 +32,9 @@ bool View::seen( Spot3 at, float reach, float& far ) const {
     const float side = dx * cy - dz * sy, ahead = dx * sy + dz * cy;
     const float up = dy * cx + ahead * sx;
     far = ahead * cx - dy * sx;
+    if ( everything_ ) return far <= FAR;
     if ( far < -reach || far > FAR ) return false;
-    const float high = 0.5f * camera_.sensor_height / camera_.focal_length, wide = high * float( w_ ) / float( h_ );
+    const float high = camera_.sensor_height / camera_.focal_length, wide = high * float( w_ ) / float( h_ );
     const float front = std::max( far, 0.0f );
     return std::fabs( side ) < front * wide + reach * ( 1 + wide ) && std::fabs( up ) < front * high + reach * ( 1 + high );
 }
@@ -40,7 +43,7 @@ bool View::seen( Spot3 at, float reach, float& far ) const {
 bool View::hides( Spot3 at ) const {
     const float dx = at.x - camera_.pos.x, dz = at.z - camera_.pos.z;
     const float side = dx * std::cos( turn_ ) - dz * std::sin( turn_ ), ahead = dx * std::sin( turn_ ) + dz * std::cos( turn_ );
-    return ahead > -1 && ahead < back_ - 0.4f && std::fabs( side ) < 1.6f;
+    return ahead > -1 && ahead < behind().back - 0.4f && std::fabs( side ) < 1.6f;
 }
 
 
@@ -71,6 +74,7 @@ void View::build( const Walk& walk ) {
                 block.mesh.quad( { x - ax, 0, z - az }, { x + ax, 0, z + az }, { x + ax, edge, z + az }, { x - ax, edge, z - az }, green ? LandDark : WetSand, &middle );
                 if ( down < edge ) block.mesh.quad( { x - ax, edge, z - az }, { x + ax, edge, z + az }, { x + ax, down, z + az }, { x - ax, down, z - az }, Cliff, &middle );
             }
+            block.mesh.share();
             land_.push_back( std::move( block ) );
         }
 
@@ -91,8 +95,67 @@ void View::build( const Walk& walk ) {
             const float floor = std::max( -1.0f, metres( walk.floor_at( here.x, here.z ) ) );
             if ( metres( here.y ) - floor > 0.4f ) block.mesh.tube( { point( from, 0, 0 ).x, floor - block.at.y, point( from, 0, 0 ).z }, 0.13f, point( from, 0, 0 ), 0.1f, Pole, 6 );
         }
+        block.mesh.share();
         chute_.push_back( std::move( block ) );
     }
+}
+
+
+// Islands of our own around the level: she cannot go there, but there is always something to see.
+void View::build_around( const Walk& walk ) {
+    islets_.clear();
+    props_.clear();
+    const Level& level = *walk.level;
+    const float half_x = metres( level.columns * CELL ) / 2, half_z = metres( level.rows * CELL ) / 2;
+    uint32_t seed = uint32_t( level.columns * 977 + level.rows * 131 + level.look );
+    const auto chance = [&] {
+        seed = seed * 1664525u + 1013904223u;
+        return float( seed >> 16 & 1023 ) / 1023;
+    };
+    constexpr int NEAR = 9, ALL = 19;
+    for ( int i = 0; i < ALL; ++i ) {
+        const bool hill = i == ALL - 1, near = i < NEAR;
+        const float angle = hill ? 2.2f : TURN * ( float( near ? i : i - NEAR ) + ( near ? 0.2f : 0.6f ) + 0.5f * chance() ) / float( near ? NEAR : ALL - 1 - NEAR );
+        const float wide = hill ? 34 : near ? 5 + 5 * chance() : 11 + 9 * chance(), tall = hill ? 26 : wide * ( 0.15f + 0.3f * chance() );
+        const float s = std::sin( angle ), c = std::cos( angle );
+        const float border = std::min( half_x / std::max( 0.01f, std::fabs( s ) ), half_z / std::max( 0.01f, std::fabs( c ) ) );
+        const float away = border + wide * 1.3f + ( hill ? 95 : near ? 9 + 14 * chance() : 48 + 45 * chance() );
+        Islet one;
+        one.wide = wide;
+        one.at = { half_x + s * away, 0, half_z + c * away };
+        // A beach, a slope and a top, each a ring of corners that is not quite round.
+        constexpr int SIDES = 11;
+        const float rings[4][2]{ { 1, SEA_LEVEL }, { 0.8f, 0.25f }, { hill ? 0.42f : 0.5f, tall * 0.62f }, { hill ? 0.1f : 0.2f, tall } };
+        float bump[SIDES];
+        for ( float& b : bump ) b = 0.86f + 0.14f * chance();
+        const auto point = [&]( int ring, int side ) {
+            const float a = TURN * float( side % SIDES ) / SIDES, r = wide * rings[ring][0] * bump[side % SIDES];
+            return Spot3{ std::cos( a ) * r, rings[ring][1], std::sin( a ) * r };
+        };
+        const Spot3 inside{ 0, -40, 0 }, top{ 0, tall * 1.04f, 0 };
+        for ( int side = 0; side < SIDES; ++side ) {
+            for ( int ring = 0; ring < 3; ++ring )
+                one.land.quad( point( ring, side ), point( ring, side + 1 ), point( ring + 1, side + 1 ), point( ring + 1, side ), ring ? side % 2 ? Land : LandDark : side % 2 ? Sand : SandLight, &inside );
+            one.land.triangle( point( 3, side ), point( 3, side + 1 ), top, Land, &inside );
+        }
+        one.land.share();
+        // Trees and houses on the beach and the first slope.
+        for ( int k = 0; !hill && k < ( near ? 4 : 5 ); ++k ) {
+            const float a = TURN * ( float( k ) + 0.7f * chance() ) / ( near ? 4 : 5 ), n = chance();
+            const float r = 0.72f, y = 0.25f;
+            const bool house = !near && k == 0;
+            const Mesh* mesh = house ? &shapes_.house[i % 3] : level.look == 1 ? n < 0.5f ? &shapes_.tall_cactus : n < 0.8f ? &shapes_.divi : &shapes_.boulder
+                : n < 0.65f ? &shapes_.palm : n < 0.8f ? &shapes_.bush : &shapes_.parasol;
+            props_.push_back( { mesh, { one.at.x + std::cos( a ) * wide * r, y - 0.1f, one.at.z + std::sin( a ) * wide * r }, house ? 0 : TURN * chance(), near ? 1 + 0.3f * chance() : 1.3f + 0.4f * chance() } );
+        }
+        islets_.push_back( std::move( one ) );
+    }
+}
+
+void View::around() {
+    if ( bare_ ) return;
+    for ( const Islet& one : islets_ ) put( one.land, one.at );
+    for ( const Prop& p : props_ ) put( *p.mesh, p.at, { 0, p.turn, 0 }, { p.size, p.size, p.size } );
 }
 
 
@@ -100,17 +163,35 @@ void View::build( const Walk& walk ) {
 
 void View::open_level( const Walk& walk ) {
     build( walk );
+    build_around( walk );
     for ( Spark& s : sparks_ ) s = Spark();
     turn_ = her_turn_ = float( walk.level->turn ) * TURN / 8;
     focus_ = metres( walk.at );
     back_ = 5;
-    lift_ = 0;
+    lift_ = tilt_ = 0;
+    hand_ = 0;
     shake_ = 0;
     run_ = lean_ = squash_ = 0;
 }
 
+// The camera stands on a circle around a point above her head.
+View::Behind View::behind() const {
+    const float up = 1.35f + 1.4f * upright() + lift_, angle = std::clamp( std::atan2( up, back_ ) + tilt_, LOWEST, HIGHEST ), far = std::hypot( up, back_ );
+    return { std::cos( angle ) * far, 1.75f + std::sin( angle ) * far, angle };
+}
+
+void View::steer( float right, float up ) {
+    if ( right == 0 && up == 0 ) return;
+    turn_ = wrap( turn_ + right );
+    // Not further than the camera really goes, or the way back would seem stuck.
+    const float now = behind().angle;
+    tilt_ += std::clamp( now + up, LOWEST, HIGHEST ) - now;
+    hand_ = HOLD;
+}
+
 void View::step( const Walk& walk ) {
     ++time_;
+    if ( hand_ ) --hand_;
     if ( shake_ ) --shake_;
     const Spot3 her = metres( walk.at );
     const float speed = std::hypot( float( walk.vx ), float( walk.vz ) );
@@ -124,7 +205,8 @@ void View::step( const Walk& walk ) {
     her_turn_ += left * 0.25f;
     lean_ += ( ( walk.ground ? std::clamp( left, -1.0f, 1.0f ) * 0.3f : 0 ) - lean_ ) * 0.2f;
     const float around = wrap( wanted - turn_ );
-    if ( slides ) turn_ += around * 0.07f;
+    if ( hand_ ) {} // The hands have it.
+    else if ( slides ) turn_ += around * 0.07f;
     else if ( !hangs && speed > 30 ) turn_ += std::sin( around ) * ( std::fabs( around ) < 2.5f ? 0.016f : 0 );
 
     const float jump = std::hypot( her.x - focus_.x, her.y - focus_.y, her.z - focus_.z );
@@ -134,12 +216,12 @@ void View::step( const Walk& walk ) {
     focus_.y += ( her.y - focus_.y ) * ( slides || walk.ground ? 0.16f : 0.07f );
 
     // A hill between the camera and her: come nearer, and look from higher up.
-    const float upright = std::clamp( 1.25f - float( w_ ) / float( h_ ), 0.0f, 0.75f );
-    const float most = 5.6f + 4 * upright + ( slides ? 1.2f : hangs ? 1.8f : 0 );
+    const float upright = this->upright(), rise = behind().high - lift_ - 1.2f;
+    const float most = 6 + 4 * upright + ( slides ? 1.2f : hangs ? 1.8f : 0 );
     float free = most, above = 0;
     for ( float far = 1.5f; far <= most; far += 0.5f ) {
         const float floor = metres( walk.floor_at( int( ( focus_.x - std::sin( turn_ ) * far ) * 1000 ), int( ( focus_.z - std::cos( turn_ ) * far ) * 1000 ) ) );
-        const float line = focus_.y + 1.2f + ( 1.9f + 1.4f * upright ) * far / most;
+        const float line = focus_.y + 1.2f + rise * far / most;
         if ( floor + 0.6f < line ) continue;
         free = std::max( 3.0f, far - 0.6f );
         above = std::clamp( floor + 0.9f - line, 0.0f, 4.0f );
@@ -176,18 +258,16 @@ void View::step( const Walk& walk ) {
 void View::flat( int haze ) {
     Mesh& mesh = floor_[haze];
     if ( mesh.faces.empty() ) return;
-    const fenix::texture_t colours{ table_ + haze * TABLE_W, TABLE_W, TABLE_W, 1 };
-    fenix::fenix3d_render_model( light_, target_, { uint32_t( mesh.faces.size() ), mesh.faces.data(), {} }, &colours, camera_ );
+    painter_.put( mesh, {}, haze, false, false );
     mesh.faces.clear();
 }
 
 void View::water( const Walk& walk ) {
-    light_.flat_shading = false;
     const float s = std::sin( turn_ ), c = std::cos( turn_ );
     const Spot3 inside{ camera_.pos.x, -50, camera_.pos.z };
     // The open sea in bands, from far to near.
     for ( int haze = HAZE - 1; haze >= 0; --haze ) {
-        const float near = haze ? 30 + 11 * float( haze ) : -6, far = haze == HAZE - 1 ? 400 : 30 + 11 * float( haze + 1 ), wide = far * 1.6f + 20;
+        const float near = haze ? HAZE_FROM + HAZE_STEP * float( haze ) : -20, far = haze == HAZE - 1 ? 900 : HAZE_FROM + HAZE_STEP * float( haze + 1 ), wide = far * 1.8f + 20;
         const auto point = [&]( float ahead, float side ) { return Spot3{ camera_.pos.x + s * ahead + c * side, SEA_LEVEL, camera_.pos.z + c * ahead - s * side }; };
         floor_[haze].faces.clear();
         floor_[haze].quad( point( near, -wide ), point( near, wide ), point( far, wide ), point( far, -wide ), Sea, &inside );
@@ -207,6 +287,17 @@ void View::water( const Walk& walk ) {
             const float beat = std::sin( float( time_ ) * 0.02f + float( n >> 20 & 63 ) );
             if ( beat > 0 ) rug( float( mx + i ) * 5 + float( n >> 8 & 15 ) / 4, float( mz + j ) * 5 + float( n >> 12 & 15 ) / 4, 0.9f * beat, 0.07f, SeaLight );
         }
+    for ( const Islet& one : islets_ ) {
+        float away = 0;
+        if ( bare_ || !seen( { one.at.x, SEA_LEVEL, one.at.z }, one.wide * 1.3f, away ) ) continue;
+        for ( const bool foam : { false, true } )
+            for ( int i = 0; i < 12; ++i ) {
+                const float a = TURN * float( i ) / 12, b = TURN * float( i + 1 ) / 12, r = one.wide * ( foam ? 1.05f : 1.22f );
+                floor_[haze_at( away )].triangle( { one.at.x, SEA_LEVEL, one.at.z }, { one.at.x + std::cos( a ) * r, SEA_LEVEL, one.at.z + std::sin( a ) * r },
+                    { one.at.x + std::cos( b ) * r, SEA_LEVEL, one.at.z + std::sin( b ) * r }, foam ? Foam : ShallowLight, &inside );
+            }
+    }
+    for ( int haze = HAZE - 1; haze >= 0; --haze ) flat( haze );
     const Level& level = *walk.level;
     const float wave = 0.22f + 0.1f * std::sin( float( time_ ) * 0.04f );
     for ( const bool foam : { false, true } ) {
@@ -225,7 +316,6 @@ void View::water( const Walk& walk ) {
             }
         for ( int haze = HAZE - 1; haze >= 0; --haze ) flat( haze );
     }
-    light_.flat_shading = true;
 }
 
 void View::blocks( const std::vector<Block>& all ) {
@@ -246,9 +336,7 @@ void View::blot( const Walk& walk, float x, float z, float size, float above ) {
         }
     }
     const float small = size * ( 1 - std::min( 0.5f, above * 0.15f ) );
-    light_.flat_shading = false;
-    put( floor == 0 ? shade_ : shade_land_, { x, y + 0.04f, z }, {}, { small, 1, small } );
-    light_.flat_shading = true;
+    put( floor == 0 ? shade_ : shade_land_, { x, y + 0.04f, z }, {}, { small, 1, small }, 0, false );
 }
 
 void View::lianas( const Walk& walk ) {
@@ -334,18 +422,22 @@ void View::draw( uint16_t* pixels, const Walk& walk ) {
     metres_ = float( walk.level->look * PLACE_LENGTH + 10 );
     mix_colours( metres_ );
 
-    const float upright = std::clamp( 1.25f - float( w_ ) / float( h_ ), 0.0f, 0.75f );
     const float shake = shake_ ? 0.05f * float( shake_ ) / 22 * std::sin( float( shake_ ) * 2.3f ) : 0;
-    const float high = 3.1f + 1.4f * upright + lift_, s = std::sin( turn_ ), c = std::cos( turn_ );
-    camera_.pos = { focus_.x - s * back_ + shake, std::max( 0.4f, focus_.y + high + shake ), focus_.z - c * back_ };
+    const Behind stand = behind();
+    const float s = std::sin( turn_ ), c = std::cos( turn_ );
+    camera_.pos = { focus_.x - s * stand.back + shake, focus_.y + stand.high + shake, focus_.z - c * stand.back };
+    // Never under the ground or the water.
+    camera_.pos.y = std::max( { camera_.pos.y, 0.4f, metres( walk.floor_at( int( camera_.pos.x * 1000 ), int( camera_.pos.z * 1000 ) ) ) + 0.5f } );
     // A little above her head, so that there is room to see where she goes.
-    camera_.rotate = { std::atan2( high - 1.75f, back_ ), turn_, 0 };
-    camera_.focal_length = 43;
+    camera_.rotate = { stand.angle, turn_, 0 };
+    camera_.focal_length = 39;
     light_.light = { -0.45f, 0.8f, -0.55f };
 
     std::fill( depth_.begin(), depth_.end(), 1e9f );
+    painter_.begin( target_, camera_, light_, table_, depth_ );
     sky();
     water( walk );
+    around();
     blocks( land_ );
     blocks( chute_ );
     const float wide = metres( walk.level->columns * CELL ), deep = metres( walk.level->rows * CELL );
@@ -368,6 +460,7 @@ void View::draw( uint16_t* pixels, const Walk& walk ) {
         if ( walk.slide < 0 ) blot( walk, her.x, her.z, 0.42f, std::max( 0.0f, her.y - metres( walk.floor_at( walk.at.x, walk.at.z ) ) ) );
         yuana( pose );
     }
+    painter_.flush();
     sparks();
 }
 

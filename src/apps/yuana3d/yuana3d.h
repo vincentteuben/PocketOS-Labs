@@ -47,6 +47,7 @@ struct Record {
 Screen screen();
 Game& game();
 Walk& walk();
+float view_turned(), view_tilted(); // Of the camera in a level.
 int level(); // Counts from 0.
 bool roaming(); // In a free level, also while it is paused or over.
 const Record& record();

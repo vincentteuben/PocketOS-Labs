@@ -22,8 +22,8 @@ constexpr int FIRST_SPEED = 150, LAST_SPEED = 290; // Millimetres in one step.
 constexpr int STANDING = 1400, DUCKING = 600; // How tall she is.
 constexpr int LEAST_GAP = 64; // Steps between two rows.
 constexpr int FINISH = 1500000; // The lighthouse.
-constexpr int SIGHT = 120000, NEAREST_NEW = 100000;
-constexpr int MOST_THINGS = 192;
+constexpr int SIGHT = 220000, NEAREST_NEW = 200000;
+constexpr int MOST_THINGS = 320;
 
 enum class Kind : uint8_t { None, Mango, Crab, Rock, Log, Net };
 

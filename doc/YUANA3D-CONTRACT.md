@@ -73,6 +73,7 @@ axes, and a press to jump. The camera has its own rules below.
 | V3 | Nothing jumps into the picture of the run: a new thing begins in the colour of the haze and comes closer from there |
 | V4 | Yuana 3D prepares its triangles itself: every corner once, and nothing for what cannot be seen. The picture is the same, pixel for pixel, as when FENIX does all the work |
 | V5 | Around each level lie other islands. Whichever way she looks, there is more than sea |
+| V6 | What is left out because it lies outside the picture really lies outside it: the picture of a level is the same as when nothing is left out |
 
 ## The app (`yuana3d.h`)
 

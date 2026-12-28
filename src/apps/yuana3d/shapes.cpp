@@ -6,6 +6,8 @@
 #include "shapes.h"
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <tuple>
 
 namespace yuana3d {
 namespace {
@@ -33,6 +35,18 @@ void Mesh::triangle( Spot3 a, Spot3 b, Spot3 c, Paint paint, const Spot3* inside
     const auto point = [&]( Spot3 p ) { return fenix::triangle_point_t{ { p.x, p.y, p.z }, colour }; };
     faces.push_back( { point( a ), point( b ), point( c ), { normal.x, normal.y, normal.z } } );
     if ( !inside ) faces.push_back( { point( a ), point( b ), point( c ), { -normal.x, -normal.y, -normal.z } } );
+}
+
+void Mesh::share() {
+    points.clear();
+    corners.clear();
+    std::map<std::tuple<float, float, float>, uint32_t> known;
+    for ( const fenix::triangle_face_t& face : faces )
+        for ( const fenix::triangle_point_t& p : { face.v0, face.v1, face.v2 } ) {
+            const auto found = known.emplace( std::make_tuple( p.pos.x, p.pos.y, p.pos.z ), uint32_t( points.size() ) );
+            if ( found.second ) points.push_back( p.pos );
+            corners.push_back( found.first->second );
+        }
 }
 
 void Mesh::quad( Spot3 a, Spot3 b, Spot3 c, Spot3 d, Paint paint, const Spot3* inside ) {
@@ -253,6 +267,10 @@ void Shapes::make() {
     mangrove.ball( { 0, 8.4f, 1.6f }, { 2.5f, 0.9f, 2.4f }, Palm, 9, 5 );
     mangrove.ball( { 1.1f, 8.8f, 3 }, { 1.7f, 0.8f, 1.7f }, PalmLight, 8, 4 );
     mangrove.ball( { -1.2f, 8.2f, 3.4f }, { 1.6f, 0.8f, 1.5f }, PalmLight, 8, 4 );
+
+    for ( Mesh* mesh : { &trunk, &head, &eyes, &tail[0], &tail[1], &tail[2], &tail[3], &tail[4], &leg, &arm, &crab, &claw, &mango, &rock, &cactus, &log, &net,
+              &palm, &divi, &tall_cactus, &house[0], &house[1], &house[2], &tower, &boat, &parasol, &boulder, &bush, &mangrove, &arch } )
+        mesh->share();
 }
 
 } // namespace yuana3d
