@@ -148,3 +148,25 @@ layers, shadow receivers and AA. The real race workflow must verify all
 three profiles in both browser engines, input, actual colored frames,
 no WebGL/WebGPU and Silk pause/resume before replacing the published race.
 Physical iPad performance and visual acceptance are separate.
+
+## Same pixels, less work
+
+`tools/supertuxkart/quality/generate.py` also applies four edits to the
+STK-only copy. The shared Neverball adapter and the RC1 pin stay unchanged.
+
+- A triangle outside the view, or facing away, is dropped before clipping;
+  a fully visible triangle skips the clipper. Its shadow is recorded first.
+- A corner shared by several triangles is transformed once per draw.
+- In FAST, an opaque and untinted pixel is copied instead of blended.
+- The canvas color comes from a table of all 65,536 RGB565 values.
+
+Contract: FAST, QUALITY and QUALITY + AA keep every pixel, and the triangle
+and shadow-caster counts stay the same. `driver-fast.sh` checks facing,
+clipping, shared corners and tint against hand-written colors.
+
+Measured with a synthetic scene (31,784 drawn triangles, 800x600, one fully
+textured ground and boxes) in WASM under Node on a cloud machine, median of
+20 frames, four runs: FAST 54 to 27 ms. The two QUALITY profiles went from
+96-100 ms to 69-75 ms in six of eight medians; two stayed at 91 and 98 ms.
+The scene is untinted, which favors the copy path. The real race and a
+physical iPad are not measured.

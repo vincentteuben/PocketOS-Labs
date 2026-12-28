@@ -1,7 +1,7 @@
 """Add optional FENIX quality features to the disposable STK-only renderer.
 
 The pinned PocketOS source and the shared Neverball adapter are not edited.
-Every original FAST scan-conversion branch is retained.
+FAST keeps every pixel: its scan conversion only gains a copy for plain pixels.
 """
 from pathlib import Path
 import shutil
@@ -24,6 +24,15 @@ h.write_text(s)
 c = fenix/"fenix3d.cpp"
 s = c.read_text()
 s = edit(s, "    if(cfg.material){", '#include "quality_span.inc"\n    if(cfg.material){')
+# FAST: an opaque, untinted pixel is a copy. Blending and tinting it gives
+# the same RGB565 value, so only the arithmetic is skipped.
+s = edit(s, "        const auto coord=[](float v,int size,bool repeat){",
+         """        const bool copy=!cfg.blend&&light==65536&&cfg.red==1&&cfg.green==1&&cfg.blue==1;
+        const auto coord=[](float v,int size,bool repeat){""")
+s = edit(s, "                if(alpha<=cfg.alpha_cutoff)continue;\n                const auto lit",
+         """                if(alpha<=cfg.alpha_cutoff)continue;
+                if(copy){out[i]=raw;if(zs&&cfg.depth_write)zs[i]=z;continue;}
+                const auto lit""")
 c.write_text(s)
 for name in ("fenix_quality.h","quality_span.inc"):
     shutil.copyfile(here/name,fenix/name)
@@ -103,5 +112,57 @@ s = edit(s, 'renderer:"FENIX RGB565"};', 'renderer:"FENIX RGB565",profile,filter
 s = edit(s, "present_canvas(pixels.data(),width,height,frames,triangles);",
          "present_canvas(pixels.data(),width,height,frames,triangles,qmode,qstats.filtered,qstats.lit,qstats.casters,qstats.receivers,qstats.multitextured,qstats.fogged,qstats.aa);")
 s = edit(s, "void nb_fenix_reset(){", "void nb_fenix_reset(){qdraw={};qprev.ready=qnext.ready=false;qstats={};")
+# Same pixels, less work. These edits only skip or reuse calculations.
+# 1. A triangle fully outside one plane, or fully inside and facing away, is
+#    dropped before clipping. Fully visible triangles do not enter the clipper.
+#    Shadow casters were already recorded, so shadows do not change.
+s = edit(s, "    // Homogeneous clipping keeps off-screen and near-plane geometry bounded.\n",
+         """    unsigned oa=0,ob=0,oc=0;
+    for(int k=0;k<6;++k){
+        oa|=unsigned(!(plane(a,k)>=0))<<k;
+        ob|=unsigned(!(plane(b,k)>=0))<<k;
+        oc|=unsigned(!(plane(c,k)>=0))<<k;
+    }
+    if(oa&ob&oc)return;
+    const bool inside=!(oa|ob|oc);
+    if(inside&&enabled[GL_CULL_FACE]&&a.p[3]>0&&b.p[3]>0&&c.p[3]>0) {
+        // The same screen positions and area as the test after clipping.
+        const auto sx=[](const Vertex& v){return (v.p[0]/v.p[3]+1)*width*.5f;};
+        const auto sy=[](const Vertex& v){return (1-v.p[1]/v.p[3])*height*.5f;};
+        const float px=sx(a),py=sy(a);
+        const float area=(sx(b)-px)*(sy(c)-py)-(sy(b)-py)*(sx(c)-px);
+        const bool facing=front==GL_CCW?area<0:area>0;
+        if((cull==GL_BACK&&!facing)||(cull==GL_FRONT&&facing))return;
+    }
+    // Homogeneous clipping keeps off-screen and near-plane geometry bounded.
+""")
+s = edit(s, "std::array<Vertex,12> x{},y{}; x[0]=a;", "std::array<Vertex,12> x,y; x[0]=a;")
+s = edit(s, "for(int k=0;k<6&&count>=3;++k){", "for(int k=0;k<6&&count>=3&&!inside;++k){")
+s = edit(s, "        x=y;count=n;", "        std::copy_n(y.begin(),n,x.begin());count=n;")
+# 2. Triangles share corners: transform each referenced vertex once per draw.
+s = edit(s, "    auto emit=[&](int a,int b,int c){triangle(vertex(index(a),m),vertex(index(b),m),vertex(index(c),m),perspective);};",
+         """    static std::vector<Vertex> cache;
+    static std::vector<unsigned> stamps;
+    static unsigned stamp=0;
+    unsigned top=0;
+    for(int i=0;i<count;++i)top=std::max(top,unsigned(index(i)));
+    if(top>=1000000)return; // The driver already rejects larger meshes.
+    if(cache.size()<=top){cache.resize(top+1);stamps.resize(top+1);}
+    if(!++stamp){std::fill(stamps.begin(),stamps.end(),0u);stamp=1;}
+    for(int i=0;i<count;++i) {
+        const unsigned k=index(i);
+        if(stamps[k]!=stamp){stamps[k]=stamp;cache[k]=vertex(k,m);}
+    }
+    auto emit=[&](int a,int b,int c){triangle(cache[index(a)],cache[index(b)],cache[index(c)],perspective);};""")
+# 3. RGB565 has 65,536 colors: look the canvas color up instead of dividing.
+s = edit(s, "const dst=Module.fenixImage.data,src=HEAPU16,base=data>>>1;",
+         """if(!Module.fenixColors) {
+            const table=Module.fenixColors=new Uint32Array(65536);
+            for(let p=0;p<65536;p++)
+                table[p]=(255<<24)|(((p&31)*255/31)<<16)|((((p>>>5)&63)*255/63)<<8)|((p>>>11)*255/31);
+        }
+        const dst=new Uint32Array(Module.fenixImage.data.buffer),src=HEAPU16,base=data>>>1,colors=Module.fenixColors;""")
+s = edit(s, "for(let i=0,j=0;i<w*h;i++,j+=4){const p=src[base+i];dst[j]=((p>>>11)*255/31)|0;dst[j+1]=(((p>>>5)&63)*255/63)|0;dst[j+2]=((p&31)*255/31)|0;dst[j+3]=255;}",
+         "for(let i=0;i<w*h;i++)dst[i]=colors[src[base+i]];")
 (fenix/"stk_quality_adapter.inc").write_text(s)
 shutil.copyfile(here/"quality_state.inc",fenix/"quality_state.inc")

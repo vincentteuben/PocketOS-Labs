@@ -66,6 +66,35 @@ int main()
         driver->drawVertexPrimitiveList(vertices,3,indices,1,video::EVT_STANDARD,scene::EPT_TRIANGLES,video::EIT_16BIT);
         return std::vector<uint16_t>(nb_fenix_pixels(),nb_fenix_pixels()+64*64);
     };
+    // Shared corners, facing, clipping and tint, with hand-written colors.
+    {
+        const video::SColor white(255,255,255,255),half(255,0,128,0);
+        auto* blue=new video::CFenixTexture("blue",{1,1});
+        u32 texel=0xff0000ff;
+        blue->updateTexture(&texel,video::ECF_A8R8G8B8,1,1,0,0);
+        auto quad=[&](float size,video::SColor c,bool flip,bool cull,video::ITexture* t) {
+            video::S3DVertex q[]={{-size,-size,3,0,0,-1,c,0,0},{-size,size,3,0,0,-1,c,0,1},
+                                  {size,size,3,0,0,-1,c,1,1},{size,-size,3,0,0,-1,c,1,0}};
+            const u16 clockwise[]={0,1,2,0,2,3},reversed[]={0,2,1,0,3,2};
+            video::SMaterial k;k.Lighting=false;k.BackfaceCulling=cull;k.setTexture(0,t);
+            driver->setMaterial(k);
+            driver->beginScene(true,true,video::SColor(255,255,0,0),{},nullptr);
+            driver->drawVertexPrimitiveList(q,4,flip?reversed:clockwise,2,video::EVT_STANDARD,scene::EPT_TRIANGLES,video::EIT_16BIT);
+        };
+        const auto at=[&](int x,int y){return nb_fenix_pixels()[y*64+x];};
+        quad(.8f,white,false,true,blue);          // front: plain copy of the texture
+        assert(at(32,32)==0x001f&&at(20,40)==0x001f&&at(2,2)==0xf800);
+        quad(.8f,white,true,true,blue);           // back: culled
+        assert(at(32,32)==0xf800);
+        quad(.8f,white,true,false,blue);          // back, culling off: visible
+        assert(at(32,32)==0x001f);
+        quad(9.f,white,false,true,blue);          // crosses every side: clipped, no holes
+        for(int y=0;y<64;++y)for(int x=0;x<64;++x)assert(at(x,y)==0x001f);
+        quad(9.f,half,false,true,nullptr);        // tinted: not a plain copy
+        assert(at(32,32)==0x0400);
+        blue->drop();
+    }
+    puts("PASS shared corners, early facing test, clipping and tint");
     for(auto& v:vertices)v.Pos.Z=3.f;
     vertices[0].Color=red;vertices[1].Color=green;vertices[2].Color=video::SColor(255,0,0,255);
     driver->setMaterial(m);
