@@ -32,7 +32,10 @@ function serve(request, response) {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}/`;
     const browser = await playwright[engine].launch();
-    const pass = text => console.log(`PASS ${engine} ${text}`);
+    const began = Date.now();
+    const log = text => console.log(`${((Date.now() - began) / 1000).toFixed(1)} s ${text}`);
+    const pass = text => log(`PASS ${engine} ${text}`);
+    let current;
 
     async function open({level, storage = true, context} = {}) {
         context ||= await browser.newContext({viewport: {width: 1194, height: 834}, hasTouch: true, isMobile: true});
@@ -55,6 +58,7 @@ function serve(request, response) {
         }, !storage);
         await page.goto(base + 'supertux/');
         if (level) await page.evaluate(name => { superTuxLabs.arguments = [name]; }, level);
+        current = page;
         return {page, context, seen};
     }
 
@@ -125,16 +129,27 @@ function serve(request, response) {
         await playing(page);
         pass('rule 1: keyboard walks and jumps in the original level');
 
+        const speed = await page.evaluate(() => new Promise(done => {
+            const from = performance.now(), frames = superTuxLabs.state.frames;
+            setTimeout(() => {
+                const passed = performance.now() - from;
+                done(((superTuxLabs.state.frames - frames) * 1000 / passed).toFixed(1));
+            }, 2000);
+        }));
+        log(`${engine} draws ${speed} frames per second`);
+
         const beforeTouch = await state(page);
         await finger(page, 'touchstart', 50, 400);
         await until(page, x => superTuxLabs.state.x < x - 20, beforeTouch.x);
         await finger(page, 'touchend', 50, 400);
+        log('walked by touch');
         await playing(page);
         const touchJump = await state(page);
         await finger(page, 'touchstart', 512, 432);
         await until(page, y => superTuxLabs.state.y < y - 40, touchJump.y);
         await finger(page, 'touchend', 512, 432);
         await playing(page);
+        log('jumped by touch');
         await page.screenshot({path: path.join(shots, `level-${engine}.png`)});
         pass('rule 1: on-screen buttons walk and jump');
 
@@ -234,6 +249,14 @@ function serve(request, response) {
             assert(list.files.length > 1000 && list.files.every(file => file.sha256 && file.licence));
             pass('rule 6: licences, file list and source are next to the game');
         }
+    } catch (error) {
+        // Say what the page was doing, because a build server shows no screen.
+        for (let i = 0; i < 2; i++) {
+            const report = current?.evaluate(() => JSON.stringify({state: superTuxLabs.state, silk: superTuxLabs.silkOpen,
+                mode: superTuxLabs.silkMode, note: document.getElementById('note').textContent}));
+            log(await Promise.race([report, new Promise(done => setTimeout(done, 5000, 'The page does not answer'))]).catch(String));
+        }
+        throw error;
     } finally {
         await browser.close();
         server.close();

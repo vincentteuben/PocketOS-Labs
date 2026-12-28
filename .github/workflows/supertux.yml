@@ -1,6 +1,7 @@
 name: SuperTux contract
 on:
   push:
+    branches: [main]
     paths:
       - 'tools/supertux/**'
       - 'tests/supertux/**'
