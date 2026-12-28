@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en" data-release="__STK_RELEASE__"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SuperTuxKart · PocketOS Labs</title>
@@ -11,7 +11,7 @@
 #silk-screen{z-index:10}
 #status{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;background:#17222cdd;padding:8px 12px;border-radius:8px;z-index:30}
 #quality-controls{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:35;display:flex;align-items:center;gap:6px;background:#17222cdd;border-radius:8px;padding:4px}
-#quality{font:600 14px system-ui;color:white;background:#253846;border:1px solid #ffffff50;border-radius:6px;padding:6px;max-width:130px}#fps{font-size:12px;min-width:45px;text-align:right}
+#quality{font:600 14px system-ui;color:#15232c;background:#eef3f6;color-scheme:light;border:1px solid #ffffff50;border-radius:6px;padding:6px;max-width:130px}#fps{font-size:12px;min-width:45px;text-align:right}
 @media(max-width:650px){#quality-controls{top:calc(50px + env(safe-area-inset-top));left:12px;transform:none}}
 #home{position:absolute;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:40}
 #source{position:absolute;left:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:25;color:white;background:#17222cdd;padding:5px 8px;border-radius:4px;font-size:12px;text-decoration:none}
@@ -42,6 +42,6 @@ button:active{background:#567d73}button:disabled{opacity:.5}
   <div><button id="left" aria-label="Steer left">←</button><button id="right" aria-label="Steer right">→</button></div>
   <div><button id="brake" aria-label="Brake">↓</button><button id="accelerate" aria-label="Accelerate">↑</button></div>
 </div>
-<script src="silk.js"></script>
-<script src="shell.js"></script>
+<script src="silk.js?v=__STK_RELEASE__"></script>
+<script src="shell.js?v=__STK_RELEASE__"></script>
 </body></html>

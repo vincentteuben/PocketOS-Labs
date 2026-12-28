@@ -10,7 +10,18 @@ test -s "$site/supertuxkart.js"
 python3 tools/supertuxkart/stage-game.py "$STK_CODE" "$data"
 git -C "$POCKETOS_CORE" sparse-checkout add /src/
 python3 tools/supertuxkart/build-silk.py "$ROOT" "$POCKETOS_CORE" "$OUT" "$site"
-cp tools/supertuxkart/race.html "$site/index.html"
+# Version all executable/data requests so Safari cannot mix old and new WASM.
+python3 - tools/supertuxkart/race.html "$site/index.html" "${GITHUB_SHA:-local}" <<'PYHTML'
+from pathlib import Path
+import re
+import sys
+src,dst=map(Path,sys.argv[1:3])
+version=sys.argv[3]
+assert re.fullmatch(r"[a-z0-9]+",version)
+text=src.read_text()
+assert text.count("__STK_RELEASE__")==3
+dst.write_text(text.replace("__STK_RELEASE__",version))
+PYHTML
 cp "$data/visual-assets-manifest.json" "$site/visual-assets-manifest.json"
 python3 tools/supertuxkart/pack-game.py "$data" "$site"
 cd "$site"

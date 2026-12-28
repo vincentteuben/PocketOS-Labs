@@ -8,7 +8,8 @@ const root = path.resolve("build/supertuxkart-driver/race-web");
 const files=new Set(["index.html","game.data","assets.js","supertuxkart.js","supertuxkart.wasm","silk.js","shell.js"]);
 (async()=>{
     const server=createServer(async(req,res)=>{
-        const file=req.url==="/"?"index.html":req.url.slice(1);
+        const pathname=new URL(req.url,"http://127.0.0.1").pathname;
+        const file=pathname==="/"?"index.html":pathname.slice(1);
         if(!files.has(file)){res.writeHead(404).end();return;}
         try{
             const p=path.join(root,file),s=await stat(p);
@@ -22,6 +23,11 @@ const files=new Set(["index.html","game.data","assets.js","supertuxkart.js","sup
             const browser=await engine.launch({headless:true});
             const page=await browser.newPage({viewport:{width:1024,height:768},hasTouch:true,isMobile:true});
             const errors=[];
+            const requested=new Set();
+            page.on("request",r=>{
+                const url=new URL(r.url());
+                if(url.hostname==="127.0.0.1")requested.add(url.pathname+url.search);
+            });
             const status=()=>page.locator('#status').textContent();
             const ensure=async()=>assert(!/^(Game failed|Unable to load|Startup failed|Silk unavailable):/.test(await status()),await status());
             page.on("console",m=>console.log(name,m.type(),m.text().slice(0,1000)));
@@ -41,6 +47,13 @@ const files=new Set(["index.html","game.data","assets.js","supertuxkart.js","sup
                 await page.goto("http://127.0.0.1:"+server.address().port,{timeout:120000});
                 await page.waitForFunction(()=>window.stkFailed()||!document.querySelector("#start").disabled,{},{timeout:180000});
                 await ensure();
+                const selector=await page.locator("#quality").evaluate(el=>({color:getComputedStyle(el).color,
+                    background:getComputedStyle(el).backgroundColor,release:document.documentElement.dataset.release}));
+                assert.equal(selector.color,"rgb(21, 35, 44)");
+                assert.equal(selector.background,"rgb(238, 243, 246)");
+                assert(selector.release&&selector.release!=="__STK_RELEASE__");
+                for(const file of ["silk.js","shell.js","game.data","supertuxkart.wasm","supertuxkart.js","assets.js"])
+                    assert(requested.has("/"+file+"?v="+selector.release),"Unversioned resource: "+file);
                 // Start in the original FAST profile, then switch without reloading.
                 await page.selectOption("#quality","0");
                 await page.tap("#start");
