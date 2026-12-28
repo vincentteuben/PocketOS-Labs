@@ -31,10 +31,11 @@ const { chromium,webkit }=require("playwright");
         const wait=fn=>page.waitForFunction(fn,{},{timeout:90000});
         await wait(()=>window.gravitom?.state()?.home===0);await page.waitForTimeout(1000);
         const canvas=await page.locator("#screen").boundingBox();
-        async function tap(x,y){
-            await page.mouse.move(canvas.x+x*canvas.width/1280,canvas.y+y*canvas.height/720);
+        async function tap(x,y,settle=350){
+            const rect=await page.locator("#screen").boundingBox();
+            await page.mouse.move(rect.x+x*rect.width/1280,rect.y+y*rect.height/720);
             await page.mouse.down();await page.waitForTimeout(170);await page.mouse.up();
-            await page.waitForTimeout(350);
+            await page.waitForTimeout(settle);
         }
         await wait(()=>gravitom.state().mode===1&&gravitom.state().camera>.99);
         const before=await state();
@@ -46,18 +47,29 @@ const { chromium,webkit }=require("playwright");
         await page.screenshot({path:"build/gravitom/"+(process.env.BROWSER||"chromium")+"-aim.png"});
         await tap(1145,680);
         await wait(()=>gravitom.state().mode===3&&gravitom.state().camera<.01);
+        console.log("auto AIM, drag, launch PASS",process.env.BROWSER||"chromium");
         await wait(()=>gravitom.state().mode===4&&gravitom.state().resultCamera>.99);
         const result=await state();
         assert.ok(result.score>0&&result.hits>0&&result.best>=result.score&&result.camera<.01&&result.focusError<.01);
         await page.screenshot({path:"build/gravitom/"+(process.env.BROWSER||"chromium")+"-result.png"});
+        console.log("close-up PASS",JSON.stringify(result));
         await page.locator("#arcade-home").click();await wait(()=>gravitom.state().home===1);
-        await page.locator("#arcade-home").click();await wait(()=>gravitom.state().home===0);
+        await page.locator("#arcade-home").click();await wait(()=>gravitom.state().home===0&&gravitom.state().ready);
+        // Silk switches the logical app before completing its visual transition.
+        // Match a real player's wait for the resumed screen, then watch flight
+        // from before the click so the transient state cannot be missed.
+        await page.waitForTimeout(1000);
         assert.equal((await state()).score,result.score);
-        await tap(1145,680);
-        await wait(()=>gravitom.state().mode===5&&gravitom.state().camera>0&&gravitom.state().camera<1);
-        assert.equal((await state()).score,result.score);
+        const flying=page.waitForFunction(()=>{
+            const s=gravitom.state();
+            return s.mode===5&&s.camera>0&&s.camera<1?s:false;
+        },{},{timeout:10000});
+        await tap(1145,680,0);
+        const inFlight=await (await flying).jsonValue();
+        assert.equal(inFlight.score,result.score);
         await wait(()=>gravitom.state().mode===1&&gravitom.state().camera>.99&&gravitom.state().score===0);
         const retry=await state();
+        console.log("return flight PASS",JSON.stringify(retry));
         assert.equal(retry.best,result.best);
         assert.ok(Math.abs(retry.yaw)<.001&&Math.abs(retry.pitch-.12)<.001);
         await page.reload();await wait(()=>window.gravitom?.state()?.home===0);await page.waitForTimeout(1000);
