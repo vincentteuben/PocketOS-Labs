@@ -31,10 +31,14 @@
         for(const ev of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(ev,e=>{e.preventDefault();key(code,false);});
     }
     window.addEventListener("blur",release);
+    // Every deployment gets its own URL for the shell, WASM and data.
+    // Avoid mixing this release with a cached, already accepted FAST binary.
+    const releaseId=document.documentElement.dataset.release;
+    const versioned=file=>releaseId?file+"?v="+encodeURIComponent(releaseId):file;
     function binary(file) {
         return new Promise((resolve,reject)=>{
             const xhr=new XMLHttpRequest();
-            xhr.open("GET",file);
+            xhr.open("GET",versioned(file));
             xhr.responseType="arraybuffer";
             xhr.timeout=120000;
             xhr.onload=()=>xhr.status===200&&xhr.response?.byteLength?resolve(xhr.response):reject(Error(file+" HTTP "+xhr.status));
@@ -45,7 +49,7 @@
     }
     function script(file) {
         return new Promise((resolve,reject)=>{
-            const s=document.createElement("script");s.src=file;s.onload=resolve;s.onerror=()=>reject(Error("Script unavailable: "+file));document.body.appendChild(s);
+            const s=document.createElement("script");s.src=versioned(file);s.onload=resolve;s.onerror=()=>reject(Error("Script unavailable: "+file));document.body.appendChild(s);
         });
     }
     async function boot() {
