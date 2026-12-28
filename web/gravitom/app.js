@@ -116,7 +116,7 @@
     globalThis.gravitom = {state: () => wasm ? {
         ready: !!wasm._gravitom_ready(), home:wasm._gravitom_home_state(), mode:wasm._gravitom_mode(),
         camera:wasm._gravitom_camera(), resultCamera:wasm._gravitom_result_camera(),
-        focusError:wasm._gravitom_camera_focus_error(), yaw:wasm._gravitom_yaw(), pitch:wasm._gravitom_pitch(),
+        focusError:wasm._gravitom_camera_focus_error(), yaw:wasm._gravitom_yaw(), pitch:wasm._gravitom_pitch(), force:wasm._gravitom_force(),
         ticks:wasm._gravitom_ticks(), score:wasm._gravitom_score(), best:wasm._gravitom_best(),
         hits:wasm._gravitom_hits(), stairHits:wasm._gravitom_stair_hits(), stairSteps:wasm._gravitom_stair_steps(),
         stairBreaks:wasm._gravitom_stair_breaks(), groundScore:wasm._gravitom_ground_score(), frames:wasm._gravitom_frames(), audio:ctx?ctx.state:"locked"} : null};

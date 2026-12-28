@@ -16,18 +16,28 @@ Renderer renderer;
 Sound sound;
 Particles sparks{};
 Mode state=Overview;
-constexpr float FORCE=1.f; // One fair, full-power launch for every player.
+constexpr int MIN_FORCE=10, MAX_FORCE=100;
+int force=MAX_FORCE; // Keep a player's tuning between attempts.
 float blend=0,closeup=0,flight=0,yaw=0,pitch=.12f,accum=0,flash=0;
 float slow=0,slow_cooldown=0,voice_cooldown=0,hit_cooldown=0,cinema_time=0;
 View flight_from=overview_view(),running_view=overview_view(),result_from=overview_view();
 uint32_t last=0;
 unsigned particle_cursor=0;
 int best=0;
-bool initialized=false,streaming=false,drag=false,theme_dark=false;
+bool initialized=false,streaming=false,drag=false,slider=false,theme_dark=false;
 const char* reaction="";
 struct Save { char tag[4]; uint32_t score; };
 
 int foot(PocketOSAppContext& c){return c.height()-76;}
+int power_x(PocketOSAppContext& c){return c.width()>=1000?318:24;}
+int power_width(PocketOSAppContext& c){return std::max(40,int(c.width())-244-power_x(c)-82);}
+bool power_hit(PocketOSAppContext& c,int x,int y){
+    return y>=foot(c)&&x>=power_x(c)-12&&x<c.width()-244;
+}
+void set_power(PocketOSAppContext& c,int x){
+    const float position=std::clamp(float(x-power_x(c))/power_width(c),0.f,1.f);
+    force=MIN_FORCE+int(position*(MAX_FORCE-MIN_FORCE)+.5f);
+}
 uint16_t ink(PocketOSAppContext& c){return c.theme_color(Theme::Text);}
 void sfx(Cue cue){if(streaming)sound.play(cue);}
 void clear_effects(){
@@ -48,22 +58,22 @@ View current_view(){
 }
 void reset_round(){
     body.reset();state=Overview;blend=0;closeup=flight=accum=0;
-    yaw=0;pitch=.12f;clear_effects();drag=false;
+    yaw=0;pitch=.12f;clear_effects();drag=slider=false;
 }
 bool can_aim(){return state==Aiming&&blend>=.999f;}
 void enter_aim(){
     if(state!=Overview)return;
-    state=Aiming;drag=false;sfx(Cue::Whoosh);
+    state=Aiming;drag=slider=false;sfx(Cue::Whoosh);
 }
 void return_to_overview(){
     if(state!=Result)return;
     flight_from=current_view();
-    state=Returning;flight=0;drag=false;clear_effects();
+    state=Returning;flight=0;drag=slider=false;clear_effects();
     sfx(Cue::Whoosh);
 }
 void launch(){
     if(!can_aim())return;
-    state=Launching;drag=false;sfx(Cue::Whoosh);
+    state=Launching;drag=slider=false;sfx(Cue::Whoosh);
 }
 void impact(){
     const auto& hit=body.impact;
@@ -146,7 +156,15 @@ void draw(PocketOSAppContext& c){
         }
     }else if(state==Overview||state==Aiming){
         c.text_at_height(w-c.text_width_at_height(record,Size::Normal,28)-18,76,Size::Normal,28,overlay,record);
-        if(can_aim())c.text_at_height(20,y+26,Size::Small,23,ink(c),"Drag the arrow to aim");
+        if(can_aim()){
+            const int x=power_x(c),width=power_width(c);
+            if(w>=1000)c.text_at_height(20,y+26,Size::Small,23,ink(c),"Drag the arrow to aim");
+            c.text_at_height(x,y+6,Size::Small,18,ink(c),"FORCE");
+            c.fill_rect(x-5,y+32,width+10,26,12,c.theme_color(Theme::Background));
+            c.gui_progress(x,y+38,width,float(force-MIN_FORCE)/(MAX_FORCE-MIN_FORCE),c.theme_color(Theme::AccentBright),true);
+            char percent[16];std::snprintf(percent,sizeof(percent),"%d%%",force);
+            c.text_at_height(x+width+12,y+30,Size::Small,21,ink(c),percent);
+        }
     }
     const char* action=state==Overview?"AIM":state==Result?"TRY AGAIN":state==Returning?"RETURNING":
         state==Running?"IMPACT":state==Launching?"DISMOUNTING":can_aim()?"DISMOUNT":"AIMING";
@@ -166,7 +184,7 @@ void init(PocketOSAppContext& c){
 }
 void exit(PocketOSAppContext& c){
     if(streaming)c.stream_pcm(nullptr,nullptr);
-    streaming=false;drag=false;
+    streaming=false;drag=slider=false;
     c.set_core_mode(PocketOSCoreMode::SleepyCore);
 }
 void update(PocketOSAppContext& c){
@@ -184,7 +202,7 @@ void update(PocketOSAppContext& c){
         float move=dt*(state==Aiming?1.1f:2.7f);blend+=std::clamp(target-blend,-move,move);
     }
     if(state==Launching&&blend<=.001f){
-        body.launch(yaw,pitch,FORCE);sfx(Cue::Launch);sfx(Cue::Ooh);
+        body.launch(yaw,pitch,force*.01f);sfx(Cue::Launch);sfx(Cue::Ooh);
         state=Running;running_view=overview_view();accum=0;voice_cooldown=.45f;
     }
     if(state==Running){
@@ -221,6 +239,10 @@ bool event(PocketOSAppContext& c,const PocketOSEvent& e){
     int y=foot(c),w=c.width();
     switch(e.type){
     case PocketOSEventType::Tap:
+        // Silk sends Tap before DragEnd. A captured slider finger can never
+        // release on the DISMOUNT button and accidentally start the round.
+        if(slider){if(can_aim())set_power(c,e.x);break;}
+        if(drag)break;
         if(e.y<62){
             if(e.x<100)c.launch_app("LAUNCHER");
             else if(e.x>w-126)c.service_set_bool("THEME","toggle",true);
@@ -228,17 +250,23 @@ bool event(PocketOSAppContext& c,const PocketOSEvent& e){
             if(state==Overview)enter_aim();
             else if(state==Result)return_to_overview();
             else launch();
-        }
+        }else if(can_aim()&&power_hit(c,e.x,e.y))set_power(c,e.x);
         break;
     case PocketOSEventType::DragStart:
-        if(!can_aim()||e.y<=62||e.y>=y)return false;
-        drag=true;break;
-    case PocketOSEventType::Drag:
-        if(drag)drag_arrow(yaw,pitch,e.dx,e.dy);else return false;
+        if(!can_aim())return false;
+        if(power_hit(c,e.x,e.y)){slider=true;set_power(c,e.x);}
+        else if(e.y>62&&e.y<y)drag=true;
+        else return false;
         break;
-    case PocketOSEventType::DragEnd:drag=false;break;
+    case PocketOSEventType::Drag:
+        if(!can_aim())return false;
+        if(slider)set_power(c,e.x);
+        else if(drag)drag_arrow(yaw,pitch,e.dx,e.dy);
+        else return false;
+        break;
+    case PocketOSEventType::DragEnd:drag=slider=false;break;
     case PocketOSEventType::SwipeLeft:case PocketOSEventType::SwipeRight:
-    case PocketOSEventType::SwipeUp:case PocketOSEventType::SwipeDown:return drag;
+    case PocketOSEventType::SwipeUp:case PocketOSEventType::SwipeDown:return drag||slider;
     default:return false;
     }
     c.invalidate();return true;
@@ -251,6 +279,7 @@ float result_camera(){return closeup;}
 float camera_focus_error(){return length(current_view().at-result_view(body).at);}
 float direction_yaw(){return yaw;}
 float direction_pitch(){return pitch;}
+int launch_force(){return force;}
 int high_score(){return best;}
 PocketOSApp descriptor(){
     PocketOSApp app{};
