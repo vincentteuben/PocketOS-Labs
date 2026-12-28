@@ -64,6 +64,7 @@ bool failed_to_save = false, streaming = false, active = false;
 int screen_w = 0, screen_h = 0;
 uint32_t last_ms = 0, behind = 0, since = 0, seeds = 1; // `since` counts steps on this screen.
 bool two = false; // Two people; otherwise the computer.
+bool by_finger = false; // Buttons on the screen are only for fingers.
 bool shows = true; // The computer plays against itself, behind a menu.
 bool asked = false; // For another fight.
 int chosen = 0;
@@ -108,13 +109,13 @@ Kept read_kept( PocketOSAppContext& c ) {
     size_t size = 0;
     if ( !c.read_file( SAVE_FILE, b, sizeof( b ), size ) || size != SAVE_BYTES || b[0] != 'K' || b[1] != 'H' || b[2] != 1 || sum_of( b, size - 1 ) != b[size - 1] ) return {};
     Kept k;
-    k.sound = uint8_t( std::min<int>( b[3], 2 ) ), k.speed = uint8_t( std::clamp<int>( b[4], 1, 9 ) ), k.skill = uint8_t( std::min<int>( b[5], 2 ) );
+    k.sound = uint8_t( std::min<int>( b[3] & 3, 2 ) ), k.by_itself = !( b[3] & 4 ), k.speed = uint8_t( std::clamp<int>( b[4], 1, 9 ) ), k.skill = uint8_t( std::min<int>( b[5], 2 ) );
     for ( int i = 0; i < 3; ++i ) k.won[i] = uint16_t( b[6 + i * 2] | b[7 + i * 2] << 8 );
     return k;
 }
 
 void write_kept( PocketOSAppContext& c ) {
-    uint8_t b[SAVE_BYTES]{ 'K', 'H', 1, keeps.sound, keeps.speed, keeps.skill };
+    uint8_t b[SAVE_BYTES]{ 'K', 'H', 1, uint8_t( keeps.sound | ( keeps.by_itself ? 0 : 4 ) ), keeps.speed, keeps.skill };
     for ( int i = 0; i < 3; ++i ) b[6 + i * 2] = uint8_t( keeps.won[i] ), b[7 + i * 2] = uint8_t( keeps.won[i] >> 8 );
     b[SAVE_BYTES - 1] = sum_of( b, SAVE_BYTES - 1 );
     failed_to_save = !c.write_file( SAVE_FILE, b, sizeof( b ) );
@@ -189,7 +190,7 @@ void begin_together( int number ) {
 // -- Menus. Every screen is a list of buttons.
 
 struct Box { float x, y, w, h; };
-enum class Does : uint8_t { Computer, Together, Skill0, Skill1, Skill2, Back, Go, Quit, Again, Noise, Slower, Faster };
+enum class Does : uint8_t { Computer, Together, Skill0, Skill1, Skill2, Back, Go, Quit, Again, Noise, Slower, Faster, Itself };
 struct Choice { Box box; std::string text; Does does; bool main; };
 
 const char* noise_name() { return keeps.sound == 0 ? "SOUND: ALL" : keeps.sound == 1 ? "SOUND: NO MUSIC" : "SOUND: OFF"; }
@@ -215,6 +216,15 @@ std::vector<Choice> choices() {
     }
     case Screen::Invite: column( high() - 84, { { "BACK", Does::Back } } ); break;
     case Screen::Paused:
+        if ( by_finger ) {
+            // One button more: a thumb may leave the shooting to the game.
+            const auto row = [&]( int i, float x, float w_of, const std::string& name, Does does ) { list.push_back( { { x, top - 46 + 62 * float( i ), w_of, 54 }, name, does, !i } ); };
+            const float left = middle - w / 2;
+            row( 0, left, w, "GO ON", Does::Go ), row( 1, left, w, noise_name(), Does::Noise ), row( 2, left, w, keeps.by_itself ? "AUTO FIRE: ON" : "AUTO FIRE: OFF", Does::Itself );
+            row( 3, left, 72, "-", Does::Slower ), row( 3, left + w - 72, 72, "+", Does::Faster );
+            row( 4, left, w, sure ? "SURE? THIS ENDS THE FIGHT" : "QUIT", Does::Quit );
+            break;
+        }
         column( top - 40, { { "GO ON", Does::Go }, { noise_name(), Does::Noise } } );
         std::snprintf( text, sizeof( text ), "AIMING: %d", int( keeps.speed ) );
         list.push_back( { { middle - w / 2, top + 100, 72, 58 }, "-", Does::Slower, false } );
@@ -249,6 +259,7 @@ void act( PocketOSAppContext& c, Does does ) {
     case Does::Go: show( Screen::Fight ), since = 999; break;
     case Does::Again: two ? void( asked = true ) : begin_alone(); break;
     case Does::Noise: keeps.sound = uint8_t( ( keeps.sound + 1 ) % 3 ), loudness(), write_kept( c ); break;
+    case Does::Itself: keeps.by_itself = !keeps.by_itself, write_kept( c ); break;
     case Does::Slower: case Does::Faster: keeps.speed = uint8_t( std::clamp( keeps.speed + ( does == Does::Faster ? 1 : -1 ), 1, 9 ) ), write_kept( c ); break;
     }
 }
@@ -266,7 +277,7 @@ struct Finger {
 };
 Finger fingers[MOST_FINGERS];
 uint32_t old_pad = 0;
-bool hands_new = true, by_finger = false; // Buttons on the screen are only for fingers.
+bool hands_new = true;
 
 struct Input {
     float side = 0, ahead = 0, turn = 0, tilt = 0; // Up to 1; turn and tilt are held.
@@ -473,6 +484,31 @@ void help_aim( const Fight& f ) {
     yaw += way * .075f, pitch += up * .06f;
 }
 
+// A thumb on glass can not follow somebody who runs. So the thumb points roughly, and the
+// game does the rest: it draws to him, stays with him, and shoots when it would hit.
+void help_thumb( const Fight& f, Input& in ) {
+    const Fighter &a = f.fighters[size_t( my() )], &b = f.fighters[size_t( 1 - my() )];
+    if ( a.out || b.out ) return;
+    const Spot eyes{ a.at.x, a.at.y + EYES, a.at.z }, chest{ b.at.x, b.at.y + 1100, b.at.z };
+    if ( first_solid( refinery(), eyes, chest ) != CLEAR ) return;
+    V3 goal = metres( chest );
+    const float away = size_of( goal - metres( eyes ) );
+    if ( weapon == Rocket ) goal += metres( Spot{ b.speed.x, 0, b.speed.z } ) * ( away / .55f ); // Where he will be.
+    const V3 to = goal - metres( eyes );
+    const float way = std::remainder( std::atan2( to.x, to.z ) - yaw, 6.2831853f ), up = std::atan2( to.y, std::hypot( to.x, to.z ) ) - pitch;
+    if ( std::fabs( way ) > .5f || std::fabs( up ) > .5f ) return;
+    // Who swipes away from him wants to go away.
+    const bool leaves = std::fabs( in.now_turn ) > .012f && in.now_turn * way < 0;
+    if ( !leaves ) {
+        // He runs, and so do you: that part at once. The rest softly.
+        const V3 moves = metres( Spot{ b.speed.x - a.speed.x, 0, b.speed.z - a.speed.z } );
+        const float along = ( moves.x * to.z - moves.z * to.x ) / std::max( 1.f, to.x * to.x + to.z * to.z );
+        yaw += way * .13f + std::clamp( along, -.04f, .04f ), pitch += up * .13f;
+    }
+    const float body = std::min( .3f, .42f / std::max( 1.f, away ) + .012f );
+    if ( keeps.by_itself && std::fabs( way ) < body && std::fabs( up ) < body * 1.8f && !b.safe && !( weapon == Rocket && away < 4 ) ) in.buttons |= Fire;
+}
+
 Hands hands_from( const Input& in, bool still ) {
     Hands h;
     h.yaw = uint16_t( int32_t( std::lround( std::remainder( yaw, 6.2831853f ) / RADIANS ) ) );
@@ -538,10 +574,11 @@ float best_side( const Fighter& f );
 bool slow( size_t events ) { return short_for > 0 && now == Screen::Fight && !events && short_for % 2; }
 
 // One step of the fight, with everything that comes with it.
-void step_once( PocketOSAppContext& c, const Input& in, bool still ) {
+void step_once( PocketOSAppContext& c, Input in, bool still ) {
     if ( !still ) {
         yaw += in.turn * KEY_TURN, pitch += in.tilt * KEY_TURN * .8f;
-        if ( in.helps ) help_aim( seen() );
+        if ( by_finger ) help_thumb( seen(), in );
+        else if ( in.helps ) help_aim( seen() );
         pitch = std::clamp( pitch, -1.5f, 1.5f );
     }
     const uint16_t ear = uint16_t( int32_t( std::lround( std::remainder( yaw, 6.2831853f ) / RADIANS ) ) );
@@ -835,7 +872,7 @@ void draw_choices( PocketOSAppContext& c ) {
         const float size = one.text.size() > 22 ? 21.f : 27.f;
         words( c, one.box.x + one.box.w / 2, one.box.y + one.box.h / 2 - size / 2, size, one.text, WHITE, 1, false );
     }
-    if ( now == Screen::Paused ) words( c, wide() / 2, list[2].box.y + 16, 26, "AIMING: " + std::to_string( keeps.speed ), WHITE, 1 );
+    if ( now == Screen::Paused ) words( c, wide() / 2, std::find_if( list.begin(), list.end(), []( const Choice& one ) { return one.does == Does::Slower; } )->box.y + 15, 26, "AIMING: " + std::to_string( keeps.speed ), WHITE, 1 );
 }
 
 void bar( PocketOSAppContext& c, float y, int value, int most, uint16_t colour, bool cross ) {
@@ -937,7 +974,7 @@ void draw_fight( PocketOSAppContext& c ) {
     if ( f.winner >= 0 ) words( c, middle, high() * .26f, 56, f.winner == my() ? "YOU WIN" : "YOU LOSE", f.winner == my() ? YELLOW : RED, 1 );
     else if ( two && link.state() == Link::State::Greeting ) words( c, middle, high() * .26f, 34, "THE OTHER ONE IS COMING...", YELLOW, 1 );
     else if ( news_for ) words( c, middle, high() * .26f, news_for > 90 ? 38.f + float( news_for - 90 ) * .5f : 38.f, news, news_colour, 1 );
-    else if ( since < 420 && !f.fighters[0].points && !f.fighters[1].points ) words( c, middle, high() * .26f, 30, since < 210 ? "FIRST TO TEN WINS" : by_finger ? "LEFT THUMB WALKS, RIGHT THUMB AIMS" : "W A S D TO WALK, MOUSE TO AIM", YELLOW, 1 );
+    else if ( since < 420 && !f.fighters[0].points && !f.fighters[1].points ) words( c, middle, high() * .26f, 30, since < 210 ? "FIRST TO TEN WINS" : by_finger ? keeps.by_itself ? "POINT AT HIM, THE GUN DOES THE REST" : "LEFT THUMB WALKS, RIGHT THUMB AIMS" : "W A S D TO WALK, MOUSE TO AIM", YELLOW, 1 );
 
     if ( by_finger ) draw_buttons( c, mine );
     if ( by_finger || !outside ) {

@@ -217,14 +217,15 @@ Hands Rival::think( const Fight& fight ) {
     const bool fights = seen_ > skill_.notices;
     const int32_t far = distance( own.at, last_ );
     int32_t way_x = walk.x - own.at.x, way_z = walk.z - own.at.z;
+    int pace = 100;
     if ( fights && own.ground && far < 14000 && !by_pad ) {
         // Around the other one, and away when he is too close for rockets.
-        if ( --dodge_steps_ < 0 ) dodge_ = roll( 2 ) ? 1 : -1, dodge_steps_ = 25 + roll( 50 );
+        if ( --dodge_steps_ < 0 ) dodge_ = roll( 2 ) ? 1 : -1, dodge_steps_ = ( 25 + roll( 50 ) ) * 100 / std::max( skill_.pace, 20 ); // Who is slower also turns back less often.
         const uint16_t to = angle_to( last_.x - own.at.x, last_.z - own.at.z );
         const Spot side = toward( uint16_t( to + dodge_ * 16384 ), 0, 1000 ), on = toward( to, 0, far > 9000 ? 600 : far < 3500 ? -600 : 0 );
         const Spot there{ own.at.x + side.x + on.x, own.at.y, own.at.z + side.z + on.z };
         // Not off the deck, and not into a wall.
-        if ( body_free( *arena_, there ) && first_solid( *arena_, { there.x, there.y + 300, there.z }, { there.x, there.y - 900, there.z } ) != CLEAR ) way_x = side.x + on.x, way_z = side.z + on.z;
+        if ( body_free( *arena_, there ) && first_solid( *arena_, { there.x, there.y + 300, there.z }, { there.x, there.y - 900, there.z } ) != CLEAR ) way_x = side.x + on.x, way_z = side.z + on.z, pace = skill_.pace;
         else dodge_steps_ = 0;
     }
 
@@ -252,9 +253,9 @@ Hands Rival::think( const Fight& fight ) {
     // Walk there, whichever way it looks.
     if ( std::abs( way_x ) + std::abs( way_z ) > 120 ) {
         const uint16_t to = uint16_t( angle_to( way_x, way_z ) - hands_.yaw );
-        hands_.side = int8_t( sine( to ) * 100 / 16384 ), hands_.ahead = int8_t( cosine( to ) * 100 / 16384 );
+        hands_.side = int8_t( sine( to ) * pace / 16384 ), hands_.ahead = int8_t( cosine( to ) * pace / 16384 );
     }
-    if ( own.ground && !( own.held & Jump ) && ( ( walk.y > own.at.y + CLIMB && !by_pad ) || stuck_ > 0 || ( fights && roll( 100 ) == 0 ) ) ) hands_.buttons |= Jump;
+    if ( own.ground && !( own.held & Jump ) && ( ( walk.y > own.at.y + CLIMB && !by_pad ) || stuck_ > 0 || ( fights && roll( 1000 ) < skill_.hops ) ) ) hands_.buttons |= Jump;
 
     // Which weapon, and when.
     if ( fights ) {

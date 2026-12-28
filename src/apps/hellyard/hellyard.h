@@ -50,6 +50,7 @@ bool is_control( int x, int y );
 enum class Screen : uint8_t { Title, Level, Invite, Fight, Paused, Won, Alone, WrongSize };
 
 struct Kept { // On the device.
+    bool by_itself = true; // For thumbs: the gun shoots when it would hit.
     uint8_t sound = 0; // Everything, no music, nothing.
     uint8_t speed = 5; // Of the mouse, 1 to 9.
     uint8_t skill = 1;

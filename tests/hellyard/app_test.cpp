@@ -272,6 +272,43 @@ void test_together() {
     CHECK( screen() == Screen::Title );
 }
 
+// A slow and sloppy thumb: it points where the other one was a quarter of a second ago, up to
+// twelve degrees beside him, and never touches the fire button.
+void test_thumbs() {
+    quiet_fight();
+    std::deque<Spot> past;
+    float x = wide() * .65f, y = 250, beside = 0;
+    uint32_t dice = 77, id = 5000;
+    const float walk_x = 120, walk_y = high() - 120;
+    int most = 60 * 600, turns = 0;
+    host::finger( 4000, at_x( walk_x ), at_x( walk_y ), true ), host::finger( id, at_x( x ), at_x( y ), true ), pictures( 2 );
+    while ( most-- && screen() == Screen::Fight ) {
+        const Fighter& other = fight().fighters[1];
+        past.push_back( other.at );
+        if ( past.size() > 15 ) past.pop_front();
+        if ( most % 40 == 0 ) dice = dice * 1664525 + 1013904223, beside = ( float( dice >> 16 ) / 65535 * 2 - 1 ) * 2184;
+        const Spot eyes{ mine().at.x, mine().at.y + EYES, mine().at.z }, goal{ past.front().x, past.front().y + 1100, past.front().z };
+        const bool sees = !other.out && !mine().out && first_solid( refinery(), eyes, goal ) == CLEAR;
+        // Without anybody to see it looks around while it walks.
+        const float turn = sees ? float( int16_t( angle_to( goal.x - eyes.x, goal.z - eyes.z ) + int( beside ) - looks_yaw() ) ) : ++turns % 400 < 120 ? 300.f : 0.f;
+        const float tilt = sees ? std::atan2( float( goal.y - eyes.y ), std::hypot( float( goal.x - eyes.x ), float( goal.z - eyes.z ) ) ) * 10430 - float( looks_pitch() ) : -float( looks_pitch() ) * .1f;
+        x += std::clamp( turn / 60, -9.f, 9.f ), y -= std::clamp( tilt / 60, -5.f, 5.f );
+        if ( x < wide() * .48f || x > wide() * .78f || y < 130 || y > high() - 200 ) {
+            host::finger( id, 0, 0, false ), picture();
+            x = wide() * .63f, y = high() * .45f;
+            host::finger( ++id, at_x( x ), at_x( y ), true ), picture();
+        } else host::finger( id, at_x( x ), at_x( y ), true );
+        host::finger( 4000, at_x( walk_x ), at_x( walk_y - 55 ), true );
+        picture();
+    }
+    host::finger( id, 0, 0, false ), host::finger( 4000, 0, 0, false ), pictures( 2 );
+    std::printf( "     A sloppy thumb against easy: %d-%d after %u seconds\n", fight().fighters[0].points, fight().fighters[1].points, fight().steps / 60 );
+    CHECK( fight().winner == 0 );
+    CHECK( screen() == Screen::Won );
+    press( DOWN ), pictures( 50 ), press( DOWN ), press( ENTER );
+    CHECK( screen() == Screen::Title );
+}
+
 void test_sound() {
     loudest = 0;
     quiet_fight();
@@ -346,6 +383,8 @@ int main( int count, char** given ) {
     pass( "P1: mouse and keys, a gamepad and fingers each do everything" );
     test_leaving(), test_together();
     pass( "P2: alone it waits, together it goes on, and leaving is told" );
+    test_thumbs();
+    pass( "P7: a thumb that only points roughly wins from easy" );
     test_sound();
     pass( "P6: never too loud, and silent after leaving" );
 }

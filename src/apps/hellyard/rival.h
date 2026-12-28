@@ -34,8 +34,10 @@ struct Skill {
     int turns;   // How far it can turn in a step.
     int misses;  // How far it aims beside, at most.
     int rests;   // Of 100 moments, how many it does not shoot.
+    int pace;    // How fast it steps aside in a fight, of 100.
+    int hops;    // How often it jumps in a fight, of 1000 steps.
 };
-constexpr Skill SKILLS[3]{ { 60, 300, 3600, 65 }, { 24, 850, 1300, 25 }, { 8, 2200, 260, 0 } }; // Rustig, gewoon, pittig.
+constexpr Skill SKILLS[3]{ { 60, 300, 4600, 65, 35, 0 }, { 24, 850, 1300, 25, 70, 3 }, { 8, 2200, 260, 0, 100, 10 } }; // Rustig, gewoon, pittig.
 
 class Rival {
 public:

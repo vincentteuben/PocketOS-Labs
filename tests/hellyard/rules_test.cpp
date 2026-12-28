@@ -496,7 +496,7 @@ void rival_rules() {
         CHECK( std::count( been.begin(), been.end(), true ) >= 13 && high );
     }
     pass( "C2: it finds its way and never stands still for long" );
-    const Skill simple{ 25, 800, 1400, 30 };
+    const Skill simple{ 25, 800, 1400, 30, 100, 10 };
     const auto easy = duel( ways, SKILLS[0], simple, 31, 4 ), hard = duel( ways, SKILLS[2], simple, 41, 4 );
     CHECK( easy.first < easy.second && hard.first > hard.second );
     pass( "C3: on easy it loses from a simple player, on brutal it wins" );

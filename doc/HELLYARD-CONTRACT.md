@@ -80,6 +80,7 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 | P3 | The picture never changes the fight |
 | P4 | It works on every screen from 320 by 270 up to 1280 by 1280 |
 | P5 | An explosion lights its surroundings, makes smoke and debris, and is gone after 6 seconds. Only its soot stays until the next fight |
+| P7 | Thumbs get help: who only points roughly at the other one, and never touches the fire button, wins from "easy". It can be turned off in the pause |
 | P6 | Sound never goes over its maximum, and stops when the game does |
 
 ## Not promised
