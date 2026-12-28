@@ -130,15 +130,35 @@ int main( int argc, char** argv ) {
     }
 
     if ( argc == 2 ) {
-        // A new start with a file: "kept" is a good one, "long" has a byte too many.
-        const bool good = argv[1][0] == 'k';
-        uint8_t bytes[SAVE_BYTES + 1]{ 'Y', 'U', 1, 128 | 5, 128 | 7, 0, 0 };
+        // A new start with a file: "kept" is a good one, "long" has a byte too many,
+        // "old" is from version 1.0 with its four levels.
+        const bool good = argv[1][0] == 'k', old = argv[1][0] == 'o';
+        const size_t size = old ? 8 : SAVE_BYTES;
+        uint8_t bytes[SAVE_BYTES + 1]{ 'Y', 'U', uint8_t( old ? 1 : 2 ), 128 | 5, 128 | 7 | 8, 0, 0 };
+        if ( old ) bytes[5] = 128 | 2, bytes[6] = 128 | 1;
         uint8_t sum = 0;
-        for ( size_t i = 0; i + 1 < SAVE_BYTES; ++i ) sum = uint8_t( sum * 31 + bytes[i] );
-        bytes[SAVE_BYTES - 1] = sum;
-        CHECK( yuana_host::set_file( bytes, SAVE_BYTES + !good ) );
+        for ( size_t i = 0; i + 1 < size; ++i ) sum = uint8_t( sum * 31 + bytes[i] );
+        bytes[size - 1] = sum;
+        CHECK( yuana_host::set_file( bytes, size + ( argv[1][0] == 'l' ) ) );
         CHECK( yuana_host::start( W, H ) );
         for ( int i = 0; i < 900 && screen() != Screen::Title; ++i ) tick();
+        if ( old ) {
+            // Palm Beach, Arikok, Fontein and Alto Vista are what they were. After each of them the next is open.
+            const int places[]{ 0, 3, 6, 11 };
+            const unsigned flowers[]{ 5, 7, 2, 1 };
+            int done = 0;
+            for ( int i = 0; i < 4; ++i ) CHECK( finished( places[i] ) && saved_flowers( places[i] ) == flowers[i] );
+            for ( int n = 0; n < LEVELS; ++n ) {
+                done += finished( n );
+                CHECK( !saved_gold( n ) );
+            }
+            CHECK( done == 4 );
+            for ( const int n : { 0, 1, 3, 4, 6, 7, 11 } ) CHECK( open_level( n ) );
+            for ( const int n : { 2, 5, 8, 9, 10, 12 } ) CHECK( !open_level( n ) );
+            pass( "A3: progress of version 1.0 is kept" );
+            return 0;
+        }
+        CHECK( saved_gold( 1 ) == good && !saved_gold( 0 ) );
         CHECK( finished( 0 ) == good && finished( 1 ) == good && !finished( 2 ) );
         CHECK( saved_flowers( 0 ) == ( good ? 5u : 0u ) && saved_flowers( 1 ) == ( good ? 7u : 0u ) );
         pass( good ? "A3: a new start reads what was kept" : "A3: a file of another size is a new start" );
@@ -155,7 +175,7 @@ int main( int argc, char** argv ) {
         CHECK( yuana_host::set_file( damaged, sizeof( damaged ) ) );
         for ( int i = 0; i < 900 && screen() != Screen::Title; ++i ) tick();
         CHECK( screen() == Screen::Title );
-        for ( int n = 0; n < LEVELS; ++n ) CHECK( !finished( n ) && saved_flowers( n ) == 0 );
+        for ( int n = 0; n < LEVELS; ++n ) CHECK( !finished( n ) && saved_flowers( n ) == 0 && open_level( n ) == ( n == 0 ) );
         tick( 60 );
         picture( "title" );
         press( SPACE );
@@ -326,6 +346,81 @@ int main( int argc, char** argv ) {
     }
 
     {
+        // The buttons of version 2. A test may move Yuana; the app itself only shows the game.
+        Game& moved = const_cast<Game&>( game() );
+        const auto stand = [&] {
+            moved.x = moved.rooms[0].in_column * TILE * ONE + 8 * ONE;
+            moved.y = ( ( moved.rooms[0].in_row + 1 ) * TILE - BODY_H ) * ONE;
+            moved.vx = moved.vy = 0;
+            tick( 6 );
+            CHECK( moved.at_burrow() && moved.room == -1 );
+        };
+        stand();
+        picture( "burrow" );
+        press( 81 );
+        CHECK( moved.room == 0 );
+        tick( 40 );
+        picture( "secret" );
+        press( 22 ); // The S key.
+        CHECK( moved.room == -1 );
+        // The same with a finger. The round button is only there on a burrow.
+        const auto tap = [&]( int x, int y ) {
+            yuana_host::finger( 6, x, y, true );
+            tick( 3 );
+            yuana_host::finger( 6, x, y, false );
+            tick( 3 );
+        };
+        stand();
+        tap( 142, 368 );
+        CHECK( moved.room == 0 );
+        tick( 40 );
+        tap( 142, 368 );
+        CHECK( moved.room == -1 );
+        yuana_host::pad( true, 0, 0 );
+        tick( 3 );
+        stand();
+        yuana_host::pad( true, Gamepad::Down, 0 );
+        tick( 3 );
+        yuana_host::pad( true, 0, 0 );
+        CHECK( moved.room == 0 );
+        tick( 40 );
+
+        // The tongue: nothing without it, and with it by key, finger and gamepad.
+        const auto out = [&] {
+            int32_t most = 0;
+            for ( int i = 0; i < 30; ++i ) tick(), most = std::max( most, moved.tongue_length() );
+            CHECK( moved.tongue_length() == 0 );
+            return most > 0;
+        };
+        for ( const bool have : { false, true } ) {
+            moved.power = have ? LongTongue : Small;
+            for ( const int key : { 27, 6, 225, 229 } ) {
+                yuana_host::key( uint16_t( key ), true );
+                yuana_host::key( uint16_t( key ), false );
+                CHECK( out() == have );
+            }
+            yuana_host::pad( true, Gamepad::X, 0 );
+            CHECK( out() == have );
+            yuana_host::pad( true, 0, 0 );
+            tick( 2 );
+        }
+        tick( 60 );
+        CHECK( moved.on_ground );
+        yuana_host::finger( 6, 754, 478, true );
+        tick( 8 );
+        CHECK( moved.tongue_length() > 0 && moved.on_ground ); // Not a jump.
+        picture( "tongue" );
+        yuana_host::finger( 6, 754, 478, false );
+        yuana_host::pad( false, 0, 0 );
+        tick( 60 );
+        moved.power = Small;
+        tap( 754, 478 );
+        CHECK( !moved.on_ground && moved.tongue_length() == 0 ); // Without the tongue that place jumps.
+        tick( 80 );
+        pass( "A1: down and the tongue by key, finger and gamepad" );
+    }
+
+    {
         // Start again from the map, so that the route fits.
         press( ESCAPE );
         CHECK( screen() == Screen::Paused );
@@ -356,14 +451,37 @@ int main( int argc, char** argv ) {
         may_write = true;
         press( ENTER );
         CHECK( screen() == Screen::Map );
+        press( ESCAPE );
+        press( SPACE );
+        bool carried = false;
         for ( int n = 1; n < LEVELS; ++n ) {
             open( n );
             play_route( n );
             CHECK( screen() == Screen::Won && !save_failed() && written == n );
             CHECK( finished( n ) && saved_flowers( n ) == 7 );
             CHECK( count( 0xa8f08a ) > 30 ); // "Bewaard" in green; the orange also is in the sky of the coast.
+            const int power = game().power;
             press( ENTER );
+            if ( n + 1 == LEVELS ) break;
+            CHECK( screen() == Screen::Map );
+            if ( power && !carried ) {
+                // What she is goes along to the next level.
+                open( n + 1 );
+                CHECK( game().power == power );
+                carried = true;
+                press( ESCAPE );
+                yuana_host::finger( 5, 350, 392, true );
+                tick( 4 );
+                yuana_host::finger( 5, 350, 392, false );
+                tick( 4 );
+                CHECK( screen() == Screen::Map );
+            }
+            // By the title, because the routes begin with a small Yuana.
+            press( ESCAPE );
+            CHECK( screen() == Screen::Title );
+            press( SPACE );
         }
+        CHECK( carried );
         CHECK( screen() == Screen::Ending );
         tick( 100 );
         picture( "ending" );
@@ -375,7 +493,7 @@ int main( int argc, char** argv ) {
 
         // The kept file is good: leaving and coming back reads it again.
         const auto* bytes = yuana_host::file_data();
-        for ( int n = 0; n < LEVELS; ++n ) CHECK( bytes[3 + n] == ( 128 | 7 ) );
+        for ( int n = 0; n < LEVELS; ++n ) CHECK( ( bytes[3 + n] & ~8 ) == ( 128 | 7 ) );
         pass( "A3: finished levels and flowers are kept" );
     }
 
@@ -394,11 +512,11 @@ int main( int argc, char** argv ) {
         };
         CHECK( peak( 50, 0 ) == 0 ); // Silent until the game says so.
         sound.pause( false );
-        for ( int n = 0; n < 5; ++n ) {
+        for ( int n = 0; n <= THEMES; ++n ) {
             sound.tune( n );
             CHECK( peak( 1500, 0 ) > 2000 );
             // Everything at once, all the time: loud, but it never reaches the limit of 32000.
-            CHECK( peak( 200, 0x1fff ) < 32000 );
+            CHECK( peak( 200, 0x3fffff ) < 32000 );
             // Two sides that are both there and not the same.
             int left = 0, right = 0, other = 0;
             for ( int i = 0; i < 400; ++i ) {
@@ -413,7 +531,7 @@ int main( int argc, char** argv ) {
         }
         sound.mute( true );
         peak( 3, 0 );
-        CHECK( peak( 100, 0x1fff ) == 0 );
+        CHECK( peak( 100, 0x3fffff ) == 0 );
         sound.mute( false );
         CHECK( peak( 300, 0 ) > 1000 );
         sound.pause( true );
@@ -435,7 +553,7 @@ int main( int argc, char** argv ) {
         paint_figures( art, drawing_scale( H ) );
         std::vector<uint16_t> pixels( size_t( W ) * size_t( H ) + 2 * W, 0x1234 ), again;
         for ( int n = 0; n < LEVELS; ++n ) {
-            paint_world( art, level( n ).theme, W, H );
+            paint_world( art.world[0], art.scale, level( n ).theme, W, H );
             static Game drawn, alone;
             CHECK( drawn.start( level( n ) ) && alone.start( level( n ) ) );
             View view;
@@ -458,6 +576,20 @@ int main( int argc, char** argv ) {
                 }
             CHECK( drawn.x == alone.x && drawn.y == alone.y && drawn.mangoes == alone.mangoes && drawn.steps == alone.steps );
             CHECK( drawn.state == State::Won && alone.state == State::Won );
+
+            // And the secret rooms: in, a walk to both sides, and out.
+            if ( !level( n ).room_count ) continue;
+            CHECK( drawn.start( level( n ), LongTongue ) );
+            view.open( drawn, W, H );
+            paint_world( art.world[1], art.scale, drawn.rooms[0].theme, W, H );
+            drawn.x = drawn.rooms[0].in_column * TILE * ONE + 8 * ONE;
+            drawn.y = ( ( drawn.rooms[0].in_row + 1 ) * TILE - BODY_H ) * ONE;
+            for ( int i = 0; i < 400; ++i ) {
+                drawn.step( { i > 150 && i < 200, i > 200, i % 90 > 60, i == 10, i % 50 < 9 } );
+                view.step( drawn );
+                CHECK( i != 12 || drawn.room == 0 );
+                if ( i % 7 == 0 ) view.draw( { pixels.data() + W, W, H }, art, drawn );
+            }
         }
         for ( int i = 0; i < W; ++i ) CHECK( pixels[size_t( i )] == 0x1234 && pixels[pixels.size() - 1 - size_t( i )] == 0x1234 );
         pass( "A6: drawing changes nothing and stays inside the picture" );

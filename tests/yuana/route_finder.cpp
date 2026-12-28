@@ -41,6 +41,8 @@ uint64_t key( const Game& game, int target ) {
     sum = sum * 31 + part( game.vx, 700 );
     sum = sum * 61 + part( game.vy, 900 );
     sum = sum * 17 + ( game.steps / 32 ) % 16;
+    const Thing* king = game.king();
+    if ( king ) sum = sum * 31 + part( king->x, 24 * ONE ) + uint64_t( king->lives * 2 + ( king->phase > 0 ) ) * 7919;
     return ( sum * 2 + game.on_ground ) * 4 + unsigned( target );
 }
 
@@ -53,6 +55,11 @@ bool find( const Level& level, int target, const std::vector<Place>& places, Gam
     const uint32_t began = game.steps;
 
     const auto worth = [&]( const Game& g ) {
+        // First the king, from above.
+        if ( const Thing* king = target < FLOWERS ? nullptr : g.king() ) {
+            const int64_t far = std::abs( g.x + BODY_W * ONE / 2 - king->x - king->w * ONE / 2 );
+            return int64_t( g.steps - began ) + far * 2 / 1330 + 200 * king->lives;
+        }
         const int64_t side = std::abs( g.x + BODY_W * ONE / 2 - ( goal.column * UNIT_TILE + UNIT_TILE / 2 ) );
         const int64_t high = std::abs( g.y + BODY_H * ONE / 2 - ( goal.row * UNIT_TILE + UNIT_TILE / 2 ) );
         return int64_t( g.steps - began ) + ( side + high / 2 ) * 2 / 1330;

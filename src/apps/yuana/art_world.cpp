@@ -13,6 +13,7 @@ namespace {
 
 using Several = std::initializer_list<const Shapes*>;
 constexpr float TURN = 6.2831853f;
+constexpr Color WHITE = hex( 0xffffff );
 
 // Chance with a memory: the same world every time.
 struct Dice {
@@ -38,6 +39,10 @@ Look look( Theme theme ) {
         hex( 0xa95f3a ), hex( 0xefb079 ), hex( 0x623622 ), hex( 0xe8b387 ), hex( 0xb97650 ) };
     case Theme::Cave: return { { hex( 0x1b1536 ), hex( 0x352a5c ), hex( 0x5a4680 ) }, hex( 0x7fd4b8 ), hex( 0x4aa593 ), hex( 0x317a75 ), hex( 0x75639a ),
         hex( 0x4a3d6e ), hex( 0x9583b8 ), hex( 0x251d40 ), hex( 0x9787bb ), hex( 0x65558d ) };
+    case Theme::Night: return { { hex( 0x0d1440 ), hex( 0x2b3a80 ), hex( 0x7a6fb5 ) }, hex( 0xa6c4d8 ), hex( 0x7295b8 ), hex( 0x47688f ), hex( 0x55608f ),
+        hex( 0x343c68 ), hex( 0x7d89b5 ), hex( 0x151a3d ), hex( 0x97a3cc ), hex( 0x5c6899 ) };
+    case Theme::Sky: return { { hex( 0x4aa8f0 ), hex( 0xa9dcfa ), hex( 0xffe9f2 ) }, hex( 0xffffff ), hex( 0xf3f8ff ), hex( 0xc2dcf5 ), hex( 0xe9f3ff ),
+        hex( 0xc3d8f2 ), hex( 0xffffff ), hex( 0x7da3cf ), hex( 0xffe3ef ), hex( 0xeab8d4 ) };
     default: return { { hex( 0x51489c ), hex( 0xf2788c ), hex( 0xffd08a ) }, hex( 0xffe2b8 ), hex( 0xe9b98d ), hex( 0xb67f66 ), hex( 0x9c6a6a ),
         hex( 0x644459 ), hex( 0xc08d80 ), hex( 0x382540 ), hex( 0xe6b394 ), hex( 0xa5736f ) };
     }
@@ -93,9 +98,41 @@ Picture block( float scale, const Look& k, int kind ) {
     return c.take();
 }
 
+Picture cracked( float scale, const Look& k ) {
+    // As a block, but its cracks can be seen from far away.
+    Canvas c( 0, 0, 48, 48, scale );
+    c.fill( { poly( { { -1, -1 }, { 49, -1 }, { 49, 49 }, { -1, 49 } } ) }, k.ink );
+    const Shapes stone{ poly( { { 5, 5 }, { 43, 5 }, { 43, 43 }, { 5, 43 } }, 3.6f ) };
+    c.fill( stone, hex( 0xffd08a ), hex( 0xd98b4a ) );
+    c.fill( { bone( 7, 5, 1.6f, 40, 5, 1.6f ) }, hex( 0xffffff, 130 ), 0, &stone );
+    Shapes cracks = line( { { 27, 0 }, { 21, 12 }, { 29, 22 }, { 20, 33 }, { 25, 49 } }, 2.6f, 2 );
+    for ( const auto& more : { line( { { 21, 12 }, { 10, 17 }, { 0, 14 } }, 1.9f, 1.4f ), line( { { 29, 22 }, { 40, 20 }, { 49, 27 } }, 2, 1.4f ), line( { { 20, 33 }, { 9, 36 }, { 2, 44 } }, 1.8f, 1.2f ) } )
+        cracks.insert( cracks.end(), more.begin(), more.end() );
+    c.fill( cracks, hex( 0x5b2f1c ) );
+    return c.take();
+}
+
+Picture burrow( float scale, const Look& k ) {
+    // A small hill with a dark hole, and a wooden arrow. The place is the middle below.
+    Canvas c( -36, -70, 36, 4, scale );
+    const Color ink = hex( 0x3c2418 );
+    const Shapes hill{ oval( 0, 2, 31, 27 ) }, floor{ poly( { { -40, -60 }, { 40, -60 }, { 40, 0 }, { -40, 0 } } ) }, hole{ oval( 0, 0, 19, 19 ) };
+    c.fill( { bone( 21, -4, 2.2f, 21, -52, 2.2f ) }, ink, 1.4f );
+    c.fill( { bone( 21, -4, 2.2f, 21, -52, 2.2f ) }, hex( 0xd9a868 ) );
+    const Shapes arrow{ poly( { { 11, -64 }, { 31, -64 }, { 31, -52 }, { 21, -42 }, { 11, -52 } }, 1.5f ) };
+    c.fill( arrow, ink, 1.6f );
+    c.fill( arrow, hex( 0xffe08a ), hex( 0xf0a83c ) );
+    c.fill( hill, k.ink, 1.9f, &floor );
+    c.fill( hill, k.soil, k.soil_low, 0, &floor );
+    c.fill( { oval( -8, -19, 12, 3.4f, -14 ) }, k.stone, 0, &hill );
+    c.fill( hole, k.ink, 1.6f, &floor );
+    c.fill( hole, hex( 0x0d0a18 ), hex( 0x2a1f3a ), 0, &floor );
+    return c.take();
+}
+
 Picture sharp( float scale, Theme theme, int kind ) {
     Canvas c( -2, -4, 50, 50, scale );
-    if ( theme == Theme::Cave ) {
+    if ( theme == Theme::Cave || theme == Theme::Night ) {
         const Color ink = hex( 0x3a2470 );
         Shapes stones, light;
         const float top[]{ kind ? 14.0f : 22.0f, 4, kind ? 24.0f : 12.0f };
@@ -297,6 +334,30 @@ void paint_sky( Backdrop& back, Theme theme, const Look& k, float s, int w, int 
         cloud( c, uw * 0.22f, 140, 1.4f, hex( 0xffb3a7, 220 ), hex( 0xc96f9d, 170 ) );
         cloud( c, uw * 0.86f, 108, 1.1f, hex( 0xffa6a8, 210 ), hex( 0xa9609f, 170 ) );
         cloud( c, uw * 0.48f, 206, 0.8f, hex( 0xffd0a8, 200 ), hex( 0xe5829a, 150 ) );
+    } else if ( theme == Theme::Night ) {
+        Dice dice{ 31 };
+        for ( int i = 0; i < 90; ++i ) {
+            const float r = dice.roll( 0.6f, 1.9f ), x = dice.roll( 0, uw ), y = dice.roll( 0, 330 );
+            c.fill( { oval( x, y, r, r ) }, hex( 0xfff6d8, int( dice.roll( 110, 250 ) ) ) );
+        }
+        const float x = uw * 0.24f, y = 118;
+        for ( int i = 4; i > 0; --i ) c.fill( { oval( x, y, 40 + 16 * float( i ), 40 + 16 * float( i ) ) }, hex( 0xdfe6ff, 16 ) );
+        c.fill( { oval( x, y, 40, 40 ) }, hex( 0xfffbe2 ), hex( 0xe6dcc0 ) );
+        for ( const Point p : { Point{ -13, -8 }, Point{ 10, 12 }, Point{ 14, -14 } } ) c.fill( { oval( x + p.x, y + p.y, 7, 6 ) }, hex( 0xd6c9a8, 150 ) );
+        cloud( c, uw * 0.66f, 150, 1.2f, hex( 0x8d8ecb, 120 ), hex( 0x5a5d9c, 90 ) );
+    } else if ( theme == Theme::Sky ) {
+        // A rainbow behind the clouds.
+        static constexpr uint32_t BANDS[6]{ 0xff8a8a, 0xffbe7a, 0xfff08a, 0x9fe6a0, 0x8ac8ff, 0xc6a6f5 };
+        std::vector<Point> bow;
+        for ( int band = 0; band < 6; ++band ) {
+            bow.clear();
+            for ( int i = 0; i <= 30; ++i ) {
+                const float a = TURN / 2 + TURN / 2 * float( i ) / 30, r = 330 - 13 * float( band );
+                bow.push_back( { uw * 0.5f + std::cos( a ) * r * 1.2f, 440 + std::sin( a ) * r } );
+            }
+            c.fill( line( bow, 6.8f, 6.8f ), hex( BANDS[band], 120 ) );
+        }
+        for ( const Point p : { Point{ 0.12f, 90 }, Point{ 0.44f, 62 }, Point{ 0.8f, 130 }, Point{ 0.3f, 210 }, Point{ 0.93f, 250 } } ) cloud( c, uw * p.x, p.y, 0.9f, hex( 0xffffff, 235 ), hex( 0xe8f2ff, 170 ) );
     } else {
         // Light falls in through holes in the roof.
         for ( const float x : { 0.24f, 0.7f } ) {
@@ -331,34 +392,37 @@ void paint_sky( Backdrop& back, Theme theme, const Look& k, float s, int w, int 
 } // namespace
 
 
-void paint_world( Art& art, Theme theme, int w, int h ) {
-    const float s = art.scale;
+void paint_world( World& world, float scale, Theme theme, int w, int h ) {
+    const float s = scale;
     const Look k = look( theme );
-    art.theme = theme;
+    world.theme = int( theme );
 
     for ( int up = 0; up < 2; ++up )
         for ( int left = 0; left < 2; ++left )
             for ( int right = 0; right < 2; ++right )
-                for ( int kind = 0; kind < 3; ++kind ) art.ground[up][left][right][kind] = ground( s, k, up, left, right, kind );
+                for ( int kind = 0; kind < 3; ++kind ) world.ground[up][left][right][kind] = ground( s, k, up, left, right, kind );
     for ( int kind = 0; kind < 2; ++kind ) {
-        art.block[kind] = block( s, k, kind );
-        art.sharp[kind] = sharp( s, theme, kind );
+        world.block[kind] = block( s, k, kind );
+        world.sharp[kind] = sharp( s, theme, kind );
     }
+
+    world.cracked = cracked( s, k );
+    world.burrow = burrow( s, k );
 
     {
         Canvas c( -92, -156, 62, 4, s );
         palm( c, 0, 2, 1, false );
-        art.palm = c.take();
+        world.palm = c.take();
     }
     {
         Canvas c( -116, -84, 22, 4, s );
         divi( c, 0, 2, 1, false );
-        art.divi = c.take();
+        world.divi = c.take();
     }
     {
         Canvas c( -32, -98, 32, 4, s );
         cactus( c, 0, 0, 0.92f, false, hex( 0x7fcf6a ), hex( 0x2f8f58 ), hex( 0x1f4a35 ) );
-        art.cactus = c.take();
+        world.cactus = c.take();
     }
     {
         Canvas c( -30, -30, 34, 4, s );
@@ -366,7 +430,20 @@ void paint_world( Art& art, Theme theme, int w, int h ) {
         c.fill( stones, k.ink, 1.8f );
         c.fill( stones, k.block, k.block_low );
         c.fill( { oval( -10, -13, 7, 3, -18 ) }, hex( 0xffffff, 110 ), 0, &stones );
-        art.rock = c.take();
+        world.rock = c.take();
+    }
+    {
+        // This stone moved: a dark edge, and something glitters below it.
+        Canvas c( -34, -34, 34, 4, s );
+        const Shapes floor{ poly( { { -40, -60 }, { 40, -60 }, { 40, 0 }, { -40, 0 } } ) };
+        c.fill( { oval( -2, 0, 24, 9 ) }, hex( 0x120c1c ), 0, &floor );
+        const Shapes stones{ oval( 2, -13, 20, 14, -10 ) };
+        c.fill( stones, k.ink, 1.8f );
+        c.fill( stones, k.block, k.block_low );
+        c.fill( { oval( -4, -20, 9, 3, -18 ) }, hex( 0xffffff, 110 ), 0, &stones );
+        for ( const Point p : { Point{ -23, -7 }, Point{ -17, -15 } } )
+            c.fill( { bone( p.x - 4, p.y, 0.5f, p.x + 4, p.y, 0.5f ), bone( p.x, p.y - 5, 0.5f, p.x, p.y + 5, 0.5f ), oval( p.x, p.y, 1.8f, 1.8f ) }, hex( 0xfff3a0 ) );
+        world.stone = c.take();
     }
     {
         // A beach hut with a roof of palm leaves.
@@ -384,18 +461,24 @@ void paint_world( Art& art, Theme theme, int w, int h ) {
         c.fill( roof, ink, 1.8f );
         c.fill( roof, hex( 0xf0c878 ), hex( 0xc48d45 ) );
         for ( int i = -6; i <= 6; ++i ) c.fill( { bone( 1.6f * float( i ), -94, 0.8f, 7.6f * float( i ), -48, 0.9f ) }, hex( 0x8f5f2c, 150 ), 0, &roof );
-        art.hut = c.take();
+        world.hut = c.take();
     }
 
-    if ( theme == Theme::Coast ) {
+    if ( theme == Theme::Night ) {
         Canvas c( -76, -256, 76, 4, s );
         lighthouse( c, 0, 0, 1, false );
-        art.goal = c.take();
+        world.goal = c.take();
     } else {
         Canvas c( -74, -106, 74, 4, s );
         if ( theme == Theme::Beach ) house( c, 0, 0, 1, hex( 0xffd65c ), hex( 0xf5b83d ), hex( 0xff7f50 ), hex( 0xd9543b ) );
         else if ( theme == Theme::Cunucu ) house( c, 0, 0, 1, hex( 0xfff3df ), hex( 0xf0d2ac ), hex( 0xe0573f ), hex( 0xb03a35 ) );
-        else {
+        else if ( theme == Theme::Coast ) {
+            // The yellow chapel of Alto Vista.
+            house( c, 0, 0, 1, hex( 0xffe08a ), hex( 0xeebc5c ), hex( 0xd9694f ), hex( 0xa8433f ) );
+            const Shapes cross{ bone( 0, -86, 2.4f, 0, -103, 2.4f ), bone( -6, -97, 2.2f, 6, -97, 2.2f ) };
+            c.fill( cross, hex( 0x51332a ), 1.5f );
+            c.fill( cross, WHITE );
+        } else {
             // The way out of the cave: daylight.
             const Shapes hole{ poly( { { -34, 0 }, { -38, -40 }, { -20, -78 }, { 16, -82 }, { 36, -44 }, { 34, 0 } }, 4 ) };
             c.fill( hole, k.ink, 5 );
@@ -405,7 +488,7 @@ void paint_world( Art& art, Theme theme, int w, int h ) {
             c.fill( { oval( 8, -58, 10, 10 ) }, hex( 0xffffff, 230 ), 0, &hole );
             cactus( c, -12, -6, 0.42f, true, hex( 0x5cab62 ), hex( 0x3f8f58 ), k.ink );
         }
-        art.goal = c.take();
+        world.goal = c.take();
     }
 
     for ( int i = 0; i < 4; ++i ) {
@@ -419,26 +502,27 @@ void paint_world( Art& art, Theme theme, int w, int h ) {
             for ( const float again : { 0.0f, 48.0f, -48.0f } )
                 c.fill( { bone( x, y + again, 2.4f, x, y + again + size, 0.7f ) }, hex( 0xffffff, 215 ), hex( 0xffffff, 90 ) );
         }
-        art.wind[i] = c.take();
+        world.wind[i] = c.take();
     }
 
     {
         // What is below in a gap: the sea, or the dark.
-        const bool sea = theme == Theme::Beach || theme == Theme::Coast;
+        const bool sea = theme == Theme::Beach || theme == Theme::Coast || theme == Theme::Night;
         Canvas c( 0, -12, 48, 110, s );
         std::vector<Point> points{ { -9, 120 } };
         for ( int i = 0; i <= 14; ++i ) points.push_back( { -9 + 66 * float( i ) / 14, sea ? 3 + 4 * std::sin( ( -9 + 66 * float( i ) / 14 ) / 48 * TURN ) : 0 } );
         points.push_back( { 57, 120 } );
         const Shapes water{ poly( points ) };
-        const bool evening = theme == Theme::Coast;
+        const bool evening = theme == Theme::Coast, night = theme == Theme::Night;
         if ( sea ) {
             c.fill( water, hex( 0xffffff, 235 ), hex( 0xffffff, 0 ), 3 );
-            c.fill( water, evening ? hex( 0x9a5a94, 240 ) : hex( 0x2fc0d6, 235 ), evening ? hex( 0x3b2a63 ) : hex( 0x0f7fae ) );
-        } else c.fill( water, { k.ink.r, k.ink.g, k.ink.b, 0 }, k.ink );
-        art.deep = c.take();
+            c.fill( water, night ? hex( 0x2f4a8f, 240 ) : evening ? hex( 0x9a5a94, 240 ) : hex( 0x2fc0d6, 235 ), night ? hex( 0x0e1540 ) : evening ? hex( 0x3b2a63 ) : hex( 0x0f7fae ) );
+        } else if ( theme == Theme::Sky ) c.fill( water, hex( 0xffffff, 0 ), hex( 0xffffff, 230 ) );
+        else c.fill( water, { k.ink.r, k.ink.g, k.ink.b, 0 }, k.ink );
+        world.deep = c.take();
     }
 
-    Backdrop& back = art.back;
+    Backdrop& back = world.back;
     paint_sky( back, theme, k, s, w, h );
 
     // Two layers that move slower than the ground. Each repeats after its width.
@@ -450,8 +534,8 @@ void paint_world( Art& art, Theme theme, int w, int h ) {
     };
     const float floor = 11 * TILE - 132; // The usual height of the ground on the screen.
 
-    if ( theme == Theme::Beach || theme == Theme::Coast ) {
-        const bool evening = theme == Theme::Coast;
+    if ( theme == Theme::Beach || theme == Theme::Coast || theme == Theme::Night ) {
+        const bool evening = theme == Theme::Coast, night = theme == Theme::Night;
         const float top = 300;
         Canvas c( 0, 0, WIDE, 250, s );
         const Shapes sea{ poly( { { -9, 60 }, { WIDE + 9, 60 }, { WIDE + 9, 260 }, { -9, 260 } } ) };
@@ -463,22 +547,33 @@ void paint_world( Art& art, Theme theme, int w, int h ) {
                 // The natural bridge.
                 p.fill( line( { { x - 120, 62 }, { x - 96, 38 }, { x - 50, 24 }, { x + 10, 22 }, { x + 64, 32 }, { x + 92, 62 } }, 15, 15 ), hex( 0x7a4f7f ) );
             } );
+        } else if ( night ) {
+            // The lights of the hotels, far away.
+            repeat( c, 260, 500, [&]( Canvas& p, float x ) {
+                Dice dice{ 5 };
+                p.fill( { oval( x, 66, 230, 16 ) }, hex( 0x232b5e ) );
+                for ( int i = 0; i < 9; ++i ) {
+                    const float at = x - 170 + 42 * float( i ), high = dice.roll( 12, 40 );
+                    p.fill( { poly( { { at - 11, 66 }, { at - 11, 58 - high }, { at + 11, 58 - high }, { at + 11, 66 } } ) }, hex( 0x2b3568 ) );
+                    for ( int n = 0; n < 4; ++n ) p.fill( { oval( at + ( n % 2 ? 4.5f : -4.5f ), 54 - high * dice.roll( 0.1f, 0.9f ), 1.4f, 1.6f ) }, hex( 0xffdf8a ) );
+                }
+            } );
         } else {
             repeat( c, 220, 420, [&]( Canvas& p, float x ) {
                 p.fill( { oval( x, 66, 190, 26 ), oval( x + 90, 64, 90, 34 ) }, hex( 0x9fd9c4 ) );
                 for ( const float d : { -120.0f, -70.0f, 10.0f, 60.0f, 130.0f } ) palm( p, x + d, 52, 0.3f, true );
             } );
         }
-        c.fill( sea, evening ? hex( 0xd9688c ) : hex( 0x38c3d6 ), evening ? hex( 0x5a3f86 ) : hex( 0x1497c0 ) );
+        c.fill( sea, night ? hex( 0x4a5fa8 ) : evening ? hex( 0xd9688c ) : hex( 0x38c3d6 ), night ? hex( 0x161f55 ) : evening ? hex( 0x5a3f86 ) : hex( 0x1497c0 ) );
         Dice dice{ 9 };
         for ( int i = 0; i < 90; ++i ) {
             const float y = dice.roll( 66, 240 ), size = 6 + ( y - 60 ) * 0.13f;
             repeat( c, 60, dice.roll( 0, WIDE ), [&]( Canvas& p, float x ) {
-                p.fill( { bone( x - size, y, 0.8f, x + size, y, 0.8f ) }, evening ? hex( 0xffd9a0, 110 ) : hex( 0xffffff, 120 ) );
+                p.fill( { bone( x - size, y, 0.8f, x + size, y, 0.8f ) }, night ? hex( 0xfff3cc, 70 ) : evening ? hex( 0xffd9a0, 110 ) : hex( 0xffffff, 120 ) );
             } );
         }
         for ( const float at : { 760.0f, 1210.0f } )
-            repeat( c, 60, at, [&]( Canvas& p, float x ) {
+            if ( !night ) repeat( c, 60, at, [&]( Canvas& p, float x ) {
                 p.fill( { poly( { { x, 30 }, { x, 74 }, { x + 26, 74 } }, 1 ) }, evening ? hex( 0xffe3c0 ) : hex( 0xffffff ) );
                 p.fill( { poly( { { x - 4, 38 }, { x - 4, 74 }, { x - 20, 74 } }, 1 ) }, evening ? hex( 0xffb59a ) : hex( 0xffd7c9 ) );
                 p.fill( { poly( { { x - 25, 78 }, { x + 31, 78 }, { x + 22, 87 }, { x - 18, 87 } }, 1.5f ) }, evening ? hex( 0x6b3b66 ) : hex( 0xf0665a ) );
@@ -498,6 +593,13 @@ void paint_world( Art& art, Theme theme, int w, int h ) {
         repeat( c, 420, 80, [&]( Canvas& p, float x ) { p.fill( { oval( x, 340, 300, 110 ) }, hex( 0xb4d6a2 ), hex( 0xcfe3ab ) ); } );
         back.far = c.take();
         back.far_y = int( 150 * s );
+    } else if ( theme == Theme::Sky ) {
+        // Only small clouds far away.
+        Canvas c( 0, 0, WIDE, 300, s );
+        for ( int i = 0; i < 9; ++i )
+            repeat( c, 120, 160 * float( i ) + 30, [&]( Canvas& p, float x ) { cloud( p, x, 90 + 65 * float( i * 2 % 4 ), 0.8f + 0.2f * float( i % 3 ), hex( 0xffffff, 170 ), hex( 0xd3e8fb, 110 ) ); } );
+        back.far = c.take();
+        back.far_y = int( 170 * s );
     } else {
         Canvas c( 0, 0, WIDE, 540, s );
         Dice dice{ 4 };
@@ -538,6 +640,13 @@ void paint_world( Art& art, Theme theme, int w, int h ) {
             for ( const float at : { 60.0f, 170.0f, 420.0f, 520.0f, 830.0f, 1010.0f, 1240.0f, 1360.0f } )
                 repeat( c, 60, at, [&]( Canvas& p, float x ) { cactus( p, x, base, 0.8f + 0.2f * std::sin( at ), true, hex( 0x5ea873 ), hex( 0x4a8f66 ), k.ink ); } );
             for ( const float at : { 330.0f, 720.0f, 1150.0f } ) repeat( c, 120, at, [&]( Canvas& p, float x ) { divi( p, x, base - 6, 0.95f, true ); } );
+        } else if ( theme == Theme::Sky ) {
+            for ( const float at : { 80.0f, 400.0f, 700.0f, 1040.0f, 1330.0f } )
+                repeat( c, 300, at, [&]( Canvas& p, float x ) { p.fill( { oval( x, base + 90, 190, 74 ), oval( x - 80, base + 60, 80, 56 ), oval( x + 50, base + 40, 90, 66 ), poly( { { x - 190, base + 90 }, { x + 190, base + 90 }, { x + 190, 440 }, { x - 190, 440 } } ) }, hex( 0xffffff, 205 ), hex( 0xd9ebfc, 190 ) ); } );
+        } else if ( theme == Theme::Night ) {
+            for ( const float at : { 60.0f, 520.0f, 1000.0f } )
+                repeat( c, 260, at, [&]( Canvas& p, float x ) { p.fill( { oval( x, base + 60, 250, 76 ), poly( { { x - 250, base + 60 }, { x + 250, base + 60 }, { x + 250, 440 }, { x - 250, 440 } } ) }, hex( 0x2d3a72 ), hex( 0x1a2250 ) ); } );
+            for ( const float at : { 200.0f, 690.0f, 1240.0f } ) repeat( c, 120, at, [&]( Canvas& p, float x ) { palm( p, x, base - 2, 0.8f, true ); } );
         } else if ( theme == Theme::Coast ) {
             for ( const float at : { 60.0f, 520.0f, 1000.0f } )
                 repeat( c, 260, at, [&]( Canvas& p, float x ) {
@@ -589,39 +698,37 @@ void paint_cards( Art& art ) {
         art.logo = c.take();
     }
 
-    for ( int size = 0; size < 2; ++size ) {
-        const float w = float( size ? SMALL_CARD : CARD_W ), h = float( size ? SMALL_CARD : CARD_H );
-        const Shapes shape{ poly( { { 16, 16 }, { w - 16, 16 }, { w - 16, h - 16 }, { 16, h - 16 } }, 14 ) };
-        for ( int n = 0; n < 4; ++n ) {
-            const Look k = look( Theme( n ) );
-            Canvas c( -4, -4, w + 4, h + 4, s );
-            c.fill( shape, k.ink, 3 );
-            c.fill( shape, k.sky[0], k.sky[n == 3 ? 1 : 2] );
-            const float base = h * 0.66f;
-            const Shapes land{ oval( w / 2, base + 60, w * 0.72f, 68 ) };
-            c.fill( land, k.top, k.soil, 0, &shape );
-            // The sign of the level stands on its land, the words come below.
-            Canvas& p = c;
-            if ( n == 0 ) palm( p, w * 0.64f, base, size ? 0.5f : 0.72f, false );
-            if ( n == 1 ) cactus( p, w * 0.5f, base, size ? 0.68f : 0.98f, false, hex( 0x7fcf6a ), hex( 0x2f8f58 ), hex( 0x1f4a35 ) );
-            if ( n == 2 ) {
-                Shapes stones;
-                for ( int i = 0; i < 3; ++i ) {
-                    const float x = w * 0.5f + 24.0f * float( i - 1 ), high = i == 1 ? h * 0.42f : h * 0.27f;
-                    stones.push_back( poly( { { x - 12, base + 6 }, { x - 10, base - high + 14 }, { x, base - high }, { x + 10, base - high + 14 }, { x + 12, base + 6 } }, 1 ) );
-                }
-                c.fill( stones, hex( 0x3a2470 ), 1.8f );
-                c.fill( stones, hex( 0xe6baff ), hex( 0x8f5ce0 ) );
+    // A small picture for each kind of land. The name of the level comes below it.
+    constexpr float w = CARD_W, h = CARD_H;
+    const Shapes shape{ poly( { { 12, 12 }, { w - 12, 12 }, { w - 12, h - 12 }, { 12, h - 12 } }, 10 ) };
+    for ( int n = 0; n < THEMES; ++n ) {
+        const Theme theme = Theme( n );
+        const Look k = look( theme );
+        Canvas c( -4, -4, w + 4, h + 4, s );
+        c.fill( shape, k.ink, 2.4f );
+        c.fill( shape, k.sky[0], k.sky[theme == Theme::Coast ? 1 : 2] );
+        const float base = 60;
+        c.fill( { oval( w / 2, base + 50, w * 0.72f, 54 ) }, k.top, k.soil, 0, &shape );
+        if ( theme == Theme::Beach ) palm( c, w * 0.32f, base, 0.42f, false );
+        if ( theme == Theme::Cunucu ) cactus( c, w * 0.26f, base, 0.52f, false, hex( 0x7fcf6a ), hex( 0x2f8f58 ), hex( 0x1f4a35 ) );
+        if ( theme == Theme::Cave ) {
+            Shapes stones;
+            for ( int i = 0; i < 3; ++i ) {
+                const float x = w * 0.27f + 14.0f * float( i - 1 ), high = i == 1 ? 44.0f : 28.0f;
+                stones.push_back( poly( { { x - 7, base + 6 }, { x - 6, base - high + 9 }, { x, base - high }, { x + 6, base - high + 9 }, { x + 7, base + 6 } }, 1 ) );
             }
-            if ( n == 3 ) lighthouse( p, w * 0.5f, base, size ? 0.36f : 0.47f, false );
-            const Shapes foot{ poly( { { -9, h - ( size ? 50.0f : 62.0f ) }, { w + 9, h - ( size ? 50.0f : 62.0f ) }, { w + 9, h + 9 }, { -9, h + 9 } } ) };
-            c.fill( foot, hex( 0x15303c, 215 ), 0, &shape );
-            ( size ? art.small_card : art.card )[n] = c.take();
+            c.fill( stones, hex( 0x3a2470 ), 1.6f );
+            c.fill( stones, hex( 0xe6baff ), hex( 0x8f5ce0 ) );
         }
-        Canvas c( -12, -12, w + 12, h + 12, s );
-        c.fill( shape, hex( 0xffd34a ), hex( 0xff9d3c ), 9 );
-        ( size ? art.small_card_frame : art.card_frame ) = c.take();
+        if ( theme == Theme::Coast ) divi( c, w * 0.44f, base, 0.52f, false );
+        if ( theme == Theme::Night ) lighthouse( c, w * 0.26f, base + 2, 0.24f, false );
+        const Shapes foot{ poly( { { -9, h - 40 }, { w + 9, h - 40 }, { w + 9, h + 9 }, { -9, h + 9 } } ) };
+        c.fill( foot, hex( 0x15303c, 225 ), 0, &shape );
+        art.card[n] = c.take();
     }
+    Canvas c( -10, -10, w + 10, h + 10, s );
+    c.fill( shape, hex( 0xffd34a ), hex( 0xff9d3c ), 7 );
+    art.card_frame = c.take();
 }
 
 } // namespace yuana

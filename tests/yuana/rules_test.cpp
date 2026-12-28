@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - YUANA - tests of the rules G1..G9 and the levels L2
+//  PocketOS Labs - YUANA - tests of the rules G1..G14 and the levels L2, L6
 //
 
 // Includes
@@ -54,7 +54,7 @@ struct Chance {
 
 Buttons any( Chance& chance ) {
     const auto n = chance.next();
-    return { ( n & 7 ) == 0, ( n & 7 ) > 2, ( n & 24 ) != 0 };
+    return { ( n & 7 ) == 0, ( n & 7 ) > 2, ( n & 24 ) != 0, ( n & 224 ) == 0, ( n & 768 ) == 0 };
 }
 
 uint64_t fold( uint64_t sum, int64_t value ) { return ( sum ^ uint64_t( value ) ) * 1099511628211ull; }
@@ -74,7 +74,7 @@ int main() {
                   { "@@.G", "####" }, { "@..G", "###" }, { "@?.G", "####" }, { "@.GG", "####" }, {},
                   std::vector<std::string>( 20, "@..G" ), { "@.G" + std::string( 97, 'c' ), std::string( 100, '#' ) },
                   { "@.G" + std::string( 300, '.' ), std::string( 303, '#' ) },
-                  { "@.G" + std::string( 25, '-' ), std::string( 28, '#' ) }, { "@.G" + std::string( 33, 'h' ), std::string( 36, '#' ) } } )
+                  { "@.G" + std::string( 33, '-' ), std::string( 36, '#' ) }, { "@.G" + std::string( 33, 'h' ), std::string( 36, '#' ) } } )
             CHECK( !game.start( Drawing( bad ).level ) );
 
         CHECK( !game.start( Level{ "none", Theme::Beach, nullptr, 0 } ) );
@@ -95,7 +95,7 @@ int main() {
                 if ( i % 14 == 0 ) first = any( one ), second = any( two );
                 a.step( first );
                 b.step( second );
-                if ( i % 500 == 0 ) a.hearts = b.hearts = MAX_HEARTS; // Come far.
+                if ( i % 500 == 0 ) a.hearts = b.hearts = MAX_HEARTS, a.power = b.power = i / 500 % 3; // Come far.
                 CHECK( a.x == b.x && a.y == b.y && a.hearts == b.hearts && a.events == b.events );
                 sum = fold( fold( fold( sum, a.x ), a.y ), a.events );
             }
@@ -118,8 +118,9 @@ int main() {
                     if ( i % ( 1 + int( seed ) % 23 ) == 0 ) buttons = any( chance );
                     game.step( buttons );
                     game.hearts = MAX_HEARTS; // Go on as long as possible.
+                    if ( i % 300 == 0 ) game.power = i / 300 % 3;
                     CHECK( !in_ground( game ) );
-                    CHECK( game.x >= 0 && game.x + BODY_W * ONE <= units( game.columns ) && game.y >= 0 );
+                    CHECK( game.x >= 0 && game.x + BODY_W * ONE <= units( game.all_columns ) && game.y >= 0 );
                 }
             }
         }
@@ -364,6 +365,194 @@ int main() {
     }
 
     {
+        Game game;
+        // Papaya, papaya, cactus fruit, cactus fruit.
+        Drawing meal( { "@.P.P.C.C.G", "###########" } );
+        CHECK( game.start( meal.level ) );
+        const int wanted[]{ Big, Big, LongTongue, LongTongue };
+        for ( int i = 0; i < 4; ++i ) {
+            while ( game.x + BODY_W * ONE <= units( 2 + i * 2 ) ) game.step( RIGHT );
+            CHECK( game.power == wanted[i] && game.mangoes == ( i + 1 ) / 2 );
+        }
+        CHECK( game.height() == BIG_H );
+
+        // A cactus fruit also makes a small Yuana big, not more.
+        Drawing fruit( { "@.C..^..G", "#########" } );
+        CHECK( game.start( fruit.level ) );
+        while ( game.x < units( 3 ) ) game.step( RIGHT );
+        CHECK( game.power == Big );
+
+        // Hits take the tongue, the size, and only then a heart.
+        for ( int power = LongTongue; power >= Small; --power ) {
+            CHECK( game.start( fruit.level, power ) );
+            game.power = power;
+            game.x = units( 5 );
+            game.step( NONE );
+            CHECK( ( game.events & Hurt ) && game.power == ( power ? power - 1 : 0 ) );
+            CHECK( game.hearts == ( power ? MAX_HEARTS : MAX_HEARTS - 1 ) && ( ( game.events & Shrunk ) != 0 ) == ( power > 0 ) );
+            const int hearts = game.hearts, left = game.power;
+            for ( int i = 0; i < 89; ++i ) game.step( game.x < units( 5 ) ? RIGHT : LEFT );
+            CHECK( game.hearts == hearts && game.power == left );
+        }
+
+        // Big does not mean stuck: she ducks under a low ceiling, and she still can not be in the ground.
+        Drawing low( { "BBBBBBBBB", "@.......G", "#########" } );
+        CHECK( game.start( low.level, Big ) && game.height() == BODY_H );
+        run( game, RIGHT, 300 );
+        CHECK( game.state == State::Won );
+        CHECK( !game.start( low.level, 3 ) && !game.start( low.level, -1 ) );
+        pass( "G10: papaya and cactus fruit, a hit takes them first" );
+    }
+
+    {
+        constexpr Buttons TONGUE_OUT{ false, false, false, false, true };
+        const auto lick = [&]( const char* row, int power, bool left = false ) {
+            Drawing field( { std::string( std::strlen( row ), '.' ), row, std::string( std::strlen( row ), '#' ) } );
+            Game game;
+            CHECK( game.start( field.level, power ) );
+            if ( left ) game.step( LEFT ), game.step( NONE );
+            int32_t most = 0;
+            for ( int i = 0; i < 40; ++i ) {
+                game.step( i < 20 ? TONGUE_OUT : NONE );
+                most = game.tongue_length() > most ? game.tongue_length() : most;
+            }
+            CHECK( game.tongue_length() == 0 && most <= TONGUE * ONE );
+            return game;
+        };
+        // Within three tiles from her nose: taken, from both sides. Further away: not.
+        CHECK( lick( "@..o.G", LongTongue ).mangoes == 1 );
+        CHECK( lick( "G.o..@", LongTongue, true ).mangoes == 1 );
+        CHECK( lick( "@..h.G", LongTongue ).flowers == 1 );
+        CHECK( !lick( "@..c.G", LongTongue ).things[0].alive );
+        CHECK( !lick( "@..s.G", LongTongue ).things[0].alive );
+        CHECK( lick( "@....oG", LongTongue ).mangoes == 0 );
+        // Not through a wall, not on the other side, and not without the long tongue.
+        CHECK( lick( "@.Bo.G", LongTongue ).mangoes == 0 );
+        CHECK( lick( "@.Xo.G", LongTongue ).mangoes == 0 );
+        CHECK( lick( "Go..@.", LongTongue ).mangoes == 0 );
+        for ( const int power : { Small, Big } ) CHECK( lick( "@..o.G", power ).mangoes == 0 && lick( "@...cG", power ).things[0].alive );
+        pass( "G11: the long tongue" );
+    }
+
+    {
+        for ( int power = Small; power <= LongTongue; ++power ) {
+            Drawing wall( { "...", "...", "XXX", "...", "@.G", "###" } );
+            Game game;
+            CHECK( game.start( wall.level, power ) );
+            run( game, NONE, 5 );
+            bool broke = false;
+            for ( int i = 0; i < 40; ++i ) {
+                game.step( JUMP );
+                broke = broke || ( game.events & Broke );
+            }
+            const int row = 10 - 2;
+            CHECK( broke == ( power > Small ) && game.mangoes == broke );
+            CHECK( ( game.at( 0, row ) == 'X' ) != broke && game.at( 1, row ) == 'X' && game.at( 2, row ) == 'X' );
+        }
+        pass( "G12: only a big Yuana breaks a cracked block" );
+    }
+
+    {
+        constexpr Buttons DOWN{ false, false, false, true, false };
+        static constexpr const char* CAVE_ROOM[] = { ".u.g", "###." };
+        static constexpr const char* SKY_ROOM[] = { "u..g", "#..#" };
+        static constexpr Room ROOMS[]{ { Theme::Cave, { CAVE_ROOM, 2 } }, { Theme::Sky, { SKY_ROOM, 2 } } };
+        Drawing field( { "@.u..q.G", "########" } );
+        field.level.rooms = ROOMS;
+        field.level.room_count = 2;
+        Game game;
+        CHECK( game.start( field.level, Big ) );
+        run( game, DOWN, 5 );
+        CHECK( game.room == -1 && !game.at_burrow() );
+        for ( int i = 0; i < 2; ++i ) {
+            const int door = i ? 5 : 2;
+            const auto go = [&] {
+                while ( game.x / ONE < door * TILE + 6 ) game.step( RIGHT );
+                run( game, NONE, 20 );
+                CHECK( game.at_burrow() );
+                game.step( DOWN );
+                CHECK( ( game.events & Burrowed ) && game.room == i );
+            };
+            // In, and holding the button is not back at once. Then back.
+            go();
+            run( game, DOWN, 30 );
+            CHECK( game.room == i && !in_ground( game ) );
+            game.step( NONE );
+            game.step( DOWN );
+            CHECK( game.room == -1 && game.x / ( TILE * ONE ) == door );
+            // In again, and fall out of it.
+            game.step( NONE );
+            go();
+            int guard = 0;
+            while ( game.room >= 0 && ++guard < 400 ) {
+                game.step( RIGHT );
+                CHECK( !in_ground( game ) );
+            }
+            CHECK( guard < 400 && game.hearts == MAX_HEARTS && game.power == Big && !( game.events & Fell ) );
+            CHECK( game.x / ( TILE * ONE ) == door );
+        }
+        // Each level burrow has a room, each room one burrow and one golden mango.
+        field.level.room_count = 1;
+        CHECK( !game.start( field.level ) );
+        for ( const auto& wrong : { std::vector<std::string>{ "u...", "####" }, { "...g", "####" }, { "ug.G", "####" }, { "ugug", "####" }, { "ugh.", "####" } } ) {
+            Drawing room( wrong );
+            const Room rooms[]{ { Theme::Cave, room.part } };
+            Drawing one( { "@.u..G", "######" } );
+            one.level.rooms = rooms;
+            one.level.room_count = 1;
+            CHECK( !game.start( one.level ) );
+        }
+        pass( "G13: burrows go to a room and back, falling out is free" );
+    }
+
+    {
+        Drawing arena( { "...........", "...........", "...........", "...........", "@....K....G", "###########" } );
+        Game game;
+        CHECK( game.start( arena.level, LongTongue ) );
+        // The tongue does not help.
+        for ( int i = 0; i < 200; ++i ) {
+            game.hearts = MAX_HEARTS;
+            game.step( { false, false, false, false, i % 30 < 5 } );
+        }
+        CHECK( game.king() && game.king()->lives == 3 );
+        // While he lives, the goal is only a door.
+        CHECK( game.start( arena.level ) );
+        for ( int i = 0; i < 200; ++i ) {
+            game.x = units( 10 ) + 10 * ONE;
+            game.hearts = MAX_HEARTS;
+            game.step( NONE );
+            CHECK( game.state == State::Playing );
+        }
+
+        CHECK( game.start( arena.level ) );
+        int landings = 0;
+        for ( int i = 0; i < 4000 && game.king(); ++i ) {
+            // Fall on him from above whenever he is not dizzy.
+            const Thing king = *game.king();
+            if ( !king.phase ) {
+                game.x = king.x + 40 * ONE;
+                game.y = king.y - ( BODY_H + 2 ) * ONE;
+                game.vy = 1500;
+            } else game.x = king.x < units( 5 ) ? units( 9 ) : units( 1 );
+            game.step( NONE );
+            if ( game.events & HitKing ) {
+                ++landings;
+                CHECK( game.hearts == MAX_HEARTS && ( ( game.events & KingGone ) != 0 ) == ( landings == 3 ) );
+            }
+        }
+        CHECK( landings == 3 && !game.king() );
+        run( game, NONE, 30 );
+        game.x = units( 9 );
+        run( game, RIGHT, 60 );
+        CHECK( game.state == State::Won );
+        // From the side he hurts.
+        CHECK( game.start( arena.level ) );
+        for ( int i = 0; i < 400 && !( game.events & Hurt ); ++i ) game.step( RIGHT );
+        CHECK( game.events & Hurt );
+        pass( "G14: the king crab guards the goal" );
+    }
+
+    {
         for ( int n = 0; n < LEVELS; ++n ) {
             Game game;
             CHECK( game.start( level( n ) ) );
@@ -377,6 +566,28 @@ int main() {
             std::printf( "level %d: %d columns, %d mangoes, %d things\n", n + 1, game.columns, mangoes, game.thing_count );
         }
         pass( "L2: three flowers and enough mangoes" );
+    }
+
+    {
+        for ( int n = 0; n < LEVELS; ++n ) {
+            Game game;
+            CHECK( game.start( level( n ) ) );
+            const auto ground = [&]( int column, int row ) {
+                const char here = game.sign( column, row ), below = game.sign( column, row + 1 );
+                return std::strchr( "#BX=", below ) && !std::strchr( "#BX^", here );
+            };
+            for ( int i = 0; i < game.thing_count; ++i ) {
+                const Thing& thing = game.things[size_t( i )];
+                if ( thing.kind != Kind::Crab && thing.kind != Kind::Snake && thing.kind != Kind::King ) continue;
+                const int column = ( thing.x + thing.w * ONE / 2 ) / ( TILE * ONE ), row = ( thing.y + thing.h * ONE - 1 ) / ( TILE * ONE );
+                int first = column, last = column;
+                while ( first > 0 && ground( first - 1, row ) ) --first;
+                while ( last + 1 < game.all_columns && ground( last + 1, row ) ) ++last;
+                if ( !ground( column, row ) || last - first < 2 ) std::printf( "%s: the animal in column %d can not walk\n", level( n ).name, column );
+                CHECK( ground( column, row ) && last - first >= 2 );
+            }
+        }
+        pass( "L6: animals stand on the ground and have room to walk" );
     }
 
     return 0;

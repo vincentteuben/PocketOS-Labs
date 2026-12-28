@@ -294,8 +294,8 @@ demo and layout. User files stay in browser memory and Save downloads them.
 ## YUANA
 
 A side-scrolling platform game: a little iguana runs from the beach of Aruba to
-the lighthouse. Native C++ on the pinned PocketOS Core, four levels, keyboard,
-gamepad and several fingers at once. The game is made from a contract: every
+the lighthouse. Native C++ on the pinned PocketOS Core, thirteen levels with
+secret rooms, keyboard, gamepad and several fingers at once. The game is made from a contract: every
 rule in [the contract](doc/YUANA-CONTRACT.md) has a test. See [YUANA](doc/YUANA.md).
 
 - `sh build.sh yuana-fast`: all rules, all levels played to the end, several screen sizes.

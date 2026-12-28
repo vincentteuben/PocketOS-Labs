@@ -34,15 +34,17 @@ bool is_control( int x, int y );
 
 enum class Screen : uint8_t { Loading, Title, Map, Play, Paused, Won, Lost, Ending, WrongSize };
 
-// Read-only, for the target and the tests.
+// For the target and the tests.
 Screen screen();
 const Game& game();
 int level_number();
 unsigned saved_flowers( int number );
+bool saved_gold( int number );
+bool open_level( int number );
 bool finished( int number );
 bool save_failed();
 
 constexpr const char* SAVE_FILE = "apps/yuana.save";
-constexpr size_t SAVE_BYTES = 8;
+constexpr size_t SAVE_BYTES = 17;
 
 } // namespace yuana

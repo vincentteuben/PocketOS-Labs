@@ -34,10 +34,25 @@ constexpr int8_t DEEP[STEPS]{
     8, REST, REST, 7, REST, REST, 5, REST, 2, REST, 3, REST, 0, REST, REST, REST };
 
 // The lowest note of the chord of each bar, and whether it is a minor chord.
+// For the last night at the lighthouse, and for the clouds.
+constexpr int8_t STORMY[STEPS]{
+    -3, REST, -3, 0, REST, 4, REST, 3, 4, REST, 0, REST, -3, REST, REST, REST,
+    -3, REST, -3, 0, REST, 5, REST, 4, 5, 4, 2, -1, -4, REST, REST, REST,
+    9, REST, 9, 7, REST, 4, REST, 0, 2, REST, 5, REST, 9, REST, 7, 5,
+    4, REST, 8, REST, 11, REST, 8, 4, 9, REST, REST, 4, -3, REST, REST, REST };
+constexpr int8_t AIRY[STEPS]{
+    12, REST, 7, REST, 4, REST, 7, REST, 11, REST, 7, REST, 4, REST, REST, REST,
+    9, REST, 12, REST, 5, REST, 9, REST, 7, REST, 11, REST, 14, REST, REST, REST,
+    12, REST, 9, REST, 4, REST, 9, REST, 5, REST, 9, REST, 12, REST, 14, REST,
+    11, REST, 7, REST, 14, REST, 11, REST, 12, REST, REST, REST, REST, REST, REST, REST };
+
 struct Chord { int8_t root; bool minor; };
 constexpr Chord SUNNY_CHORDS[8]{ { 0, false }, { 5, false }, { 7, false }, { 0, false }, { 9, true }, { 2, true }, { 7, false }, { 0, false } };
 constexpr Chord DUSTY_CHORDS[8]{ { 0, false }, { 9, true }, { 5, false }, { 7, false }, { 0, false }, { 5, false }, { 7, false }, { 0, false } };
 constexpr Chord DEEP_CHORDS[8]{ { 0, true }, { 8, false }, { 5, true }, { 0, true }, { 0, true }, { 3, false }, { 8, false }, { 0, true } };
+
+constexpr Chord LOW_CHORDS[8]{ { 9, true }, { 9, true }, { 5, false }, { 4, false }, { 9, true }, { 2, true }, { 4, false }, { 9, true } };
+constexpr Chord HIGH_CHORDS[8]{ { 0, false }, { 4, true }, { 5, false }, { 7, false }, { 9, true }, { 5, false }, { 7, false }, { 0, false } };
 
 struct Tune {
     const int8_t* melody;
@@ -47,11 +62,13 @@ struct Tune {
     float drums;
 };
 
-constexpr Tune TUNES[5]{
+constexpr Tune TUNES[7]{ // In the order of Theme, then the menus.
     { SUNNY, SUNNY_CHORDS, 0, 116, 1 },
     { DUSTY, DUSTY_CHORDS, 2, 108, 0.9f },
     { DEEP, DEEP_CHORDS, -3, 84, 0.35f },
     { SUNNY, SUNNY_CHORDS, 3, 128, 1.1f },
+    { STORMY, LOW_CHORDS, 0, 138, 1.15f },
+    { AIRY, HIGH_CHORDS, 5, 100, 0.25f },
     { DUSTY, DUSTY_CHORDS, 0, 96, 0.5f },
 };
 
@@ -95,6 +112,19 @@ void Sound::play_effects( uint32_t events ) {
     if ( events & Stomped ) play( Tone::Chirp, 620, 0.22f, 0.2f, -1900 ), play( Tone::Drum, 170, 0.35f, 0.14f, -500 );
     if ( events & ( Hurt | Fell ) ) play( Tone::Chirp, 520, 0.26f, 0.5f, -850 );
     if ( events & Crumbled ) play( Tone::Shaker, 0, 0.2f, 0.25f );
+    if ( events & Grew )
+        for ( int i = 0; i < 5; ++i ) play( Tone::Chirp, 260 * std::pow( 1.26f, float( i ) ), 0.17f, 0.16f, 900, 0, 0.07f * float( i ) );
+    if ( events & Shrunk )
+        for ( int i = 0; i < 3; ++i ) play( Tone::Chirp, 620 - 150 * float( i ), 0.18f, 0.18f, -900, 0, 0.09f * float( i ) );
+    if ( events & Broke ) play( Tone::Shaker, 0, 0.34f, 0.3f ), play( Tone::Drum, 130, 0.45f, 0.2f, -260 );
+    if ( events & Tongued ) play( Tone::Chirp, 380, 0.2f, 0.16f, 5200 );
+    if ( events & Licked ) play( Tone::Drum, 420, 0.32f, 0.12f, -1500 );
+    if ( events & Burrowed ) play( Tone::Chirp, 700, 0.22f, 0.55f, -1000 );
+    if ( events & TookGold )
+        for ( int i = 0; i < 6; ++i ) play( Tone::Pan, hertz( 12 + i * 4 - i / 2 ), 0.2f, 0.9f, 0, 0, 0.06f * float( i ) );
+    if ( events & HitKing ) play( Tone::Drum, 95, 0.6f, 0.4f, -120 ), play( Tone::Chirp, 300, 0.26f, 0.5f, -420 );
+    if ( events & KingGone )
+        for ( int i = 0; i < 5; ++i ) play( Tone::Pan, hertz( 4 + i * 4 ), 0.24f, 1, 0, 0, 0.1f * float( i ) );
     if ( events & ( TookFlower | GotHeart ) )
         for ( int i = 0; i < 4; ++i ) play( Tone::Pan, hertz( 12 + ( i == 3 ? 12 : i * 4 - ( i == 2 ) ) ), 0.22f, 0.6f, 0, 0, 0.075f * float( i ) );
     if ( events & Flagged )
@@ -141,7 +171,7 @@ void Sound::play_step() {
 
 void Sound::fill( int16_t* out, size_t frames ) {
     if ( !out ) return;
-    const int wanted = std::clamp( tune_.load(), 0, 4 );
+    const int wanted = std::clamp( tune_.load(), 0, 6 );
     if ( wanted != now_ ) {
         now_ = wanted;
         step_ = left_ = 0;
@@ -198,9 +228,9 @@ void Sound::fill( int16_t* out, size_t frames ) {
 
         // A little room, larger in the cave.
         const float back = echo_[echo_at_];
-        echo_[echo_at_] = ( left + right ) * 0.5f + back * ( now_ == 2 ? 0.5f : 0.22f );
+        echo_[echo_at_] = ( left + right ) * 0.5f + back * ( now_ == int( Theme::Cave ) ? 0.5f : 0.22f );
         echo_at_ = ( echo_at_ + 1 ) % echo_.size();
-        const float room = back * ( now_ == 2 ? 0.42f : 0.16f );
+        const float room = back * ( now_ == int( Theme::Cave ) ? 0.42f : 0.16f );
         const auto soft = [&]( float value ) {
             value = value * 0.95f + room;
             value = value / ( 1 + std::fabs( value ) * 0.35f ) * open_ * 21000;

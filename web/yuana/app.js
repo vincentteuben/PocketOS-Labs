@@ -115,7 +115,8 @@
 
     // Keys as on a USB keyboard. Only the keys of the game are taken from the page.
     const KEYS = { ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, Space: 44, Enter: 40, Escape: 41,
-        KeyA: 4, KeyD: 7, KeyM: 16, KeyP: 19, KeyW: 26, KeyZ: 29 };
+        KeyA: 4, KeyD: 7, KeyM: 16, KeyP: 19, KeyW: 26, KeyZ: 29,
+        KeyS: 22, KeyX: 27, KeyC: 6, ShiftLeft: 225, ShiftRight: 229 };
     const key = down => event => {
         // A Mac tells nothing about keys that come up while Command is down.
         if (event.key === "Meta") for (const code of Object.values(KEYS)) engine._yuana_key(code, 0);

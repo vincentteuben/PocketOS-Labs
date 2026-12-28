@@ -6,6 +6,7 @@
     build_yuana.py web       build/yuana/web, one page without a server
 """
 import argparse
+import concurrent.futures
 import os
 from pathlib import Path
 import re
@@ -20,7 +21,7 @@ APP = ROOT / "src/apps/yuana"
 HOST = ROOT / "src/yuana_host"
 TESTS = ROOT / "tests/yuana"
 CONTRACT = ROOT / "doc/YUANA-CONTRACT.md"
-LEVELS = 4
+LEVELS = 13
 TEST_NAMES = ("rules_test", "route_test", "mango_test", "app_test")
 STRICT = ["-Wall", "-Wextra", "-Werror"]
 SIZES = [(1280, 720), (800, 480), (480, 270), (640, 480), (480, 800), (320, 240)]
@@ -50,13 +51,23 @@ def small(name, sources, compiler):
     return program
 
 
+def run_all(jobs, errors=subprocess.STDOUT):
+    """As many at the same time as there are processors. Gives (job, exit code, words), in order."""
+    def one(job):
+        done = subprocess.run([str(part) for part in job], cwd=ROOT, stdout=subprocess.PIPE, stderr=errors, text=True)
+        return job, done.returncode, done.stdout
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+        yield from pool.map(one, jobs)
+
+
 def routes(compiler):
-    """Four searches at the same time; each takes some seconds."""
+    """One search for each level; each takes about half a minute."""
     program = small("route-finder", [TESTS / "route_finder.cpp", APP / "game.cpp", APP / "levels.cpp"], compiler)
-    jobs = [subprocess.Popen([program, str(n)], stdout=subprocess.PIPE, text=True) for n in range(LEVELS)]
-    found = [job.communicate()[0] for job in jobs]
-    if any(job.returncode for job in jobs):
-        raise SystemExit("Not every level has a route")
+    found = []
+    for job, code, words in run_all([[program, n] for n in range(LEVELS)], None):
+        if code:
+            raise SystemExit(f"Level {job[1]} has no route: {words}")
+        found.append(words)
     (TESTS / "routes.h").write_text(
         "#pragma once\n\n// Recorded by tools/build_yuana.py routes. One letter holds the buttons for six steps:\n"
         "// 'a' plus 1 for left, 2 for right and 4 for jump.\n"
@@ -76,15 +87,14 @@ def test(core, compiler, sanitize):
     for name, objects_of_test in tests.items():
         program = BUILD / (name + ("-sanitize" if sanitize else ""))
         run(compiler, *extra, *objects_of_test, *shared, "-lm", "-pthread", "-o", program)
-    jobs = [[BUILD / (n + ("-sanitize" if sanitize else ""))] for n in tests]
+    jobs = [[BUILD / (n + ("-sanitize" if sanitize else ""))] for n in tests if n != "mango_test"]
+    jobs += [[BUILD / ("mango_test" + ("-sanitize" if sanitize else "")), n] for n in range(LEVELS)]
     jobs += [[BUILD / ("app_test" + ("-sanitize" if sanitize else "")), str(w), str(h)] for w, h in SIZES]
-    jobs += [[BUILD / ("app_test" + ("-sanitize" if sanitize else "")), start] for start in ("kept", "long")]
-    running = [subprocess.Popen(job, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for job in jobs]
+    jobs += [[BUILD / ("app_test" + ("-sanitize" if sanitize else "")), start] for start in ("kept", "long", "old")]
     failed = False
-    for job, process in zip(jobs, running):
-        text = process.communicate()[0]
-        print(text, end="")
-        if process.returncode:
+    for job, code, text in run_all(jobs):
+        print(text, end="", flush=True)
+        if code:
             print("FAILED:", *job)
             failed = True
         output += text

@@ -15,7 +15,7 @@ const ROUTES = fs.readFileSync(path.join(__dirname, "routes.h"), "utf8").split("
     .map(route => [...route.matchAll(/"?([a-h]+)"?/g)].map(found => found[1]).join("")).filter(route => route.length > 100);
 const TITLE = 1, MAP = 2, PLAY = 3, PAUSED = 4, WON = 5;
 
-if (ROUTES.length !== 4) throw new Error("routes.h does not hold four routes");
+if (ROUTES.length !== 13) throw new Error("routes.h does not hold thirteen routes");
 
 const check = (good, text) => {
     if (!good) throw new Error("FAILED: " + text);
@@ -158,7 +158,7 @@ async function main() {
         await tap(640, 500);
         await until(page, MAP);
         await page.waitForTimeout(200);
-        await tap(200, 340);
+        await tap(165, 215); // Palm Beach.
         await until(page, PLAY);
         await page.waitForTimeout(100);
         const start = await x(page), ground = await page.evaluate(() => yuana.engine._yuana_y());
@@ -193,7 +193,7 @@ async function main() {
         await late.goto(PAGE);
         await late.waitForFunction(() => window.yuana);
         await again.evaluate(() => { // As if this window finished level 2 with one flower.
-            const bytes = [89, 85, 1, 135, 129, 0, 0];
+            const bytes = [89, 85, 2, 135, 129, ...Array(11).fill(0)];
             bytes.push(bytes.reduce((sum, byte) => (sum * 31 + byte) & 255, 0));
             localStorage.setItem("yuana.save", JSON.stringify(bytes));
         });
@@ -201,6 +201,24 @@ async function main() {
         const second = await playRoute(late, ROUTES[0]);
         const kept = await late.evaluate(() => JSON.parse(localStorage.getItem("yuana.save")));
         check(second.screen === WON && kept[3] === 135 && kept[4] === 129, "two windows do not wipe each other's progress: " + kept);
+        await context.close();
+    }
+
+    {   // Somebody who played version 1.0: four levels, the first two finished.
+        const context = await browser.newContext();
+        const page = await open(context, () => {
+            const bytes = [89, 85, 1, 135, 133, 0, 0];
+            bytes.push(bytes.reduce((sum, byte) => (sum * 31 + byte) & 255, 0));
+            localStorage.setItem("yuana.save", JSON.stringify(bytes));
+        });
+        pages.push(page);
+        await until(page, TITLE);
+        const done = await page.evaluate(() => Array.from({ length: 13 }, (_, n) => yuana.engine._yuana_finished(n)).join(""));
+        check(done === "1001000000000", "progress of version 1.0 is still there: " + done);
+        await page.keyboard.press("Space");
+        await until(page, MAP);
+        await page.waitForTimeout(200);
+        await picture(page, "map");
         await context.close();
     }
 

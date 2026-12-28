@@ -24,6 +24,7 @@ struct Body {
     float air = 0; // 1 pulls the feet up, -1 stretches them.
     int eye = 0; // 0 open, 1 closed, 2 ouch, 3 happy
     bool open_mouth = false;
+    Color petal = hex( 0xff5d8f ), heart = hex( 0xffe07a ); // Of the flower behind her ear.
 };
 
 void eye( Canvas& c, float x, float y, float size, int kind, Color ink ) {
@@ -164,16 +165,16 @@ Picture yuana( float scale, const Body& body ) {
     eye( c, hx + 7, hy - 3.5f, 6.6f, body.eye, INK );
 
     // A red flower behind the ear.
-    hibiscus( c, hx - 8, hy - 9, 7.2f, 0.3f + body.tail * 0.1f, hex( 0xff5d8f ), hex( 0xffe07a ) );
+    hibiscus( c, hx - 8, hy - 9, 7.2f, 0.3f + body.tail * 0.1f, body.petal, body.heart );
 
     c.fill( near_arm, INK, 1.9f );
     c.fill( near_arm, skin_light, skin );
     return c.take();
 }
 
-Picture crab( float scale, float t ) {
-    Canvas c( -30, -40, 30, 5, scale );
-    const Color ink = hex( 0x7c2431 ), red = hex( 0xff7a5c ), low = hex( 0xe04a4a );
+Picture crab( float scale, float t, bool king = false, bool dizzy = false ) {
+    Canvas c( king ? -34.0f : -30.0f, king ? -50.0f : -40.0f, king ? 34.0f : 30.0f, 5, scale );
+    const Color ink = king ? hex( 0x3d1f5c ) : hex( 0x7c2431 ), red = king ? hex( 0xb06be0 ) : hex( 0xff7a5c ), low = king ? hex( 0x7a3db5 ) : hex( 0xe04a4a );
     const float bob = std::sin( t * TURN * 2 ) * 1.2f;
     Shapes legs;
     for ( int i = 0; i < 6; ++i ) {
@@ -183,21 +184,34 @@ Picture crab( float scale, float t ) {
         legs.push_back( bone( x, -9 + bob, 2.2f, x + side * 5, -6, 1.9f ) );
         legs.push_back( bone( x + side * 5, -6, 1.9f, x + side * 5 + swing, -0.5f, 1.3f ) );
     }
-    const Shapes claws{ bone( -14, -14 + bob, 2.4f, -21, -20 + bob, 2.4f ), oval( -21, -24 + bob, 6, 6.5f ), bone( 14, -14 + bob, 2.4f, 21, -20 + bob, 2.4f ),
-        oval( 21, -24 + bob, 6, 6.5f ) };
+    const float claw = king ? 24.0f : 21.0f;
+    const Shapes claws{ bone( -14, -14 + bob, 2.4f, -claw, -20 + bob, 2.4f ), oval( -claw, -24 + bob, 6, 6.5f ), bone( 14, -14 + bob, 2.4f, claw, -20 + bob, 2.4f ),
+        oval( claw, -24 + bob, 6, 6.5f ) };
     const Shapes shell{ oval( 0, -13 + bob, 17.5f, 11 ) };
-    const Shapes stalks{ bone( -6, -20 + bob, 1.8f, -6.5f, -27 + bob, 1.8f ), bone( 6, -20 + bob, 1.8f, 6.5f, -27 + bob, 1.8f ) };
+    const float apart = king ? 11.5f : 7.0f; // Of the eyes.
+    const Shapes stalks{ bone( 0.5f - apart, -20 + bob, 1.8f, -apart, -27 + bob, 1.8f ), bone( apart - 0.5f, -20 + bob, 1.8f, apart, -27 + bob, 1.8f ) };
     for ( const Shapes* s : Several{ &legs, &claws, &stalks, &shell } ) c.fill( *s, ink, 1.8f );
     c.fill( legs, low );
     c.fill( claws, red, low );
-    for ( const float x : { -21.0f, 21.0f } )
+    for ( const float x : { -claw, claw } )
         c.fill( { poly( { { x - 2.4f, -32 + bob }, { x + 2.4f, -32 + bob }, { x, -23 + bob } } ) }, ink );
     c.fill( stalks, red );
-    c.fill( shell, hex( 0xff9670 ), low );
+    c.fill( shell, king ? hex( 0xc98cf0 ) : hex( 0xff9670 ), low );
     c.fill( { oval( -3, -19 + bob, 9, 2.6f ) }, hex( 0xffd0b0, 170 ), 0, &shell );
-    eye( c, -7, -28 + bob, 4, 0, ink );
-    eye( c, 7, -28 + bob, 4, 0, ink );
-    c.fill( line( { { -4, -9 + bob }, { 0, -7 + bob }, { 4, -9 + bob } }, 1.1f, 1.1f ), ink );
+    for ( const float x : { -apart, apart } ) {
+        if ( dizzy ) c.fill( { oval( x, -28 + bob, 4, 4.5f ) }, WHITE, 1.4f );
+        eye( c, x, -28 + bob, 4, dizzy ? 2 : 0, ink );
+    }
+    c.fill( line( { { -4, -9 + bob }, { 0, ( king ? -11 : -7 ) + bob }, { 4, -9 + bob } }, 1.1f, 1.1f ), ink );
+    if ( king ) {
+        // Angry eyebrows, and a crown that slips when he is dizzy.
+        if ( !dizzy ) c.fill( { bone( -16, -34.5f + bob, 1.3f, -8, -31 + bob, 1.3f ), bone( 16, -34.5f + bob, 1.3f, 8, -31 + bob, 1.3f ) }, ink );
+        const float x = dizzy ? 3.0f : 0.0f, y = -22 + bob;
+        const Shapes crown{ poly( { { x - 5, y }, { x - 6.5f, y - 10 }, { x - 2.6f, y - 5.5f }, { x, y - 13 }, { x + 2.6f, y - 5.5f }, { x + 6.5f, y - 10 }, { x + 5, y } }, 0.5f ) };
+        c.fill( crown, hex( 0x7a4a10 ), 1.2f );
+        c.fill( crown, hex( 0xffe873 ), hex( 0xf5ac2e ) );
+        c.fill( { oval( x, y - 3, 1.4f, 1.4f ) }, hex( 0xe8305c ) );
+    }
     for ( const float x : { -10.0f, 10.0f } ) c.fill( { oval( x, -10.5f + bob, 2.6f, 1.8f ) }, hex( 0xffb0b0, 200 ) );
     return c.take();
 }
@@ -291,7 +305,7 @@ Picture heart( float scale, bool full ) {
 }
 
 Picture button( float scale, int kind ) {
-    const float r = kind == 3 ? 24.0f : kind == 2 ? 56.0f : 50.0f;
+    const float r = kind == 3 ? 24.0f : kind == 2 ? 56.0f : kind > 3 ? 42.0f : 50.0f;
     Canvas c( -r - 3, -r - 3, r + 3, r + 3, scale );
     c.fill( { oval( 0, 0, r, r ) }, hex( 0x10303c, 90 ), 2 );
     c.fill( { oval( 0, 0, r, r ) }, hex( 0xffffff, 95 ) );
@@ -300,6 +314,13 @@ Picture button( float scale, int kind ) {
     if ( kind == 1 ) c.fill( { poly( { { -14, -20 }, { -14, 20 }, { 20, 0 } }, 4 ) }, sign );
     if ( kind == 2 ) c.fill( { poly( { { -22, 8 }, { 22, 8 }, { 0, -24 } }, 4 ), bone( -16, 24, 4, 16, 24, 4 ) }, sign );
     if ( kind == 3 ) c.fill( { bone( -6, -8, 3, -6, 8, 3 ), bone( 6, -8, 3, 6, 8, 3 ) }, sign );
+    if ( kind == 4 ) {
+        // A tongue that goes out.
+        const Shapes tongue = line( { { -22, -10 }, { -6, 2 }, { 12, 0 } }, 6, 6 );
+        c.fill( tongue, hex( 0xf2607c ) );
+        c.fill( { oval( 18, -2, 10, 9 ) }, hex( 0xf2607c ) );
+    }
+    if ( kind == 5 ) c.fill( { poly( { { -18, -8 }, { 18, -8 }, { 0, 14 } }, 4 ), bone( -16, -18, 3.5f, 16, -18, 3.5f ) }, sign );
     return c.take();
 }
 
@@ -309,46 +330,68 @@ Picture button( float scale, int kind ) {
 void paint_figures( Art& art, float scale ) {
     art.scale = scale;
 
-    for ( int i = 0; i < SWAY_FRAMES; ++i ) {
-        const float t = std::sin( float( i ) / SWAY_FRAMES * TURN );
-        Body body;
-        body.tail = t;
-        body.bob = 0.6f + 0.6f * t;
-        body.arm = 6 + 4 * t;
-        art.stand[i] = yuana( scale, body );
-        if ( i == 0 ) {
-            body.eye = 1;
-            art.blink = yuana( scale, body );
-        }
-    }
-    for ( int i = 0; i < RUN_FRAMES; ++i ) {
-        const float t = float( i ) / RUN_FRAMES;
-        Body body;
-        body.step = t;
-        body.lean = 4;
-        body.bob = -std::fabs( std::sin( t * TURN ) ) * 3;
-        body.tail = std::sin( t * TURN * 2 ) * 0.7f;
-        body.arm = 40 + std::sin( t * TURN ) * 45;
-        art.run[i] = yuana( scale, body );
-    }
+    // A bigger Yuana wears a golden flower, and a purple one with the long tongue.
+    static constexpr Color PETALS[3]{ hex( 0xff5d8f ), hex( 0xffc93c ), hex( 0xb765f0 ) }, HEARTS[3]{ hex( 0xffe07a ), hex( 0xff6f3c ), hex( 0xfff3b0 ) };
+    for ( int n = 0; n < 5; ++n ) {
+        const int power = n < 3 ? n : n - 2;
+        Figure& figure = art.yuana[n];
+        const float size = scale * ( n == 1 || n == 2 ? float( BIG_H ) / BODY_H : 1.0f );
+        Body calm;
+        calm.petal = PETALS[power], calm.heart = HEARTS[power];
 
-    Body jump;
-    jump.air = 1, jump.arm = 72, jump.lean = 2, jump.tail = 1, jump.open_mouth = true;
-    art.jump = yuana( scale, jump );
-    Body fall;
-    fall.air = -1, fall.arm = 80, fall.tail = -1, fall.bob = -2;
-    art.fall = yuana( scale, fall );
-    Body ouch;
-    ouch.air = -1, ouch.arm = 60, ouch.eye = 2, ouch.open_mouth = true, ouch.lean = -4;
-    art.ouch = yuana( scale, ouch );
-    for ( int i = 0; i < 2; ++i ) {
-        Body cheer;
-        cheer.arm = i ? 85.0f : 55.0f, cheer.eye = 3, cheer.open_mouth = true, cheer.bob = i ? -3.0f : 0.0f, cheer.tail = i ? 1.0f : -1.0f;
-        art.cheer[i] = yuana( scale, cheer );
+        for ( int i = 0; i < SWAY_FRAMES; ++i ) {
+            const float t = std::sin( float( i ) / SWAY_FRAMES * TURN );
+            Body body = calm;
+            body.tail = t;
+            body.bob = 0.6f + 0.6f * t;
+            body.arm = 6 + 4 * t;
+            figure.stand[i] = yuana( size, body );
+            if ( i == 0 ) {
+                body.eye = 1;
+                figure.blink = yuana( size, body );
+            }
+        }
+        for ( int i = 0; i < RUN_FRAMES; ++i ) {
+            const float t = float( i ) / RUN_FRAMES;
+            Body body = calm;
+            body.step = t;
+            body.lean = 4;
+            body.bob = -std::fabs( std::sin( t * TURN ) ) * 3;
+            body.tail = std::sin( t * TURN * 2 ) * 0.7f;
+            body.arm = 40 + std::sin( t * TURN ) * 45;
+            figure.run[i] = yuana( size, body );
+        }
+
+        Body jump = calm;
+        jump.air = 1, jump.arm = 72, jump.lean = 2, jump.tail = 1, jump.open_mouth = true;
+        figure.jump = yuana( size, jump );
+        Body fall = calm;
+        fall.air = -1, fall.arm = 80, fall.tail = -1, fall.bob = -2;
+        figure.fall = yuana( size, fall );
+        Body ouch = calm;
+        ouch.air = -1, ouch.arm = 60, ouch.eye = 2, ouch.open_mouth = true, ouch.lean = -4;
+        figure.ouch = yuana( size, ouch );
+        for ( int i = 0; i < 2; ++i ) {
+            Body cheer = calm;
+            cheer.arm = i ? 85.0f : 55.0f, cheer.eye = 3, cheer.open_mouth = true, cheer.bob = i ? -3.0f : 0.0f, cheer.tail = i ? 1.0f : -1.0f;
+            figure.cheer[i] = yuana( size, cheer );
+        }
+        Body lick = calm;
+        lick.lean = 6, lick.bob = 3, lick.arm = 20, lick.tail = 0.8f, lick.open_mouth = true;
+        figure.lick = yuana( size, lick );
     }
-    Body big;
-    big.arm = 70, big.open_mouth = true, big.tail = 0.3f;
-    art.big = yuana( scale * 4.4f, big );
+    Body portrait;
+    portrait.arm = 70, portrait.open_mouth = true, portrait.tail = 0.3f;
+    art.portrait = yuana( scale * 4.4f, portrait );
+
+    for ( int end = 0; end < 2; ++end ) {
+        Canvas c( -9, -9, 9, 9, scale );
+        const float r = end ? 6.5f : 3.4f;
+        if ( end ) c.fill( { oval( 0, 0, r, r ) }, hex( 0x8c2f44 ), 1.3f );
+        c.fill( { oval( 0, 0, r, r ) }, hex( 0xff9aac ), hex( 0xf2607c ) );
+        if ( end ) c.fill( { oval( -1.5f, -2.5f, 2.6f, 1.6f ) }, hex( 0xffd5dc, 220 ) );
+        ( end ? art.tongue_end : art.tongue ) = c.take();
+    }
 
     for ( int i = 0; i < 4; ++i ) {
         const float t = float( i ) / 4;
@@ -356,6 +399,58 @@ void paint_figures( Art& art, float scale ) {
         art.snake[i] = snake( scale, t );
         art.pelican[i] = pelican( scale, t );
         art.bat[i] = bat( scale, t );
+        art.king[i] = crab( scale * 2, t, true );
+    }
+
+    for ( int i = 0; i < 2; ++i ) art.dizzy_king[i] = crab( scale * 2, float( i ) / 2, true, true );
+
+    {
+        // Half a papaya: a long orange boat with dark seeds.
+        Canvas c( -22, -22, 22, 22, scale );
+        const Shapes skin{ oval( 0, 2, 18, 11.5f, -28 ), oval( -7, 6, 11, 10.5f ) }, flesh{ oval( 0, 1, 15, 8.8f, -28 ), oval( -6.5f, 5, 8.8f, 8 ) };
+        const Shapes hollow{ oval( -3, 3, 9, 4.2f, -28 ) };
+        c.fill( skin, hex( 0x2f5a2c ), 1.7f );
+        c.fill( skin, hex( 0x9bd24f ), hex( 0x4d9a3e ) );
+        c.fill( flesh, hex( 0xffb04a ), hex( 0xff7a3c ) );
+        c.fill( hollow, hex( 0xffd98a ) );
+        for ( int i = 0; i < 6; ++i ) c.fill( { oval( -9 + 2.6f * float( i ), 6.4f - 1.4f * float( i ) + ( i % 2 ? 1.3f : -1.3f ), 1.7f, 1.6f ) }, hex( 0x3a2238 ) );
+        art.papaya = c.take();
+    }
+    {
+        // The red fruit of a cactus, with a green crown and little thorns.
+        Canvas c( -20, -24, 20, 20, scale );
+        const Shapes fruit{ oval( 0, 3, 11.5f, 14 ) };
+        Shapes leaves;
+        for ( int i = -2; i <= 2; ++i ) leaves.push_back( bone( float( i ) * 2.5f, -9, 2.4f, float( i ) * 5.5f, -17 + std::fabs( float( i ) ) * 1.6f, 0.8f ) );
+        c.fill( leaves, INK, 1.4f );
+        c.fill( fruit, hex( 0x6e1647 ), 1.7f );
+        c.fill( leaves, hex( 0x9be064 ), hex( 0x4aa34a ) );
+        c.fill( fruit, hex( 0xff6fae ), hex( 0xc9246f ) );
+        c.fill( { oval( -4.5f, -2, 2.6f, 5, 12 ) }, hex( 0xffd3e8, 190 ) );
+        for ( const Point p : { Point{ 4, -3 }, Point{ 6, 5 }, Point{ -2, 7 }, Point{ 1, 1.5f }, Point{ -7, 6 }, Point{ 3, 12 } } )
+            c.fill( { bone( p.x - 1.5f, p.y + 1.5f, 0.7f, p.x + 1.5f, p.y - 1.5f, 0.7f ) }, hex( 0xfff0b8 ) );
+        art.fruit = c.take();
+    }
+    for ( int i = 0; i < 4; ++i ) {
+        // The golden mango shines; the empty one is a place to fill. Small ones for the map.
+        const bool empty = i % 2 != 0;
+        Canvas c( -26, -26, 26, 26, i < 2 ? scale : scale * 0.55f );
+        const Shapes fruit{ oval( 0, 2, 13, 11, 35 ), oval( -3, -1.5f, 10, 9.5f ) }, leaf{ oval( 6, -14, 8, 3.3f, -20 ) };
+        if ( empty ) {
+            c.fill( fruit, hex( 0x1c2b3a, 130 ), 1.6f );
+            c.fill( fruit, hex( 0xffffff, 60 ) );
+        } else {
+            for ( int n = 0; n < 8; ++n ) {
+                const float a = TURN * float( n ) / 8 + 0.2f;
+                c.fill( { bone( std::cos( a ) * 17, std::sin( a ) * 17, 1.4f, std::cos( a ) * 22, std::sin( a ) * 22, 0.5f ) }, hex( 0xfff2a0, 210 ) );
+            }
+            c.fill( fruit, hex( 0x8a5a10 ), 1.8f );
+            c.fill( fruit, hex( 0xfff39a ), hex( 0xf0a818 ) );
+            c.fill( { oval( -6, -3.5f, 2.8f, 4.6f, 35 ) }, hex( 0xffffff, 235 ) );
+            c.fill( leaf, INK, 1.4f );
+            c.fill( leaf, hex( 0xc4f26a ), hex( 0x58b04a ) );
+        }
+        ( i == 0 ? art.gold : i == 1 ? art.no_gold : i == 2 ? art.small_gold : art.no_small_gold ) = c.take();
     }
 
     {
@@ -371,9 +466,11 @@ void paint_figures( Art& art, float scale ) {
         c.fill( leaf, hex( 0x7ed957 ), hex( 0x3fa64c ) );
         art.mango = c.take();
     }
-    for ( int i = 0; i < 2; ++i ) {
-        Canvas c( -22, -22, 22, 22, scale );
-        if ( i ) {
+    for ( int i = 0; i < 4; ++i ) {
+        // For the game, and small ones for the map.
+        const bool empty = i % 2 != 0;
+        Canvas c( -22, -22, 22, 22, i < 2 ? scale : scale * 0.6f );
+        if ( empty ) {
             Shapes petals;
             for ( int n = 0; n < 5; ++n ) {
                 const float a = -0.3f + TURN * float( n ) / 5;
@@ -382,7 +479,7 @@ void paint_figures( Art& art, float scale ) {
             c.fill( petals, hex( 0x1c2b3a, 130 ), 1.6f );
             c.fill( petals, hex( 0xffffff, 60 ) );
         } else hibiscus( c, 0, 0, 16.5f, -0.3f, hex( 0xff6f9c ), hex( 0xffe07a ) );
-        ( i ? art.no_flower : art.flower ) = c.take();
+        ( i == 0 ? art.flower : i == 1 ? art.no_flower : i == 2 ? art.small_flower : art.no_small_flower ) = c.take();
     }
     art.heart = heart( scale, true );
     art.no_heart = heart( scale, false );
@@ -406,6 +503,13 @@ void paint_figures( Art& art, float scale ) {
         Canvas c( -9, -7, 9, 7, scale );
         c.fill( { oval( 0, 0, 7, 4.5f, 20 ) }, hex( 0xff86ac ), hex( 0xe34a7c ) );
         art.petal = c.take();
+    }
+    {
+        Canvas c( -9, -9, 9, 9, scale );
+        const Shapes stone{ poly( { { -6, -3 }, { 1, -7 }, { 7, -1 }, { 3, 6 }, { -5, 5 } }, 1 ) };
+        c.fill( stone, hex( 0x5b2f1c ), 1.4f );
+        c.fill( stone, hex( 0xffd08a ), hex( 0xd98b4a ) );
+        art.crumb = c.take();
     }
 
     for ( int i = 0; i < 2; ++i ) {
@@ -489,6 +593,8 @@ void paint_figures( Art& art, float scale ) {
     art.button_right = button( scale, 1 );
     art.button_jump = button( scale, 2 );
     art.button_pause = button( scale, 3 );
+    art.button_tongue = button( scale, 4 );
+    art.button_down = button( scale, 5 );
 }
 
 } // namespace yuana

@@ -18,7 +18,7 @@ namespace yuana {
 
 class Sound {
 public:
-    // The melody of a level, 0..3; 4 is for the menus.
+    // The melody of a theme, 0..5; 6 is for the menus.
     void tune( int number ) { tune_.store( number ); }
 
     // Plays the sounds of the events of one step (enum Event).
@@ -45,7 +45,7 @@ private:
     void play_step();
     void play_effects( uint32_t events );
 
-    std::atomic<int> tune_{ 4 };
+    std::atomic<int> tune_{ 6 };
     std::atomic<bool> paused_{ true }, muted_{ false };
     std::atomic<uint32_t> events_{ 0 };
 
