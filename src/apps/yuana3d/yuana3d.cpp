@@ -151,7 +151,7 @@ void begin() {
     play.start( best.runs + 1 );
     ++best.runs;
     new_metres = new_mangoes = false;
-    shown_place = -1;
+    shown_place = -1, place_steps = 0; // No name of a place until the first step.
     show( Screen::Play );
 }
 
