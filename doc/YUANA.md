@@ -45,6 +45,9 @@ node tests/yuana/browser_test.js   # The page in Chromium. Needs Playwright.
 The first build fetches the pinned PocketOS Core into `vendor/pocketos`, the same
 one that RIZZISTA uses. Nothing in PocketOS is changed.
 
+On a Mac the Core needs a disk that is case-sensitive, because it holds both `LICENSE`
+and `license/`. Make one with Disk Utility and add `--core /Volumes/name/pocketos`.
+
 ## How it is made
 
 | File | What it does |

@@ -33,12 +33,18 @@ jobs:
         include:
           - { name: GCC, os: ubuntu-24.04, cxx: g++ }
           - { name: Clang with memory checks, os: ubuntu-24.04, cxx: clang++, extra: --sanitize }
-          - { name: Apple ARM, os: macos-15, cxx: clang++ }
+          - { name: Apple ARM, os: macos-15, cxx: clang++, extra: --core /Volumes/core/pocketos }
     name: Contract (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # PocketOS holds both LICENSE and license/. The normal disk of a Mac sees those as one name.
+      - name: A disk that knows capitals from small letters
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil create -quiet -size 2g -type SPARSE -fs 'Case-sensitive APFS' -volname core "$RUNNER_TEMP/core"
+          hdiutil attach -quiet "$RUNNER_TEMP/core.sparseimage"
       - name: Every rule of the contract
         run: CXX=${{ matrix.cxx }} sh build.sh yuana-fast ${{ matrix.extra }}
 
