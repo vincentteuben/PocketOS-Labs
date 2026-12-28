@@ -7,3 +7,4 @@
 *.wav
 *.dat
 __pycache__/
+*.keystore
