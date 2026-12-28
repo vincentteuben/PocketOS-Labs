@@ -7,3 +7,7 @@
 *.wav
 *.dat
 __pycache__/
+
+/assets/wolf3d-shareware/*.zip
+*.wl1
+*.shr
