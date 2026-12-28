@@ -1,0 +1,49 @@
+//
+//  PocketOS Labs - YUANA 3D - the app
+//
+//  Rules A1..A6 of doc/YUANA3D-CONTRACT.md.
+//
+//      Touch, Keyboard, Gamepad  ->  presses  ->  Game  ->  View (FENIX) -> screen
+//                                                  |
+//                                                  +--->  Sound of YUANA -> PCM16
+//
+
+#pragma once
+
+// Includes
+#include "game.h"
+#include "pocketos/app.h"
+#include "pocketos/contracts/Gamepad.h"
+#include "pocketos/contracts/Keyboard.h"
+#include "pocketos/contracts/Touch.h"
+
+namespace yuana3d {
+
+PocketOSApp descriptor();
+
+// The target hands over what it has; null means "not there". Without Touch the
+// app uses the one finger of the PocketOS INPUT service.
+void connect( const Touch* touch, Keyboard* keyboard, const Gamepad* gamepad );
+
+// Pauses a running game, for example when the window is no longer visible.
+void pause();
+
+// Is this place part of the game now? Then the finger does not work PocketOS itself.
+bool is_control( int x, int y );
+
+enum class Screen : uint8_t { Title, Play, Paused, Over, WrongSize };
+
+struct Record {
+    uint32_t metres = 0, mangoes = 0, runs = 0;
+};
+
+// For the target and the tests.
+Screen screen();
+Game& game();
+const Record& record();
+bool save_failed();
+
+constexpr const char* SAVE_FILE = "apps/yuana3d.save";
+constexpr size_t SAVE_BYTES = 16;
+
+} // namespace yuana3d

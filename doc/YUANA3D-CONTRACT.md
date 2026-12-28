@@ -1,0 +1,76 @@
+# YUANA 3D: contract
+
+YUANA 3D is a running game for PocketOS. The camera follows a little iguana who
+runs along the shore of Aruba by herself. The player steers, jumps and ducks.
+This page says what the game promises. It was written before the code, and each
+rule has at least one test with its number in the name. `sh build.sh yuana3d-fast`
+fails when a rule has no passing test.
+
+Lengths are whole millimetres. The game takes 60 steps per second. The track has
+three lanes of 1800 mm. A row is one place on the track with things to avoid.
+
+## The run (`game.h`)
+
+**Before:** any seed is good. A press is one press: holding a button does not repeat it.
+
+| Rule | Promise |
+| --- | --- |
+| R1 | The same seed and the same presses give the same run, bit for bit, on every device. Whole numbers only; no clock and no other chance |
+| R2 | A press to the side moves Yuana exactly one lane, in 10 steps. She never leaves the three lanes |
+| R3 | A jump rises more than 1700 mm and less than 2000 mm: over a crab and a log, never over a rock |
+| R4 | A jump pressed up to 8 steps before landing still works. Down in the air brings her to the ground sooner, and there she ducks |
+| R5 | She ducks for 36 steps and then fits under a net. Standing she does not. A jump ends it at once |
+| R6 | A hit costs exactly one heart. The next 90 steps nothing can hurt her |
+| R7 | Landing on a crab removes it, makes her bounce and costs nothing |
+| R8 | A mango counts once. Every 25th mango gives one heart back, never more than 3 hearts |
+| R9 | Without hearts the run is over. After that no press changes the result |
+| R10 | She begins at 9 metres per second, never slows down and never goes faster than 17.4 |
+
+## The track
+
+| Rule | Promise |
+| --- | --- |
+| T1 | Every track can be run without losing a heart, whichever lane she prefers |
+| T2 | There are at least 64 steps between two rows, at the speed she has there |
+| T3 | Every mango can be taken, without losing a heart on the way |
+| T4 | A run begins with one crab, one rock, one log and one net, so that each can be learned |
+| T5 | At most 192 things exist at the same time, and nothing appears closer than 100 metres ahead |
+
+## The app (`yuana3d.h`)
+
+**Before:** the screen is 320 to 1280 pixels wide and 270 to 1280 high, lying down
+or standing up, and at most 2.4 times as long as it is wide. Otherwise the app says
+that the screen does not fit.
+
+The app reads PocketOS contracts only: `Touch`, `Keyboard` and `Gamepad` for the
+presses, the PCM16 format of `Audio` for sound, app storage for the record. Each
+of them may be missing. The picture is made by FENIX of the pinned PocketOS Core.
+
+| Rule | Promise |
+| --- | --- |
+| A1 | A swipe to a side steers, up jumps and down ducks, already while the finger moves. A tap jumps. A finger that stays down can swipe again |
+| A2 | Leaving the app, losing the window or PULSE lying over the game pauses it. Then no step is taken |
+| A3 | The longest run and the most mangoes are kept. A damaged or missing file means a new start, never a crash |
+| A4 | When saving fails, the app says so. It never says that something was saved when it was not |
+| A5 | Sound is silent when paused or switched off |
+| A6 | A picture is a function of the game: drawing never changes the game |
+
+## The graphic contract
+
+`src/apps/yuana3d/design.svg` shows every screen, the start of a real run, and the
+rules R2 to R9 as pictures of before and after. The pictures are written by hand in
+`tests/yuana3d/cards.h`; the sheet is drawn from them.
+
+| Rule | Promise |
+| --- | --- |
+| G1 | Every picture of before and after happens exactly so in the game |
+
+The screens on the sheet are sketches. Whether the app looks like that, a person
+judges from the pictures that `tests/yuana3d/app_test.cpp` makes. After a change:
+`python3 tools/build_yuana3d.py design`.
+
+## Always
+
+- PocketOS Core and FENIX stay as they are at the pinned commit.
+- All shapes, tracks, music and sounds are our own.
+- Nothing is sent anywhere.
