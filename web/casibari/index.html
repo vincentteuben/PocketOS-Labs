@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1b1116">
+<link rel="stylesheet" href="style.css">
+<title>CASIBARI</title>
+</head>
+<body>
+<nav id="arcade-controls" aria-label="PocketOS bediening">
+  <a href="../" aria-label="PocketOS Labs">Labs</a>
+  <button id="arcade-home" disabled>HOME</button>
+  <button id="arcade-fullscreen" aria-pressed="false">Fullscreen</button>
+  <button id="sound" type="button" aria-pressed="true">Geluid aan</button>
+</nav>
+<p id="arcade-hint" hidden role="status"></p>
+<canvas id="screen" width="1280" height="720" tabindex="0" aria-label="CASIBARI, een spel in PocketOS. Lopen met de pijltjes of door te slepen."></canvas>
+<p id="turn">Draai je telefoon, dan wordt het beeld groter.</p>
+<p id="status" role="status">PocketOS start op…</p>
+<script src="engine.js"></script>
+<script src="pcm-direct.js"></script>
+<script src="arcade-controls.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

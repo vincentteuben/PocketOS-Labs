@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>YUANA</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="arcade-controls" aria-label="PocketOS bediening">
+  <a href="../" aria-label="PocketOS Labs">Labs</a>
+  <button id="arcade-home" disabled>HOME</button>
+  <button id="arcade-fullscreen" aria-pressed="false">Fullscreen</button>
+</nav>
+<p id="arcade-hint" hidden role="status"></p>
+<main>
+<canvas id="screen" width="1280" height="720" tabindex="0" role="img" aria-label="YUANA, een platformspel met een leguaantje. Lopen met de pijltjes, springen met spatie."></canvas>
+<p id="note" role="status">Yuana wordt wakker...</p>
+</main>
+<script src="engine.js"></script>
+<script src="pcm-direct.js"></script>
+<script src="arcade-controls.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

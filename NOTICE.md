@@ -36,3 +36,8 @@
   page link PocketOS Core (MIT) and no GPL code.
   KiCad is made by the KiCad developers; RIZZISTA is not their product and is
   not endorsed by them.
+
+- **CASIBARI** and **YUANA**: original Team Dushi games submitted in Labs PRs
+  #9 and #10. Native C++ rules, art and synthesized sound are supplied by
+  Team Dushi; the apps use the MIT-licensed pinned PocketOS Core and the
+  original Labs MIT license. No third-party game assets are included.

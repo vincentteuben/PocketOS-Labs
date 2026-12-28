@@ -59,6 +59,21 @@ jobs:
           cp build/koper/web/studio.html build/web/rizzista/index.html
           cp build/koper/web/index.html build/web/rizzista/classic.html
           cp build/koper/web/LICENSE build/koper/web/NOTICE.md build/web/rizzista/
+      - name: Arcade native FAST and WASM
+        run: |
+          sh build.sh casibari-fast
+          sh build.sh yuana-fast
+          sh build.sh casibari-web
+          sh build.sh yuana-web
+          mkdir -p build/web/casibari build/web/yuana
+          cp -a build/casibari/web/. build/web/casibari/
+          cp -a build/yuana/web/. build/web/yuana/
+      - name: Arcade browser acceptance (Chromium and WebKit)
+        run: |
+          node tests/casibari_web_test.cjs
+          BROWSER=webkit node tests/casibari_web_test.cjs
+          node tests/yuana/browser_test.js
+          node tests/arcade_web_test.cjs
       - name: Build Neverball with bundled level data
         run: |
           sudo apt-get update
@@ -101,6 +116,8 @@ jobs:
         run: |
           test -s build/web/engine.js
           test -s build/web/source.zip
+          test -s build/web/casibari/index.html
+          test -s build/web/yuana/index.html
           python3 tools/shareware.py --distribution build/web
       - name: Upload browser build
         uses: actions/upload-artifact@v4
