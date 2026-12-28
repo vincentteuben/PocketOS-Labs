@@ -1,0 +1,351 @@
+//
+//  PocketOS Labs - HELLYARD - tests of the app on the real PocketOS, rules P
+//
+//  app_test            rules P1, P2 and P6 on 960 by 540
+//  app_test 1280 720   one size of rule P4
+//  app_test kept       what was kept comes back; app_test broken: a damaged file does no harm
+//
+
+// Includes
+#include "../../src/apps/hellyard/arena.h"
+#include "../../src/apps/hellyard/hellyard.h"
+#include "../../src/hellyard_host/host.h"
+#include "check.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <deque>
+#include <set>
+#include <string>
+#include <vector>
+
+using namespace hellyard;
+namespace host = hellyard_host;
+
+namespace {
+
+uint32_t now_ms = 0;
+int loudest = 0;
+int width = 960, height = 540;
+std::vector<std::vector<uint8_t>> posted;
+
+void picture( bool sound = false ) {
+    now_ms += 16 + ( now_ms % 3 != 0 );
+    host::step( now_ms );
+    if ( !sound ) return;
+    for ( int i = 0; i < 3; ++i ) {
+        const int16_t* pcm = host::pull();
+        for ( size_t k = 0; k < host::BLOCK * 2; ++k ) loudest = std::max( loudest, std::abs( int( pcm[k] ) ) );
+    }
+}
+void pictures( int count, bool sound = false ) { while ( count-- ) picture( sound ); }
+bool until( Screen wanted, int most = 400 ) {
+    while ( most-- && screen() != wanted ) picture();
+    return screen() == wanted;
+}
+
+void press( uint16_t key ) {
+    host::key( key, true ), pictures( 2 );
+    host::key( key, false ), pictures( 2 );
+}
+const Fighter& mine() { return fight().fighters[size_t( me() )]; }
+float units() { return float( std::min( width, height ) ) / 540; }
+int at_x( float x ) { return int( x * units() ); }
+float wide() { return float( width ) / units(); }
+float high() { return float( height ) / units(); }
+void tap( float x, float y ) {
+    static uint32_t id = 900;
+    host::finger( ++id, at_x( x ), at_x( y ), true ), pictures( 2 );
+    host::finger( id, at_x( x ), at_x( y ), false ), pictures( 2 );
+}
+
+constexpr uint16_t W = 26, TWO = 31, ENTER = 40, ESCAPE = 41, SPACE = 44, DOWN = 81;
+
+void open() {
+    CHECK( host::start( width, height ) );
+    int most = 600;
+    while ( most-- && host::home_state() != 0 ) picture();
+    CHECK( host::home_state() == 0 );
+    CHECK( until( Screen::Title ) );
+    pictures( 60 ); // The launcher slides away first.
+}
+
+void to_title() {
+    if ( screen() == Screen::Fight ) press( ESCAPE );
+    for ( int i = 0; i < 4 && screen() != Screen::Title; ++i ) {
+        if ( screen() == Screen::Paused ) for ( int k = 0; k < 4; ++k ) press( DOWN );
+        press( screen() == Screen::Paused ? ENTER : ESCAPE );
+    }
+    CHECK( screen() == Screen::Title );
+}
+void quiet_fight() { // Against "easy".
+    to_title();
+    press( ENTER );
+    CHECK( screen() == Screen::Level );
+    while ( kept().skill ) press( 82 ), press( ENTER ), to_title(), press( ENTER ); // One row up each time.
+    press( ENTER );
+    CHECK( screen() == Screen::Fight );
+}
+
+int32_t gone( Spot a, Spot b ) { return std::abs( a.x - b.x ) + std::abs( a.z - b.z ); }
+
+template <class Do> bool happens( int most, Do&& good ) {
+    while ( most-- ) {
+        if ( good() ) return true;
+        picture();
+    }
+    return good();
+}
+
+void test_keys_and_mouse() {
+    quiet_fight();
+    const Spot start = mine().at;
+    host::key( W, true );
+    CHECK( happens( 30, [&] { return gone( start, mine().at ) > 800; } ) );
+    host::key( W, false );
+    const uint16_t yaw = looks_yaw();
+    const int16_t pitch = looks_pitch();
+    host::mouse( 120, -60, 0, false, false ), pictures( 3 );
+    CHECK( int16_t( looks_yaw() - yaw ) > 1000 && looks_pitch() > pitch + 300 );
+    CHECK( mine().yaw == looks_yaw() );
+    press( TWO );
+    CHECK( happens( 10, [] { return mine().weapon == Rattler; } ) );
+    const int bullets = mine().ammo[Rattler];
+    host::mouse( 0, 0, 0, true, false ), pictures( 40 ), host::mouse( 0, 0, 0, false, false );
+    CHECK( mine().ammo[Rattler] < bullets - 2 );
+    const int sticks = mine().dynamite;
+    host::mouse( 0, 0, 0, false, true ), picture(), host::mouse( 0, 0, 0, false, false );
+    CHECK( happens( 40, [&] { return mine().dynamite < sticks; } ) );
+    CHECK( happens( 60, [] { return mine().ground; } ) );
+    const int32_t ground = mine().at.y;
+    press( SPACE );
+    CHECK( happens( 20, [&] { return mine().at.y > ground + 200; } ) );
+    host::mouse( 0, 0, 1, false, false ), pictures( 3 );
+    CHECK( mine().weapon == Rocket );
+    press( ESCAPE );
+    CHECK( screen() == Screen::Paused );
+    press( ENTER );
+    CHECK( screen() == Screen::Fight );
+}
+
+void test_gamepad() {
+    to_title();
+    enum { A = 1, X = 4, Y = 8, L1 = 256, R1 = 512, START = 1024 };
+    const auto push = []( uint32_t b ) { host::pad( true, b, 0 ), pictures( 2 ), host::pad( true, 0, 0 ), pictures( 2 ); };
+    push( 0 ), push( A );
+    CHECK( screen() == Screen::Level );
+    push( A );
+    CHECK( screen() == Screen::Fight );
+    const Spot start = mine().at;
+    host::pad( true, 0, 0, 32767 );
+    CHECK( happens( 30, [&] { return gone( start, mine().at ) > 800; } ) );
+    const uint16_t yaw = looks_yaw();
+    host::pad( true, 0, 0, 0, 32767, 0 ), pictures( 10 ), host::pad( true, 0, 0 );
+    CHECK( int16_t( looks_yaw() - yaw ) > 1500 );
+    push( Y );
+    CHECK( happens( 10, [] { return mine().weapon == Rattler; } ) );
+    const int bullets = mine().ammo[Rattler], sticks = mine().dynamite;
+    host::triggers( 0, 65535 ), pictures( 40 ), host::triggers( 0, 0 );
+    CHECK( mine().ammo[Rattler] < bullets - 2 );
+    push( L1 );
+    CHECK( happens( 40, [&] { return mine().dynamite < sticks; } ) );
+    CHECK( happens( 60, [] { return mine().ground; } ) );
+    const int32_t ground = mine().at.y;
+    push( A );
+    CHECK( happens( 20, [&] { return mine().at.y > ground + 200; } ) );
+    push( START );
+    CHECK( screen() == Screen::Paused );
+    push( A );
+    CHECK( screen() == Screen::Fight );
+    host::pad( false, 0, 0 );
+}
+
+void test_fingers() {
+    to_title();
+    tap( wide() / 2, 262 + 29 );
+    CHECK( screen() == Screen::Level );
+    tap( wide() / 2, 232 + 29 );
+    CHECK( screen() == Screen::Fight );
+    const Spot start = mine().at;
+    host::finger( 1, at_x( 120 ), at_x( high() - 120 ), true ), pictures( 2 );
+    host::finger( 1, at_x( 120 ), at_x( high() - 180 ), true );
+    CHECK( happens( 30, [&] { return gone( start, mine().at ) > 800; } ) );
+    // The other thumb turns while the first one walks.
+    const uint16_t yaw = looks_yaw();
+    host::finger( 2, at_x( wide() * .7f ), at_x( 250 ), true ), pictures( 2 );
+    host::finger( 2, at_x( wide() * .7f + 80 ), at_x( 250 ), true ), pictures( 2 );
+    CHECK( int16_t( looks_yaw() - yaw ) > 1500 );
+    host::finger( 1, 0, 0, false ), host::finger( 2, 0, 0, false ), pictures( 2 );
+    tap( wide() / 2 - 40, high() - 36 );
+    CHECK( happens( 10, [] { return mine().weapon == Rattler; } ) );
+    const int bullets = mine().ammo[Rattler], sticks = mine().dynamite;
+    host::finger( 3, at_x( wide() - 96 ), at_x( high() - 110 ), true ), pictures( 40 ), host::finger( 3, 0, 0, false ), pictures( 2 );
+    CHECK( mine().ammo[Rattler] < bullets - 2 );
+    tap( wide() - 74, high() - 230 );
+    CHECK( happens( 40, [&] { return mine().dynamite < sticks; } ) );
+    CHECK( happens( 60, [] { return mine().ground; } ) );
+    const int32_t ground = mine().at.y;
+    tap( wide() - 214, high() - 62 );
+    CHECK( happens( 20, [&] { return mine().at.y > ground + 200; } ) );
+    tap( wide() - 41, 41 );
+    CHECK( screen() == Screen::Paused );
+    tap( wide() / 2, 222 + 29 );
+    CHECK( screen() == Screen::Fight );
+}
+
+void test_leaving() {
+    quiet_fight();
+    pictures( 20 );
+    host::let_go();
+    const uint32_t steps = fight().steps;
+    pictures( 40 );
+    CHECK( screen() == Screen::Paused && fight().steps == steps );
+    press( ENTER );
+    CHECK( happens( 20, [&] { return fight().steps > steps; } ) );
+    CHECK( host::toggle_home() );
+    pictures( 20 );
+    CHECK( host::home_state() == 1 );
+    const uint32_t left = fight().steps;
+    pictures( 20 );
+    CHECK( host::toggle_home() );
+    pictures( 60 );
+    CHECK( screen() == Screen::Paused && fight().steps == left );
+}
+
+// This test is the other player.
+void test_together() {
+    to_title();
+    press( DOWN ), press( ENTER );
+    CHECK( screen() == Screen::Invite && host::wants_link() );
+    Link other;
+    other.open( refinery(), 1, 0 );
+    host::linked( 0 );
+    int32_t most = 0;
+    const auto play = [&]( int count ) {
+        while ( count-- ) {
+            picture();
+            for ( const auto& p : posted ) other.receive( p.data(), p.size() );
+            posted.clear();
+            Hands hands;
+            hands.ahead = 60, hands.yaw = other.fight().fighters[1].yaw;
+            other.step( hands );
+            uint8_t packet[MOST_PACKET];
+            const size_t size = other.send( packet, sizeof( packet ) );
+            if ( size ) host::packet( packet, size );
+        }
+    };
+    play( 60 );
+    CHECK( screen() == Screen::Fight && together() && me() == 0 );
+    CHECK( link_state() == Link::State::Fighting && other.state() == Link::State::Fighting );
+
+    // The window goes away while a key is down: the fight goes on, and this player stands still.
+    host::key( W, true ), play( 20 );
+    host::let_go();
+    play( 30 );
+    CHECK( screen() == Screen::Paused );
+    const uint32_t steps = fight().steps;
+    const Spot here = mine().at;
+    for ( int i = 0; i < 60; ++i ) play( 1 ), most = std::max( most, gone( here, mine().at ) );
+    CHECK( fight().steps >= steps + 50 && most == 0 );
+    CHECK( other.state() == Link::State::Fighting );
+    press( ENTER ), play( 5 );
+    CHECK( screen() == Screen::Fight );
+
+    // Leaving the app ends it.
+    CHECK( host::toggle_home() );
+    pictures( 10 );
+    CHECK( !host::wants_link() );
+    CHECK( host::toggle_home() );
+    pictures( 60 );
+    CHECK( screen() == Screen::Title && !together() );
+
+    // And when the other one goes, this player is told.
+    press( DOWN ), press( ENTER );
+    Link second;
+    second.open( refinery(), 1, 0 );
+    other = second;
+    host::linked( 0 ), play( 60 );
+    CHECK( screen() == Screen::Fight );
+    host::linked( -1 ), pictures( 2 );
+    CHECK( screen() == Screen::Alone );
+    press( ENTER );
+    CHECK( screen() == Screen::Title );
+}
+
+void test_sound() {
+    loudest = 0;
+    quiet_fight();
+    host::key( W, true ), host::mouse( 0, 0, 0, true, true );
+    for ( int i = 0; i < 900; ++i ) {
+        if ( i % 60 == 0 ) press( uint16_t( 30 + i / 60 % 4 ) );
+        host::mouse( 9, 0, 0, i % 50 < 40, i % 100 < 5 );
+        picture( true );
+        if ( screen() != Screen::Fight ) break;
+    }
+    host::key( W, false ), host::mouse( 0, 0, 0, false, false );
+    std::printf( "     The loudest moment: %d of 32767\n", loudest );
+    CHECK( loudest > 8000 && loudest < 32000 );
+    CHECK( host::toggle_home() );
+    pictures( 20 );
+    loudest = 0;
+    pictures( 30, true );
+    CHECK( loudest == 0 );
+    CHECK( host::toggle_home() );
+    pictures( 60 );
+}
+
+void test_size() {
+    open();
+    std::set<uint16_t> colours( host::pixels(), host::pixels() + width * height );
+    CHECK( colours.size() > 200 );
+    press( ENTER ), press( ENTER );
+    CHECK( screen() == Screen::Fight );
+    pictures( 40 );
+    colours = { host::pixels(), host::pixels() + width * height };
+    CHECK( colours.size() > 200 );
+    // The buttons of the menu are on the screen and work.
+    host::let_go(), pictures( 2 );
+    CHECK( screen() == Screen::Paused );
+    const float top = height > width ? high() * .46f : 262;
+    tap( wide() / 2, top - 40 + 29 );
+    CHECK( screen() == Screen::Fight );
+}
+
+} // namespace
+
+int main( int count, char** given ) {
+    host::set_post( []( const uint8_t* data, size_t size ) { posted.emplace_back( data, data + size ); } );
+    if ( count == 3 ) {
+        width = std::atoi( given[1] ), height = std::atoi( given[2] );
+        if ( width < 320 ) {
+            CHECK( host::start( width, height ) );
+            pictures( 400 );
+            CHECK( screen() == Screen::WrongSize );
+            pass( "before: the screen size" );
+            return 0;
+        }
+        test_size();
+        pass( ( "P4: works on " + std::to_string( width ) + " by " + std::to_string( height ) ).c_str() );
+        return 0;
+    }
+    if ( count == 2 ) {
+        const bool broken = !std::strcmp( given[1], "broken" );
+        uint8_t file[SAVE_BYTES]{ 'K', 'H', 1, 1, 7, 2, 5, 0, 0, 1, 9, 0 };
+        uint8_t sum = 7;
+        for ( size_t i = 0; i + 1 < SAVE_BYTES; ++i ) sum = uint8_t( sum * 31 + file[i] );
+        file[SAVE_BYTES - 1] = uint8_t( sum + broken );
+        CHECK( host::set_file( file, sizeof( file ) ) );
+        open();
+        if ( broken ) CHECK( kept().speed == 5 && kept().won[0] == 0 && kept().skill == 1 );
+        else CHECK( kept().speed == 7 && kept().won[0] == 5 && kept().won[1] == 256 && kept().skill == 2 && kept().sound == 1 );
+        pass( broken ? "before: a damaged file" : "before: what was kept" );
+        return 0;
+    }
+    open();
+    test_keys_and_mouse(), test_gamepad(), test_fingers();
+    pass( "P1: mouse and keys, a gamepad and fingers each do everything" );
+    test_leaving(), test_together();
+    pass( "P2: alone it waits, together it goes on, and leaving is told" );
+    test_sound();
+    pass( "P6: never too loud, and silent after leaving" );
+}
