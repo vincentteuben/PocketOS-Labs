@@ -1,0 +1,42 @@
+#include "../../src/gravitom_host/host.h"
+#include "../../src/apps/gravitom/gravitom.h"
+#include <cassert>
+#include <fstream>
+#include <iostream>
+using namespace gravitom_host;
+namespace {
+uint32_t now=0;
+void ticks(unsigned ms){
+    for(auto end=now+ms;now<end;now+=34)step(now);
+}
+void tap(int x,int y){touch(x,y,true);ticks(150);touch(x,y,false);ticks(500);}
+void shot(const char* name){
+    std::ofstream out(std::string("build/gravitom/")+name+".ppm",std::ios::binary);
+    out<<"P6\n1280 720\n255\n";
+    for(size_t i=0;i<1280*720;++i){
+        uint16_t v=pixels()[i];char rgb[]={char((v>>11)*255/31),char(((v>>5)&63)*255/63),char((v&31)*255/31)};
+        out.write(rgb,3);
+    }
+}
+}
+int main(){
+    assert(start());ticks(8000);assert(home_state()==0&&frames()>0&&ready());
+    shot("light");
+    tap(1210,31);ticks(1000);shot("dark");
+    tap(70,680);ticks(700);assert(gravitom::mode()==1&&gravitom::camera()>.99f);
+    float before=gravitom::direction_yaw();
+    touch(640,350,true);ticks(170);touch(675,340,true);ticks(150);touch(675,340,false);ticks(300);
+    assert(gravitom::direction_yaw()!=before);
+    shot("aim");
+    tap(1145,680);ticks(800);assert(gravitom::mode()==3&&gravitom::camera()<.01f);
+    bool pcm=false;
+    for(int i=0;i<260;++i){ticks(34);auto p=pull();for(unsigned j=0;j<BLOCK*2;++j)pcm|=p[j]!=0;}
+    assert(pcm&&gravitom::robot().hits>0&&gravitom::robot().finished&&gravitom::high_score()>0);
+    assert(save_size()>0);
+    shot("result");
+    const int score=gravitom::robot().score;
+    assert(toggle_home());ticks(1000);assert(home_state()==1);shot("home");
+    assert(toggle_home());ticks(1000);assert(home_state()==0&&gravitom::robot().score==score);
+    tap(225,680);assert(gravitom::mode()==0&&gravitom::robot().score==0);
+    std::cout<<"GRAVITOM real PocketOS / touch / camera / PCM / score / Silk HOME PASS\n";
+}

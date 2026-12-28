@@ -71,6 +71,15 @@ jobs:
           BROWSER=webkit node tests/hekta/browser.cjs
           mkdir -p build/web/hekta
           cp -a build/hekta/web/. build/web/hekta/
+      - name: GRAVITOM native and WASM acceptance
+        run: |
+          sh build.sh gravitom-fast
+          sh build.sh gravitom-native
+          sh build.sh gravitom-web
+          node tests/gravitom/browser.cjs
+          BROWSER=webkit node tests/gravitom/browser.cjs
+          mkdir -p build/web/gravitom
+          cp -a build/gravitom/web/. build/web/gravitom/
       - name: Arcade native FAST and WASM
         run: |
           sh build.sh casibari-fast
@@ -132,6 +141,8 @@ jobs:
             build/rizzista-shots/*.png
             build/hekta/*.ppm
             build/hekta/*.png
+            build/gravitom/*.ppm
+            build/gravitom/*.png
           if-no-files-found: ignore
       - name: Check distribution has only the pinned shareware IWAD
         run: |
@@ -140,6 +151,7 @@ jobs:
           test -s build/web/casibari/index.html
           test -s build/web/yuana/index.html
           test -s build/web/hekta/engine.js
+          test -s build/web/gravitom/engine.js
           python3 tools/shareware.py --distribution build/web
       - name: Upload browser build
         uses: actions/upload-artifact@v4
@@ -193,6 +205,7 @@ jobs:
           python3 tools/supertuxkart/carry-pages.py carry previous-site site
           test -s site/index.html
           test -s site/hekta/index.html
+          test -s site/gravitom/index.html
           test -s site/neverball-fenix/neverball.wasm
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -319,3 +319,15 @@ These are separate WASM instances with the real pinned Silk Launcher and native 
 ## HEKTA — parametric CAD
 
 [Open HEKTA](https://vincentteuben.github.io/PocketOS-Labs/hekta/) · [first-sprint guide](doc/HEKTA.md). Native PocketGUI sketch, FENIX extrusion and resolution-adaptive KEHMRA crown material from the original PocketOS SVG. `sh build.sh hekta-fast`, `sh build.sh hekta-native`, `sh build.sh hekta-web`.
+
+
+## GRAVITOM — original FENIX physics arcade
+
+[Open GRAVITOM](https://vincentteuben.github.io/PocketOS-Labs/gravitom/) after Pages deployment.
+One procedural robot and staircase; AIM pans the native FENIX camera behind
+the robot, drag changes yaw/pitch, and DISMOUNT returns to overview before
+applying the impulse. PocketGUI light/dark, native Silk HOME and resume,
+PCM placeholder SFX, and local high score. See [GRAVITOM](doc/GRAVITOM.md).
+
+`sh build.sh gravitom-fast` / `sh build.sh gravitom-native` /
+`sh build.sh gravitom-web`.

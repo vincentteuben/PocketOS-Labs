@@ -14,6 +14,8 @@ jobs:
       - run: sh build.sh fast
       - name: HEKTA parametric and SVG FAST
         run: sh build.sh hekta-fast
+      - name: GRAVITOM deterministic physics and FENIX FAST
+        run: sh build.sh gravitom-fast
       - name: Bridge sanitizers
         run: |
           c++ -std=c++17 -Wall -Wextra -Werror -pedantic -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -pthread tests/bridge_test.cpp src/apps/doomlab/bridge.cpp -o build/bridge-sanitized

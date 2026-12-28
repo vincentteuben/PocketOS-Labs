@@ -42,6 +42,10 @@ case "${1:-fast}" in
         node tests/radio_admin_test.mjs
         node tests/fortress_test.mjs
         ;;
+    gravitom-fast|gravitom-native|gravitom-web)
+        target=${1#gravitom-}
+        python3 tools/build_gravitom.py "$target"
+        ;;
     hekta-fast|hekta-native|hekta-web)
         target=${1#hekta-}
         shift
@@ -141,7 +145,7 @@ case "${1:-fast}" in
         exec pio run -e raith_linux -t pocketos_run
         ;;
     *)
-        echo "Usage: sh build.sh {fast|hekta-fast|hekta-native|hekta-web|neverball-web|neverball-fenix-web|supertuxkart-fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|casibari-fast|casibari-web|yuana-fast|yuana-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
+        echo "Usage: sh build.sh {fast|gravitom-fast|gravitom-native|gravitom-web|hekta-fast|hekta-native|hekta-web|neverball-web|neverball-fenix-web|supertuxkart-fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|casibari-fast|casibari-web|yuana-fast|yuana-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
         exit 2
         ;;
 esac
