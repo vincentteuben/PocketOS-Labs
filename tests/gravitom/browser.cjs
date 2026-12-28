@@ -6,13 +6,20 @@ const { chromium,webkit }=require("playwright");
 
 (async()=>{
     const root=path.resolve("build/gravitom/web");
+    // Exercise the same nested path used by a FAST LANE iPad preview.
+    const prefix="/preview/fastlane-proof/gravitom/";
+    const shim=fs.readFileSync("tools/fastlane/preview-storage.js","utf8").replace("__FASTLANE_PREFIX__",JSON.stringify("pocketos.preview.fastlane-proof."));
     const server=http.createServer((req,res)=>{
-        const name=req.url==="/"?"index.html":req.url.slice(1).split("?")[0];
+        if(!req.url.startsWith(prefix)){res.writeHead(404).end();return;}
+        const name=req.url.slice(prefix.length).split("?")[0]||"index.html";
         if(!["index.html","engine.js","style.css","app.js","pcm-direct.js","arcade-controls.js"].includes(name)){
             res.writeHead(404).end();return;
         }
         res.setHeader("Content-Type",name.endsWith(".js")?"text/javascript":name.endsWith(".css")?"text/css":"text/html");
-        fs.createReadStream(path.join(root,name)).pipe(res);
+        if(name==="index.html"){
+            const html=fs.readFileSync(path.join(root,name),"utf8");
+            res.end(html.replace(/<head\b[^>]*>/i,m=>m+"<script>"+shim+"</script>"));
+        }else fs.createReadStream(path.join(root,name)).pipe(res);
     });
     await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
     let browser;
@@ -20,7 +27,8 @@ const { chromium,webkit }=require("playwright");
         browser=await (process.env.BROWSER==="webkit"?webkit:chromium).launch({headless:true});
         const page=await browser.newPage({viewport:{width:1194,height:834}});
         const errors=[];page.on("pageerror",err=>errors.push(String(err)));
-        await page.goto("http://127.0.0.1:"+server.address().port);
+        await page.goto("http://127.0.0.1:"+server.address().port+prefix);
+        assert.ok(page.url().endsWith(prefix));
         const state=()=>page.evaluate(()=>gravitom.state());
         const wait=fn=>page.waitForFunction(fn,{},{timeout:90000});
         await wait(()=>window.gravitom?.state()?.home===0);await page.waitForTimeout(1000);
@@ -50,6 +58,6 @@ const { chromium,webkit }=require("playwright");
         await page.reload();await wait(()=>window.gravitom?.state()?.home===0);await page.waitForTimeout(1000);
         assert.equal((await state()).best,result.best);
         assert.deepEqual(errors,[]);
-        console.log("GRAVITOM browser PocketOS/FENIX aim / impact / HOME / persistent record PASS",process.env.BROWSER||"chromium");
+        console.log("GRAVITOM nested preview + PocketOS/FENIX aim / impact / HOME / persistent record PASS",process.env.BROWSER||"chromium");
     }finally{if(browser)await browser.close();server.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
