@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title description">
+<title id="title">HEKTA — First parametric CAD sprint crown</title>
+<desc id="description">Red, golden and green crown framing an original PocketOS crown-textured FENIX cube and a dimensioned sketch. Owner iPad acceptance, CPU RGB565, vector source.</desc>
+<defs>
+ <radialGradient id="back" cx=".5" cy=".35" r=".8"><stop stop-color="#213c49"/><stop offset=".58" stop-color="#101e2b"/><stop offset="1" stop-color="#070d16"/></radialGradient>
+ <radialGradient id="halo"><stop stop-color="#ffd18a" stop-opacity=".2"/><stop offset="1" stop-color="#ffd18a" stop-opacity="0"/></radialGradient>
+ <linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffa48d"/><stop offset=".5" stop-color="#d65d56"/><stop offset="1" stop-color="#7e2c43"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0b7"/><stop offset=".46" stop-color="#eeb953"/><stop offset="1" stop-color="#906030"/></linearGradient>
+ <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#aeeec6"/><stop offset=".46" stop-color="#5ab78a"/><stop offset="1" stop-color="#26664f"/></linearGradient>
+ <linearGradient id="face" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffdf0"/><stop offset="1" stop-color="#ced8d6"/></linearGradient>
+ <linearGradient id="side" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8faaa9"/><stop offset="1" stop-color="#344b55"/></linearGradient>
+ <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#7199ac" stroke-opacity=".18"/></pattern>
+ <pattern id="fine" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#b6cecf" stroke-opacity=".18"/></pattern>
+ <clipPath id="round"><circle cx="600" cy="483" r="330"/></clipPath>
+</defs>
+<rect width="1200" height="1200" fill="url(#back)"/>
+<rect x="34" y="34" width="1132" height="1132" rx="8" fill="none" stroke="#bda16c" stroke-width="2"/>
+<rect x="46" y="46" width="1108" height="1108" rx="4" fill="none" stroke="#bda16c" stroke-opacity=".3"/>
+<path d="M34 140V34H140 M1060 34H1166V140 M34 1060V1166H140 M1060 1166H1166V1060" fill="none" stroke="#ebcc91" stroke-width="4"/>
+<circle cx="600" cy="480" r="435" fill="url(#halo)"/>
+<rect x="230" y="130" width="740" height="700" fill="url(#grid)" clip-path="url(#round)"/>
+<circle cx="600" cy="483" r="330" fill="none" stroke="#c7aa72" stroke-opacity=".24"/>
+<circle cx="600" cy="483" r="356" fill="none" stroke="#c7aa72" stroke-opacity=".44" stroke-dasharray="3 12"/>
+<g font-family="DejaVu Sans" text-anchor="middle">
+ <text x="600" y="104" fill="#efe9d3" font-size="24" font-weight="bold" letter-spacing="9">POCKETOS LABS</text>
+ <text x="600" y="143" fill="#b9c9c4" font-size="16" letter-spacing="4">SPRINT CROWN • 28 DEC 2026</text>
+ <text x="600" y="210" fill="#f3e5b7" font-size="62" font-weight="bold" letter-spacing="10">HEKTA</text>
+ <text x="600" y="247" fill="#a8cfbf" font-size="19" letter-spacing="5">FIRST PARAMETRIC CAD</text>
+</g>
+<!-- Crown in three interlocking pixel-cut panels. -->
+<g transform="translate(0 11)" fill="#050a10" opacity=".8">
+ <path d="M135 320H201V356H243V392H283V428H323V464H365V508H418V680H221V642H180V574H135Z"/>
+ <path d="M394 505V411H436V369H478V325H518V285H682V325H722V369H764V411H806V505V680H394Z"/>
+ <path d="M782 508H835V464H877V428H917V392H957V356H999V320H1065V574H1020V642H979V680H782Z"/>
+</g>
+<path d="M135 320H201V356H243V392H283V428H323V464H365V508H418V680H221V642H180V574H135Z" fill="url(#red)" stroke="#ffb5a2" stroke-width="3"/>
+<path d="M782 508H835V464H877V428H917V392H957V356H999V320H1065V574H1020V642H979V680H782Z" fill="url(#green)" stroke="#b8f5ce" stroke-width="3"/>
+<path d="M394 505V411H436V369H478V325H518V285H682V325H722V369H764V411H806V505V680H394Z" fill="url(#gold)" stroke="#ffefb8" stroke-width="3"/>
+<!-- Left: real engineering vocabulary, 40 mm dimensioned square. -->
+<g transform="translate(208 486)" font-family="DejaVu Sans" text-anchor="middle">
+ <rect width="168" height="133" rx="7" fill="#35212a" stroke="#ffd0b6" stroke-width="2"/>
+ <rect x="7" y="7" width="154" height="119" fill="url(#fine)"/>
+ <path d="M42 43H123V111H42Z" fill="#d98f7e" fill-opacity=".12" stroke="#f5d6c3" stroke-width="2.3"/>
+ <path d="M42 32V16M123 32V16M42 23H123 M30 43H12M30 111H12M20 43V111" stroke="#ffc3aa" stroke-width="1.5" fill="none"/>
+ <path d="M42 23l8-4v8zM123 23l-8-4v8zM20 43l-4 8h8zM20 111l-4-8h8z" fill="#ffc3aa"/>
+ <rect x="53" y="11" width="60" height="22" rx="3" fill="#35212a"/>
+ <text x="83" y="27" fill="#ffe1ce" font-size="12">40 mm</text>
+ <text transform="translate(15 77) rotate(-90)" fill="#ffe1ce" font-size="10">40 mm</text>
+ <g fill="#ffc3aa"><circle cx="42" cy="43" r="3"/><circle cx="123" cy="43" r="3"/><circle cx="42" cy="111" r="3"/><circle cx="123" cy="111" r="3"/></g>
+ <text x="84" y="159" font-size="18" font-weight="bold" fill="#ffe1ce">2D SKETCH</text>
+</g>
+<!-- Central medal: isometric body with original crown artwork projected onto front. -->
+<rect x="451" y="371" width="298" height="258" rx="14" fill="#162a35" stroke="#ffe8aa" stroke-width="3"/>
+<rect x="461" y="381" width="278" height="238" rx="8" fill="url(#fine)"/>
+<g stroke="#b8cfca" stroke-width="2.2" stroke-linejoin="round">
+ <path d="M492 450L620 410 710 448 580 489Z" fill="#8ea8aa"/>
+ <path d="M580 489L710 448 710 548 580 591Z" fill="url(#side)"/>
+ <path d="M492 450L580 489 580 591 492 549Z" fill="url(#face)"/>
+</g>
+<!-- Affine map of a square; actual PocketOS SVG vector geometry is nested below. -->
+<g transform="matrix(.7184 .3183 0 .8081 492 450)">
+ <svg x="0" y="0" width="122.50537" height="122.5051" viewBox="0 0 122.50537 122.5051">
+<g transform="translate(-34.481243,-43.306101)"><g transform="matrix(0.37016786,0.37016786,-0.37016786,0.37016786,168.81358,-46.441236)" style="stroke-width:1.91024"><path style="display:inline;fill:#000000;fill-opacity:1;stroke:none;stroke-width:3.82046;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers" d="M 105.24974,223.71265 C 81.65586,222.37956 74.337077,251.69258 94.365135,265.46617 93.776402,278.6005 78.326302,307.285 64.015049,310.42518 49.703796,313.56537 37.659948,302.82863 33.20246,292.45109 c 7.638336,-13.13164 -7.123075,-28.04685 -18.667595,-17.61495 -7.413371,5.12041 -5.4867361,21.8269 10.108427,24.46259 7.136144,11.29142 13.016375,39.481 13.266374,54.77805 15.973656,0.25 53.712309,-1.96204 67.340074,-1.71204 13.62777,-0.25 51.36642,1.96204 67.34008,1.71204 0.25,-15.29705 6.13075,-43.48663 13.26689,-54.77805 15.59515,-2.63569 17.5218,-19.34218 10.10843,-24.46259 -11.54452,-10.4319 -26.30593,4.48331 -18.6676,17.61495 -4.45748,10.37754 -16.50133,21.11428 -30.81259,17.97409 -14.31125,-3.14018 -29.76135,-31.82468 -30.35008,-44.95901 17.58377,-8.57949 11.18107,-42.47554 -10.88513,-41.75352 z"></path><circle style="display:inline;fill:#931616;fill-opacity:1;stroke:none;stroke-width:3.82048;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers" cx="22.780704" cy="284.54993" r="7.7249169"></circle><circle style="display:inline;fill:#996329;fill-opacity:1;stroke:none;stroke-width:3.82046;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers" cx="104.64607" cy="244.61711" r="14.078136"></circle><circle style="display:inline;fill:#388522;fill-opacity:1;stroke:none;stroke-width:3.82048;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers" cx="187.61955" cy="284.81494" r="7.7249169"></circle></g></g>
+ </svg>
+</g>
+<!-- Coordinate axes. -->
+<g fill="none" stroke-width="2" stroke-linecap="round"><path d="M481 602V577" stroke="#83d5a9"/><path d="M481 602h25" stroke="#f09988"/><path d="M481 602l-11 11" stroke="#92bbeb"/></g>
+<g fill="#d9e8e4" font-family="DejaVu Sans" font-size="12"><text x="475" y="575">Y</text><text x="510" y="606">X</text><text x="462" y="617">Z</text></g>
+<text x="600" y="655" text-anchor="middle" font-family="DejaVu Sans" font-size="22" font-weight="bold" fill="#40291e">40 mm CUBE • FENIX</text>
+<!-- Right: vector curve and control points; raster is derived on demand. -->
+<g transform="translate(824 486)" font-family="DejaVu Sans" text-anchor="middle">
+ <rect width="168" height="133" rx="7" fill="#17392e" stroke="#c3ffcf" stroke-width="2"/>
+ <rect x="7" y="7" width="154" height="119" fill="url(#fine)"/>
+ <path d="M18 96C38 5 124 126 148 34" fill="none" stroke="#c9f8d3" stroke-width="4" stroke-linecap="round"/>
+ <path d="M18 96L38 5M148 34L124 126" fill="none" stroke="#e1cf9d" stroke-width="1.5" stroke-dasharray="3 3"/>
+ <g fill="#18382f" stroke="#f2dfa5" stroke-width="2"><circle cx="38" cy="5" r="4"/><circle cx="124" cy="126" r="4"/><rect x="14" y="92" width="8" height="8"/><rect x="144" y="30" width="8" height="8"/></g>
+ <text x="84" y="159" font-size="18" font-weight="bold" fill="#e3ffe5">SVG SOURCE</text>
+</g>
+<!-- Bronze band, three gems. -->
+<rect x="206" y="669" width="788" height="104" rx="10" fill="url(#gold)" stroke="#ffe8b1" stroke-width="3"/>
+<rect x="224" y="686" width="752" height="70" rx="5" fill="#252c32" stroke="#e7bc6c" stroke-width="2"/>
+<g stroke="#f8dfa2" stroke-width="2.5">
+ <path d="M342 692L374 721 342 750 310 721Z" fill="#ef7168"/><path d="M600 689L634 721 600 753 566 721Z" fill="#ffce73"/><path d="M858 692L890 721 858 750 826 721Z" fill="#86ddaa"/>
+</g>
+<g fill="#fff" opacity=".27"><path d="M342 692L310 721H342Z"/><path d="M600 689L566 721H600Z"/><path d="M858 692L826 721H858Z"/></g>
+<g font-family="DejaVu Sans" text-anchor="middle">
+ <text x="600" y="831" fill="#f3e9ce" font-weight="bold" font-size="35" letter-spacing="2">FIRST CUBE • iPAD ACCEPTED</text>
+ <text x="600" y="869" fill="#a9cdbf" font-size="19" letter-spacing="2">RASTA • KEHMRA • FENIX • POCKETGUI</text>
+ <rect x="126" y="913" width="304" height="100" rx="8" fill="#291e28" stroke="#d87c72"/>
+ <rect x="448" y="913" width="304" height="100" rx="8" fill="#352c23" stroke="#d6b36f"/>
+ <rect x="770" y="913" width="304" height="100" rx="8" fill="#1b332f" stroke="#79caa2"/>
+ <text x="278" y="953" fill="#ffc2ab" font-size="22" font-weight="bold">PARAMETRIC</text><text x="278" y="985" fill="#d8c8bc" font-size="17">Sketch → extrude</text>
+ <text x="600" y="953" fill="#f8d792" font-size="22" font-weight="bold">VECTOR TEXTURE</text><text x="600" y="985" fill="#dfceae" font-size="17">64–1024 px on demand</text>
+ <text x="922" y="953" fill="#a0e8bb" font-size="22" font-weight="bold">RC1 INTACT</text><text x="922" y="985" fill="#c2dbcf" font-size="17">CPU-only • RGB565</text>
+ <text x="600" y="1045" fill="#b4c3b9" font-size="15">One sketch. One extrusion. One original vector crown.</text>
+ <path d="M262 1078H938" stroke="#a98b56" stroke-opacity=".6"/>
+ <text x="600" y="1119" fill="#dfc993" font-size="21" letter-spacing="3">ONE OS — ONE STYLE — EVERY DEVICE</text>
+</g>
+</svg>
