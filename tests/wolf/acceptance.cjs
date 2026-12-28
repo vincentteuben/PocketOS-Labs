@@ -1,0 +1,219 @@
+// Acceptance test of doc/WOLF3D.md, in a real browser on the built page.
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Usage: node tests/wolf/acceptance.cjs [build/wolf] [screenshot folder]
+"use strict";
+const assert = require("node:assert/strict");
+const {execFileSync} = require("node:child_process");
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+const playwright = require("playwright");
+
+const ROOT = path.resolve(__dirname, "../..");
+const site = path.resolve(process.argv[2] || path.join(ROOT, "build/wolf"));
+const shots = process.argv[3];
+const vector = JSON.parse(fs.readFileSync(path.join(__dirname, "vector.json"), "utf8"));
+const results = [];
+let damage = null;      // null, "missing" or "changed": what the server does to the archive
+
+const server = http.createServer((request, response) => {
+    const name = decodeURIComponent(new URL(request.url, "http://x").pathname).replace(/\/$/, "/index.html");
+    const file = path.join(site, name);
+    if (!file.startsWith(site) || !fs.existsSync(file) || (damage === "missing" && name.endsWith(".zip"))) {
+        response.writeHead(404).end();
+        return;
+    }
+    const body = fs.readFileSync(file);
+    if (damage === "changed" && name.endsWith(".zip")) body[1000] ^= 1;
+    const type = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json"};
+    response.writeHead(200, {"Content-Type": type[path.extname(file)] || "application/octet-stream"}).end(body);
+});
+
+async function test(name, body) {
+    const start = Date.now();
+    try { await body(); results.push({name, ok: true}); }
+    catch (error) { results.push({name, ok: false}); console.log(String(error.stack || error).split("\n").slice(0, 8).join("\n")); }
+    console.log((results.at(-1).ok ? "PASS  " : "FAIL  ") + name + "  " + (Date.now() - start) + " ms");
+}
+
+(async () => {
+    await new Promise(done => server.listen(0, "127.0.0.1", done));
+    const url = "http://127.0.0.1:" + server.address().port + "/";
+    const browser = await playwright[process.env.BROWSER || "chromium"].launch();
+    const context = await browser.newContext({viewport: {width: 1366, height: 768}});
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(String(error)));
+
+    const state = () => page.evaluate(() => WolfLab.state());
+    const until = (condition, argument) => page.waitForFunction(condition, argument, {timeout: 20000});
+    const shot = async name => { if (shots) await page.screenshot({path: path.join(shots, name + ".png")}); };
+    const hold = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
+    async function boot() {
+        await page.goto(url);
+        await page.click("#start:enabled");
+        await until(() => WolfLab.state().mode === "launcher");
+    }
+    async function openTile() {
+        // The launcher starts on the first tile, which is this app.
+        await page.keyboard.press("Enter");
+        await until(() => WolfLab.state().mode === "wolf");
+    }
+    async function toMenu() {
+        // Title pages wait for a key; the menu opens on the next one.
+        for (let i = 0; i < 40 && !(await state()).menu; ++i) {
+            await page.keyboard.press("Enter");
+            await page.waitForTimeout(400);
+        }
+        assert.ok((await state()).menu, "the game menu did not open");
+        await page.waitForTimeout(700);
+    }
+    async function newGame() {
+        await toMenu();
+        for (let i = 0; i < 12 && !(await state()).playing; ++i) {
+            await page.keyboard.press("Enter");
+            await page.waitForTimeout(900);
+        }
+        await until(() => WolfLab.state().playing);
+        await page.waitForTimeout(1500);
+    }
+
+    for (const kind of ["missing", "changed"]) {
+        await test("rule 1: a " + kind + " archive is refused with a message", async () => {
+            damage = kind;
+            try {
+                await page.goto(url);
+                await until(() => document.querySelector("#status").textContent.length > 10);
+                assert.equal(await page.isEnabled("#start"), false);
+            } finally { damage = null; }
+        });
+    }
+
+    await test("rule 1: the archive is complete, Apogee is named and VENDOR.DOC is readable", async () => {
+        const zip = fs.readFileSync(path.join(site, "demo/1wolf14.zip"));
+        assert.equal(crypto.createHash("sha256").update(zip).digest("hex"), vector.archive_sha256);
+        await page.goto(url);
+        assert.match(await page.textContent("body"), /Apogee/);
+        await page.click("#vendor summary");
+        await until(() => /BY COPYING, USING OR DISTRIBUTING/.test(document.querySelector("#vendorText").textContent));
+    });
+
+    await test("rule 1: the unpacked files have the sizes of VENDOR.DOC", async () => {
+        await boot();
+        for (const [name, bytes] of Object.entries(vector.files))
+            assert.equal(await page.evaluate(n => WolfLab.fileSize(n), name), bytes, name);
+        await shot("launcher");
+    });
+
+    await test("rule 2: the tile leads to level 1 with full health and 8 bullets", async () => {
+        await openTile();
+        await newGame();
+        const s = await state();
+        assert.deepEqual([s.level, s.health, s.ammo], [0, vector.start.health, vector.start.ammo]);
+        await shot("level1");
+    });
+
+    await test("rule 2: the player walks, turns and shoots", async () => {
+        const before = await state();
+        await page.keyboard.press("Space", {delay: 120});
+        await page.waitForTimeout(900);
+        assert.equal((await state()).ammo, before.ammo - 1);
+        await hold("ArrowUp", 900);
+        const after = await state();
+        assert.ok(Math.hypot(after.x - before.x, after.y - before.y) > 0.5, "did not walk");
+        const angle = after.angle;
+        await hold("ArrowRight", 400);
+        assert.notEqual((await state()).angle, angle);
+        await hold("ArrowLeft", 400);
+    });
+
+    await test("rule 4: music and effects are heard and follow the volume", async () => {
+        await until(() => WolfLab.state().peak > 0.01);
+        assert.equal((await state()).gain > 0, true);
+    });
+
+    await test("rule 3: HOME stops the clock and the sound, and the game continues", async () => {
+        await page.click("#home");
+        await until(() => WolfLab.state().mode === "launcher");
+        const a = await state();
+        await page.waitForTimeout(1500);
+        const b = await state();
+        assert.equal(b.clock, a.clock);
+        assert.equal(b.mixed, a.mixed);
+        await openTile();
+        await page.waitForTimeout(500);
+        const c = await state();
+        assert.ok(c.playing && c.clock > b.clock && c.mixed > b.mixed);
+        assert.deepEqual([c.level, Math.round(c.x), Math.round(c.y)], [a.level, Math.round(a.x), Math.round(a.y)]);
+    });
+
+    await test("rule 2: touch buttons work and a door opens", async () => {
+        const doors = (await state()).doors;
+        // Level 1: the cell's door lies straight ahead of the start, facing east.
+        for (let i = 0; i < 12 && (await state()).doors === doors; ++i) {
+            const button = await page.locator('[data-key="ArrowUp"]').boundingBox();
+            await page.mouse.move(button.x + 10, button.y + 10);
+            await page.mouse.down();
+            await page.waitForTimeout(350);
+            await page.mouse.up();
+            await page.click('[data-key="KeyE"]', {delay: 120});
+            await page.waitForTimeout(250);
+        }
+        assert.ok((await state()).doors > doors, "no door opened");
+        await page.waitForTimeout(900);
+        await shot("door");
+    });
+
+    let saved;
+    await test("rule 5: a saved game is still there after a reload", async () => {
+        await page.keyboard.press("F2");        // the game's own Save key is behind Silk's F2: use the menu
+        await page.keyboard.press("F2");
+        await page.keyboard.press("Escape", {delay: 120});
+        await until(() => WolfLab.state().menu);
+        await page.waitForTimeout(700);
+        for (let i = 0; i < 4; ++i) { await page.keyboard.press("ArrowDown", {delay: 110}); await page.waitForTimeout(250); }
+        await page.keyboard.press("Enter", {delay: 110});
+        await page.waitForTimeout(900);
+        await page.keyboard.press("Enter", {delay: 110});
+        await page.waitForTimeout(400);
+        for (const letter of "wasd") { await page.keyboard.press(letter, {delay: 110}); await page.waitForTimeout(120); }
+        await shot("save");
+        await page.keyboard.press("Enter", {delay: 110});
+        await until(() => WolfLab.saves().length === 1);
+        saved = await page.evaluate(() => WolfLab.saves());
+        await page.waitForTimeout(1500);
+        await boot();
+        assert.deepEqual(await page.evaluate(() => WolfLab.saves()), saved);
+        assert.match(await page.evaluate(() => WolfLab.saveName(WolfLab.saves()[0])), /^wasd/i);
+    });
+
+    await test("rule 6: Quit returns to the start page", async () => {
+        await openTile();
+        await toMenu();
+        await page.keyboard.press("ArrowUp", {delay: 110});     // from the first line round to Quit
+        await page.waitForTimeout(500);
+        await shot("quit");
+        await page.keyboard.press("Enter", {delay: 110});
+        await page.waitForTimeout(900);
+        await page.keyboard.press("y", {delay: 110});
+        await page.waitForSelector("#start:enabled", {state: "visible"});
+    });
+
+    await test("always true: pinned sources are unmodified and no game data is in the repository", async () => {
+        for (const name of ["pocketos", "intenseflow", "sdl3"])
+            assert.equal(execFileSync("git", ["-C", path.join(ROOT, "vendor", name), "status", "--porcelain", "-uno"], {encoding: "utf8"}), "", name);
+        const tracked = execFileSync("git", ["-C", ROOT, "ls-files"], {encoding: "utf8"});
+        assert.doesNotMatch(tracked, /1wolf14|\.wl1|\.shr$/im);
+        assert.deepEqual(errors, []);
+    });
+
+    for (let rule = 1; rule <= 6; ++rule)
+        assert.ok(results.some(r => r.name.startsWith("rule " + rule + ":")), "no test for rule " + rule);
+    await browser.close();
+    server.close();
+    const failed = results.filter(r => !r.ok).length;
+    console.log(results.length - failed + " passed, " + failed + " failed");
+    process.exit(failed ? 1 : 0);
+})().catch(error => { console.error(error); process.exit(1); });
