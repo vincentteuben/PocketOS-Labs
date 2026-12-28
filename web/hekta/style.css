@@ -1,0 +1,14 @@
+:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#101922;color:#e3edf6}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
+header,footer{display:flex;gap:12px;align-items:center;padding:6px 12px;background:#1a2934}
+header strong{margin-right:auto;letter-spacing:1.6px}
+header a{color:#93b9dd;text-decoration:none}
+button{border:1px solid #536a7c;background:#223746;color:#e3edf6;padding:8px 13px;border-radius:6px;font:inherit;min-height:38px;touch-action:manipulation}
+button:disabled{opacity:.45}
+main{flex:1;min-height:0;display:grid;place-items:center}
+canvas{display:block;width:100%;height:auto;max-height:100%;object-fit:contain;touch-action:none;user-select:none;outline:none}
+footer{justify-content:space-between;font-size:12px;color:#99b2c7}
+#status{color:#b4d7f0}
+@media(max-width:700px){header{gap:5px;padding:4px}header strong{display:none}header a,button{font-size:12px}button{padding:7px}footer{font-size:10px}}

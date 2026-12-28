@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131e28">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HEKTA">
+<title>HEKTA · PocketOS Labs</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a href="../" aria-label="PocketOS Labs">PocketOS Labs</a>
+  <strong>HEKTA</strong>
+  <button id="open" disabled>Open file</button>
+  <button id="save" disabled>Save file</button>
+  <button id="fullscreen">Fullscreen</button>
+</header>
+<main><canvas id="screen" width="1280" height="800" tabindex="0" aria-label="PocketOS RGB565 display. Open HEKTA in Silk."></canvas></main>
+<footer><span id="status" role="status">Booting PocketOS…</span><span>SVG → KEHMRA → FENIX · CPU / RGB565</span></footer>
+<input type="file" id="file" accept=".hekta,text/plain" hidden>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

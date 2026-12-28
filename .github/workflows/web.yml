@@ -59,6 +59,18 @@ jobs:
           cp build/koper/web/studio.html build/web/rizzista/index.html
           cp build/koper/web/index.html build/web/rizzista/classic.html
           cp build/koper/web/LICENSE build/koper/web/NOTICE.md build/web/rizzista/
+      - name: HEKTA native geometry FAST and PocketOS acceptance
+        run: |
+          sh build.sh hekta-fast
+          sh build.sh hekta-native
+          build/hekta/host-test 160,160
+      - name: HEKTA WASM and browser acceptance
+        run: |
+          sh build.sh hekta-web
+          node tests/hekta/browser.cjs
+          BROWSER=webkit node tests/hekta/browser.cjs
+          mkdir -p build/web/hekta
+          cp -a build/hekta/web/. build/web/hekta/
       - name: Arcade native FAST and WASM
         run: |
           sh build.sh casibari-fast
@@ -118,6 +130,8 @@ jobs:
             build/riddim-native-*.png
             build/riddim/theme-*.ppm
             build/rizzista-shots/*.png
+            build/hekta/*.ppm
+            build/hekta/*.png
           if-no-files-found: ignore
       - name: Check distribution has only the pinned shareware IWAD
         run: |
@@ -125,6 +139,7 @@ jobs:
           test -s build/web/source.zip
           test -s build/web/casibari/index.html
           test -s build/web/yuana/index.html
+          test -s build/web/hekta/engine.js
           python3 tools/shareware.py --distribution build/web
       - name: Upload browser build
         uses: actions/upload-artifact@v4
@@ -177,6 +192,7 @@ jobs:
           tar --extract --file previous/artifact.tar --directory previous-site --no-same-owner --no-same-permissions
           python3 tools/supertuxkart/carry-pages.py carry previous-site site
           test -s site/index.html
+          test -s site/hekta/index.html
           test -s site/neverball-fenix/neverball.wasm
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -189,5 +205,3 @@ jobs:
       - name: Deploy browser app with verified shareware
         id: deployment
         uses: actions/deploy-pages@v4
-
-

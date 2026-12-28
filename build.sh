@@ -42,6 +42,11 @@ case "${1:-fast}" in
         node tests/radio_admin_test.mjs
         node tests/fortress_test.mjs
         ;;
+    hekta-fast|hekta-native|hekta-web)
+        target=${1#hekta-}
+        shift
+        python3 tools/build_hekta.py "$target" "$@"
+        ;;
     supertuxkart-fast)
         sh tools/supertuxkart/fast.sh
         ;;
@@ -136,9 +141,7 @@ case "${1:-fast}" in
         exec pio run -e raith_linux -t pocketos_run
         ;;
     *)
-        echo "Usage: sh build.sh {fast|neverball-web|neverball-fenix-web|supertuxkart-fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|casibari-fast|casibari-web|yuana-fast|yuana-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
+        echo "Usage: sh build.sh {fast|hekta-fast|hekta-native|hekta-web|neverball-web|neverball-fenix-web|supertuxkart-fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|casibari-fast|casibari-web|yuana-fast|yuana-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
         exit 2
         ;;
 esac
-
-

@@ -315,3 +315,7 @@ These are separate WASM instances with the real pinned Silk Launcher and native 
 ## Wolf3D adapter (bring your own authorized archive)
 
 [Open Wolf3D adapter](https://vincentteuben.github.io/PocketOS-Labs/wolf/) after Pages deployment. The existing Team Dushi port requires the unmodified `1wolf14.zip`, selected from the device. It is never downloaded by Labs, shipped, or uploaded. Select the ZIP, start PocketOS, and open WOLF 3D from Silk. The loader and native launcher are tested without game data; actual gameplay requires the original archive. See [the adapter contract](doc/WOLF3D.md).
+
+## HEKTA — parametric CAD
+
+[Open HEKTA](https://vincentteuben.github.io/PocketOS-Labs/hekta/) · [first-sprint guide](doc/HEKTA.md). Native PocketGUI sketch, FENIX extrusion and resolution-adaptive KEHMRA crown material from the original PocketOS SVG. `sh build.sh hekta-fast`, `sh build.sh hekta-native`, `sh build.sh hekta-web`.

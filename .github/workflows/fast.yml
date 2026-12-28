@@ -12,6 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh build.sh fast
+      - name: HEKTA parametric and SVG FAST
+        run: sh build.sh hekta-fast
       - name: Bridge sanitizers
         run: |
           c++ -std=c++17 -Wall -Wextra -Werror -pedantic -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -pthread tests/bridge_test.cpp src/apps/doomlab/bridge.cpp -o build/bridge-sanitized
