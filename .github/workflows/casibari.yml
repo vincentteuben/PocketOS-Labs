@@ -1,0 +1,38 @@
+name: CASIBARI
+on:
+  push:
+    branches: ["dushi/casibari"]
+  pull_request:
+    paths: ["src/apps/casibari/**", "src/casibari_host/**", "web/casibari/**", "tests/casibari*", "tests/casibari/**", "tools/build_casibari.py", ".github/workflows/casibari.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: casibari-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contract, drawings, all fields, and the app in PocketOS
+        run: python3 tools/build_casibari.py test
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+          actions-cache-folder: emsdk-cache
+      - name: Build for the browser
+        run: python3 tools/build_casibari.py web
+      - name: Install browsers
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium webkit
+      - name: Play in Chromium
+        run: node tests/casibari_web_test.cjs
+      - name: Play in WebKit
+        if: always()
+        run: BROWSER=webkit node tests/casibari_web_test.cjs

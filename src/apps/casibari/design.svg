@@ -1,0 +1,2157 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1780" height="2300" viewBox="0 0 1780 2300">
+<title>CASIBARI, het grafische contract</title>
+<desc>Gemaakt door tests/casibari/design.cpp. Elke tekening bij een belofte wordt door tests/casibari_test.cpp met de echte spelregels nagespeeld.</desc>
+<defs>
+<style>text{font-family:PocketOS-SemiBold;font-weight:600;fill:#f6ece4}.title{font-size:44px;fill:#ff6a3a}.head{font-size:28px}.name{font-size:19px}.small{font-size:15px;fill:#c9b8b0}.mid{font-size:15px;text-anchor:middle}.big{font-size:30px;text-anchor:middle}.nr{font-size:18px;fill:#241417;text-anchor:middle}</style>
+<g id="bush"><rect width="40" height="40" fill="#1f7a2e"/><path d="M4 14q8-12 16 0q-8 6-16 0M20 8q9-8 16 3q-9 6-16-3M8 32q4-12 14-8q-2 11-14 8M24 30q4-12 13-7q-3 11-13 7" fill="#5fc544"/></g>
+<g id="rock"><circle cx="20" cy="20" r="18" fill="#978777"/><circle cx="15" cy="14" r="9" fill="#c9bba9"/><path d="M6 25q9-8 15-2t14-4" fill="none" stroke="#54483f" stroke-width="2"/></g>
+<g id="gold"><path d="M9 13L20 6L32 12L34 25L23 34L9 29Z" fill="#c97a12"/><path d="M9 13L20 6L32 12L21 19Z" fill="#ffd84f"/><path d="M9 13L21 19L23 34L9 29Z" fill="#f0ac26"/></g>
+<g id="brick"><rect width="40" height="40" fill="#3d2b28"/><path d="M1 1h24v18H1zM27 1h12v18H27zM1 21h10v18H1zM13 21h26v18H13z" fill="#cf8a5a"/></g>
+<g id="steel"><rect width="40" height="40" fill="#262838"/><rect x="2" y="2" width="36" height="36" fill="#5a5d78"/><rect x="6" y="6" width="32" height="32" fill="#434660"/></g>
+<g id="exit"><rect width="40" height="40" fill="#9b7f83"/><path d="M7 40V18a13 13 0 0 1 26 0V40z" fill="#6d4224"/><path d="M7 20h26v3H7zM7 32h26v3H7z" fill="#8a8da0"/><circle cx="28" cy="28" r="2.5" fill="#ffd84f"/></g>
+<g id="exit-open"><rect width="40" height="40" fill="#9b7f83"/><path d="M7 40V18a13 13 0 0 1 26 0V40z" fill="#ffc43a"/><path d="M13 40V20a7 7 0 0 1 14 0V40z" fill="#fff3b0"/></g>
+<g id="hero"><path d="M10 7L6 13L12 14zM4 15L2 23L9 20zM17 2L16 9L22 8zM4 28L6 35L11 29z" fill="#ffb23a"/><circle cx="21" cy="21" r="15" fill="#e8361f"/><path d="M20 23L35 17a15 15 0 0 1-3 14z" fill="#45070f"/><circle cx="23" cy="13" r="5" fill="#fff"/><circle cx="25" cy="13" r="2.5" fill="#111"/><path d="M11 36h8v3h-8zM23 36h8v3h-8z" fill="#b8541a"/></g>
+<g id="crab"><path d="M4 26L10 24M4 33L11 29M36 26L30 24M36 33L29 29M9 20L6 12M31 20L34 12" stroke="#1c4c9c" stroke-width="3" fill="none"/><ellipse cx="20" cy="25" rx="13" ry="9" fill="#3f8cf0"/><circle cx="6" cy="10" r="5" fill="#7db4ff"/><circle cx="34" cy="10" r="5" fill="#7db4ff"/><circle cx="16" cy="13" r="3.5" fill="#fff"/><circle cx="24" cy="13" r="3.5" fill="#fff"/><circle cx="16" cy="13" r="1.6" fill="#111"/><circle cx="24" cy="13" r="1.6" fill="#111"/></g>
+<g id="glow"><circle cx="20" cy="20" r="17" fill="#59d9ff" opacity=".25"/><path d="M20 3L23 17L37 20L23 23L20 37L17 23L3 20L17 17Z" fill="#d9fbff"/></g>
+<g id="barrel"><path d="M8 4h24q5 16 0 32H8Q3 20 8 4z" fill="#a5622d"/><path d="M6 8h28v4H6zM6 28h28v4H6z" fill="#8d92a3"/><rect x="5" y="14" width="30" height="12" fill="#d62e1c"/><path d="M20 14q7 7 0 12q-7-5 0-12" fill="#ffd84f"/></g>
+<g id="dynamite"><path d="M20 12Q22 4 30 5" stroke="#ddd0b8" stroke-width="2" fill="none"/><path d="M7 12h8v24H7zM16 12h8v24h-8zM25 12h8v24h-8z" fill="#df2b20"/><rect x="6" y="20" width="28" height="6" fill="#241f2c"/></g>
+<g id="bomb"><use href="#dynamite"/><path d="M30 0L32 4L37 5L32 7L30 11L28 7L24 5L28 4Z" fill="#ffe066"/></g>
+<g id="gate"><rect width="40" height="40" fill="#5a5d78"/><rect x="6" width="28" height="40" fill="#13212c"/><path d="M10 16L20 8L30 16M10 27L20 19L30 27M10 38L20 30L30 38" stroke="#5dffdc" stroke-width="4" fill="none"/></g>
+<g id="fire"><path d="M20 1L25 10L36 6L33 17L40 23L30 27L31 38L20 32L9 38L10 27L0 23L7 17L4 6L15 10Z" fill="#ff8a1f"/><circle cx="20" cy="21" r="9" fill="#fff3b0"/></g>
+</defs>
+<rect width="1780" height="2300" fill="#1b1116"/>
+<use href="#hero" transform="translate(30 22) scale(1.750)"/>
+<text x="112" y="62" class="title">CASIBARI</text>
+<text x="112" y="90" class="small">Het grafische contract. Eet het groen, pak het goud, pas op voor de keien. PocketOS Labs, spelletje, 1280 bij 720.</text>
+<text x="30" y="146" class="head">De schermen</text>
+<g id="scherm-menu">
+<text x="30" y="180" class="name">Velden kiezen: pijltjes en Enter, of tikken</text>
+<rect x="30" y="192" width="560" height="315" rx="4" fill="#271a1c"/>
+<text x="56" y="244" class="title" style="font-size:32px">CASIBARI</text>
+<use href="#hero" transform="translate(54 286) scale(2.500)"/>
+<use href="#rock" transform="translate(158 292) scale(1.800)"/>
+<use href="#gold" transform="translate(172 366) scale(1.150)"/>
+<rect x="250" y="240" width="102" height="49" rx="7" fill="#4d466b"/><text x="260" y="270" class="name">1</text>
+<rect x="360" y="240" width="102" height="49" rx="7" fill="#1b1a2c"/><text x="370" y="270" class="name">2</text>
+<rect x="470" y="240" width="102" height="49" rx="7" fill="#1b1a2c"/><text x="480" y="270" class="name">3</text>
+<rect x="250" y="297" width="102" height="49" rx="7" fill="#1b1a2c"/><text x="260" y="327" class="name">4</text>
+<rect x="360" y="297" width="102" height="49" rx="7" fill="#1b1a2c"/><text x="370" y="327" class="name">5</text>
+<rect x="470" y="297" width="102" height="49" rx="7" fill="#1b1a2c"/><text x="480" y="327" class="name">6</text>
+<rect x="250" y="354" width="102" height="49" rx="7" fill="#1b1a2c"/><text x="260" y="384" class="name">7</text>
+<rect x="360" y="354" width="102" height="49" rx="7" fill="#1b1a2c"/><text x="370" y="384" class="name">8</text>
+<rect x="470" y="354" width="102" height="49" rx="7" fill="#1b1a2c"/><text x="480" y="384" class="name">9</text>
+<rect x="250" y="411" width="102" height="49" rx="7" fill="#1b1a2c"/><text x="260" y="441" class="name">10</text>
+<rect x="360" y="411" width="102" height="49" rx="7" fill="#1b1a2c"/><text x="370" y="441" class="name">11</text>
+<rect x="470" y="411" width="102" height="49" rx="7" fill="#1b1a2c"/><text x="480" y="441" class="name">12</text>
+</g>
+<g id="scherm-spel">
+<text x="610" y="180" class="name">Spelen: pijltjes of slepen, R opnieuw. Bom alleen met dynamiet</text>
+<rect x="610" y="192" width="560" height="315" rx="4" fill="#271a1c"/>
+<g opacity="1.00">
+<rect x="626" y="214" width="528" height="286" fill="#271a1c"/>
+<use href="#steel" transform="translate(626 214) scale(0.550)"/>
+<use href="#steel" transform="translate(648 214) scale(0.550)"/>
+<use href="#steel" transform="translate(670 214) scale(0.550)"/>
+<use href="#steel" transform="translate(692 214) scale(0.550)"/>
+<use href="#steel" transform="translate(714 214) scale(0.550)"/>
+<use href="#steel" transform="translate(736 214) scale(0.550)"/>
+<use href="#steel" transform="translate(758 214) scale(0.550)"/>
+<use href="#steel" transform="translate(780 214) scale(0.550)"/>
+<use href="#steel" transform="translate(802 214) scale(0.550)"/>
+<use href="#steel" transform="translate(824 214) scale(0.550)"/>
+<use href="#steel" transform="translate(846 214) scale(0.550)"/>
+<use href="#steel" transform="translate(868 214) scale(0.550)"/>
+<use href="#steel" transform="translate(890 214) scale(0.550)"/>
+<use href="#steel" transform="translate(912 214) scale(0.550)"/>
+<use href="#steel" transform="translate(934 214) scale(0.550)"/>
+<use href="#steel" transform="translate(956 214) scale(0.550)"/>
+<use href="#steel" transform="translate(978 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1000 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1022 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1044 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1066 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1088 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1110 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 214) scale(0.550)"/>
+<use href="#steel" transform="translate(626 236) scale(0.550)"/>
+<use href="#bush" transform="translate(648 236) scale(0.550)"/>
+<use href="#bush" transform="translate(670 236) scale(0.550)"/>
+<use href="#bush" transform="translate(692 236) scale(0.550)"/>
+<use href="#gold" transform="translate(714 236) scale(0.550)"/>
+<use href="#bush" transform="translate(736 236) scale(0.550)"/>
+<use href="#bush" transform="translate(758 236) scale(0.550)"/>
+<use href="#bush" transform="translate(780 236) scale(0.550)"/>
+<use href="#bush" transform="translate(802 236) scale(0.550)"/>
+<use href="#bush" transform="translate(824 236) scale(0.550)"/>
+<use href="#bush" transform="translate(846 236) scale(0.550)"/>
+<use href="#bush" transform="translate(868 236) scale(0.550)"/>
+<use href="#bush" transform="translate(890 236) scale(0.550)"/>
+<use href="#bush" transform="translate(912 236) scale(0.550)"/>
+<use href="#bush" transform="translate(934 236) scale(0.550)"/>
+<use href="#bush" transform="translate(956 236) scale(0.550)"/>
+<use href="#bush" transform="translate(978 236) scale(0.550)"/>
+<use href="#gold" transform="translate(1000 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 236) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 236) scale(0.550)"/>
+<use href="#steel" transform="translate(626 258) scale(0.550)"/>
+<use href="#bush" transform="translate(648 258) scale(0.550)"/>
+<use href="#hero" transform="translate(670 258) scale(0.550)"/>
+<use href="#bush" transform="translate(692 258) scale(0.550)"/>
+<use href="#bush" transform="translate(714 258) scale(0.550)"/>
+<use href="#bush" transform="translate(736 258) scale(0.550)"/>
+<use href="#bush" transform="translate(758 258) scale(0.550)"/>
+<use href="#bush" transform="translate(780 258) scale(0.550)"/>
+<use href="#bush" transform="translate(802 258) scale(0.550)"/>
+<use href="#bush" transform="translate(824 258) scale(0.550)"/>
+<use href="#bush" transform="translate(846 258) scale(0.550)"/>
+<use href="#bush" transform="translate(868 258) scale(0.550)"/>
+<use href="#bush" transform="translate(890 258) scale(0.550)"/>
+<use href="#bush" transform="translate(912 258) scale(0.550)"/>
+<use href="#bush" transform="translate(934 258) scale(0.550)"/>
+<use href="#rock" transform="translate(956 258) scale(0.550)"/>
+<use href="#bush" transform="translate(978 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 258) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 258) scale(0.550)"/>
+<use href="#steel" transform="translate(626 280) scale(0.550)"/>
+<use href="#bush" transform="translate(648 280) scale(0.550)"/>
+<use href="#bush" transform="translate(670 280) scale(0.550)"/>
+<use href="#bush" transform="translate(692 280) scale(0.550)"/>
+<use href="#bush" transform="translate(714 280) scale(0.550)"/>
+<use href="#bush" transform="translate(736 280) scale(0.550)"/>
+<use href="#bush" transform="translate(758 280) scale(0.550)"/>
+<use href="#bush" transform="translate(780 280) scale(0.550)"/>
+<use href="#bush" transform="translate(802 280) scale(0.550)"/>
+<use href="#bush" transform="translate(846 280) scale(0.550)"/>
+<use href="#bush" transform="translate(868 280) scale(0.550)"/>
+<use href="#bush" transform="translate(890 280) scale(0.550)"/>
+<use href="#bush" transform="translate(912 280) scale(0.550)"/>
+<use href="#bush" transform="translate(934 280) scale(0.550)"/>
+<use href="#bush" transform="translate(956 280) scale(0.550)"/>
+<use href="#bush" transform="translate(978 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 280) scale(0.550)"/>
+<use href="#rock" transform="translate(1066 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 280) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 280) scale(0.550)"/>
+<use href="#steel" transform="translate(626 302) scale(0.550)"/>
+<use href="#bush" transform="translate(648 302) scale(0.550)"/>
+<use href="#bush" transform="translate(670 302) scale(0.550)"/>
+<use href="#bush" transform="translate(692 302) scale(0.550)"/>
+<use href="#gold" transform="translate(714 302) scale(0.550)"/>
+<use href="#bush" transform="translate(736 302) scale(0.550)"/>
+<use href="#bush" transform="translate(758 302) scale(0.550)"/>
+<use href="#bush" transform="translate(780 302) scale(0.550)"/>
+<use href="#bush" transform="translate(802 302) scale(0.550)"/>
+<use href="#bush" transform="translate(824 302) scale(0.550)"/>
+<use href="#bush" transform="translate(846 302) scale(0.550)"/>
+<use href="#bush" transform="translate(868 302) scale(0.550)"/>
+<use href="#bush" transform="translate(890 302) scale(0.550)"/>
+<use href="#bush" transform="translate(912 302) scale(0.550)"/>
+<use href="#bush" transform="translate(934 302) scale(0.550)"/>
+<use href="#bush" transform="translate(956 302) scale(0.550)"/>
+<use href="#bush" transform="translate(978 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 302) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 302) scale(0.550)"/>
+<use href="#steel" transform="translate(626 324) scale(0.550)"/>
+<use href="#bush" transform="translate(648 324) scale(0.550)"/>
+<use href="#bush" transform="translate(670 324) scale(0.550)"/>
+<use href="#bush" transform="translate(692 324) scale(0.550)"/>
+<use href="#bush" transform="translate(714 324) scale(0.550)"/>
+<use href="#bush" transform="translate(736 324) scale(0.550)"/>
+<use href="#bush" transform="translate(758 324) scale(0.550)"/>
+<use href="#bush" transform="translate(780 324) scale(0.550)"/>
+<use href="#bush" transform="translate(802 324) scale(0.550)"/>
+<use href="#bush" transform="translate(824 324) scale(0.550)"/>
+<use href="#bush" transform="translate(846 324) scale(0.550)"/>
+<use href="#bush" transform="translate(868 324) scale(0.550)"/>
+<use href="#rock" transform="translate(890 324) scale(0.550)"/>
+<use href="#bush" transform="translate(912 324) scale(0.550)"/>
+<use href="#bush" transform="translate(934 324) scale(0.550)"/>
+<use href="#rock" transform="translate(956 324) scale(0.550)"/>
+<use href="#bush" transform="translate(978 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 324) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 324) scale(0.550)"/>
+<use href="#steel" transform="translate(626 346) scale(0.550)"/>
+<use href="#bush" transform="translate(648 346) scale(0.550)"/>
+<use href="#bush" transform="translate(670 346) scale(0.550)"/>
+<use href="#bush" transform="translate(692 346) scale(0.550)"/>
+<use href="#bush" transform="translate(714 346) scale(0.550)"/>
+<use href="#bush" transform="translate(736 346) scale(0.550)"/>
+<use href="#bush" transform="translate(758 346) scale(0.550)"/>
+<use href="#bush" transform="translate(780 346) scale(0.550)"/>
+<use href="#bush" transform="translate(802 346) scale(0.550)"/>
+<use href="#bush" transform="translate(824 346) scale(0.550)"/>
+<use href="#bush" transform="translate(846 346) scale(0.550)"/>
+<use href="#bush" transform="translate(868 346) scale(0.550)"/>
+<use href="#gold" transform="translate(890 346) scale(0.550)"/>
+<use href="#bush" transform="translate(912 346) scale(0.550)"/>
+<use href="#bush" transform="translate(934 346) scale(0.550)"/>
+<use href="#bush" transform="translate(956 346) scale(0.550)"/>
+<use href="#bush" transform="translate(978 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 346) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 346) scale(0.550)"/>
+<use href="#steel" transform="translate(626 368) scale(0.550)"/>
+<use href="#bush" transform="translate(648 368) scale(0.550)"/>
+<use href="#gold" transform="translate(670 368) scale(0.550)"/>
+<use href="#rock" transform="translate(692 368) scale(0.550)"/>
+<use href="#bush" transform="translate(714 368) scale(0.550)"/>
+<use href="#bush" transform="translate(736 368) scale(0.550)"/>
+<use href="#bush" transform="translate(758 368) scale(0.550)"/>
+<use href="#bush" transform="translate(780 368) scale(0.550)"/>
+<use href="#bush" transform="translate(802 368) scale(0.550)"/>
+<use href="#bush" transform="translate(824 368) scale(0.550)"/>
+<use href="#bush" transform="translate(846 368) scale(0.550)"/>
+<use href="#bush" transform="translate(868 368) scale(0.550)"/>
+<use href="#bush" transform="translate(890 368) scale(0.550)"/>
+<use href="#bush" transform="translate(912 368) scale(0.550)"/>
+<use href="#bush" transform="translate(934 368) scale(0.550)"/>
+<use href="#bush" transform="translate(956 368) scale(0.550)"/>
+<use href="#bush" transform="translate(978 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 368) scale(0.550)"/>
+<use href="#rock" transform="translate(1088 368) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 368) scale(0.550)"/>
+<use href="#steel" transform="translate(626 390) scale(0.550)"/>
+<use href="#gold" transform="translate(648 390) scale(0.550)"/>
+<use href="#bush" transform="translate(670 390) scale(0.550)"/>
+<use href="#bush" transform="translate(692 390) scale(0.550)"/>
+<use href="#bush" transform="translate(714 390) scale(0.550)"/>
+<use href="#bush" transform="translate(736 390) scale(0.550)"/>
+<use href="#bush" transform="translate(758 390) scale(0.550)"/>
+<use href="#bush" transform="translate(780 390) scale(0.550)"/>
+<use href="#rock" transform="translate(802 390) scale(0.550)"/>
+<use href="#bush" transform="translate(824 390) scale(0.550)"/>
+<use href="#bush" transform="translate(846 390) scale(0.550)"/>
+<use href="#rock" transform="translate(868 390) scale(0.550)"/>
+<use href="#bush" transform="translate(890 390) scale(0.550)"/>
+<use href="#bush" transform="translate(912 390) scale(0.550)"/>
+<use href="#rock" transform="translate(934 390) scale(0.550)"/>
+<use href="#gold" transform="translate(956 390) scale(0.550)"/>
+<use href="#bush" transform="translate(978 390) scale(0.550)"/>
+<use href="#gold" transform="translate(1000 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 390) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 390) scale(0.550)"/>
+<use href="#steel" transform="translate(626 412) scale(0.550)"/>
+<use href="#rock" transform="translate(648 412) scale(0.550)"/>
+<use href="#bush" transform="translate(670 412) scale(0.550)"/>
+<use href="#bush" transform="translate(692 412) scale(0.550)"/>
+<use href="#bush" transform="translate(714 412) scale(0.550)"/>
+<use href="#bush" transform="translate(736 412) scale(0.550)"/>
+<use href="#bush" transform="translate(758 412) scale(0.550)"/>
+<use href="#bush" transform="translate(780 412) scale(0.550)"/>
+<use href="#bush" transform="translate(802 412) scale(0.550)"/>
+<use href="#bush" transform="translate(824 412) scale(0.550)"/>
+<use href="#bush" transform="translate(846 412) scale(0.550)"/>
+<use href="#bush" transform="translate(868 412) scale(0.550)"/>
+<use href="#bush" transform="translate(890 412) scale(0.550)"/>
+<use href="#bush" transform="translate(912 412) scale(0.550)"/>
+<use href="#bush" transform="translate(934 412) scale(0.550)"/>
+<use href="#bush" transform="translate(956 412) scale(0.550)"/>
+<use href="#bush" transform="translate(978 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 412) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 412) scale(0.550)"/>
+<use href="#steel" transform="translate(626 434) scale(0.550)"/>
+<use href="#bush" transform="translate(648 434) scale(0.550)"/>
+<use href="#bush" transform="translate(670 434) scale(0.550)"/>
+<use href="#bush" transform="translate(692 434) scale(0.550)"/>
+<use href="#bush" transform="translate(714 434) scale(0.550)"/>
+<use href="#bush" transform="translate(758 434) scale(0.550)"/>
+<use href="#bush" transform="translate(780 434) scale(0.550)"/>
+<use href="#bush" transform="translate(802 434) scale(0.550)"/>
+<use href="#bush" transform="translate(824 434) scale(0.550)"/>
+<use href="#bush" transform="translate(846 434) scale(0.550)"/>
+<use href="#bush" transform="translate(868 434) scale(0.550)"/>
+<use href="#bush" transform="translate(890 434) scale(0.550)"/>
+<use href="#bush" transform="translate(912 434) scale(0.550)"/>
+<use href="#bush" transform="translate(934 434) scale(0.550)"/>
+<use href="#bush" transform="translate(956 434) scale(0.550)"/>
+<use href="#bush" transform="translate(978 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 434) scale(0.550)"/>
+<use href="#exit" transform="translate(1110 434) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 434) scale(0.550)"/>
+<use href="#steel" transform="translate(626 456) scale(0.550)"/>
+<use href="#bush" transform="translate(648 456) scale(0.550)"/>
+<use href="#bush" transform="translate(670 456) scale(0.550)"/>
+<use href="#bush" transform="translate(692 456) scale(0.550)"/>
+<use href="#bush" transform="translate(714 456) scale(0.550)"/>
+<use href="#bush" transform="translate(736 456) scale(0.550)"/>
+<use href="#bush" transform="translate(758 456) scale(0.550)"/>
+<use href="#bush" transform="translate(780 456) scale(0.550)"/>
+<use href="#bush" transform="translate(802 456) scale(0.550)"/>
+<use href="#bush" transform="translate(824 456) scale(0.550)"/>
+<use href="#bush" transform="translate(868 456) scale(0.550)"/>
+<use href="#bush" transform="translate(890 456) scale(0.550)"/>
+<use href="#bush" transform="translate(912 456) scale(0.550)"/>
+<use href="#bush" transform="translate(934 456) scale(0.550)"/>
+<use href="#bush" transform="translate(956 456) scale(0.550)"/>
+<use href="#bush" transform="translate(978 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 456) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 456) scale(0.550)"/>
+<use href="#steel" transform="translate(626 478) scale(0.550)"/>
+<use href="#steel" transform="translate(648 478) scale(0.550)"/>
+<use href="#steel" transform="translate(670 478) scale(0.550)"/>
+<use href="#steel" transform="translate(692 478) scale(0.550)"/>
+<use href="#steel" transform="translate(714 478) scale(0.550)"/>
+<use href="#steel" transform="translate(736 478) scale(0.550)"/>
+<use href="#steel" transform="translate(758 478) scale(0.550)"/>
+<use href="#steel" transform="translate(780 478) scale(0.550)"/>
+<use href="#steel" transform="translate(802 478) scale(0.550)"/>
+<use href="#steel" transform="translate(824 478) scale(0.550)"/>
+<use href="#steel" transform="translate(846 478) scale(0.550)"/>
+<use href="#steel" transform="translate(868 478) scale(0.550)"/>
+<use href="#steel" transform="translate(890 478) scale(0.550)"/>
+<use href="#steel" transform="translate(912 478) scale(0.550)"/>
+<use href="#steel" transform="translate(934 478) scale(0.550)"/>
+<use href="#steel" transform="translate(956 478) scale(0.550)"/>
+<use href="#steel" transform="translate(978 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1000 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1022 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1044 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1066 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1088 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1110 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 478) scale(0.550)"/>
+</g>
+<rect x="610" y="192" width="560" height="20" fill="#1b1a2c"/>
+<text x="618" y="207" class="small">veld</text>
+<use href="#gold" transform="translate(786 191) scale(0.525)"/>
+<text x="810" y="207" class="small">goud / nodig</text>
+<text x="944" y="207" class="small">tijd</text>
+<rect x="1028" y="193" width="74" height="17" rx="4" fill="#38415c"/><rect x="1106" y="193" width="60" height="17" rx="4" fill="#38415c"/>
+<text x="1065" y="207" class="mid">Opnieuw</text><text x="1136" y="207" class="mid">Velden</text>
+<circle cx="1138" cy="458" r="26" fill="#38415c"/><text x="1138" y="474" class="mid">Bom</text>
+<use href="#dynamite" transform="translate(1126 434) scale(0.600)"/>
+</g>
+<g id="scherm-gehaald">
+<text x="1190" y="180" class="name">Gehaald: Enter of tikken gaat verder</text>
+<rect x="1190" y="192" width="560" height="315" rx="4" fill="#271a1c"/>
+<g opacity="0.35">
+<rect x="1206" y="214" width="528" height="286" fill="#271a1c"/>
+<use href="#steel" transform="translate(1206 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1228 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1250 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1272 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1294 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1316 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1338 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1360 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1382 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1404 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1426 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1448 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1470 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1492 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1514 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1536 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1558 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1580 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1602 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1624 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1646 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1668 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1690 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 214) scale(0.550)"/>
+<use href="#steel" transform="translate(1206 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1228 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1250 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1272 236) scale(0.550)"/>
+<use href="#gold" transform="translate(1294 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1316 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1338 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1360 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1382 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1404 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1426 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1448 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1470 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1492 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1514 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1536 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1558 236) scale(0.550)"/>
+<use href="#gold" transform="translate(1580 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1602 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1624 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1646 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1668 236) scale(0.550)"/>
+<use href="#bush" transform="translate(1690 236) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 236) scale(0.550)"/>
+<use href="#steel" transform="translate(1206 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1228 258) scale(0.550)"/>
+<use href="#hero" transform="translate(1250 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1272 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1294 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1316 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1338 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1360 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1382 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1404 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1426 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1448 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1470 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1492 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1514 258) scale(0.550)"/>
+<use href="#rock" transform="translate(1536 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1558 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1580 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1602 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1624 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1646 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1668 258) scale(0.550)"/>
+<use href="#bush" transform="translate(1690 258) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 258) scale(0.550)"/>
+<use href="#steel" transform="translate(1206 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1228 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1250 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1272 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1294 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1316 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1338 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1360 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1382 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1426 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1448 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1470 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1492 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1514 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1536 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1558 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1580 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1602 280) scale(0.550)"/>
+<use href="#rock" transform="translate(1646 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1668 280) scale(0.550)"/>
+<use href="#bush" transform="translate(1690 280) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 280) scale(0.550)"/>
+<use href="#steel" transform="translate(1206 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1228 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1250 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1272 302) scale(0.550)"/>
+<use href="#gold" transform="translate(1294 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1316 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1338 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1360 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1382 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1404 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1426 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1448 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1470 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1492 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1514 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1536 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1558 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1580 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1602 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1624 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1646 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1668 302) scale(0.550)"/>
+<use href="#bush" transform="translate(1690 302) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 302) scale(0.550)"/>
+<use href="#steel" transform="translate(1206 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1228 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1250 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1272 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1294 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1316 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1338 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1360 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1382 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1404 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1426 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1448 324) scale(0.550)"/>
+<use href="#rock" transform="translate(1470 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1492 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1514 324) scale(0.550)"/>
+<use href="#rock" transform="translate(1536 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1558 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1580 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1602 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1624 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1646 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1668 324) scale(0.550)"/>
+<use href="#bush" transform="translate(1690 324) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 324) scale(0.550)"/>
+<use href="#steel" transform="translate(1206 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1228 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1250 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1272 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1294 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1316 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1338 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1360 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1382 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1404 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1426 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1448 346) scale(0.550)"/>
+<use href="#gold" transform="translate(1470 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1492 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1514 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1536 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1558 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1580 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1602 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1624 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1646 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1668 346) scale(0.550)"/>
+<use href="#bush" transform="translate(1690 346) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 346) scale(0.550)"/>
+<use href="#steel" transform="translate(1206 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1228 368) scale(0.550)"/>
+<use href="#gold" transform="translate(1250 368) scale(0.550)"/>
+<use href="#rock" transform="translate(1272 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1294 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1316 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1338 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1360 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1382 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1404 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1426 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1448 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1470 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1492 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1514 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1536 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1558 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1580 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1602 368) scale(0.550)"/>
+<use href="#bush" transform="translate(1624 368) scale(0.550)"/>
+<use href="#rock" transform="translate(1668 368) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 368) scale(0.550)"/>
+<use href="#steel" transform="translate(1206 390) scale(0.550)"/>
+<use href="#gold" transform="translate(1228 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1250 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1272 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1294 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1316 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1338 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1360 390) scale(0.550)"/>
+<use href="#rock" transform="translate(1382 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1404 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1426 390) scale(0.550)"/>
+<use href="#rock" transform="translate(1448 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1470 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1492 390) scale(0.550)"/>
+<use href="#rock" transform="translate(1514 390) scale(0.550)"/>
+<use href="#gold" transform="translate(1536 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1558 390) scale(0.550)"/>
+<use href="#gold" transform="translate(1580 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1602 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1624 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1646 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1668 390) scale(0.550)"/>
+<use href="#bush" transform="translate(1690 390) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 390) scale(0.550)"/>
+<use href="#steel" transform="translate(1206 412) scale(0.550)"/>
+<use href="#rock" transform="translate(1228 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1250 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1272 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1294 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1316 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1338 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1360 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1382 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1404 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1426 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1448 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1470 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1492 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1514 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1536 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1558 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1580 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1602 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1624 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1646 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1668 412) scale(0.550)"/>
+<use href="#bush" transform="translate(1690 412) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 412) scale(0.550)"/>
+<use href="#steel" transform="translate(1206 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1228 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1250 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1272 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1294 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1338 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1360 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1382 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1404 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1426 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1448 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1470 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1492 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1514 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1536 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1558 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1580 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1602 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1624 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1646 434) scale(0.550)"/>
+<use href="#bush" transform="translate(1668 434) scale(0.550)"/>
+<use href="#exit" transform="translate(1690 434) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 434) scale(0.550)"/>
+<use href="#steel" transform="translate(1206 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1228 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1250 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1272 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1294 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1316 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1338 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1360 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1382 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1404 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1448 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1470 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1492 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1514 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1536 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1558 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1580 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1602 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1624 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1646 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1668 456) scale(0.550)"/>
+<use href="#bush" transform="translate(1690 456) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 456) scale(0.550)"/>
+<use href="#steel" transform="translate(1206 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1228 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1250 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1272 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1294 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1316 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1338 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1360 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1382 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1404 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1426 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1448 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1470 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1492 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1514 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1536 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1558 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1580 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1602 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1624 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1646 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1668 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1690 478) scale(0.550)"/>
+<use href="#steel" transform="translate(1712 478) scale(0.550)"/>
+</g>
+<rect x="1190" y="192" width="560" height="20" fill="#1b1a2c"/>
+<text x="1198" y="207" class="small">veld</text>
+<use href="#gold" transform="translate(1366 191) scale(0.525)"/>
+<text x="1390" y="207" class="small">goud / nodig</text>
+<text x="1524" y="207" class="small">tijd</text>
+<rect x="1608" y="193" width="74" height="17" rx="4" fill="#38415c"/><rect x="1686" y="193" width="60" height="17" rx="4" fill="#38415c"/>
+<text x="1645" y="207" class="mid">Opnieuw</text><text x="1716" y="207" class="mid">Velden</text>
+<rect x="1320" y="292" width="300" height="120" rx="12" fill="#1b1a2c"/>
+<text x="1470" y="330" class="big" style="fill:#9bffa0">Gelukt!</text>
+<text x="1470" y="360" class="mid">tijd, en of het je beste is</text><text x="1470" y="392" class="mid">naar het volgende veld</text>
+</g>
+<g id="scherm-af">
+<text x="30" y="554" class="name">Af: Enter of tikken begint opnieuw</text>
+<rect x="30" y="566" width="560" height="315" rx="4" fill="#271a1c"/>
+<g opacity="0.35">
+<rect x="46" y="588" width="528" height="286" fill="#271a1c"/>
+<use href="#steel" transform="translate(46 588) scale(0.550)"/>
+<use href="#steel" transform="translate(68 588) scale(0.550)"/>
+<use href="#steel" transform="translate(90 588) scale(0.550)"/>
+<use href="#steel" transform="translate(112 588) scale(0.550)"/>
+<use href="#steel" transform="translate(134 588) scale(0.550)"/>
+<use href="#steel" transform="translate(156 588) scale(0.550)"/>
+<use href="#steel" transform="translate(178 588) scale(0.550)"/>
+<use href="#steel" transform="translate(200 588) scale(0.550)"/>
+<use href="#steel" transform="translate(222 588) scale(0.550)"/>
+<use href="#steel" transform="translate(244 588) scale(0.550)"/>
+<use href="#steel" transform="translate(266 588) scale(0.550)"/>
+<use href="#steel" transform="translate(288 588) scale(0.550)"/>
+<use href="#steel" transform="translate(310 588) scale(0.550)"/>
+<use href="#steel" transform="translate(332 588) scale(0.550)"/>
+<use href="#steel" transform="translate(354 588) scale(0.550)"/>
+<use href="#steel" transform="translate(376 588) scale(0.550)"/>
+<use href="#steel" transform="translate(398 588) scale(0.550)"/>
+<use href="#steel" transform="translate(420 588) scale(0.550)"/>
+<use href="#steel" transform="translate(442 588) scale(0.550)"/>
+<use href="#steel" transform="translate(464 588) scale(0.550)"/>
+<use href="#steel" transform="translate(486 588) scale(0.550)"/>
+<use href="#steel" transform="translate(508 588) scale(0.550)"/>
+<use href="#steel" transform="translate(530 588) scale(0.550)"/>
+<use href="#steel" transform="translate(552 588) scale(0.550)"/>
+<use href="#steel" transform="translate(46 610) scale(0.550)"/>
+<use href="#bush" transform="translate(68 610) scale(0.550)"/>
+<use href="#bush" transform="translate(90 610) scale(0.550)"/>
+<use href="#bush" transform="translate(112 610) scale(0.550)"/>
+<use href="#gold" transform="translate(134 610) scale(0.550)"/>
+<use href="#bush" transform="translate(156 610) scale(0.550)"/>
+<use href="#bush" transform="translate(178 610) scale(0.550)"/>
+<use href="#bush" transform="translate(200 610) scale(0.550)"/>
+<use href="#bush" transform="translate(222 610) scale(0.550)"/>
+<use href="#bush" transform="translate(244 610) scale(0.550)"/>
+<use href="#bush" transform="translate(266 610) scale(0.550)"/>
+<use href="#bush" transform="translate(288 610) scale(0.550)"/>
+<use href="#bush" transform="translate(310 610) scale(0.550)"/>
+<use href="#bush" transform="translate(332 610) scale(0.550)"/>
+<use href="#bush" transform="translate(354 610) scale(0.550)"/>
+<use href="#bush" transform="translate(376 610) scale(0.550)"/>
+<use href="#bush" transform="translate(398 610) scale(0.550)"/>
+<use href="#gold" transform="translate(420 610) scale(0.550)"/>
+<use href="#bush" transform="translate(442 610) scale(0.550)"/>
+<use href="#bush" transform="translate(464 610) scale(0.550)"/>
+<use href="#bush" transform="translate(486 610) scale(0.550)"/>
+<use href="#bush" transform="translate(508 610) scale(0.550)"/>
+<use href="#bush" transform="translate(530 610) scale(0.550)"/>
+<use href="#steel" transform="translate(552 610) scale(0.550)"/>
+<use href="#steel" transform="translate(46 632) scale(0.550)"/>
+<use href="#bush" transform="translate(68 632) scale(0.550)"/>
+<use href="#hero" transform="translate(90 632) scale(0.550)"/>
+<use href="#bush" transform="translate(112 632) scale(0.550)"/>
+<use href="#bush" transform="translate(134 632) scale(0.550)"/>
+<use href="#bush" transform="translate(156 632) scale(0.550)"/>
+<use href="#bush" transform="translate(178 632) scale(0.550)"/>
+<use href="#bush" transform="translate(200 632) scale(0.550)"/>
+<use href="#bush" transform="translate(222 632) scale(0.550)"/>
+<use href="#bush" transform="translate(244 632) scale(0.550)"/>
+<use href="#bush" transform="translate(266 632) scale(0.550)"/>
+<use href="#bush" transform="translate(288 632) scale(0.550)"/>
+<use href="#bush" transform="translate(310 632) scale(0.550)"/>
+<use href="#bush" transform="translate(332 632) scale(0.550)"/>
+<use href="#bush" transform="translate(354 632) scale(0.550)"/>
+<use href="#rock" transform="translate(376 632) scale(0.550)"/>
+<use href="#bush" transform="translate(398 632) scale(0.550)"/>
+<use href="#bush" transform="translate(420 632) scale(0.550)"/>
+<use href="#bush" transform="translate(442 632) scale(0.550)"/>
+<use href="#bush" transform="translate(464 632) scale(0.550)"/>
+<use href="#bush" transform="translate(486 632) scale(0.550)"/>
+<use href="#bush" transform="translate(508 632) scale(0.550)"/>
+<use href="#bush" transform="translate(530 632) scale(0.550)"/>
+<use href="#steel" transform="translate(552 632) scale(0.550)"/>
+<use href="#steel" transform="translate(46 654) scale(0.550)"/>
+<use href="#bush" transform="translate(68 654) scale(0.550)"/>
+<use href="#bush" transform="translate(90 654) scale(0.550)"/>
+<use href="#bush" transform="translate(112 654) scale(0.550)"/>
+<use href="#bush" transform="translate(134 654) scale(0.550)"/>
+<use href="#bush" transform="translate(156 654) scale(0.550)"/>
+<use href="#bush" transform="translate(178 654) scale(0.550)"/>
+<use href="#bush" transform="translate(200 654) scale(0.550)"/>
+<use href="#bush" transform="translate(222 654) scale(0.550)"/>
+<use href="#bush" transform="translate(266 654) scale(0.550)"/>
+<use href="#bush" transform="translate(288 654) scale(0.550)"/>
+<use href="#bush" transform="translate(310 654) scale(0.550)"/>
+<use href="#bush" transform="translate(332 654) scale(0.550)"/>
+<use href="#bush" transform="translate(354 654) scale(0.550)"/>
+<use href="#bush" transform="translate(376 654) scale(0.550)"/>
+<use href="#bush" transform="translate(398 654) scale(0.550)"/>
+<use href="#bush" transform="translate(420 654) scale(0.550)"/>
+<use href="#bush" transform="translate(442 654) scale(0.550)"/>
+<use href="#rock" transform="translate(486 654) scale(0.550)"/>
+<use href="#bush" transform="translate(508 654) scale(0.550)"/>
+<use href="#bush" transform="translate(530 654) scale(0.550)"/>
+<use href="#steel" transform="translate(552 654) scale(0.550)"/>
+<use href="#steel" transform="translate(46 676) scale(0.550)"/>
+<use href="#bush" transform="translate(68 676) scale(0.550)"/>
+<use href="#bush" transform="translate(90 676) scale(0.550)"/>
+<use href="#bush" transform="translate(112 676) scale(0.550)"/>
+<use href="#gold" transform="translate(134 676) scale(0.550)"/>
+<use href="#bush" transform="translate(156 676) scale(0.550)"/>
+<use href="#bush" transform="translate(178 676) scale(0.550)"/>
+<use href="#bush" transform="translate(200 676) scale(0.550)"/>
+<use href="#bush" transform="translate(222 676) scale(0.550)"/>
+<use href="#bush" transform="translate(244 676) scale(0.550)"/>
+<use href="#bush" transform="translate(266 676) scale(0.550)"/>
+<use href="#bush" transform="translate(288 676) scale(0.550)"/>
+<use href="#bush" transform="translate(310 676) scale(0.550)"/>
+<use href="#bush" transform="translate(332 676) scale(0.550)"/>
+<use href="#bush" transform="translate(354 676) scale(0.550)"/>
+<use href="#bush" transform="translate(376 676) scale(0.550)"/>
+<use href="#bush" transform="translate(398 676) scale(0.550)"/>
+<use href="#bush" transform="translate(420 676) scale(0.550)"/>
+<use href="#bush" transform="translate(442 676) scale(0.550)"/>
+<use href="#bush" transform="translate(464 676) scale(0.550)"/>
+<use href="#bush" transform="translate(486 676) scale(0.550)"/>
+<use href="#bush" transform="translate(508 676) scale(0.550)"/>
+<use href="#bush" transform="translate(530 676) scale(0.550)"/>
+<use href="#steel" transform="translate(552 676) scale(0.550)"/>
+<use href="#steel" transform="translate(46 698) scale(0.550)"/>
+<use href="#bush" transform="translate(68 698) scale(0.550)"/>
+<use href="#bush" transform="translate(90 698) scale(0.550)"/>
+<use href="#bush" transform="translate(112 698) scale(0.550)"/>
+<use href="#bush" transform="translate(134 698) scale(0.550)"/>
+<use href="#bush" transform="translate(156 698) scale(0.550)"/>
+<use href="#bush" transform="translate(178 698) scale(0.550)"/>
+<use href="#bush" transform="translate(200 698) scale(0.550)"/>
+<use href="#bush" transform="translate(222 698) scale(0.550)"/>
+<use href="#bush" transform="translate(244 698) scale(0.550)"/>
+<use href="#bush" transform="translate(266 698) scale(0.550)"/>
+<use href="#bush" transform="translate(288 698) scale(0.550)"/>
+<use href="#rock" transform="translate(310 698) scale(0.550)"/>
+<use href="#bush" transform="translate(332 698) scale(0.550)"/>
+<use href="#bush" transform="translate(354 698) scale(0.550)"/>
+<use href="#rock" transform="translate(376 698) scale(0.550)"/>
+<use href="#bush" transform="translate(398 698) scale(0.550)"/>
+<use href="#bush" transform="translate(420 698) scale(0.550)"/>
+<use href="#bush" transform="translate(442 698) scale(0.550)"/>
+<use href="#bush" transform="translate(464 698) scale(0.550)"/>
+<use href="#bush" transform="translate(486 698) scale(0.550)"/>
+<use href="#bush" transform="translate(508 698) scale(0.550)"/>
+<use href="#bush" transform="translate(530 698) scale(0.550)"/>
+<use href="#steel" transform="translate(552 698) scale(0.550)"/>
+<use href="#steel" transform="translate(46 720) scale(0.550)"/>
+<use href="#bush" transform="translate(68 720) scale(0.550)"/>
+<use href="#bush" transform="translate(90 720) scale(0.550)"/>
+<use href="#bush" transform="translate(112 720) scale(0.550)"/>
+<use href="#bush" transform="translate(134 720) scale(0.550)"/>
+<use href="#bush" transform="translate(156 720) scale(0.550)"/>
+<use href="#bush" transform="translate(178 720) scale(0.550)"/>
+<use href="#bush" transform="translate(200 720) scale(0.550)"/>
+<use href="#bush" transform="translate(222 720) scale(0.550)"/>
+<use href="#bush" transform="translate(244 720) scale(0.550)"/>
+<use href="#bush" transform="translate(266 720) scale(0.550)"/>
+<use href="#bush" transform="translate(288 720) scale(0.550)"/>
+<use href="#gold" transform="translate(310 720) scale(0.550)"/>
+<use href="#bush" transform="translate(332 720) scale(0.550)"/>
+<use href="#bush" transform="translate(354 720) scale(0.550)"/>
+<use href="#bush" transform="translate(376 720) scale(0.550)"/>
+<use href="#bush" transform="translate(398 720) scale(0.550)"/>
+<use href="#bush" transform="translate(420 720) scale(0.550)"/>
+<use href="#bush" transform="translate(442 720) scale(0.550)"/>
+<use href="#bush" transform="translate(464 720) scale(0.550)"/>
+<use href="#bush" transform="translate(486 720) scale(0.550)"/>
+<use href="#bush" transform="translate(508 720) scale(0.550)"/>
+<use href="#bush" transform="translate(530 720) scale(0.550)"/>
+<use href="#steel" transform="translate(552 720) scale(0.550)"/>
+<use href="#steel" transform="translate(46 742) scale(0.550)"/>
+<use href="#bush" transform="translate(68 742) scale(0.550)"/>
+<use href="#gold" transform="translate(90 742) scale(0.550)"/>
+<use href="#rock" transform="translate(112 742) scale(0.550)"/>
+<use href="#bush" transform="translate(134 742) scale(0.550)"/>
+<use href="#bush" transform="translate(156 742) scale(0.550)"/>
+<use href="#bush" transform="translate(178 742) scale(0.550)"/>
+<use href="#bush" transform="translate(200 742) scale(0.550)"/>
+<use href="#bush" transform="translate(222 742) scale(0.550)"/>
+<use href="#bush" transform="translate(244 742) scale(0.550)"/>
+<use href="#bush" transform="translate(266 742) scale(0.550)"/>
+<use href="#bush" transform="translate(288 742) scale(0.550)"/>
+<use href="#bush" transform="translate(310 742) scale(0.550)"/>
+<use href="#bush" transform="translate(332 742) scale(0.550)"/>
+<use href="#bush" transform="translate(354 742) scale(0.550)"/>
+<use href="#bush" transform="translate(376 742) scale(0.550)"/>
+<use href="#bush" transform="translate(398 742) scale(0.550)"/>
+<use href="#bush" transform="translate(420 742) scale(0.550)"/>
+<use href="#bush" transform="translate(442 742) scale(0.550)"/>
+<use href="#bush" transform="translate(464 742) scale(0.550)"/>
+<use href="#rock" transform="translate(508 742) scale(0.550)"/>
+<use href="#steel" transform="translate(552 742) scale(0.550)"/>
+<use href="#steel" transform="translate(46 764) scale(0.550)"/>
+<use href="#gold" transform="translate(68 764) scale(0.550)"/>
+<use href="#bush" transform="translate(90 764) scale(0.550)"/>
+<use href="#bush" transform="translate(112 764) scale(0.550)"/>
+<use href="#bush" transform="translate(134 764) scale(0.550)"/>
+<use href="#bush" transform="translate(156 764) scale(0.550)"/>
+<use href="#bush" transform="translate(178 764) scale(0.550)"/>
+<use href="#bush" transform="translate(200 764) scale(0.550)"/>
+<use href="#rock" transform="translate(222 764) scale(0.550)"/>
+<use href="#bush" transform="translate(244 764) scale(0.550)"/>
+<use href="#bush" transform="translate(266 764) scale(0.550)"/>
+<use href="#rock" transform="translate(288 764) scale(0.550)"/>
+<use href="#bush" transform="translate(310 764) scale(0.550)"/>
+<use href="#bush" transform="translate(332 764) scale(0.550)"/>
+<use href="#rock" transform="translate(354 764) scale(0.550)"/>
+<use href="#gold" transform="translate(376 764) scale(0.550)"/>
+<use href="#bush" transform="translate(398 764) scale(0.550)"/>
+<use href="#gold" transform="translate(420 764) scale(0.550)"/>
+<use href="#bush" transform="translate(442 764) scale(0.550)"/>
+<use href="#bush" transform="translate(464 764) scale(0.550)"/>
+<use href="#bush" transform="translate(486 764) scale(0.550)"/>
+<use href="#bush" transform="translate(508 764) scale(0.550)"/>
+<use href="#bush" transform="translate(530 764) scale(0.550)"/>
+<use href="#steel" transform="translate(552 764) scale(0.550)"/>
+<use href="#steel" transform="translate(46 786) scale(0.550)"/>
+<use href="#rock" transform="translate(68 786) scale(0.550)"/>
+<use href="#bush" transform="translate(90 786) scale(0.550)"/>
+<use href="#bush" transform="translate(112 786) scale(0.550)"/>
+<use href="#bush" transform="translate(134 786) scale(0.550)"/>
+<use href="#bush" transform="translate(156 786) scale(0.550)"/>
+<use href="#bush" transform="translate(178 786) scale(0.550)"/>
+<use href="#bush" transform="translate(200 786) scale(0.550)"/>
+<use href="#bush" transform="translate(222 786) scale(0.550)"/>
+<use href="#bush" transform="translate(244 786) scale(0.550)"/>
+<use href="#bush" transform="translate(266 786) scale(0.550)"/>
+<use href="#bush" transform="translate(288 786) scale(0.550)"/>
+<use href="#bush" transform="translate(310 786) scale(0.550)"/>
+<use href="#bush" transform="translate(332 786) scale(0.550)"/>
+<use href="#bush" transform="translate(354 786) scale(0.550)"/>
+<use href="#bush" transform="translate(376 786) scale(0.550)"/>
+<use href="#bush" transform="translate(398 786) scale(0.550)"/>
+<use href="#bush" transform="translate(420 786) scale(0.550)"/>
+<use href="#bush" transform="translate(442 786) scale(0.550)"/>
+<use href="#bush" transform="translate(464 786) scale(0.550)"/>
+<use href="#bush" transform="translate(486 786) scale(0.550)"/>
+<use href="#bush" transform="translate(508 786) scale(0.550)"/>
+<use href="#bush" transform="translate(530 786) scale(0.550)"/>
+<use href="#steel" transform="translate(552 786) scale(0.550)"/>
+<use href="#steel" transform="translate(46 808) scale(0.550)"/>
+<use href="#bush" transform="translate(68 808) scale(0.550)"/>
+<use href="#bush" transform="translate(90 808) scale(0.550)"/>
+<use href="#bush" transform="translate(112 808) scale(0.550)"/>
+<use href="#bush" transform="translate(134 808) scale(0.550)"/>
+<use href="#bush" transform="translate(178 808) scale(0.550)"/>
+<use href="#bush" transform="translate(200 808) scale(0.550)"/>
+<use href="#bush" transform="translate(222 808) scale(0.550)"/>
+<use href="#bush" transform="translate(244 808) scale(0.550)"/>
+<use href="#bush" transform="translate(266 808) scale(0.550)"/>
+<use href="#bush" transform="translate(288 808) scale(0.550)"/>
+<use href="#bush" transform="translate(310 808) scale(0.550)"/>
+<use href="#bush" transform="translate(332 808) scale(0.550)"/>
+<use href="#bush" transform="translate(354 808) scale(0.550)"/>
+<use href="#bush" transform="translate(376 808) scale(0.550)"/>
+<use href="#bush" transform="translate(398 808) scale(0.550)"/>
+<use href="#bush" transform="translate(420 808) scale(0.550)"/>
+<use href="#bush" transform="translate(442 808) scale(0.550)"/>
+<use href="#bush" transform="translate(464 808) scale(0.550)"/>
+<use href="#bush" transform="translate(486 808) scale(0.550)"/>
+<use href="#bush" transform="translate(508 808) scale(0.550)"/>
+<use href="#exit" transform="translate(530 808) scale(0.550)"/>
+<use href="#steel" transform="translate(552 808) scale(0.550)"/>
+<use href="#steel" transform="translate(46 830) scale(0.550)"/>
+<use href="#bush" transform="translate(68 830) scale(0.550)"/>
+<use href="#bush" transform="translate(90 830) scale(0.550)"/>
+<use href="#bush" transform="translate(112 830) scale(0.550)"/>
+<use href="#bush" transform="translate(134 830) scale(0.550)"/>
+<use href="#bush" transform="translate(156 830) scale(0.550)"/>
+<use href="#bush" transform="translate(178 830) scale(0.550)"/>
+<use href="#bush" transform="translate(200 830) scale(0.550)"/>
+<use href="#bush" transform="translate(222 830) scale(0.550)"/>
+<use href="#bush" transform="translate(244 830) scale(0.550)"/>
+<use href="#bush" transform="translate(288 830) scale(0.550)"/>
+<use href="#bush" transform="translate(310 830) scale(0.550)"/>
+<use href="#bush" transform="translate(332 830) scale(0.550)"/>
+<use href="#bush" transform="translate(354 830) scale(0.550)"/>
+<use href="#bush" transform="translate(376 830) scale(0.550)"/>
+<use href="#bush" transform="translate(398 830) scale(0.550)"/>
+<use href="#bush" transform="translate(420 830) scale(0.550)"/>
+<use href="#bush" transform="translate(442 830) scale(0.550)"/>
+<use href="#bush" transform="translate(464 830) scale(0.550)"/>
+<use href="#bush" transform="translate(486 830) scale(0.550)"/>
+<use href="#bush" transform="translate(508 830) scale(0.550)"/>
+<use href="#bush" transform="translate(530 830) scale(0.550)"/>
+<use href="#steel" transform="translate(552 830) scale(0.550)"/>
+<use href="#steel" transform="translate(46 852) scale(0.550)"/>
+<use href="#steel" transform="translate(68 852) scale(0.550)"/>
+<use href="#steel" transform="translate(90 852) scale(0.550)"/>
+<use href="#steel" transform="translate(112 852) scale(0.550)"/>
+<use href="#steel" transform="translate(134 852) scale(0.550)"/>
+<use href="#steel" transform="translate(156 852) scale(0.550)"/>
+<use href="#steel" transform="translate(178 852) scale(0.550)"/>
+<use href="#steel" transform="translate(200 852) scale(0.550)"/>
+<use href="#steel" transform="translate(222 852) scale(0.550)"/>
+<use href="#steel" transform="translate(244 852) scale(0.550)"/>
+<use href="#steel" transform="translate(266 852) scale(0.550)"/>
+<use href="#steel" transform="translate(288 852) scale(0.550)"/>
+<use href="#steel" transform="translate(310 852) scale(0.550)"/>
+<use href="#steel" transform="translate(332 852) scale(0.550)"/>
+<use href="#steel" transform="translate(354 852) scale(0.550)"/>
+<use href="#steel" transform="translate(376 852) scale(0.550)"/>
+<use href="#steel" transform="translate(398 852) scale(0.550)"/>
+<use href="#steel" transform="translate(420 852) scale(0.550)"/>
+<use href="#steel" transform="translate(442 852) scale(0.550)"/>
+<use href="#steel" transform="translate(464 852) scale(0.550)"/>
+<use href="#steel" transform="translate(486 852) scale(0.550)"/>
+<use href="#steel" transform="translate(508 852) scale(0.550)"/>
+<use href="#steel" transform="translate(530 852) scale(0.550)"/>
+<use href="#steel" transform="translate(552 852) scale(0.550)"/>
+</g>
+<rect x="30" y="566" width="560" height="20" fill="#1b1a2c"/>
+<text x="38" y="581" class="small">veld</text>
+<use href="#gold" transform="translate(206 565) scale(0.525)"/>
+<text x="230" y="581" class="small">goud / nodig</text>
+<text x="364" y="581" class="small">tijd</text>
+<rect x="448" y="567" width="74" height="17" rx="4" fill="#38415c"/><rect x="526" y="567" width="60" height="17" rx="4" fill="#38415c"/>
+<text x="485" y="581" class="mid">Opnieuw</text><text x="556" y="581" class="mid">Velden</text>
+<rect x="160" y="666" width="300" height="120" rx="12" fill="#1b1a2c"/>
+<text x="310" y="704" class="big" style="fill:#ff5a4a">Au!</text>
+<text x="310" y="734" class="mid">hoeveel goud je had</text><text x="310" y="766" class="mid">nog een keer</text>
+</g>
+<g id="scherm-melding">
+<text x="610" y="554" class="name">Belofte 13: het spel zegt het als je niet meer kunt winnen</text>
+<rect x="610" y="566" width="560" height="315" rx="4" fill="#271a1c"/>
+<g opacity="1.00">
+<rect x="626" y="588" width="528" height="286" fill="#271a1c"/>
+<use href="#steel" transform="translate(626 588) scale(0.550)"/>
+<use href="#steel" transform="translate(648 588) scale(0.550)"/>
+<use href="#steel" transform="translate(670 588) scale(0.550)"/>
+<use href="#steel" transform="translate(692 588) scale(0.550)"/>
+<use href="#steel" transform="translate(714 588) scale(0.550)"/>
+<use href="#steel" transform="translate(736 588) scale(0.550)"/>
+<use href="#steel" transform="translate(758 588) scale(0.550)"/>
+<use href="#steel" transform="translate(780 588) scale(0.550)"/>
+<use href="#steel" transform="translate(802 588) scale(0.550)"/>
+<use href="#steel" transform="translate(824 588) scale(0.550)"/>
+<use href="#steel" transform="translate(846 588) scale(0.550)"/>
+<use href="#steel" transform="translate(868 588) scale(0.550)"/>
+<use href="#steel" transform="translate(890 588) scale(0.550)"/>
+<use href="#steel" transform="translate(912 588) scale(0.550)"/>
+<use href="#steel" transform="translate(934 588) scale(0.550)"/>
+<use href="#steel" transform="translate(956 588) scale(0.550)"/>
+<use href="#steel" transform="translate(978 588) scale(0.550)"/>
+<use href="#steel" transform="translate(1000 588) scale(0.550)"/>
+<use href="#steel" transform="translate(1022 588) scale(0.550)"/>
+<use href="#steel" transform="translate(1044 588) scale(0.550)"/>
+<use href="#steel" transform="translate(1066 588) scale(0.550)"/>
+<use href="#steel" transform="translate(1088 588) scale(0.550)"/>
+<use href="#steel" transform="translate(1110 588) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 588) scale(0.550)"/>
+<use href="#steel" transform="translate(626 610) scale(0.550)"/>
+<use href="#bush" transform="translate(648 610) scale(0.550)"/>
+<use href="#bush" transform="translate(670 610) scale(0.550)"/>
+<use href="#bush" transform="translate(692 610) scale(0.550)"/>
+<use href="#gold" transform="translate(714 610) scale(0.550)"/>
+<use href="#bush" transform="translate(736 610) scale(0.550)"/>
+<use href="#bush" transform="translate(758 610) scale(0.550)"/>
+<use href="#bush" transform="translate(780 610) scale(0.550)"/>
+<use href="#bush" transform="translate(802 610) scale(0.550)"/>
+<use href="#bush" transform="translate(824 610) scale(0.550)"/>
+<use href="#bush" transform="translate(846 610) scale(0.550)"/>
+<use href="#bush" transform="translate(868 610) scale(0.550)"/>
+<use href="#bush" transform="translate(890 610) scale(0.550)"/>
+<use href="#bush" transform="translate(912 610) scale(0.550)"/>
+<use href="#bush" transform="translate(934 610) scale(0.550)"/>
+<use href="#bush" transform="translate(956 610) scale(0.550)"/>
+<use href="#bush" transform="translate(978 610) scale(0.550)"/>
+<use href="#gold" transform="translate(1000 610) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 610) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 610) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 610) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 610) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 610) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 610) scale(0.550)"/>
+<use href="#steel" transform="translate(626 632) scale(0.550)"/>
+<use href="#bush" transform="translate(648 632) scale(0.550)"/>
+<use href="#hero" transform="translate(670 632) scale(0.550)"/>
+<use href="#bush" transform="translate(692 632) scale(0.550)"/>
+<use href="#bush" transform="translate(714 632) scale(0.550)"/>
+<use href="#bush" transform="translate(736 632) scale(0.550)"/>
+<use href="#bush" transform="translate(758 632) scale(0.550)"/>
+<use href="#bush" transform="translate(780 632) scale(0.550)"/>
+<use href="#bush" transform="translate(802 632) scale(0.550)"/>
+<use href="#bush" transform="translate(824 632) scale(0.550)"/>
+<use href="#bush" transform="translate(846 632) scale(0.550)"/>
+<use href="#bush" transform="translate(868 632) scale(0.550)"/>
+<use href="#bush" transform="translate(890 632) scale(0.550)"/>
+<use href="#bush" transform="translate(912 632) scale(0.550)"/>
+<use href="#bush" transform="translate(934 632) scale(0.550)"/>
+<use href="#rock" transform="translate(956 632) scale(0.550)"/>
+<use href="#bush" transform="translate(978 632) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 632) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 632) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 632) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 632) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 632) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 632) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 632) scale(0.550)"/>
+<use href="#steel" transform="translate(626 654) scale(0.550)"/>
+<use href="#bush" transform="translate(648 654) scale(0.550)"/>
+<use href="#bush" transform="translate(670 654) scale(0.550)"/>
+<use href="#bush" transform="translate(692 654) scale(0.550)"/>
+<use href="#bush" transform="translate(714 654) scale(0.550)"/>
+<use href="#bush" transform="translate(736 654) scale(0.550)"/>
+<use href="#bush" transform="translate(758 654) scale(0.550)"/>
+<use href="#bush" transform="translate(780 654) scale(0.550)"/>
+<use href="#bush" transform="translate(802 654) scale(0.550)"/>
+<use href="#bush" transform="translate(846 654) scale(0.550)"/>
+<use href="#bush" transform="translate(868 654) scale(0.550)"/>
+<use href="#bush" transform="translate(890 654) scale(0.550)"/>
+<use href="#bush" transform="translate(912 654) scale(0.550)"/>
+<use href="#bush" transform="translate(934 654) scale(0.550)"/>
+<use href="#bush" transform="translate(956 654) scale(0.550)"/>
+<use href="#bush" transform="translate(978 654) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 654) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 654) scale(0.550)"/>
+<use href="#rock" transform="translate(1066 654) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 654) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 654) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 654) scale(0.550)"/>
+<use href="#steel" transform="translate(626 676) scale(0.550)"/>
+<use href="#bush" transform="translate(648 676) scale(0.550)"/>
+<use href="#bush" transform="translate(670 676) scale(0.550)"/>
+<use href="#bush" transform="translate(692 676) scale(0.550)"/>
+<use href="#gold" transform="translate(714 676) scale(0.550)"/>
+<use href="#bush" transform="translate(736 676) scale(0.550)"/>
+<use href="#bush" transform="translate(758 676) scale(0.550)"/>
+<use href="#bush" transform="translate(780 676) scale(0.550)"/>
+<use href="#bush" transform="translate(802 676) scale(0.550)"/>
+<use href="#bush" transform="translate(824 676) scale(0.550)"/>
+<use href="#bush" transform="translate(846 676) scale(0.550)"/>
+<use href="#bush" transform="translate(868 676) scale(0.550)"/>
+<use href="#bush" transform="translate(890 676) scale(0.550)"/>
+<use href="#bush" transform="translate(912 676) scale(0.550)"/>
+<use href="#bush" transform="translate(934 676) scale(0.550)"/>
+<use href="#bush" transform="translate(956 676) scale(0.550)"/>
+<use href="#bush" transform="translate(978 676) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 676) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 676) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 676) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 676) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 676) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 676) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 676) scale(0.550)"/>
+<use href="#steel" transform="translate(626 698) scale(0.550)"/>
+<use href="#bush" transform="translate(648 698) scale(0.550)"/>
+<use href="#bush" transform="translate(670 698) scale(0.550)"/>
+<use href="#bush" transform="translate(692 698) scale(0.550)"/>
+<use href="#bush" transform="translate(714 698) scale(0.550)"/>
+<use href="#bush" transform="translate(736 698) scale(0.550)"/>
+<use href="#bush" transform="translate(758 698) scale(0.550)"/>
+<use href="#bush" transform="translate(780 698) scale(0.550)"/>
+<use href="#bush" transform="translate(802 698) scale(0.550)"/>
+<use href="#bush" transform="translate(824 698) scale(0.550)"/>
+<use href="#bush" transform="translate(846 698) scale(0.550)"/>
+<use href="#bush" transform="translate(868 698) scale(0.550)"/>
+<use href="#rock" transform="translate(890 698) scale(0.550)"/>
+<use href="#bush" transform="translate(912 698) scale(0.550)"/>
+<use href="#bush" transform="translate(934 698) scale(0.550)"/>
+<use href="#rock" transform="translate(956 698) scale(0.550)"/>
+<use href="#bush" transform="translate(978 698) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 698) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 698) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 698) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 698) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 698) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 698) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 698) scale(0.550)"/>
+<use href="#steel" transform="translate(626 720) scale(0.550)"/>
+<use href="#bush" transform="translate(648 720) scale(0.550)"/>
+<use href="#bush" transform="translate(670 720) scale(0.550)"/>
+<use href="#bush" transform="translate(692 720) scale(0.550)"/>
+<use href="#bush" transform="translate(714 720) scale(0.550)"/>
+<use href="#bush" transform="translate(736 720) scale(0.550)"/>
+<use href="#bush" transform="translate(758 720) scale(0.550)"/>
+<use href="#bush" transform="translate(780 720) scale(0.550)"/>
+<use href="#bush" transform="translate(802 720) scale(0.550)"/>
+<use href="#bush" transform="translate(824 720) scale(0.550)"/>
+<use href="#bush" transform="translate(846 720) scale(0.550)"/>
+<use href="#bush" transform="translate(868 720) scale(0.550)"/>
+<use href="#gold" transform="translate(890 720) scale(0.550)"/>
+<use href="#bush" transform="translate(912 720) scale(0.550)"/>
+<use href="#bush" transform="translate(934 720) scale(0.550)"/>
+<use href="#bush" transform="translate(956 720) scale(0.550)"/>
+<use href="#bush" transform="translate(978 720) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 720) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 720) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 720) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 720) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 720) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 720) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 720) scale(0.550)"/>
+<use href="#steel" transform="translate(626 742) scale(0.550)"/>
+<use href="#bush" transform="translate(648 742) scale(0.550)"/>
+<use href="#gold" transform="translate(670 742) scale(0.550)"/>
+<use href="#rock" transform="translate(692 742) scale(0.550)"/>
+<use href="#bush" transform="translate(714 742) scale(0.550)"/>
+<use href="#bush" transform="translate(736 742) scale(0.550)"/>
+<use href="#bush" transform="translate(758 742) scale(0.550)"/>
+<use href="#bush" transform="translate(780 742) scale(0.550)"/>
+<use href="#bush" transform="translate(802 742) scale(0.550)"/>
+<use href="#bush" transform="translate(824 742) scale(0.550)"/>
+<use href="#bush" transform="translate(846 742) scale(0.550)"/>
+<use href="#bush" transform="translate(868 742) scale(0.550)"/>
+<use href="#bush" transform="translate(890 742) scale(0.550)"/>
+<use href="#bush" transform="translate(912 742) scale(0.550)"/>
+<use href="#bush" transform="translate(934 742) scale(0.550)"/>
+<use href="#bush" transform="translate(956 742) scale(0.550)"/>
+<use href="#bush" transform="translate(978 742) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 742) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 742) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 742) scale(0.550)"/>
+<use href="#rock" transform="translate(1088 742) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 742) scale(0.550)"/>
+<use href="#steel" transform="translate(626 764) scale(0.550)"/>
+<use href="#gold" transform="translate(648 764) scale(0.550)"/>
+<use href="#bush" transform="translate(670 764) scale(0.550)"/>
+<use href="#bush" transform="translate(692 764) scale(0.550)"/>
+<use href="#bush" transform="translate(714 764) scale(0.550)"/>
+<use href="#bush" transform="translate(736 764) scale(0.550)"/>
+<use href="#bush" transform="translate(758 764) scale(0.550)"/>
+<use href="#bush" transform="translate(780 764) scale(0.550)"/>
+<use href="#rock" transform="translate(802 764) scale(0.550)"/>
+<use href="#bush" transform="translate(824 764) scale(0.550)"/>
+<use href="#bush" transform="translate(846 764) scale(0.550)"/>
+<use href="#rock" transform="translate(868 764) scale(0.550)"/>
+<use href="#bush" transform="translate(890 764) scale(0.550)"/>
+<use href="#bush" transform="translate(912 764) scale(0.550)"/>
+<use href="#rock" transform="translate(934 764) scale(0.550)"/>
+<use href="#gold" transform="translate(956 764) scale(0.550)"/>
+<use href="#bush" transform="translate(978 764) scale(0.550)"/>
+<use href="#gold" transform="translate(1000 764) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 764) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 764) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 764) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 764) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 764) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 764) scale(0.550)"/>
+<use href="#steel" transform="translate(626 786) scale(0.550)"/>
+<use href="#rock" transform="translate(648 786) scale(0.550)"/>
+<use href="#bush" transform="translate(670 786) scale(0.550)"/>
+<use href="#bush" transform="translate(692 786) scale(0.550)"/>
+<use href="#bush" transform="translate(714 786) scale(0.550)"/>
+<use href="#bush" transform="translate(736 786) scale(0.550)"/>
+<use href="#bush" transform="translate(758 786) scale(0.550)"/>
+<use href="#bush" transform="translate(780 786) scale(0.550)"/>
+<use href="#bush" transform="translate(802 786) scale(0.550)"/>
+<use href="#bush" transform="translate(824 786) scale(0.550)"/>
+<use href="#bush" transform="translate(846 786) scale(0.550)"/>
+<use href="#bush" transform="translate(868 786) scale(0.550)"/>
+<use href="#bush" transform="translate(890 786) scale(0.550)"/>
+<use href="#bush" transform="translate(912 786) scale(0.550)"/>
+<use href="#bush" transform="translate(934 786) scale(0.550)"/>
+<use href="#bush" transform="translate(956 786) scale(0.550)"/>
+<use href="#bush" transform="translate(978 786) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 786) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 786) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 786) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 786) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 786) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 786) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 786) scale(0.550)"/>
+<use href="#steel" transform="translate(626 808) scale(0.550)"/>
+<use href="#bush" transform="translate(648 808) scale(0.550)"/>
+<use href="#bush" transform="translate(670 808) scale(0.550)"/>
+<use href="#bush" transform="translate(692 808) scale(0.550)"/>
+<use href="#bush" transform="translate(714 808) scale(0.550)"/>
+<use href="#bush" transform="translate(758 808) scale(0.550)"/>
+<use href="#bush" transform="translate(780 808) scale(0.550)"/>
+<use href="#bush" transform="translate(802 808) scale(0.550)"/>
+<use href="#bush" transform="translate(824 808) scale(0.550)"/>
+<use href="#bush" transform="translate(846 808) scale(0.550)"/>
+<use href="#bush" transform="translate(868 808) scale(0.550)"/>
+<use href="#bush" transform="translate(890 808) scale(0.550)"/>
+<use href="#bush" transform="translate(912 808) scale(0.550)"/>
+<use href="#bush" transform="translate(934 808) scale(0.550)"/>
+<use href="#bush" transform="translate(956 808) scale(0.550)"/>
+<use href="#bush" transform="translate(978 808) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 808) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 808) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 808) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 808) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 808) scale(0.550)"/>
+<use href="#exit" transform="translate(1110 808) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 808) scale(0.550)"/>
+<use href="#steel" transform="translate(626 830) scale(0.550)"/>
+<use href="#bush" transform="translate(648 830) scale(0.550)"/>
+<use href="#bush" transform="translate(670 830) scale(0.550)"/>
+<use href="#bush" transform="translate(692 830) scale(0.550)"/>
+<use href="#bush" transform="translate(714 830) scale(0.550)"/>
+<use href="#bush" transform="translate(736 830) scale(0.550)"/>
+<use href="#bush" transform="translate(758 830) scale(0.550)"/>
+<use href="#bush" transform="translate(780 830) scale(0.550)"/>
+<use href="#bush" transform="translate(802 830) scale(0.550)"/>
+<use href="#bush" transform="translate(824 830) scale(0.550)"/>
+<use href="#bush" transform="translate(868 830) scale(0.550)"/>
+<use href="#bush" transform="translate(890 830) scale(0.550)"/>
+<use href="#bush" transform="translate(912 830) scale(0.550)"/>
+<use href="#bush" transform="translate(934 830) scale(0.550)"/>
+<use href="#bush" transform="translate(956 830) scale(0.550)"/>
+<use href="#bush" transform="translate(978 830) scale(0.550)"/>
+<use href="#bush" transform="translate(1000 830) scale(0.550)"/>
+<use href="#bush" transform="translate(1022 830) scale(0.550)"/>
+<use href="#bush" transform="translate(1044 830) scale(0.550)"/>
+<use href="#bush" transform="translate(1066 830) scale(0.550)"/>
+<use href="#bush" transform="translate(1088 830) scale(0.550)"/>
+<use href="#bush" transform="translate(1110 830) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 830) scale(0.550)"/>
+<use href="#steel" transform="translate(626 852) scale(0.550)"/>
+<use href="#steel" transform="translate(648 852) scale(0.550)"/>
+<use href="#steel" transform="translate(670 852) scale(0.550)"/>
+<use href="#steel" transform="translate(692 852) scale(0.550)"/>
+<use href="#steel" transform="translate(714 852) scale(0.550)"/>
+<use href="#steel" transform="translate(736 852) scale(0.550)"/>
+<use href="#steel" transform="translate(758 852) scale(0.550)"/>
+<use href="#steel" transform="translate(780 852) scale(0.550)"/>
+<use href="#steel" transform="translate(802 852) scale(0.550)"/>
+<use href="#steel" transform="translate(824 852) scale(0.550)"/>
+<use href="#steel" transform="translate(846 852) scale(0.550)"/>
+<use href="#steel" transform="translate(868 852) scale(0.550)"/>
+<use href="#steel" transform="translate(890 852) scale(0.550)"/>
+<use href="#steel" transform="translate(912 852) scale(0.550)"/>
+<use href="#steel" transform="translate(934 852) scale(0.550)"/>
+<use href="#steel" transform="translate(956 852) scale(0.550)"/>
+<use href="#steel" transform="translate(978 852) scale(0.550)"/>
+<use href="#steel" transform="translate(1000 852) scale(0.550)"/>
+<use href="#steel" transform="translate(1022 852) scale(0.550)"/>
+<use href="#steel" transform="translate(1044 852) scale(0.550)"/>
+<use href="#steel" transform="translate(1066 852) scale(0.550)"/>
+<use href="#steel" transform="translate(1088 852) scale(0.550)"/>
+<use href="#steel" transform="translate(1110 852) scale(0.550)"/>
+<use href="#steel" transform="translate(1132 852) scale(0.550)"/>
+</g>
+<rect x="610" y="566" width="560" height="20" fill="#1b1a2c"/>
+<text x="618" y="581" class="small">veld</text>
+<use href="#gold" transform="translate(786 565) scale(0.525)"/>
+<text x="810" y="581" class="small">goud / nodig</text>
+<text x="944" y="581" class="small">tijd</text>
+<rect x="1028" y="567" width="74" height="17" rx="4" fill="#38415c"/><rect x="1106" y="567" width="60" height="17" rx="4" fill="#38415c"/>
+<text x="1065" y="581" class="mid">Opnieuw</text><text x="1136" y="581" class="mid">Velden</text>
+<rect x="690" y="830" width="400" height="34" rx="9" fill="#1b1a2c"/><text x="890" y="852" class="mid" style="fill:#ffd84f">Er is te weinig goud over. Tik op Opnieuw of druk op R.</text>
+</g>
+<g id="belofte-14">
+<text x="1190" y="554" class="name">Belofte 14: elk veld kan. De route door veld 1</text>
+<rect x="1190" y="566" width="552" height="299" fill="#271a1c"/>
+<use href="#steel" transform="translate(1190 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1213 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1236 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1259 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1282 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1305 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1328 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1351 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1374 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1397 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1420 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1443 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1466 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1489 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1512 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1535 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1558 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1581 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1604 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1627 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1650 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1673 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1696 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 566) scale(0.575)"/>
+<use href="#steel" transform="translate(1190 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1213 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1236 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1259 589) scale(0.575)"/>
+<use href="#gold" transform="translate(1282 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1305 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1328 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1351 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1374 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1397 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1420 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1443 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1466 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1489 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1512 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1535 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1558 589) scale(0.575)"/>
+<use href="#gold" transform="translate(1581 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1604 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1627 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1650 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1673 589) scale(0.575)"/>
+<use href="#bush" transform="translate(1696 589) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 589) scale(0.575)"/>
+<use href="#steel" transform="translate(1190 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1213 612) scale(0.575)"/>
+<use href="#hero" transform="translate(1236 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1259 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1282 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1305 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1328 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1351 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1374 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1397 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1420 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1443 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1466 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1489 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1512 612) scale(0.575)"/>
+<use href="#rock" transform="translate(1535 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1558 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1581 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1604 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1627 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1650 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1673 612) scale(0.575)"/>
+<use href="#bush" transform="translate(1696 612) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 612) scale(0.575)"/>
+<use href="#steel" transform="translate(1190 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1213 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1236 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1259 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1282 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1305 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1328 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1351 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1374 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1420 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1443 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1466 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1489 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1512 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1535 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1558 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1581 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1604 635) scale(0.575)"/>
+<use href="#rock" transform="translate(1650 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1673 635) scale(0.575)"/>
+<use href="#bush" transform="translate(1696 635) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 635) scale(0.575)"/>
+<use href="#steel" transform="translate(1190 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1213 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1236 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1259 658) scale(0.575)"/>
+<use href="#gold" transform="translate(1282 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1305 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1328 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1351 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1374 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1397 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1420 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1443 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1466 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1489 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1512 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1535 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1558 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1581 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1604 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1627 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1650 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1673 658) scale(0.575)"/>
+<use href="#bush" transform="translate(1696 658) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 658) scale(0.575)"/>
+<use href="#steel" transform="translate(1190 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1213 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1236 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1259 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1282 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1305 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1328 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1351 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1374 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1397 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1420 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1443 681) scale(0.575)"/>
+<use href="#rock" transform="translate(1466 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1489 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1512 681) scale(0.575)"/>
+<use href="#rock" transform="translate(1535 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1558 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1581 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1604 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1627 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1650 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1673 681) scale(0.575)"/>
+<use href="#bush" transform="translate(1696 681) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 681) scale(0.575)"/>
+<use href="#steel" transform="translate(1190 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1213 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1236 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1259 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1282 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1305 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1328 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1351 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1374 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1397 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1420 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1443 704) scale(0.575)"/>
+<use href="#gold" transform="translate(1466 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1489 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1512 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1535 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1558 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1581 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1604 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1627 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1650 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1673 704) scale(0.575)"/>
+<use href="#bush" transform="translate(1696 704) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 704) scale(0.575)"/>
+<use href="#steel" transform="translate(1190 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1213 727) scale(0.575)"/>
+<use href="#gold" transform="translate(1236 727) scale(0.575)"/>
+<use href="#rock" transform="translate(1259 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1282 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1305 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1328 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1351 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1374 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1397 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1420 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1443 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1466 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1489 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1512 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1535 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1558 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1581 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1604 727) scale(0.575)"/>
+<use href="#bush" transform="translate(1627 727) scale(0.575)"/>
+<use href="#rock" transform="translate(1673 727) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 727) scale(0.575)"/>
+<use href="#steel" transform="translate(1190 750) scale(0.575)"/>
+<use href="#gold" transform="translate(1213 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1236 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1259 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1282 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1305 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1328 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1351 750) scale(0.575)"/>
+<use href="#rock" transform="translate(1374 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1397 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1420 750) scale(0.575)"/>
+<use href="#rock" transform="translate(1443 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1466 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1489 750) scale(0.575)"/>
+<use href="#rock" transform="translate(1512 750) scale(0.575)"/>
+<use href="#gold" transform="translate(1535 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1558 750) scale(0.575)"/>
+<use href="#gold" transform="translate(1581 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1604 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1627 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1650 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1673 750) scale(0.575)"/>
+<use href="#bush" transform="translate(1696 750) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 750) scale(0.575)"/>
+<use href="#steel" transform="translate(1190 773) scale(0.575)"/>
+<use href="#rock" transform="translate(1213 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1236 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1259 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1282 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1305 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1328 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1351 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1374 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1397 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1420 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1443 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1466 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1489 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1512 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1535 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1558 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1581 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1604 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1627 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1650 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1673 773) scale(0.575)"/>
+<use href="#bush" transform="translate(1696 773) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 773) scale(0.575)"/>
+<use href="#steel" transform="translate(1190 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1213 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1236 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1259 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1282 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1328 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1351 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1374 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1397 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1420 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1443 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1466 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1489 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1512 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1535 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1558 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1581 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1604 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1627 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1650 796) scale(0.575)"/>
+<use href="#bush" transform="translate(1673 796) scale(0.575)"/>
+<use href="#exit" transform="translate(1696 796) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 796) scale(0.575)"/>
+<use href="#steel" transform="translate(1190 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1213 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1236 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1259 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1282 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1305 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1328 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1351 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1374 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1397 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1443 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1466 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1489 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1512 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1535 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1558 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1581 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1604 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1627 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1650 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1673 819) scale(0.575)"/>
+<use href="#bush" transform="translate(1696 819) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 819) scale(0.575)"/>
+<use href="#steel" transform="translate(1190 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1213 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1236 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1259 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1282 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1305 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1328 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1351 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1374 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1397 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1420 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1443 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1466 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1489 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1512 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1535 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1558 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1581 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1604 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1627 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1650 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1673 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1696 842) scale(0.575)"/>
+<use href="#steel" transform="translate(1719 842) scale(0.575)"/>
+<polyline fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round" points="1247,623 1247,600 1270,600 1293,600 1293,623 1293,646 1293,669 1270,669 1270,692 1270,715 1247,715 1247,738 1224,738 1224,761 1247,761 1247,738 1247,715 1270,715 1293,715 1316,715 1339,715 1362,715 1385,715 1408,715 1431,715 1454,715 1477,715 1500,715 1500,738 1523,738 1546,738 1546,761 1569,761 1569,784 1592,784 1592,807 1615,807 1638,807 1661,807 1684,807 1707,807 "/>
+</g>
+<text x="30" y="946" class="head">De beloften: voor en na</text>
+<text x="30" y="972" class="small">Elke tekening is door de computer nagespeeld. Klopt het spel niet met de tekening, dan wordt de test rood.</text>
+<g id="belofte-1-1">
+<rect x="30" y="996" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="58" cy="1023" r="15" fill="#ffd84f"/>
+<text x="58" y="1029" class="nr">1</text>
+<text x="84" y="1030" class="name">Groen eet je op</text>
+<rect x="46" y="1050" width="78" height="52" fill="#271a1c"/>
+<use href="#hero" transform="translate(46 1050) scale(0.650)"/>
+<use href="#bush" transform="translate(72 1050) scale(0.650)"/>
+<use href="#bush" transform="translate(98 1050) scale(0.650)"/>
+<use href="#brick" transform="translate(46 1076) scale(0.650)"/>
+<use href="#brick" transform="translate(72 1076) scale(0.650)"/>
+<use href="#brick" transform="translate(98 1076) scale(0.650)"/>
+<text x="46" y="1182" class="small">je loopt naar rechts</text>
+<rect x="226" y="1050" width="78" height="52" fill="#271a1c"/>
+<use href="#hero" transform="translate(252 1050) scale(0.650)"/>
+<use href="#bush" transform="translate(278 1050) scale(0.650)"/>
+<use href="#brick" transform="translate(226 1076) scale(0.650)"/>
+<use href="#brick" transform="translate(252 1076) scale(0.650)"/>
+<use href="#brick" transform="translate(278 1076) scale(0.650)"/>
+<text x="226" y="1182" class="small">een hap</text>
+<path d="M211 1069l8 7l-8 7z" fill="#ffd84f"/>
+<rect x="406" y="1050" width="78" height="52" fill="#271a1c"/>
+<use href="#hero" transform="translate(458 1050) scale(0.650)"/>
+<use href="#brick" transform="translate(406 1076) scale(0.650)"/>
+<use href="#brick" transform="translate(432 1076) scale(0.650)"/>
+<use href="#brick" transform="translate(458 1076) scale(0.650)"/>
+<text x="406" y="1182" class="small">nog een hap</text>
+<path d="M391 1069l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<g id="belofte-2-2">
+<rect x="610" y="996" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="638" cy="1023" r="15" fill="#ffd84f"/>
+<text x="638" y="1029" class="nr">2</text>
+<text x="664" y="1030" class="name">Zonder steun valt een kei</text>
+<rect x="626" y="1050" width="78" height="78" fill="#271a1c"/>
+<use href="#rock" transform="translate(626 1050) scale(0.650)"/>
+<use href="#bush" transform="translate(652 1050) scale(0.650)"/>
+<use href="#hero" transform="translate(678 1050) scale(0.650)"/>
+<use href="#bush" transform="translate(652 1076) scale(0.650)"/>
+<use href="#bush" transform="translate(678 1076) scale(0.650)"/>
+<use href="#bush" transform="translate(652 1102) scale(0.650)"/>
+<use href="#bush" transform="translate(678 1102) scale(0.650)"/>
+<text x="626" y="1182" class="small">niets eronder</text>
+<rect x="806" y="1050" width="78" height="78" fill="#271a1c"/>
+<use href="#rock" transform="translate(806 1050) scale(0.650)"/>
+<use href="#bush" transform="translate(832 1050) scale(0.650)"/>
+<use href="#hero" transform="translate(858 1050) scale(0.650)"/>
+<use href="#bush" transform="translate(832 1076) scale(0.650)"/>
+<use href="#bush" transform="translate(858 1076) scale(0.650)"/>
+<use href="#bush" transform="translate(832 1102) scale(0.650)"/>
+<use href="#bush" transform="translate(858 1102) scale(0.650)"/>
+<text x="806" y="1182" class="small">hij wiebelt</text>
+<path d="M791 1082l8 7l-8 7z" fill="#ffd84f"/>
+<rect x="986" y="1050" width="78" height="78" fill="#271a1c"/>
+<use href="#bush" transform="translate(1012 1050) scale(0.650)"/>
+<use href="#hero" transform="translate(1038 1050) scale(0.650)"/>
+<use href="#bush" transform="translate(1012 1076) scale(0.650)"/>
+<use href="#bush" transform="translate(1038 1076) scale(0.650)"/>
+<use href="#rock" transform="translate(986 1102) scale(0.650)"/>
+<use href="#bush" transform="translate(1012 1102) scale(0.650)"/>
+<use href="#bush" transform="translate(1038 1102) scale(0.650)"/>
+<text x="986" y="1182" class="small">en valt</text>
+<path d="M971 1082l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<g id="belofte-3-3">
+<rect x="1190" y="996" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="1218" cy="1023" r="15" fill="#ffd84f"/>
+<text x="1218" y="1029" class="nr">3</text>
+<text x="1244" y="1030" class="name">Een kei rolt van een kei</text>
+<rect x="1206" y="1050" width="104" height="52" fill="#271a1c"/>
+<use href="#bush" transform="translate(1206 1050) scale(0.650)"/>
+<use href="#rock" transform="translate(1232 1050) scale(0.650)"/>
+<use href="#hero" transform="translate(1284 1050) scale(0.650)"/>
+<use href="#bush" transform="translate(1206 1076) scale(0.650)"/>
+<use href="#rock" transform="translate(1232 1076) scale(0.650)"/>
+<use href="#bush" transform="translate(1284 1076) scale(0.650)"/>
+<text x="1206" y="1182" class="small">een kei op een kei</text>
+<rect x="1386" y="1050" width="104" height="52" fill="#271a1c"/>
+<use href="#bush" transform="translate(1386 1050) scale(0.650)"/>
+<use href="#rock" transform="translate(1438 1050) scale(0.650)"/>
+<use href="#hero" transform="translate(1464 1050) scale(0.650)"/>
+<use href="#bush" transform="translate(1386 1076) scale(0.650)"/>
+<use href="#rock" transform="translate(1412 1076) scale(0.650)"/>
+<use href="#bush" transform="translate(1464 1076) scale(0.650)"/>
+<text x="1386" y="1182" class="small">hij rolt opzij</text>
+<path d="M1371 1069l8 7l-8 7z" fill="#ffd84f"/>
+<rect x="1566" y="1050" width="104" height="52" fill="#271a1c"/>
+<use href="#bush" transform="translate(1566 1050) scale(0.650)"/>
+<use href="#hero" transform="translate(1644 1050) scale(0.650)"/>
+<use href="#bush" transform="translate(1566 1076) scale(0.650)"/>
+<use href="#rock" transform="translate(1592 1076) scale(0.650)"/>
+<use href="#rock" transform="translate(1618 1076) scale(0.650)"/>
+<use href="#bush" transform="translate(1644 1076) scale(0.650)"/>
+<text x="1566" y="1182" class="small">en valt ernaast</text>
+<path d="M1551 1069l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<g id="belofte-4-4">
+<rect x="30" y="1216" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="58" cy="1243" r="15" fill="#ffd84f"/>
+<text x="58" y="1249" class="nr">4</text>
+<text x="84" y="1250" class="name">Een vallende kei is dodelijk</text>
+<rect x="46" y="1270" width="78" height="78" fill="#271a1c"/>
+<use href="#bush" transform="translate(46 1270) scale(0.650)"/>
+<use href="#rock" transform="translate(72 1270) scale(0.650)"/>
+<use href="#bush" transform="translate(98 1270) scale(0.650)"/>
+<use href="#bush" transform="translate(46 1296) scale(0.650)"/>
+<use href="#bush" transform="translate(98 1296) scale(0.650)"/>
+<use href="#bush" transform="translate(46 1322) scale(0.650)"/>
+<use href="#hero" transform="translate(72 1322) scale(0.650)"/>
+<use href="#bush" transform="translate(98 1322) scale(0.650)"/>
+<text x="46" y="1402" class="small">er zit lucht tussen</text>
+<rect x="226" y="1270" width="78" height="78" fill="#271a1c"/>
+<use href="#bush" transform="translate(226 1270) scale(0.650)"/>
+<use href="#bush" transform="translate(278 1270) scale(0.650)"/>
+<use href="#bush" transform="translate(226 1296) scale(0.650)"/>
+<use href="#rock" transform="translate(252 1296) scale(0.650)"/>
+<use href="#bush" transform="translate(278 1296) scale(0.650)"/>
+<use href="#bush" transform="translate(226 1322) scale(0.650)"/>
+<use href="#hero" transform="translate(252 1322) scale(0.650)"/>
+<use href="#bush" transform="translate(278 1322) scale(0.650)"/>
+<text x="226" y="1402" class="small">hij komt eraan</text>
+<path d="M211 1302l8 7l-8 7z" fill="#ffd84f"/>
+<rect x="406" y="1270" width="78" height="78" fill="#271a1c"/>
+<use href="#bush" transform="translate(406 1270) scale(0.650)"/>
+<use href="#bush" transform="translate(458 1270) scale(0.650)"/>
+<use href="#fire" transform="translate(406 1296) scale(0.650)"/>
+<use href="#fire" transform="translate(432 1296) scale(0.650)"/>
+<use href="#fire" transform="translate(458 1296) scale(0.650)"/>
+<use href="#fire" transform="translate(406 1322) scale(0.650)"/>
+<use href="#fire" transform="translate(432 1322) scale(0.650)"/>
+<use href="#fire" transform="translate(458 1322) scale(0.650)"/>
+<text x="406" y="1402" class="small">te laat</text>
+<path d="M391 1302l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<g id="belofte-4-5">
+<rect x="610" y="1216" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="638" cy="1243" r="15" fill="#ffd84f"/>
+<text x="638" y="1249" class="nr">4</text>
+<text x="664" y="1250" class="name">Een stille kei is veilig</text>
+<rect x="626" y="1270" width="78" height="52" fill="#271a1c"/>
+<use href="#bush" transform="translate(626 1270) scale(0.650)"/>
+<use href="#rock" transform="translate(652 1270) scale(0.650)"/>
+<use href="#bush" transform="translate(678 1270) scale(0.650)"/>
+<use href="#bush" transform="translate(626 1296) scale(0.650)"/>
+<use href="#hero" transform="translate(652 1296) scale(0.650)"/>
+<use href="#bush" transform="translate(678 1296) scale(0.650)"/>
+<text x="626" y="1402" class="small">hij rust op je hoofd</text>
+<rect x="806" y="1270" width="78" height="52" fill="#271a1c"/>
+<use href="#bush" transform="translate(806 1270) scale(0.650)"/>
+<use href="#rock" transform="translate(832 1270) scale(0.650)"/>
+<use href="#bush" transform="translate(858 1270) scale(0.650)"/>
+<use href="#bush" transform="translate(806 1296) scale(0.650)"/>
+<use href="#hero" transform="translate(832 1296) scale(0.650)"/>
+<use href="#bush" transform="translate(858 1296) scale(0.650)"/>
+<text x="806" y="1402" class="small">blijf je staan, dan gebeurt er niets</text>
+<path d="M791 1289l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<g id="belofte-5-6">
+<rect x="1190" y="1216" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="1218" cy="1243" r="15" fill="#ffd84f"/>
+<text x="1218" y="1249" class="nr">5</text>
+<text x="1244" y="1250" class="name">Keien kun je duwen</text>
+<rect x="1206" y="1270" width="104" height="52" fill="#271a1c"/>
+<use href="#hero" transform="translate(1206 1270) scale(0.650)"/>
+<use href="#rock" transform="translate(1232 1270) scale(0.650)"/>
+<use href="#bush" transform="translate(1284 1270) scale(0.650)"/>
+<use href="#brick" transform="translate(1206 1296) scale(0.650)"/>
+<use href="#brick" transform="translate(1232 1296) scale(0.650)"/>
+<use href="#brick" transform="translate(1258 1296) scale(0.650)"/>
+<use href="#brick" transform="translate(1284 1296) scale(0.650)"/>
+<text x="1206" y="1402" class="small">loop ertegenaan</text>
+<rect x="1386" y="1270" width="104" height="52" fill="#271a1c"/>
+<use href="#hero" transform="translate(1386 1270) scale(0.650)"/>
+<use href="#rock" transform="translate(1412 1270) scale(0.650)"/>
+<use href="#bush" transform="translate(1464 1270) scale(0.650)"/>
+<use href="#brick" transform="translate(1386 1296) scale(0.650)"/>
+<use href="#brick" transform="translate(1412 1296) scale(0.650)"/>
+<use href="#brick" transform="translate(1438 1296) scale(0.650)"/>
+<use href="#brick" transform="translate(1464 1296) scale(0.650)"/>
+<text x="1386" y="1402" class="small">even leunen</text>
+<path d="M1371 1289l8 7l-8 7z" fill="#ffd84f"/>
+<rect x="1566" y="1270" width="104" height="52" fill="#271a1c"/>
+<use href="#hero" transform="translate(1592 1270) scale(0.650)"/>
+<use href="#rock" transform="translate(1618 1270) scale(0.650)"/>
+<use href="#bush" transform="translate(1644 1270) scale(0.650)"/>
+<use href="#brick" transform="translate(1566 1296) scale(0.650)"/>
+<use href="#brick" transform="translate(1592 1296) scale(0.650)"/>
+<use href="#brick" transform="translate(1618 1296) scale(0.650)"/>
+<use href="#brick" transform="translate(1644 1296) scale(0.650)"/>
+<text x="1566" y="1402" class="small">hij schuift</text>
+<path d="M1551 1289l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<g id="belofte-6-7">
+<rect x="30" y="1436" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="58" cy="1463" r="15" fill="#ffd84f"/>
+<text x="58" y="1469" class="nr">6</text>
+<text x="84" y="1470" class="name">Een knal is drie bij drie</text>
+<rect x="46" y="1490" width="130" height="104" fill="#271a1c"/>
+<use href="#brick" transform="translate(46 1490) scale(0.650)"/>
+<use href="#bush" transform="translate(72 1490) scale(0.650)"/>
+<use href="#barrel" transform="translate(98 1490) scale(0.650)"/>
+<use href="#bush" transform="translate(124 1490) scale(0.650)"/>
+<use href="#brick" transform="translate(150 1490) scale(0.650)"/>
+<use href="#brick" transform="translate(46 1516) scale(0.650)"/>
+<use href="#brick" transform="translate(72 1516) scale(0.650)"/>
+<use href="#exit" transform="translate(124 1516) scale(0.650)"/>
+<use href="#brick" transform="translate(150 1516) scale(0.650)"/>
+<use href="#brick" transform="translate(46 1542) scale(0.650)"/>
+<use href="#brick" transform="translate(72 1542) scale(0.650)"/>
+<use href="#bush" transform="translate(98 1542) scale(0.650)"/>
+<use href="#brick" transform="translate(124 1542) scale(0.650)"/>
+<use href="#brick" transform="translate(150 1542) scale(0.650)"/>
+<use href="#hero" transform="translate(46 1568) scale(0.650)"/>
+<use href="#bush" transform="translate(72 1568) scale(0.650)"/>
+<use href="#bush" transform="translate(98 1568) scale(0.650)"/>
+<use href="#bush" transform="translate(124 1568) scale(0.650)"/>
+<use href="#bush" transform="translate(150 1568) scale(0.650)"/>
+<text x="46" y="1622" class="small">het vat gaat vallen</text>
+<rect x="226" y="1490" width="130" height="104" fill="#271a1c"/>
+<use href="#brick" transform="translate(226 1490) scale(0.650)"/>
+<use href="#fire" transform="translate(252 1490) scale(0.650)"/>
+<use href="#fire" transform="translate(278 1490) scale(0.650)"/>
+<use href="#fire" transform="translate(304 1490) scale(0.650)"/>
+<use href="#brick" transform="translate(330 1490) scale(0.650)"/>
+<use href="#brick" transform="translate(226 1516) scale(0.650)"/>
+<use href="#fire" transform="translate(252 1516) scale(0.650)"/>
+<use href="#fire" transform="translate(278 1516) scale(0.650)"/>
+<use href="#exit" transform="translate(304 1516) scale(0.650)"/>
+<use href="#brick" transform="translate(330 1516) scale(0.650)"/>
+<use href="#brick" transform="translate(226 1542) scale(0.650)"/>
+<use href="#fire" transform="translate(252 1542) scale(0.650)"/>
+<use href="#fire" transform="translate(278 1542) scale(0.650)"/>
+<use href="#fire" transform="translate(304 1542) scale(0.650)"/>
+<use href="#brick" transform="translate(330 1542) scale(0.650)"/>
+<use href="#hero" transform="translate(226 1568) scale(0.650)"/>
+<use href="#bush" transform="translate(252 1568) scale(0.650)"/>
+<use href="#bush" transform="translate(278 1568) scale(0.650)"/>
+<use href="#bush" transform="translate(304 1568) scale(0.650)"/>
+<use href="#bush" transform="translate(330 1568) scale(0.650)"/>
+<text x="226" y="1622" class="small">boem</text>
+<path d="M211 1535l8 7l-8 7z" fill="#ffd84f"/>
+<rect x="406" y="1490" width="130" height="104" fill="#271a1c"/>
+<use href="#brick" transform="translate(406 1490) scale(0.650)"/>
+<use href="#brick" transform="translate(510 1490) scale(0.650)"/>
+<use href="#brick" transform="translate(406 1516) scale(0.650)"/>
+<use href="#exit" transform="translate(484 1516) scale(0.650)"/>
+<use href="#brick" transform="translate(510 1516) scale(0.650)"/>
+<use href="#brick" transform="translate(406 1542) scale(0.650)"/>
+<use href="#brick" transform="translate(510 1542) scale(0.650)"/>
+<use href="#hero" transform="translate(406 1568) scale(0.650)"/>
+<use href="#bush" transform="translate(432 1568) scale(0.650)"/>
+<use href="#bush" transform="translate(458 1568) scale(0.650)"/>
+<use href="#bush" transform="translate(484 1568) scale(0.650)"/>
+<use href="#bush" transform="translate(510 1568) scale(0.650)"/>
+<text x="406" y="1622" class="small">alleen de poort staat nog</text>
+<path d="M391 1535l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<g id="belofte-7-8">
+<rect x="610" y="1436" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="638" cy="1463" r="15" fill="#ffd84f"/>
+<text x="638" y="1469" class="nr">7</text>
+<text x="664" y="1470" class="name">Kruit steekt kruit aan</text>
+<rect x="626" y="1490" width="130" height="52" fill="#271a1c"/>
+<use href="#barrel" transform="translate(626 1490) scale(0.650)"/>
+<use href="#bush" transform="translate(652 1490) scale(0.650)"/>
+<use href="#bush" transform="translate(678 1490) scale(0.650)"/>
+<use href="#bush" transform="translate(704 1490) scale(0.650)"/>
+<use href="#bush" transform="translate(730 1490) scale(0.650)"/>
+<use href="#barrel" transform="translate(652 1516) scale(0.650)"/>
+<use href="#barrel" transform="translate(678 1516) scale(0.650)"/>
+<use href="#bush" transform="translate(704 1516) scale(0.650)"/>
+<use href="#hero" transform="translate(730 1516) scale(0.650)"/>
+<text x="626" y="1622" class="small">een vat boven een gat</text>
+<rect x="806" y="1490" width="130" height="52" fill="#271a1c"/>
+<use href="#fire" transform="translate(806 1490) scale(0.650)"/>
+<use href="#fire" transform="translate(832 1490) scale(0.650)"/>
+<use href="#bush" transform="translate(858 1490) scale(0.650)"/>
+<use href="#bush" transform="translate(884 1490) scale(0.650)"/>
+<use href="#bush" transform="translate(910 1490) scale(0.650)"/>
+<use href="#fire" transform="translate(806 1516) scale(0.650)"/>
+<use href="#barrel" transform="translate(832 1516) scale(0.650)"/>
+<use href="#barrel" transform="translate(858 1516) scale(0.650)"/>
+<use href="#bush" transform="translate(884 1516) scale(0.650)"/>
+<use href="#hero" transform="translate(910 1516) scale(0.650)"/>
+<text x="806" y="1622" class="small">het eerste landt</text>
+<path d="M791 1509l8 7l-8 7z" fill="#ffd84f"/>
+<rect x="986" y="1490" width="130" height="52" fill="#271a1c"/>
+<use href="#bush" transform="translate(1090 1490) scale(0.650)"/>
+<use href="#hero" transform="translate(1090 1516) scale(0.650)"/>
+<text x="986" y="1622" class="small">en neemt de rest mee</text>
+<path d="M971 1509l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<g id="belofte-8-9">
+<rect x="1190" y="1436" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="1218" cy="1463" r="15" fill="#ffd84f"/>
+<text x="1218" y="1469" class="nr">8</text>
+<text x="1244" y="1470" class="name">Krabben volgen de wand</text>
+<rect x="1206" y="1490" width="130" height="52" fill="#271a1c"/>
+<use href="#crab" transform="translate(1206 1490) scale(0.650)"/>
+<use href="#brick" transform="translate(1284 1490) scale(0.650)"/>
+<use href="#hero" transform="translate(1310 1490) scale(0.650)"/>
+<use href="#brick" transform="translate(1284 1516) scale(0.650)"/>
+<use href="#bush" transform="translate(1310 1516) scale(0.650)"/>
+<text x="1206" y="1622" class="small">de krab begint hier</text>
+<rect x="1386" y="1490" width="130" height="52" fill="#271a1c"/>
+<use href="#crab" transform="translate(1438 1490) scale(0.650)"/>
+<use href="#brick" transform="translate(1464 1490) scale(0.650)"/>
+<use href="#hero" transform="translate(1490 1490) scale(0.650)"/>
+<use href="#brick" transform="translate(1464 1516) scale(0.650)"/>
+<use href="#bush" transform="translate(1490 1516) scale(0.650)"/>
+<text x="1386" y="1622" class="small">en loopt langs de kant</text>
+<path d="M1371 1509l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<g id="belofte-9-10">
+<rect x="30" y="1656" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="58" cy="1683" r="15" fill="#ffd84f"/>
+<text x="58" y="1689" class="nr">9</text>
+<text x="84" y="1690" class="name">Een dwaallicht wordt goud</text>
+<rect x="46" y="1710" width="130" height="104" fill="#271a1c"/>
+<use href="#bush" transform="translate(46 1710) scale(0.650)"/>
+<use href="#rock" transform="translate(72 1710) scale(0.650)"/>
+<use href="#bush" transform="translate(98 1710) scale(0.650)"/>
+<use href="#bush" transform="translate(124 1710) scale(0.650)"/>
+<use href="#bush" transform="translate(150 1710) scale(0.650)"/>
+<use href="#bush" transform="translate(46 1736) scale(0.650)"/>
+<use href="#bush" transform="translate(98 1736) scale(0.650)"/>
+<use href="#bush" transform="translate(124 1736) scale(0.650)"/>
+<use href="#bush" transform="translate(150 1736) scale(0.650)"/>
+<use href="#bush" transform="translate(46 1762) scale(0.650)"/>
+<use href="#bush" transform="translate(98 1762) scale(0.650)"/>
+<use href="#bush" transform="translate(124 1762) scale(0.650)"/>
+<use href="#bush" transform="translate(150 1762) scale(0.650)"/>
+<use href="#bush" transform="translate(46 1788) scale(0.650)"/>
+<use href="#glow" transform="translate(72 1788) scale(0.650)"/>
+<use href="#bush" transform="translate(98 1788) scale(0.650)"/>
+<use href="#bush" transform="translate(124 1788) scale(0.650)"/>
+<use href="#hero" transform="translate(150 1788) scale(0.650)"/>
+<text x="46" y="1842" class="small">een kei boven een licht</text>
+<rect x="226" y="1710" width="130" height="104" fill="#271a1c"/>
+<use href="#bush" transform="translate(226 1710) scale(0.650)"/>
+<use href="#bush" transform="translate(278 1710) scale(0.650)"/>
+<use href="#bush" transform="translate(304 1710) scale(0.650)"/>
+<use href="#bush" transform="translate(330 1710) scale(0.650)"/>
+<use href="#fire" transform="translate(226 1736) scale(0.650)"/>
+<use href="#fire" transform="translate(252 1736) scale(0.650)"/>
+<use href="#fire" transform="translate(278 1736) scale(0.650)"/>
+<use href="#bush" transform="translate(304 1736) scale(0.650)"/>
+<use href="#bush" transform="translate(330 1736) scale(0.650)"/>
+<use href="#fire" transform="translate(226 1762) scale(0.650)"/>
+<use href="#fire" transform="translate(252 1762) scale(0.650)"/>
+<use href="#fire" transform="translate(278 1762) scale(0.650)"/>
+<use href="#bush" transform="translate(304 1762) scale(0.650)"/>
+<use href="#bush" transform="translate(330 1762) scale(0.650)"/>
+<use href="#fire" transform="translate(226 1788) scale(0.650)"/>
+<use href="#fire" transform="translate(252 1788) scale(0.650)"/>
+<use href="#fire" transform="translate(278 1788) scale(0.650)"/>
+<use href="#bush" transform="translate(304 1788) scale(0.650)"/>
+<use href="#hero" transform="translate(330 1788) scale(0.650)"/>
+<text x="226" y="1842" class="small">raak</text>
+<path d="M211 1755l8 7l-8 7z" fill="#ffd84f"/>
+<rect x="406" y="1710" width="130" height="104" fill="#271a1c"/>
+<use href="#bush" transform="translate(406 1710) scale(0.650)"/>
+<use href="#bush" transform="translate(458 1710) scale(0.650)"/>
+<use href="#bush" transform="translate(484 1710) scale(0.650)"/>
+<use href="#bush" transform="translate(510 1710) scale(0.650)"/>
+<use href="#gold" transform="translate(406 1736) scale(0.650)"/>
+<use href="#gold" transform="translate(432 1736) scale(0.650)"/>
+<use href="#gold" transform="translate(458 1736) scale(0.650)"/>
+<use href="#bush" transform="translate(484 1736) scale(0.650)"/>
+<use href="#bush" transform="translate(510 1736) scale(0.650)"/>
+<use href="#gold" transform="translate(406 1762) scale(0.650)"/>
+<use href="#gold" transform="translate(432 1762) scale(0.650)"/>
+<use href="#gold" transform="translate(458 1762) scale(0.650)"/>
+<use href="#bush" transform="translate(484 1762) scale(0.650)"/>
+<use href="#bush" transform="translate(510 1762) scale(0.650)"/>
+<use href="#gold" transform="translate(406 1788) scale(0.650)"/>
+<use href="#gold" transform="translate(432 1788) scale(0.650)"/>
+<use href="#gold" transform="translate(458 1788) scale(0.650)"/>
+<use href="#bush" transform="translate(484 1788) scale(0.650)"/>
+<use href="#hero" transform="translate(510 1788) scale(0.650)"/>
+<text x="406" y="1842" class="small">negen klompjes</text>
+<path d="M391 1755l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<g id="belofte-10-11">
+<rect x="610" y="1656" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="638" cy="1683" r="15" fill="#ffd84f"/>
+<text x="638" y="1689" class="nr">10</text>
+<text x="664" y="1690" class="name">Een pijl laat je een kant op</text>
+<rect x="626" y="1710" width="130" height="52" fill="#271a1c"/>
+<use href="#hero" transform="translate(626 1710) scale(0.650)"/>
+<use href="#gate" transform="translate(652 1710) scale(0.650) rotate(90 20 20)"/>
+<use href="#bush" transform="translate(678 1710) scale(0.650)"/>
+<use href="#gate" transform="translate(704 1710) scale(0.650) rotate(270 20 20)"/>
+<use href="#bush" transform="translate(730 1710) scale(0.650)"/>
+<use href="#brick" transform="translate(626 1736) scale(0.650)"/>
+<use href="#brick" transform="translate(652 1736) scale(0.650)"/>
+<use href="#brick" transform="translate(678 1736) scale(0.650)"/>
+<use href="#brick" transform="translate(704 1736) scale(0.650)"/>
+<use href="#brick" transform="translate(730 1736) scale(0.650)"/>
+<text x="626" y="1842" class="small">twee pijlpoorten</text>
+<rect x="806" y="1710" width="130" height="52" fill="#271a1c"/>
+<use href="#gate" transform="translate(832 1710) scale(0.650) rotate(90 20 20)"/>
+<use href="#hero" transform="translate(858 1710) scale(0.650)"/>
+<use href="#gate" transform="translate(884 1710) scale(0.650) rotate(270 20 20)"/>
+<use href="#bush" transform="translate(910 1710) scale(0.650)"/>
+<use href="#brick" transform="translate(806 1736) scale(0.650)"/>
+<use href="#brick" transform="translate(832 1736) scale(0.650)"/>
+<use href="#brick" transform="translate(858 1736) scale(0.650)"/>
+<use href="#brick" transform="translate(884 1736) scale(0.650)"/>
+<use href="#brick" transform="translate(910 1736) scale(0.650)"/>
+<text x="806" y="1842" class="small">met de pijl mee: erdoor</text>
+<path d="M791 1729l8 7l-8 7z" fill="#ffd84f"/>
+<rect x="986" y="1710" width="130" height="52" fill="#271a1c"/>
+<use href="#gate" transform="translate(1012 1710) scale(0.650) rotate(90 20 20)"/>
+<use href="#hero" transform="translate(1038 1710) scale(0.650)"/>
+<use href="#gate" transform="translate(1064 1710) scale(0.650) rotate(270 20 20)"/>
+<use href="#bush" transform="translate(1090 1710) scale(0.650)"/>
+<use href="#brick" transform="translate(986 1736) scale(0.650)"/>
+<use href="#brick" transform="translate(1012 1736) scale(0.650)"/>
+<use href="#brick" transform="translate(1038 1736) scale(0.650)"/>
+<use href="#brick" transform="translate(1064 1736) scale(0.650)"/>
+<use href="#brick" transform="translate(1090 1736) scale(0.650)"/>
+<text x="986" y="1842" class="small">tegen de pijl in: niet</text>
+<path d="M971 1729l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<g id="belofte-11-12">
+<rect x="1190" y="1656" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="1218" cy="1683" r="15" fill="#ffd84f"/>
+<text x="1218" y="1689" class="nr">11</text>
+<text x="1244" y="1690" class="name">Dynamiet geeft je zestien tikken</text>
+<rect x="1206" y="1710" width="147" height="42" fill="#271a1c"/>
+<use href="#hero" transform="translate(1206 1710) scale(0.525)"/>
+<use href="#dynamite" transform="translate(1227 1710) scale(0.525)"/>
+<use href="#bush" transform="translate(1248 1710) scale(0.525)"/>
+<use href="#bush" transform="translate(1269 1710) scale(0.525)"/>
+<use href="#bush" transform="translate(1290 1710) scale(0.525)"/>
+<use href="#bush" transform="translate(1311 1710) scale(0.525)"/>
+<use href="#bush" transform="translate(1332 1710) scale(0.525)"/>
+<use href="#brick" transform="translate(1206 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1227 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1248 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1269 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1290 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1311 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1332 1731) scale(0.525)"/>
+<text x="1206" y="1842" class="small">pak het op</text>
+<rect x="1386" y="1710" width="147" height="42" fill="#271a1c"/>
+<use href="#bomb" transform="translate(1407 1710) scale(0.525)"/>
+<use href="#hero" transform="translate(1491 1710) scale(0.525)"/>
+<use href="#bush" transform="translate(1512 1710) scale(0.525)"/>
+<use href="#brick" transform="translate(1386 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1407 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1428 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1449 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1470 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1491 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1512 1731) scale(0.525)"/>
+<text x="1386" y="1842" class="small">leg het neer en ren</text>
+<path d="M1371 1724l8 7l-8 7z" fill="#ffd84f"/>
+<rect x="1566" y="1710" width="147" height="42" fill="#271a1c"/>
+<use href="#fire" transform="translate(1566 1710) scale(0.525)"/>
+<use href="#fire" transform="translate(1587 1710) scale(0.525)"/>
+<use href="#fire" transform="translate(1608 1710) scale(0.525)"/>
+<use href="#hero" transform="translate(1671 1710) scale(0.525)"/>
+<use href="#bush" transform="translate(1692 1710) scale(0.525)"/>
+<use href="#fire" transform="translate(1566 1731) scale(0.525)"/>
+<use href="#fire" transform="translate(1587 1731) scale(0.525)"/>
+<use href="#fire" transform="translate(1608 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1629 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1650 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1671 1731) scale(0.525)"/>
+<use href="#brick" transform="translate(1692 1731) scale(0.525)"/>
+<text x="1566" y="1842" class="small">boem</text>
+<path d="M1551 1724l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<g id="belofte-12-13">
+<rect x="30" y="1876" width="560" height="200" rx="14" fill="#33232a"/>
+<circle cx="58" cy="1903" r="15" fill="#ffd84f"/>
+<text x="58" y="1909" class="nr">12</text>
+<text x="84" y="1910" class="name">De poort opent bij genoeg goud</text>
+<rect x="46" y="1930" width="78" height="52" fill="#271a1c"/>
+<use href="#hero" transform="translate(46 1930) scale(0.650)"/>
+<use href="#gold" transform="translate(72 1930) scale(0.650)"/>
+<use href="#exit" transform="translate(98 1930) scale(0.650)"/>
+<use href="#brick" transform="translate(46 1956) scale(0.650)"/>
+<use href="#brick" transform="translate(72 1956) scale(0.650)"/>
+<use href="#brick" transform="translate(98 1956) scale(0.650)"/>
+<text x="46" y="2062" class="small">de poort is dicht</text>
+<rect x="226" y="1930" width="78" height="52" fill="#271a1c"/>
+<use href="#hero" transform="translate(252 1930) scale(0.650)"/>
+<use href="#exit-open" transform="translate(278 1930) scale(0.650)"/>
+<use href="#brick" transform="translate(226 1956) scale(0.650)"/>
+<use href="#brick" transform="translate(252 1956) scale(0.650)"/>
+<use href="#brick" transform="translate(278 1956) scale(0.650)"/>
+<text x="226" y="2062" class="small">genoeg goud: open</text>
+<path d="M211 1949l8 7l-8 7z" fill="#ffd84f"/>
+<rect x="406" y="1930" width="78" height="52" fill="#271a1c"/>
+<use href="#hero" transform="translate(458 1930) scale(0.650)"/>
+<use href="#brick" transform="translate(406 1956) scale(0.650)"/>
+<use href="#brick" transform="translate(432 1956) scale(0.650)"/>
+<use href="#brick" transform="translate(458 1956) scale(0.650)"/>
+<text x="406" y="2062" class="small">gehaald</text>
+<path d="M391 1949l8 7l-8 7z" fill="#ffd84f"/>
+</g>
+<text x="30" y="2126" class="head">Verder</text>
+<text x="30" y="2158" class="small">Zonder geluid of opslag speelt het spel gewoon door; dan worden alleen je beste tijden niet bewaard.</text>
+<text x="30" y="2182" class="small">Op een smal scherm staat: draai je telefoon. HOME en PULSE werken zoals overal in PocketOS.</text>
+<text x="30" y="2206" class="small">Licht en donker thema: het veld houdt zijn eigen kleuren, want gras en goud horen bij het spel.</text>
+</svg>

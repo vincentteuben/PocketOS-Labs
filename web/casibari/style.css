@@ -1,0 +1,13 @@
+:root{color-scheme:dark;background:#1b1116;color:#f6ece4;font:16px/1.4 system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:grid;place-items:center;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+canvas{display:block;width:min(100vw,calc(100dvh*16/9));aspect-ratio:16/9;touch-action:none;background:#000;outline:none}
+#status{position:fixed;bottom:16px;margin:0;padding:8px 16px;border-radius:10px;background:#3a2229}
+#status:empty{display:none}
+#sound{display:none;position:fixed;bottom:max(16px,env(safe-area-inset-bottom));min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#3a2229;color:inherit;font:inherit}
+/* Only where there is room below the picture. */
+@media (max-aspect-ratio:4/3){#sound{display:block}}
+#turn{display:none;position:fixed;top:max(24px,env(safe-area-inset-top));margin:0;padding:0 16px;text-align:center}
+@media (orientation:portrait) and (max-width:600px){#turn{display:block}}
