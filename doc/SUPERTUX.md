@@ -23,3 +23,42 @@ Always true, also after a failure:
 - The page only requests its own files. No add-on server, no tracking.
 - Upstream game files are shipped byte for byte. Engine changes are a short
   list of checked replacements that stop the build when upstream differs.
+
+## Build and play
+
+Needs Python 3, Git and Emscripten 3.1.74. No system libraries.
+
+```sh
+sh build.sh supertux-web                # build/web/supertux/, about 3 minutes
+python3 -m http.server -d build/web     # open http://localhost:8000/supertux/
+```
+
+Keyboard: arrows walk, Space jumps, Ctrl acts, Esc pauses, Home opens Silk. On a
+touch screen the game's own buttons appear; the pause button also skips a story.
+
+## Tests
+
+| Test | Rules | Where |
+| --- | --- | --- |
+| `python3 tests/supertux/test_build.py` | file choice, licences, checked patches | part of `sh build.sh fast` |
+| `node tests/supertux/browser.cjs` | 1 to 6, in the compiled game | Chromium |
+| `BROWSER=webkit node tests/supertux/browser.cjs` | 1 to 6 | WebKit |
+
+The browser test needs Playwright. `.github/workflows/supertux.yml` runs all
+three for every change to SuperTux. It does not publish anything.
+
+One frame of the first level took 8 ms of CPU in Chromium on the build server
+(60 frames per second), and with a four times slower CPU 27 frames per second.
+
+## Limits
+
+- Not tried on a real iPad or iPhone, and nobody has judged the sound by ear.
+- It is a browser app with a Silk HOME, like Neverball. It is not a PocketOS app
+  package and does not run on the Tab5 or Cardputer.
+- The download is about 59 MB; most of it is the original music.
+- Only *Icy Island*. The forest world, bonus worlds, level editor and add-ons are
+  left out. Languages: English, Dutch, German, French, Spanish and Portuguese.
+- Safari needs version 15.2 or later (WebAssembly exceptions).
+- The Labs web workflow does not build SuperTux yet, so merging this does not
+  put it on the Labs site. That is a separate step for the maintainer:
+  `sh build.sh supertux-web` before the Pages package, and a link to `supertux/`.

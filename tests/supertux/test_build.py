@@ -100,7 +100,10 @@ class TestSuperTux(unittest.TestCase):
                 patches.replace(text, "b", "d")
 
     def test_rule_1_entry_points(self):
-        self.assertIn('href="supertux/"', (ROOT / "web/index.html").read_text())
+        # A link without a published app would be dead, and the other way around.
+        linked = 'href="supertux/"' in (ROOT / "web/index.html").read_text()
+        published = "supertux-web" in (ROOT / ".github/workflows/web.yml").read_text()
+        self.assertEqual(linked, published)
         self.assertIn("supertux-web)", (ROOT / "build.sh").read_text())
         self.assertIn("test_build.py", (ROOT / "build.sh").read_text())
 

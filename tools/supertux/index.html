@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>SuperTux · PocketOS Labs</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0a1420; color: #f2f7fb; font: 16px/1.5 system-ui, sans-serif; }
+:root { --width: min(100vw, 133.333vh); }
+@supports (height: 1dvh) { :root { --width: min(100vw, 133.333dvh); } }
+body { overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+#stage { position: fixed; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display: flex; align-items: center; justify-content: center; }
+/* The engine sets its own size in pixels; the page scales it and keeps 4:3. */
+#canvas, #silk { width: var(--width) !important; height: auto !important;
+  aspect-ratio: 4 / 3; touch-action: none; outline: none; background: #000; }
+#start { position: fixed; inset: 0; z-index: 2; display: flex; overflow: auto; padding: 24px;
+  background: linear-gradient(#123a5c, #0a1420); }
+#start > div { margin: auto; max-width: 34rem; text-align: center; }
+h1 { margin: 0; font-size: clamp(2.4rem, 10vw, 4rem); line-height: 1.1; }
+p { margin: 14px 0; }
+#play { font: inherit; font-size: 1.25rem; font-weight: 700; min-height: 56px; padding: 0 36px; border: 0; border-radius: 28px;
+  background: #ffd23f; color: #14202b; cursor: pointer; }
+#play:disabled { background: #7d8b97; cursor: default; }
+button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+progress { width: min(18rem, 80%); height: 10px; accent-color: #ffd23f; }
+.small { font-size: .875rem; color: #bcd0e0; }
+a { color: #9fd3ff; }
+/* Right of the game's own pause button; the coin counter is at the right. */
+#bar { position: absolute; z-index: 3; top: calc(50% - var(--width) * .375 + max(8px, var(--width) * .02));
+  left: calc(50% - var(--width) * .37);
+  display: flex; align-items: center; gap: 8px; }
+#home { font: 700 14px system-ui, sans-serif; min-width: 64px; min-height: 44px; border: 1px solid #ffffff80; border-radius: 10px;
+  background: #0a1420cc; color: #fff; cursor: pointer; }
+#note { font-size: 13px; padding: 2px 8px; border-radius: 6px; background: #0a1420cc; }
+#note:empty { display: none; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body data-sha256="@DATA_SHA256@" data-bytes="@DATA_BYTES@">
+<div id="stage">
+  <canvas id="canvas" width="640" height="480" tabindex="-1"></canvas>
+  <canvas id="silk" width="640" height="480" hidden></canvas>
+  <div id="bar" hidden><button id="home" type="button">HOME</button><span id="note" role="status"></span></div>
+</div>
+<main id="start"><div>
+  <h1>SuperTux</h1>
+  <p>Ren en spring met Tux over het ijseiland, op zoek naar Penny.</p>
+  <button id="play" type="button">Spelen</button>
+  <p id="status" role="status">Eerst wordt het spel opgehaald.</p>
+  <progress id="progress" max="1" value="0" hidden></progress>
+  <p class="small">Toetsen: pijltjes om te lopen, spatie om te springen, Ctrl voor actie, Esc voor pauze.
+  Op een aanraakscherm staan de knoppen in beeld.</p>
+  <p class="small">SuperTux 0.6.3 is gemaakt door het SuperTux-team en is vrije software (GPL).
+  Aangepast voor PocketOS Labs door Team Dushi.<br>
+  <a href="NOTICE.txt">Licenties</a> · <a href="AUTHORS.txt">Makers</a> · <a href="supertux-source.zip">Broncode</a> · <a href="../">PocketOS Labs</a></p>
+</div></main>
+<script src="supertux.js"></script>
+<script src="silk.js"></script>
+<script src="shell.js"></script>
+</body>
+</html>

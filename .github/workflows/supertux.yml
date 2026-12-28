@@ -1,0 +1,62 @@
+name: SuperTux contract
+on:
+  push:
+    paths:
+      - 'tools/supertux/**'
+      - 'tests/supertux/**'
+      - 'tools/neverball/fenix/launcher.cpp'
+      - 'doc/SUPERTUX.md'
+      - 'build.sh'
+      - '.github/workflows/supertux.yml'
+  pull_request:
+    paths:
+      - 'tools/supertux/**'
+      - 'tests/supertux/**'
+      - 'tools/neverball/fenix/launcher.cpp'
+      - 'doc/SUPERTUX.md'
+      - 'build.sh'
+      - '.github/workflows/supertux.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supertux-${{ github.ref }}
+  cancel-in-progress: true
+
+# Builds and tests only. Publishing stays with the Labs web workflow.
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contract FAST
+        run: python3 tests/supertux/test_build.py
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+          actions-cache-folder: emsdk-cache
+      - name: Build SuperTux and the pinned Silk launcher
+        run: sh build.sh supertux-web
+      - name: Install Chromium and WebKit
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium webkit
+      - name: Contract in Chromium
+        run: node tests/supertux/browser.cjs
+      - name: Contract in WebKit
+        run: BROWSER=webkit node tests/supertux/browser.cjs
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuperTux-screens
+          path: build/supertux-screens/
+          if-no-files-found: ignore
+      - name: Playable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuperTux-web
+          path: build/web/supertux/
