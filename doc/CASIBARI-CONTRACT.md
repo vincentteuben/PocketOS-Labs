@@ -36,15 +36,17 @@ soms iets ontploft, in de stijl van Supaplex. Eigen naam, tekeningen en velden.
 | 17 | Met zware laarzen val je zelf ook, dezelfde kant op als de keien. Pak je nog een paar, dan ben je weer licht. Van vallen ga je niet af. |
 | 18 | Met zware laarzen klim je alleen door iets te eten of te pakken. Door de lucht omhoog kan niet. |
 | 19 | Een slot gaat open met een sleutel, en die is dan op. Zonder sleutel blijft het dicht, ook na een knal. |
+| 20 | Met de knop Hap eet je zonder te lopen, ook op een aanraakscherm: Hap vasthouden met de ene duim, vegen met de andere. Laat je Hap eerst los, dan loop je niet alsnog door. Een korte tik zet Hap vast, nog een tik zet hem uit. |
 
-Elke belofte heeft een test in `tests/casibari_test.cpp` met hetzelfde nummer.
+Elke belofte heeft een test in `tests/casibari_test.cpp` met hetzelfde nummer. Belofte 20 gaat over de
+bediening en staat in `tests/casibari_app_test.cpp` en `tests/casibari_web_test.cjs`.
 De uitkomsten daarin zijn met de hand uitgeschreven, niet uit de code gehaald.
 
 ## Het grafische contract
 
 `src/apps/casibari/design.svg` tekent elk scherm, en de beloften 1 tot en met 12
 en 15 tot en met 19 als een plaatje van voor en na. Belofte 13 staat er als scherm in, belofte 14 als
-de route door veld 1. De plaatjes staan in `tests/casibari/cards.h`: de tekening
+de route door veld 1, belofte 20 als knop in het spelscherm. De plaatjes staan in `tests/casibari/cards.h`: de tekening
 wordt daaruit gemaakt, en `tests/casibari_test.cpp` speelt elk plaatje na met de
 echte spelregels. Klopt er een niet, dan is de test rood. Na een wijziging:
 `python3 tools/build_casibari.py design`.

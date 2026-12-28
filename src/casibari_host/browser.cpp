@@ -19,6 +19,8 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE int casibari_start() { return start(); }
 EMSCRIPTEN_KEEPALIVE void casibari_step( double ms ) { step( uint32_t( ms ) ); }
 EMSCRIPTEN_KEEPALIVE void casibari_touch( int x, int y, int down ) { touch( x, y, down != 0 ); }
+EMSCRIPTEN_KEEPALIVE int casibari_on_bite( int x, int y ) { return casibari::on_bite_button( x, y ); }
+EMSCRIPTEN_KEEPALIVE void casibari_bite( int down ) { casibari::bite_button( down != 0 ); }
 EMSCRIPTEN_KEEPALIVE void casibari_cancel() { cancel(); }
 EMSCRIPTEN_KEEPALIVE void casibari_axes( float mx, float my, float lx, float ly ) { axes( mx, my, lx, ly ); }
 EMSCRIPTEN_KEEPALIVE void casibari_press( unsigned key ) { press( Key( key ) ); }

@@ -99,25 +99,37 @@
 
     function release() {
         down.length = 0;
-        pointer = null;
-        if (wasm) { axes(); wasm._casibari_cancel(); }
+        pointer = biter = null;
+        if (wasm) { axes(); wasm._casibari_bite(0); wasm._casibari_cancel(); }
     }
     addEventListener("blur", release);
 
-    function place(e, pressed) {
+    function spot(e) {
         const r = screen.getBoundingClientRect();
-        wasm._casibari_touch(Math.floor((e.clientX - r.left) * W / r.width), Math.floor((e.clientY - r.top) * H / r.height), pressed ? 1 : 0);
+        return [Math.floor((e.clientX - r.left) * W / r.width), Math.floor((e.clientY - r.top) * H / r.height)];
     }
+    function place(e, pressed) { wasm._casibari_touch(...spot(e), pressed ? 1 : 0); }
+
+    // One thumb can hold the Hap button while the other one steers.
+    let biter = null;
     screen.addEventListener("pointerdown", e => {
-        if (!wasm || pointer !== null) return;
+        if (!wasm) return;
         e.preventDefault();
         screen.focus();
+        if (biter === null && wasm._casibari_on_bite(...spot(e))) {
+            biter = e.pointerId;
+            screen.setPointerCapture(biter);
+            wasm._casibari_bite(1);
+            return;
+        }
+        if (pointer !== null) return;
         pointer = e.pointerId;
         screen.setPointerCapture(pointer);
         place(e, true);
     });
     screen.addEventListener("pointermove", e => { if (wasm && e.pointerId === pointer) place(e, true); });
     screen.addEventListener("pointerup", e => {
+        if (wasm && e.pointerId === biter) { biter = null; wasm._casibari_bite(0); unlock(); return; }
         if (!wasm || e.pointerId !== pointer) return;
         place(e, false);
         pointer = null;
@@ -141,7 +153,7 @@
 
     // Read-only evidence for the browser test.
     globalThis.casibari = {state: () => wasm ? {ready: !!wasm._casibari_ready(), view: wasm._casibari_view(), level: wasm._casibari_level(),
-        status: wasm._casibari_status(), gold: wasm._casibari_gold(), tick: wasm._casibari_tick(), x: wasm._casibari_x(), y: wasm._casibari_y(),
+        status: wasm._casibari_status(), gold: wasm._casibari_gold(), tick: wasm._casibari_tick(), x: wasm._casibari_x(), y: wasm._casibari_y(), biting: biter !== null,
         best: wasm._casibari_best(0), frames: wasm._casibari_frames(), audio: ctx ? ctx.state : "locked"} : null};
 
     createCasibari().then(module => {

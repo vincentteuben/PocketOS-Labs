@@ -163,6 +163,40 @@ int main( int argc, char** argv ) {
         run( 600 );
     }
 
+    // Promise 20: the Hap button, with two thumbs and with one.
+    using casibari::Kind;
+    press( Key::Secondary ); run( 100 );
+    tap( 560, 120 ); tap( 600, 200 );
+    const auto again = [&] { press( Key::Reset ); run( 60 ); };
+    const auto drag = [&]( int dx, int dy ) { touch( 700, 400, true ); run( 40 ); touch( 700 + dx, 400 + dy, true ); run( 500 ); };
+    const auto lift = [&] { touch( 700, 400, false ); run( 200 ); };
+    const auto at = [&]( int dx, int dy ) { return casibari::game().at( casibari::game().player_x() + dx, casibari::game().player_y() + dy ).kind; };
+    const auto& g = casibari::game();
+    again();
+    const int hx = g.player_x(), hy = g.player_y();
+    check( casibari::on_bite_button( 92, 608 ) && !casibari::on_bite_button( 700, 400 ), "20: the button is there after a touch" );
+    casibari::bite_button( true ); drag( 70, 0 );
+    check( g.player_x() == hx && at( 1, 0 ) == Kind::Empty, "20: holding it, a drag eats and stays" );
+    picture( "hap" );
+    casibari::bite_button( false ); run( 500 );
+    check( g.player_x() == hx, "20: letting go of it first does not walk" );
+    lift(); drag( 70, 0 ); lift();
+    check( g.player_x() > hx, "20: the next drag walks" );
+
+    again();
+    casibari::bite_button( true ); run( 100 ); casibari::bite_button( false );
+    drag( 0, 70 ); lift();
+    check( g.player_y() == hy && at( 0, 1 ) == Kind::Empty, "20: a short tap locks it" );
+    casibari::bite_button( true ); run( 100 ); casibari::bite_button( false );
+    drag( 0, 70 ); lift();
+    check( g.player_y() > hy, "20: another tap frees it" );
+
+    again();
+    tap( 92, 608 ); drag( 0, 70 ); lift();
+    check( g.player_y() == hy && at( 0, 1 ) == Kind::Empty, "20: with one finger as well" );
+    tap( 92, 608 ); drag( 0, 70 ); lift();
+    check( g.player_y() > hy, "20: and off again" );
+
     std::printf( "CASIBARI app: %d checks, %d failed\n", checks, failures );
     return failures ? 1 : 0;
 }

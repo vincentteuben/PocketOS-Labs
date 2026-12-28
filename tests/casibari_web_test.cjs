@@ -62,7 +62,7 @@ const server = http.createServer((req, res) => {
         await phone.page.touchscreen.tap(tap.x, tap.y);
         await phone.page.waitForFunction(() => casibari.state().view === 1);
 
-        const finger = async (type, x, y) => phone.page.locator("#screen").dispatchEvent(type, {pointerId: 1, pointerType: "touch", isPrimary: true, bubbles: true, clientX: at(x, y).x, clientY: at(x, y).y});
+        const finger = async (type, x, y, id = 1) => phone.page.locator("#screen").dispatchEvent(type, {pointerId: id, pointerType: "touch", isPrimary: true, bubbles: true, clientX: at(x, y).x, clientY: at(x, y).y});
         await phone.page.evaluate(() => { document.getElementById("screen").setPointerCapture = () => {}; });
         const first = await phone.state();
         await finger("pointerdown", 600, 300);
@@ -72,7 +72,24 @@ const server = http.createServer((req, res) => {
         await finger("pointerup", 600, 380);
         const last = await phone.state();
         assert.ok(last.y > first.y + 1, "dragging down walks down");
+
+        // Two thumbs: one holds Hap, the other drags.
+        await phone.page.keyboard.press("KeyR");
+        await phone.page.waitForTimeout(100);
+        const still = await phone.state();
+        await finger("pointerdown", 92, 608, 2);
+        assert.ok((await phone.state()).biting, "the thumb is on Hap");
+        await finger("pointerdown", 700, 300, 1);
+        await phone.page.waitForTimeout(80);
+        await finger("pointermove", 700, 380, 1);
+        await phone.page.waitForTimeout(500);
         await phone.page.screenshot({path: path.join(root, "../web-phone.png")});
+        await finger("pointerup", 92, 608, 2);
+        await phone.page.waitForTimeout(400);
+        await finger("pointerup", 700, 380, 1);
+        const bitten = await phone.state();
+        assert.deepEqual([bitten.x, bitten.y, bitten.biting], [still.x, still.y, false], "biting with two thumbs does not walk");
+        assert.ok(bitten.tick > still.tick + 4, "and time went on");
         assert.deepEqual(phone.errors, []);
         // Best times of the first version, which had room for 24 fields.
         const old = await open({viewport: {width: 1280, height: 720}, before: () => {

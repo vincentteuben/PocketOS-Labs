@@ -184,6 +184,9 @@ int main( int argc, char** argv ) {
     bar( 610, 192 );
     svg( "<circle cx=\"1138\" cy=\"458\" r=\"26\" fill=\"#38415c\"/><text x=\"1138\" y=\"474\" class=\"mid\">Bom</text>\n" );
     tile( 'd', 1126, 434, 24 );
+    svg( "<g id=\"belofte-20\"><circle cx=\"650\" cy=\"458\" r=\"26\" fill=\"#c67600\"/><text x=\"650\" y=\"474\" class=\"mid\">Hap</text>\n" );
+    tile( '@', 638, 434, 24 );
+    svg( "</g>\n" );
     svg( "</g>\n" );
 
     screen( 1190, 192, "scherm-gehaald", "Gehaald: Enter of tikken gaat verder" );
@@ -226,6 +229,7 @@ int main( int argc, char** argv ) {
     words( 30, 2546, "head", "Verder" );
     words( 30, 2578, "small", "Zonder geluid of opslag speelt het spel gewoon door; dan worden alleen je beste tijden niet bewaard." );
     words( 30, 2602, "small", "Op een smal scherm staat: draai je telefoon. HOME en PULSE werken zoals overal in PocketOS." );
+    words( 30, 2650, "small", "Belofte 20: houd Hap vast en veeg met je andere duim, dan eet je zonder te lopen. Een korte tik zet Hap vast." );
     words( 30, 2626, "small", "Licht en donker thema: het veld houdt zijn eigen kleuren, want gras en goud horen bij het spel." );
     svg( "</svg>\n" );
     std::fclose( out );

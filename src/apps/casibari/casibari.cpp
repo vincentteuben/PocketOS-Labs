@@ -69,6 +69,11 @@ uint32_t primary = 0, secondary = 0, reset = 0;
 bool finger = false, steering = false, menu_released = true;
 int anchor_x = 0, anchor_y = 0;
 
+// The Hap button. PocketOS follows one finger, so the host reports the other
+// thumb through bite_button(); with a single finger a short tap locks it.
+struct { bool seen = false, down = false, locked = false, used = false, drag = false; uint32_t since = 0; } hap;
+int screen_height = 0;
+
 float rnd() {
     static uint32_t state = 7;
     state = state * 1664525u + 1013904223u;
@@ -78,6 +83,7 @@ float rnd() {
 Box restart_box( int w ) { return { w - 232, 3, 112, BAR - 6 }; }
 Box menu_box( int w ) { return { w - 114, 3, 108, BAR - 6 }; }
 Box bomb_box( int w, int h ) { return { w - 150, h - 170, 116, 116 }; }
+Box hap_box( int h ) { return { 34, h - 170, 116, 116 }; }
 Box page_box( int page, int w ) {
     const int bw = ( w - 520 ) / PAGES - 10;
     return { 500 + page * ( bw + 10 ), 98, bw, 46 };
@@ -103,6 +109,7 @@ void open_level( PocketOSAppContext& c, int n ) {
     bitten.active = false;
     held = tapped = Dir::None;
     bomb_asked = steering = false;
+    hap.locked = hap.drag = false;
 }
 
 void open_menu() {
@@ -313,14 +320,21 @@ bool render_play( void* user, uint16_t* pixels ) {
     if ( field.heavy() ) bar.draw( art.boots, 992, -4 );
     if ( field.gravity() != Dir::Down ) bar.draw( art.compass[int( field.gravity() ) - 1], 938, -4 );
 
-    if ( field.dynamite() && field.status() == Status::Playing ) {
-        const Box b = bomb_box( to.w, to.h );
+    const auto button = [&]( const Box& b, const Sprite& picture, uint16_t color ) {
+        // See-through while the hero is under it.
+        const int hx = field.player_x() * TILE - int( camera_x ), hy = field.player_y() * TILE - int( camera_y ) + BAR;
+        const bool over = hx + TILE > b.x && hy + TILE > b.y && hx < b.x + b.w && hy < b.y + b.h;
         for ( int y = 0; y < b.h; ++y )
             for ( int x = 0; x < b.w; ++x ) {
                 const int dx = x - b.w / 2, dy = y - b.h / 2;
-                if ( dx * dx + dy * dy < b.w * b.w / 4 ) to.dot( b.x + x, b.y + y, 0, BUTTON, 190 );
+                if ( dx * dx + dy * dy < b.w * b.w / 4 ) to.dot( b.x + x, b.y + y, 0, color, over ? 70 : 190 );
             }
-        to.draw( art.dynamite, b.x + ( b.w - TILE ) / 2, b.y + 14 );
+        if ( !over ) to.draw( picture, b.x + ( b.w - TILE ) / 2, b.y + 14 );
+    };
+
+    if ( field.status() == Status::Playing ) {
+        if ( field.dynamite() ) button( bomb_box( to.w, to.h ), art.dynamite, BUTTON );
+        if ( hap.seen ) button( hap_box( to.h ), art.player[1][2], hap.down || hap.locked ? 0xC3A0 : BUTTON );
     }
 
     return true;
@@ -381,6 +395,11 @@ void draw_play( PocketOSAppContext& c ) {
         label( c, { b.x, b.y + 66, b.w, 34 }, "Bom", WHITE, 26 );
     }
 
+    if ( hap.seen && field.status() == Status::Playing ) {
+        const Box b = hap_box( c.height() );
+        label( c, { b.x, b.y + 66, b.w, 34 }, "Hap", WHITE, 26 );
+    }
+
     const auto banner = [&]( const char* words, uint16_t color ) {
         const int w = c.text_width_at_height( words, NORMAL, 28 ) + 48;
         // Never over the hero.
@@ -420,7 +439,7 @@ void draw_menu( PocketOSAppContext& c ) {
     c.text_at_height( 62, 160, NORMAL, 26, WHITE, "Eet het groen, pak het goud," );
     c.text_at_height( 62, 190, NORMAL, 26, WHITE, "pas op voor de keien." );
     c.text_at_height( 62, 540, NORMAL, 24, SOFT, "Pijltjes, of sleep met je vinger: lopen" );
-    c.text_at_height( 62, 570, NORMAL, 24, SOFT, "WASD: happen zonder te lopen" );
+    c.text_at_height( 62, 570, NORMAL, 24, SOFT, "WASD, of Hap vasthouden: happen" );
     c.text_at_height( 62, 600, NORMAL, 24, SOFT, "B: dynamiet   R: opnieuw" );
 
     int done = 0;
@@ -466,7 +485,8 @@ Dir steer( PocketOSAppContext& c ) {
     const int x = c.service_int( "INPUT", "x" ), y = c.service_int( "INPUT", "y" );
 
     if ( down && !finger ) {
-        steering = y > BAR && !( field.dynamite() && bomb_box( c.width(), c.height() ).holds( x, y ) );
+        hap.drag = false;
+        steering = y > BAR && !hap_box( c.height() ).holds( x, y ) && !( field.dynamite() && bomb_box( c.width(), c.height() ).holds( x, y ) );
         anchor_x = x;
         anchor_y = y;
     }
@@ -527,7 +547,11 @@ void update_play( PocketOSAppContext& c ) {
     const Dir drag = steer( c );
     const Dir before = held;
     held = bite != Dir::None ? bite : keys != Dir::None ? keys : drag;
-    bite_held = bite != Dir::None;
+
+    // A drag that has bitten never turns into a walk, whichever thumb lifts first.
+    if ( drag != Dir::None && ( hap.down || hap.locked ) ) hap.drag = hap.used = true;
+    if ( !steering ) hap.drag = false;
+    bite_held = bite != Dir::None || ( keys == Dir::None && drag != Dir::None && hap.drag );
     if ( held != Dir::None && held != before ) { tapped = held; tapped_bite = bite_held; }
 
     if ( pressed( c, "primary_count", primary ) && !proceed( c ) ) bomb_asked = true;
@@ -589,6 +613,8 @@ void exit( PocketOSAppContext& c ) {
 
 void update( PocketOSAppContext& c ) {
     clock_now = c.millis();
+    screen_height = c.height();
+    if ( c.service_bool( "INPUT", "touching" ) ) hap.seen = true;
     const float dt = std::min( .1f, float( clock_now - frame_at ) / 1000.f );
     frame_at = clock_now;
 
@@ -635,6 +661,7 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     if ( restart_box( c.width() ).holds( e.x, e.y ) ) open_level( c, current );
     else if ( menu_box( c.width() ).holds( e.x, e.y ) ) open_menu();
     else if ( proceed( c ) ) return true;
+    else if ( on_bite_button( e.x, e.y ) ) hap.locked = !hap.locked;
     else if ( bomb_box( c.width(), c.height() ).holds( e.x, e.y ) ) bomb_asked = true;
     return true;
 }
@@ -642,6 +669,18 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 } // namespace
 
 const Game& game() { return field; }
+
+bool on_bite_button( int x, int y ) {
+    return hap.seen && screen == View::Play && field.status() == Status::Playing && hap_box( screen_height ).holds( x, y );
+}
+
+void bite_button( bool down ) {
+    if ( down == hap.down ) return;
+    hap.down = down;
+    if ( down ) { hap.since = clock_now; hap.used = false; }
+    else if ( !hap.used && clock_now - hap.since < 350 ) hap.locked = !hap.locked;
+}
+
 View view() { return screen; }
 int level() { return current; }
 int selected() { return choice; }

@@ -374,6 +374,9 @@
 <text x="1065" y="207" class="mid">Opnieuw</text><text x="1136" y="207" class="mid">Velden</text>
 <circle cx="1138" cy="458" r="26" fill="#38415c"/><text x="1138" y="474" class="mid">Bom</text>
 <use href="#dynamite" transform="translate(1126 434) scale(0.600)"/>
+<g id="belofte-20"><circle cx="650" cy="458" r="26" fill="#c67600"/><text x="650" y="474" class="mid">Hap</text>
+<use href="#hero" transform="translate(638 434) scale(0.600)"/>
+</g>
 </g>
 <g id="scherm-gehaald">
 <text x="1190" y="180" class="name">Gehaald: Enter of tikken gaat verder</text>
@@ -2366,5 +2369,6 @@
 <text x="30" y="2546" class="head">Verder</text>
 <text x="30" y="2578" class="small">Zonder geluid of opslag speelt het spel gewoon door; dan worden alleen je beste tijden niet bewaard.</text>
 <text x="30" y="2602" class="small">Op een smal scherm staat: draai je telefoon. HOME en PULSE werken zoals overal in PocketOS.</text>
+<text x="30" y="2650" class="small">Belofte 20: houd Hap vast en veeg met je andere duim, dan eet je zonder te lopen. Een korte tik zet Hap vast.</text>
 <text x="30" y="2626" class="small">Licht en donker thema: het veld houdt zijn eigen kleuren, want gras en goud horen bij het spel.</text>
 </svg>
