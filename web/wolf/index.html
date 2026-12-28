@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>PocketOS Labs · Wolfenstein 3D</title>
+<link rel="stylesheet" href="style.css">
+<style>
+#vendor { margin-top: 18px; text-align: left; } #vendor summary { cursor: pointer; min-height: 44px; line-height: 44px; text-align: center; }
+#vendorText { max-height: 40vh; overflow: auto; font-size: 12px; white-space: pre; background: #0e1622; padding: 12px; border-radius: 10px; }
+@media (orientation: landscape) and (min-width: 800px) {
+  body[data-shell="doom"] #game { max-width: none; grid-template-columns: minmax(170px, 1fr) minmax(0, calc((100dvh - 150px) * 4 / 3)) minmax(130px, 1fr); }
+  body[data-shell="doom"]:not(.immersive) .display { width: 100%; }
+}
+#setup { min-width: 0; width: 100%; }
+</style>
+<script defer src="engine.js"></script>
+<script defer src="sound.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark">P</span><div><strong>PocketOS</strong><small>Labs / Wolfenstein 3D</small></div></div>
+  <div class="readout"><span id="fps"></span><button id="mute" aria-pressed="false">Geluid aan</button><button id="home" hidden>HOME</button><button id="pulse" hidden>PULSE</button><button id="fullscreen" aria-pressed="false">Volledig scherm</button></div>
+</header>
+<main>
+<section id="setup">
+  <h1>Wolfenstein 3D</h1>
+  <p>Shareware, deel 1. Gemaakt door id Software, uitgegeven door Apogee Software.</p>
+  <button id="start" disabled>Start PocketOS met geluid</button>
+  <p class="muted">Kies daarna de tegel WOLF 3D. Pijltjes of WASD lopen, spatie schiet, E opent deuren, Shift rent, Esc is het menu.</p>
+  <p class="muted">Een oud schietspel met bloed en nazi-symbolen, in 1992 bedoeld voor 13 jaar en ouder.</p>
+  <details id="vendor"><summary>Voorwaarden van Apogee (VENDOR.DOC)</summary><pre id="vendorText" tabindex="0"></pre></details>
+</section>
+<section id="game" hidden>
+  <div class="display"><canvas id="screen" width="640" height="480" aria-label="Scherm van PocketOS"></canvas></div>
+  <div class="control-deck" hidden id="controls">
+    <div class="dpad">
+      <button data-key="ArrowUp" aria-label="Vooruit">▲</button>
+      <button data-key="ArrowLeft" aria-label="Links draaien">◀</button>
+      <button data-key="ArrowDown" aria-label="Achteruit">▼</button>
+      <button data-key="ArrowRight" aria-label="Rechts draaien">▶</button>
+      <button data-key="KeyQ" aria-label="Stap naar links">⇤</button>
+      <button data-key="KeyR" aria-label="Stap naar rechts">⇥</button>
+    </div>
+    <div class="actions">
+      <button class="fire" data-key="Space">Schiet</button><button data-key="KeyE">Deur</button>
+      <button data-key="Enter">OK</button><button data-key="Escape">Menu</button>
+      <button data-key="KeyY">Ja</button><button data-key="KeyN">Nee</button>
+    </div>
+  </div>
+</section>
+<p id="status" role="status" aria-live="polite"></p>
+</main>
+<footer><span>Motor: <a href="https://github.com/fabiangreffrath/wolf4sdl/tree/93b9a74b4a89d80222dbaa91d446e42ae3c3c6f8">Intenseflow</a>, <a href="GPL-2.0.txt">GPL-2.0</a></span><a href="NOTICE.txt">Bronnen en licenties</a></footer>
+</body>
+</html>

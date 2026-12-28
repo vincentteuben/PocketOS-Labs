@@ -64,7 +64,7 @@ async function test(name, body) {
     async function toMenu() {
         // Title pages wait for a key; the menu opens on the next one.
         for (let i = 0; i < 40 && !(await state()).menu; ++i) {
-            await page.keyboard.press("Enter");
+            await page.keyboard.press((await state()).playing ? "Escape" : "Enter");
             await page.waitForTimeout(400);
         }
         assert.ok((await state()).menu, "the game menu did not open");
@@ -77,7 +77,16 @@ async function test(name, body) {
             await page.waitForTimeout(900);
         }
         await until(() => WolfLab.state().playing);
-        await page.waitForTimeout(1500);
+        await page.waitForTimeout(4500);      // "Get Psyched!" and its fades
+    }
+    async function chooseLine(letters) {
+        // In the game's menus a letter jumps to the next line that starts with it.
+        for (const letter of letters) {
+            await page.keyboard.press(letter, {delay: 110});
+            await page.waitForTimeout(500);
+        }
+        await page.keyboard.press("Enter", {delay: 110});
+        await page.waitForTimeout(900);
     }
 
     for (const kind of ["missing", "changed"]) {
@@ -131,7 +140,26 @@ async function test(name, body) {
 
     await test("rule 4: music and effects are heard and follow the volume", async () => {
         await until(() => WolfLab.state().peak > 0.01);
-        assert.equal((await state()).gain > 0, true);
+        // PULSE, the quick settings of PocketOS: first the volume bar, then its MUTE tile.
+        const area = await page.locator("#screen").boundingBox();
+        const tap = async (x, y) => {
+            await page.mouse.click(area.x + area.width * x, area.y + area.height * y, {delay: 60});
+            await page.waitForTimeout(400);
+        };
+        await page.click("#pulse");
+        await until(() => WolfLab.state().mode === "pulse");
+        await page.waitForTimeout(900);
+        Object.assign(area, await page.locator("#screen").boundingBox());
+        const before = (await state()).gain;
+        await tap(0.3, 0.32);
+        const lower = (await state()).gain;
+        assert.ok(lower > 0 && lower < before, "volume " + before + " to " + lower);
+        await tap(0.15, 0.68);
+        assert.equal((await state()).gain, 0);
+        await tap(0.15, 0.68);
+        assert.equal((await state()).gain, lower);
+        await page.click("#pulse");
+        await until(() => WolfLab.state().mode === "wolf");
     });
 
     await test("rule 3: HOME stops the clock and the sound, and the game continues", async () => {
@@ -168,14 +196,10 @@ async function test(name, body) {
 
     let saved;
     await test("rule 5: a saved game is still there after a reload", async () => {
-        await page.keyboard.press("F2");        // the game's own Save key is behind Silk's F2: use the menu
-        await page.keyboard.press("F2");
         await page.keyboard.press("Escape", {delay: 120});
         await until(() => WolfLab.state().menu);
         await page.waitForTimeout(700);
-        for (let i = 0; i < 4; ++i) { await page.keyboard.press("ArrowDown", {delay: 110}); await page.waitForTimeout(250); }
-        await page.keyboard.press("Enter", {delay: 110});
-        await page.waitForTimeout(900);
+        await chooseLine("ss");     // Sound, then Save Game
         await page.keyboard.press("Enter", {delay: 110});
         await page.waitForTimeout(400);
         for (const letter of "wasd") { await page.keyboard.press(letter, {delay: 110}); await page.waitForTimeout(120); }
@@ -186,17 +210,22 @@ async function test(name, body) {
         await page.waitForTimeout(1500);
         await boot();
         assert.deepEqual(await page.evaluate(() => WolfLab.saves()), saved);
-        assert.match(await page.evaluate(() => WolfLab.saveName(WolfLab.saves()[0])), /^wasd/i);
+        assert.match(await page.evaluate(() => WolfLab.saveName(WolfLab.saves()[0])), /wasd$/i);
+
+        // And it can be loaded: the bullet that was fired is still gone.
+        await openTile();
+        await toMenu();
+        await chooseLine("l");
+        await page.keyboard.press("Enter", {delay: 110});
+        await until(() => WolfLab.state().playing);
+        await page.waitForTimeout(4500);
+        assert.equal((await state()).ammo, vector.start.ammo - 1);
     });
 
     await test("rule 6: Quit returns to the start page", async () => {
-        await openTile();
         await toMenu();
-        await page.keyboard.press("ArrowUp", {delay: 110});     // from the first line round to Quit
-        await page.waitForTimeout(500);
+        await chooseLine("q");
         await shot("quit");
-        await page.keyboard.press("Enter", {delay: 110});
-        await page.waitForTimeout(900);
         await page.keyboard.press("y", {delay: 110});
         await page.waitForSelector("#start:enabled", {state: "visible"});
     });

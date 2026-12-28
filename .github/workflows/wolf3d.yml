@@ -1,0 +1,42 @@
+name: Wolfenstein 3D
+on:
+  push:
+    branches: ["dushi/wolf3d"]
+  pull_request:
+    paths: ["src/wolf/**", "web/wolf/**", "tests/wolf/**", "tools/build_wolf.py", ".github/workflows/wolf3d.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wolf3d-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+          actions-cache-folder: emsdk-cache
+      # Game data is used for the test only: never committed, never uploaded.
+      # The build refuses anything but the pinned original.
+      - name: Fetch the original Apogee shareware archive
+        run: >
+          curl -fsSL --retry 3 -o assets/wolf3d-shareware/1wolf14.zip
+          https://raw.githubusercontent.com/jfrelat-lab/mirage-x86/167186a2df8ea2df2bf6de6b9bc2db4b47b57910/examples/games/1wolf14.zip
+      - name: Build
+        run: python3 tools/build_wolf.py
+      - name: Install browsers
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium webkit
+      - name: Acceptance test of doc/WOLF3D.md in Chromium
+        run: node tests/wolf/acceptance.cjs
+      - name: Acceptance test of doc/WOLF3D.md in WebKit
+        if: always()
+        run: BROWSER=webkit node tests/wolf/acceptance.cjs

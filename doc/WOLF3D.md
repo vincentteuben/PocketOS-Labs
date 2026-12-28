@@ -24,3 +24,32 @@ These values do not come from our code.
 | One shot costs one bullet | The game's original rules |
 
 Test names start with the rule they prove. `tests/wolf/acceptance.cjs` fails if a rule has no test.
+
+## How it works
+
+The engine is [Intenseflow](https://github.com/fabiangreffrath/wolf4sdl), the maintained successor of Wolf4SDL, used under the GPL. It normally talks to SDL3. `src/wolf/sdl_shim.cpp` implements the SDL3 calls it makes: one RGB565 picture out, keys in, and sound on demand.
+
+The engine is one long program with its own waits, so it runs on an Emscripten fiber. PocketOS gives it one slice per displayed frame, only while its app is open. PocketOS shows the picture through its public `draw_rgb565_frame` call.
+
+The browser checks `1wolf14.zip`, opens it and reads Apogee's installer file with Mark Adler's `blast`. The archive itself is never changed.
+
+## Build and test
+
+Put the original archive at `assets/wolf3d-shareware/1wolf14.zip`. It is ignored by git; see `NOTICE.md` in that folder.
+
+```sh
+python3 tools/build_wolf.py                 # Emscripten 3.1.74, result in build/wolf
+node tests/wolf/acceptance.cjs              # Playwright, Chromium
+BROWSER=webkit node tests/wolf/acceptance.cjs
+```
+
+## Not included
+
+- Mouse look and game controllers.
+- The registered episodes: Apogee's terms cover episode 1 only.
+- A native build for the Tab5 or Linux.
+- A check by ear, on a real phone or on an iPad.
+
+## Before publishing on Labs Pages
+
+`VENDOR.DOC` allows free online distribution without asking, but requires written permission for a "software bundle". Whether a page beside other experiments counts as one is a decision for the maintainer.
