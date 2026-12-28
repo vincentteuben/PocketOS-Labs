@@ -1,0 +1,66 @@
+# HELLYARD
+
+A shooting game for two in an old refinery, drawn by FENIX. Wrecker fights Hangman:
+two people on two devices, or one person against the computer. The first one with ten
+points wins. Team Dushi made it for PocketOS Labs.
+
+[The contract](HELLYARD-CONTRACT.md) and [the drawings](../src/apps/hellyard/design.svg)
+were made before the code.
+
+## Playing
+
+| | Keyboard and mouse | Gamepad | Fingers |
+| --- | --- | --- | --- |
+| Walk | W A S D | Left stick | Left thumb |
+| Aim | Mouse, or arrows | Right stick | Swipe with the right thumb |
+| Shoot | Left button | R1 or R2 | Red button, which also aims |
+| Jump | Space | A | Button with the arrow |
+| Dynamite | Right button, G or F | L1 or L2 | Button with the stick |
+| Weapon | 1 to 4, wheel, E, Q for the last one | X and Y | Tap the weapon |
+| Pause | Escape or P | Start | Button at the top right |
+
+## A friend
+
+One player makes a code and sends it, the other one sends a code back. After that the two
+devices talk directly, over WebRTC. There is no server for the game. A code holds the
+address of a device. For a friend somewhere else the browser asks a STUN server of
+Cloudflare for that address; on the same wifi it asks nobody.
+
+Both devices calculate the whole fight. They send each other only their hands, and guess
+the hands that are still on their way. A wrong guess is played again (`link`).
+
+A direct connection does not work on every network. Mobile internet often refuses it.
+
+## Building
+
+```sh
+sh build.sh hellyard-fast             # All rules of the contract.
+sh build.sh hellyard-fast --sanitize  # The same, and also finds memory faults.
+sh build.sh hellyard-web              # Needs Emscripten 3.1.74.
+node tests/hellyard/browser_test.js   # The page in Chromium. Needs Playwright.
+```
+
+The page is `build/hellyard/web/index.html`. It is one file and also works from a disk.
+
+## How it is made
+
+| File in `src/apps/hellyard` | What it does |
+| --- | --- |
+| `rules`, `arena` | The fight and the map, in whole numbers |
+| `link` | The same fight on two devices |
+| `rival` | The computer as a player: it gives hands, like everybody |
+| `shapes`, `canvas` | Figures, weapons and paint, all made in code |
+| `painter`, `fire`, `view` | Light, smoke and the camera, drawn by FENIX |
+| `sound`, `sounds.bin` | Sounds, voices and music |
+| `hellyard` | The PocketOS app: menus, hands and the words over the picture |
+
+`src/hellyard_host` is a PocketOS device made of memory, and `web/hellyard` the page around it.
+
+The music, the voices and the sound effects were made with AI (ElevenLabs).
+`tools/pack_hellyard_sounds.py` packs them.
+
+## Not done
+
+- It has not run on a real PocketOS device, a phone or an iPad.
+- Two people have not played it over the internet yet. Two pages on one computer have.
+- It is not in the Labs web build or its index yet.
