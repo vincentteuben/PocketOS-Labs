@@ -33,6 +33,10 @@ def screen_manager(text):
     # A browser may not sleep inside a frame; the next frame comes by itself.
     text = replace(text, "    SDL_Delay(ms_per_step - elapsed_ticks);\n", "")
     text = cut(text, "#ifdef EMSCRIPTEN\n  EM_ASM({\n    supertux2_syncfs();", "}\n\n#ifdef __EMSCRIPTEN__\nstatic void g_loop_iter")
+    text = replace(text, "  screen_manager->loop_iter();\n", """  if (!pocketlabs::frame_begin()) return;
+  screen_manager->loop_iter();
+  pocketlabs::frame_end();
+""")
     # Return to the browser normally: a simulated endless loop unwinds the
     # stack with an exception, which the engine's catch-all would swallow.
     return replace(text, "emscripten_set_main_loop(g_loop_iter, -1, 1);",

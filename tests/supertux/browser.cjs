@@ -181,8 +181,11 @@ function serve(request, response) {
         await until(page, frames => superTuxLabs.state.frames > frames && superTuxLabs.state.sound === 'running', away.frames);
         pass('rule 3: a click outside the game freezes game and sound');
 
+        const tapped = Date.now();
         await page.locator('#home').tap();
         await until(page, () => superTuxLabs.silkOpen && superTuxLabs.silkMode === 1);
+        assert(Date.now() - tapped < 10000, 'HOME answers in time, also in a slow browser');
+        log('HOME opened');
         const held = await state(page);
         await page.waitForTimeout(1000);
         const still = await state(page);
