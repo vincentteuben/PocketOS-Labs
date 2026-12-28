@@ -13,6 +13,8 @@
   body[data-shell="doom"] #game { max-width: none; grid-template-columns: minmax(170px, 1fr) minmax(0, calc((100dvh - 150px) * 4 / 3)) minmax(130px, 1fr); }
   body[data-shell="doom"]:not(.immersive) .display { width: 100%; }
 }
+.display { position: relative; }
+#paused { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 0; background: #000b; font-size: 20px; font-weight: 700; }
 #setup { min-width: 0; width: 100%; }
 </style>
 <script defer src="engine.js"></script>
@@ -34,7 +36,7 @@
   <details id="vendor"><summary>Voorwaarden van Apogee (VENDOR.DOC)</summary><pre id="vendorText" tabindex="0"></pre></details>
 </section>
 <section id="game" hidden>
-  <div class="display"><canvas id="screen" width="640" height="480" aria-label="Scherm van PocketOS"></canvas></div>
+  <div class="display"><canvas id="screen" width="640" height="480" aria-label="Scherm van PocketOS"></canvas><button id="paused" hidden>Gepauzeerd. Klik om verder te spelen.</button></div>
   <div class="control-deck" hidden id="controls">
     <div class="dpad">
       <button data-key="ArrowUp" aria-label="Vooruit">▲</button>

@@ -177,6 +177,23 @@ async function test(name, body) {
         assert.deepEqual([c.level, Math.round(c.x), Math.round(c.y)], [a.level, Math.round(a.x), Math.round(a.y)]);
     });
 
+    await test("rule 3: clicking outside the page pauses the game until a click", async () => {
+        const a = await state();
+        await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+        await page.waitForSelector("#paused", {state: "visible"});
+        await page.waitForTimeout(200);
+        const b = await state();
+        await page.waitForTimeout(2000);
+        assert.equal((await state()).mixed, b.mixed, "sound went on");
+        await shot("paused");
+        await page.click("#paused");
+        await page.waitForTimeout(400);
+        const c = await state();
+        assert.ok(c.playing && c.mixed > b.mixed, "did not continue");
+        assert.ok(c.clock - a.clock < 1500, "the clock ran on: " + (c.clock - a.clock));
+        assert.equal(await page.isVisible("#paused"), false);
+    });
+
     await test("rule 2: touch buttons work and a door opens", async () => {
         const doors = (await state()).doors;
         // Level 1: the cell's door lies straight ahead of the start, facing east.

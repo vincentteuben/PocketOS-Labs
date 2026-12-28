@@ -36,3 +36,9 @@
   page link PocketOS Core (MIT) and no GPL code.
   KiCad is made by the KiCad developers; RIZZISTA is not their product and is
   not endorsed by them.
+
+- **Wolfenstein 3D** (`src/wolf`, `web/wolf`, `tests/wolf`, `tools/build_wolf.py`):
+  the browser program links the unmodified Intenseflow engine (GPL version 2)
+  and is distributed under the GPL. Apogee's shareware archive is not in this
+  repository. Sources, licenses and Apogee's terms:
+  [notice](assets/wolf3d-shareware/NOTICE.md).

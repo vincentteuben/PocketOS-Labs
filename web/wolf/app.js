@@ -7,7 +7,7 @@ const MODES = ["boot", "launcher", "wolf", "pulse", "other", "transition"];
 const sound = new WolfSound();
 const canvas = $("screen"), context = canvas.getContext("2d", {alpha: false});
 const raster = context.createImageData(640, 480);
-let engine = null, running = false, mode = "boot", shellPointer = null, savedStamp = "";
+let engine = null, running = false, paused = false, mode = "boot", shellPointer = null, savedStamp = "";
 
 function status(message) { $("status").textContent = message; }
 
@@ -170,7 +170,21 @@ window.addEventListener("keydown", event => {
     }
 });
 window.addEventListener("keyup", event => { if (held.has(event.code)) { event.preventDefault(); release(event.code); } });
-window.addEventListener("blur", () => { if (engine) releaseAll(); });
+
+// Without focus the keys do nothing here, and the player may not even see the page.
+function setPaused(on) {
+    if (paused === on) return;
+    paused = on;
+    $("paused").hidden = !on;
+    if (!on) engine.labClockReset = 1;
+}
+window.addEventListener("blur", () => {
+    if (!running) return;
+    releaseAll();
+    if (mode === "wolf") { setPaused(true); keepSaves(); }
+});
+window.addEventListener("focus", () => setPaused(false));
+window.addEventListener("pointerdown", () => setPaused(false));
 document.addEventListener("visibilitychange", () => {
     if (!running) return;
     releaseAll();
@@ -278,7 +292,7 @@ function stop(message) {
 function frame(now) {
     if (!running) return;
     requestAnimationFrame(frame);
-    if (document.hidden) return;
+    if (document.hidden || paused) return;
     try {
         engine._lab_step();
         setMode(MODES[engine._lab_shell_mode()]);
