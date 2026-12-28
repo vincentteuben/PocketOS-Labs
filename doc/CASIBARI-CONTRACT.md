@@ -22,7 +22,7 @@ soms iets ontploft, in de stijl van Supaplex. Eigen naam, tekeningen en velden.
 | 3 | Een kei op een andere ronde steen rolt opzij als daar plaats is. |
 | 4 | Een vallende kei doodt je. Een kei die stil boven je hoofd ligt niet. |
 | 5 | Een kei of kruitvat duw je opzij als erachter plaats is, na een tik leunen. |
-| 6 | Een ontploffing raakt drie bij drie vakken. Rots en de poort blijven staan. |
+| 6 | Een ontploffing raakt drie bij drie vakken. Rots, de poort en sloten blijven staan. |
 | 7 | Een kruitvat ontploft als het valt en landt, of als er iets op valt. Kruit steekt kruit aan. |
 | 8 | Krabben en dwaallichten volgen de wand. Raken ze je, dan is het voorbij. |
 | 9 | Een getroffen dwaallicht laat negen klompjes goud achter, een krab niets. |
@@ -31,6 +31,11 @@ soms iets ontploft, in de stijl van Supaplex. Eigen naam, tekeningen en velden.
 | 12 | De poort gaat open bij genoeg goud, en niet eerder. |
 | 13 | Is er te weinig goud over om te winnen, dan zegt het spel dat. |
 | 14 | Elk veld is uit te spelen. Per veld ligt daar een nagespeelde route van. |
+| 15 | Pak je een kompassteen, dan valt alles voortaan de kant op die de pijl wijst: omlaag, omhoog, naar links of naar rechts. De steen is daarna op. |
+| 16 | Duwen kan alleen dwars op de kant waar de keien heen vallen. |
+| 17 | Met zware laarzen val je zelf ook, dezelfde kant op als de keien. Pak je nog een paar, dan ben je weer licht. Van vallen ga je niet af. |
+| 18 | Met zware laarzen klim je alleen door iets te eten of te pakken. Door de lucht omhoog kan niet. |
+| 19 | Een slot gaat open met een sleutel, en die is dan op. Zonder sleutel blijft het dicht, ook na een knal. |
 
 Elke belofte heeft een test in `tests/casibari_test.cpp` met hetzelfde nummer.
 De uitkomsten daarin zijn met de hand uitgeschreven, niet uit de code gehaald.
@@ -38,7 +43,7 @@ De uitkomsten daarin zijn met de hand uitgeschreven, niet uit de code gehaald.
 ## Het grafische contract
 
 `src/apps/casibari/design.svg` tekent elk scherm, en de beloften 1 tot en met 12
-als een plaatje van voor en na. Belofte 13 staat er als scherm in, belofte 14 als
+en 15 tot en met 19 als een plaatje van voor en na. Belofte 13 staat er als scherm in, belofte 14 als
 de route door veld 1. De plaatjes staan in `tests/casibari/cards.h`: de tekening
 wordt daaruit gemaakt, en `tests/casibari_test.cpp` speelt elk plaatje na met de
 echte spelregels. Klopt er een niet, dan is de test rood. Na een wijziging:

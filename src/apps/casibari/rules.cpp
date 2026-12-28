@@ -4,13 +4,18 @@
 
 // Includes
 #include "rules.h"
+#include <cstdlib>
 #include <cstring>
 
 namespace casibari {
 namespace {
 
-bool heavy( Kind k ) { return k == Kind::Rock || k == Kind::Gold || k == Kind::Barrel; }
+bool falls( Kind k ) { return k == Kind::Rock || k == Kind::Gold || k == Kind::Barrel; }
 bool round( Kind k ) { return k == Kind::Rock || k == Kind::Gold; }
+bool opens( Kind gate, Dir d ) {
+    return ( gate == Kind::GateLeft && d == Dir::Left ) || ( gate == Kind::GateRight && d == Dir::Right ) ||
+        ( gate == Kind::GateUp && d == Dir::Up ) || ( gate == Kind::GateDown && d == Dir::Down );
+}
 bool creature( Kind k ) { return k == Kind::Crab || k == Kind::Glow; }
 
 } // namespace
@@ -35,6 +40,13 @@ bool kind_of( char letter, Kind& kind, Dir& dir ) {
     case '>': kind = Kind::GateRight; return true;
     case '^': kind = Kind::GateUp; return true;
     case 'v': kind = Kind::GateDown; return true;
+    case '8': kind = Kind::CompassUp; return true;
+    case '6': kind = Kind::CompassRight; return true;
+    case '2': kind = Kind::CompassDown; return true;
+    case '4': kind = Kind::CompassLeft; return true;
+    case 'g': kind = Kind::Boots; return true;
+    case 'k': kind = Kind::Key; return true;
+    case 'D': kind = Kind::Door; return true;
     default: return false;
     }
 }
@@ -96,7 +108,7 @@ void Game::explode( int x, int y ) {
     for ( int ty = y - 1; ty <= y + 1; ++ty ) {
         for ( int tx = x - 1; tx <= x + 1; ++tx ) {
             auto& c = cell( tx, ty );
-            if ( c.kind == Kind::Steel || c.kind == Kind::Exit ) continue;
+            if ( c.kind == Kind::Steel || c.kind == Kind::Exit || c.kind == Kind::Door ) continue;
 
             const bool self = tx == x && ty == y;
 
@@ -141,8 +153,48 @@ bool Game::take( int x, int y ) {
         ++dynamite_;
         events_ |= PickUp;
         return true;
+    case Kind::CompassUp: case Kind::CompassRight: case Kind::CompassDown: case Kind::CompassLeft:
+        gravity_ = Dir( int( at( x, y ).kind ) - int( Kind::CompassUp ) + 1 );
+        events_ |= Turn;
+        return true;
+    case Kind::Boots:
+        heavy_ = !heavy_;
+        events_ |= Weight;
+        return true;
+    case Kind::Key:
+        ++keys_;
+        events_ |= PickUp;
+        return true;
+    case Kind::Door:
+        if ( !keys_ ) return false;
+        --keys_;
+        events_ |= Unlock;
+        return true;
     default: return false;
     }
+}
+
+// What take() would accept, without taking it.
+bool Game::free( int x, int y ) const {
+    const auto& c = at( x, y );
+    switch ( c.kind ) {
+    case Kind::Empty: case Kind::Bush: case Kind::Boots: case Kind::Key:
+    case Kind::CompassUp: case Kind::CompassRight: case Kind::CompassDown: case Kind::CompassLeft: return true;
+    case Kind::Gold: return !c.falling;
+    case Kind::Dynamite: return !c.timer;
+    case Kind::Door: return keys_ > 0;
+    default: return false;
+    }
+}
+
+// Something to eat, take or pass through, so heavy boots can hold on to it.
+bool Game::offers( Dir d ) const {
+    if ( d == Dir::None ) return false;
+    const auto s = step_of( d );
+    const int x = px_ + s.x, y = py_ + s.y;
+    const Kind k = at( x, y ).kind;
+    return ( k != Kind::Empty && free( x, y ) ) || ( k == Kind::Exit && exit_open() ) ||
+        ( opens( k, d ) && free( x + s.x, y + s.y ) );
 }
 
 void Game::act( Input input ) {
@@ -153,6 +205,15 @@ void Game::act( Input input ) {
     }
 
     if ( busy_ ) { --busy_; return; }
+
+    if ( heavy_ && !offers( input.dir ) ) {
+        const auto s = step_of( gravity_ );
+        const auto wish = step_of( input.dir );
+
+        // In the air there is only one way to go; on the ground there is no jumping.
+        if ( is( px_ + s.x, py_ + s.y, Kind::Empty ) ) input = { gravity_, false, false };
+        else if ( input.dir == turned( gravity_, 2 ) && is( px_ + wish.x, py_ + wish.y, Kind::Empty ) ) input.dir = Dir::None;
+    }
 
     if ( input.dir == Dir::None ) { lean_ = 0; return; }
     facing_ = input.dir;
@@ -168,12 +229,7 @@ void Game::act( Input input ) {
     }
 
     int x = tx, y = ty, ticks = 1;
-    const bool gate = ( there == Kind::GateLeft && input.dir == Dir::Left ) ||
-        ( there == Kind::GateRight && input.dir == Dir::Right ) ||
-        ( there == Kind::GateUp && input.dir == Dir::Up ) ||
-        ( there == Kind::GateDown && input.dir == Dir::Down );
-
-    if ( gate ) {
+    if ( opens( there, input.dir ) ) {
         x += d.x;
         y += d.y;
         if ( !take( x, y ) ) return;
@@ -187,9 +243,9 @@ void Game::act( Input input ) {
     } else if ( creature( there ) ) {
         explode( px_, py_ );
         return;
-    } else if ( ( there == Kind::Rock || there == Kind::Barrel ) && d.y == 0 ) {
+    } else if ( ( there == Kind::Rock || there == Kind::Barrel ) && input.dir != gravity_ && input.dir != turned( gravity_, 2 ) ) {
         const auto& load = at( tx, ty );
-        const bool pushable = !load.falling && !load.timer && is( tx + d.x, ty, Kind::Empty );
+        const bool pushable = !load.falling && !load.timer && is( tx + d.x, ty + d.y, Kind::Empty );
         if ( !pushable ) { lean_ = 0; return; }
 
         // One tick of leaning first, so a passing touch does not move it.
@@ -197,9 +253,9 @@ void Game::act( Input input ) {
         lean_dir_ = input.dir;
         if ( ++lean_ < 2 ) return;
 
-        cell( tx, ty ).spin = uint8_t( ( cell( tx, ty ).spin + 8 + d.x * 2 ) % 8 );
+        cell( tx, ty ).spin = uint8_t( ( cell( tx, ty ).spin + 8 + ( d.x + d.y ) * 2 ) % 8 );
         cell( tx, ty ).loose = false;
-        move( tx, ty, tx + d.x, ty, 1 );
+        move( tx, ty, tx + d.x, ty + d.y, 1 );
         events_ |= Push;
         lean_ = 1;
     } else if ( !take( tx, ty ) ) {
@@ -225,13 +281,15 @@ void Game::act( Input input ) {
 
 void Game::drop( int x, int y ) {
     auto& c = cell( x, y );
-    const auto& below = at( x, y + 1 );
+    const auto down = step_of( gravity_ );
+    const int bx = x + down.x, by = y + down.y;
+    const auto& below = at( bx, by );
 
     if ( below.kind == Kind::Empty ) {
         if ( !c.falling && !c.loose ) { c.loose = true; return; }
         c.falling = true;
         c.loose = false;
-        move( x, y, x, y + 1, 1 );
+        move( x, y, bx, by, 1 );
         return;
     }
 
@@ -239,7 +297,7 @@ void Game::drop( int x, int y ) {
         if ( c.kind == Kind::Barrel ) { explode( x, y ); return; }
 
         if ( below.kind == Kind::Player || creature( below.kind ) || below.kind == Kind::Barrel ) {
-            explode( x, y + 1 );
+            explode( bx, by );
             return;
         }
 
@@ -253,13 +311,14 @@ void Game::drop( int x, int y ) {
 
     if ( round( c.kind ) && round( below.kind ) && !below.falling ) {
         for ( int side : { -1, 1 } ) {
-            if ( !is( x + side, y, Kind::Empty ) || !is( x + side, y + 1, Kind::Empty ) ) continue;
+            const int sx = side * std::abs( down.y ), sy = side * std::abs( down.x );
+            if ( !is( x + sx, y + sy, Kind::Empty ) || !is( bx + sx, by + sy, Kind::Empty ) ) continue;
             if ( !c.loose ) { c.loose = true; return; }
 
             c.loose = false;
             c.falling = true;
             c.spin = uint8_t( ( c.spin + 8 + side * 2 ) % 8 );
-            move( x, y, x + side, y, 1 );
+            move( x, y, x + sx, y + sy, 1 );
             return;
         }
     }
@@ -300,26 +359,32 @@ void Game::tick( Input input ) {
 
     if ( fuse_ && --fuse_ == 0 ) explode( px_, py_ );
 
-    // From the bottom up, so a stack comes down together.
-    for ( int y = h_ - 2; y > 0; --y ) {
-        for ( int x = 1; x < w_ - 1; ++x ) {
-            auto& c = cell( x, y );
-            if ( done_[std::size_t( y * MAX_W + x )] == now_ ) continue;
-
-            if ( c.kind == Kind::Blast ) {
-                if ( --c.timer == 0 ) {
-                    const Kind next = c.next;
-                    c = {};
-                    c.kind = next;
-                }
-                continue;
-            }
-
-            if ( c.timer && --c.timer == 0 ) { explode( x, y ); continue; }
-            if ( heavy( c.kind ) && !( c.kind == Kind::Barrel && c.timer ) ) drop( x, y );
-            else if ( creature( c.kind ) && !c.timer ) walk( x, y );
-        }
+    // From where things land backwards, so a stack comes down together.
+    if ( gravity_ == Dir::Up || gravity_ == Dir::Down ) {
+        for ( int j = 1; j < h_ - 1; ++j )
+            for ( int x = 1; x < w_ - 1; ++x ) update( x, gravity_ == Dir::Up ? j : h_ - 1 - j );
+    } else {
+        for ( int i = 1; i < w_ - 1; ++i )
+            for ( int y = 1; y < h_ - 1; ++y ) update( gravity_ == Dir::Left ? i : w_ - 1 - i, y );
     }
+}
+
+void Game::update( int x, int y ) {
+    auto& c = cell( x, y );
+    if ( done_[std::size_t( y * MAX_W + x )] == now_ ) return;
+
+    if ( c.kind == Kind::Blast ) {
+        if ( --c.timer == 0 ) {
+            const Kind next = c.next;
+            c = {};
+            c.kind = next;
+        }
+        return;
+    }
+
+    if ( c.timer && --c.timer == 0 ) { explode( x, y ); return; }
+    if ( falls( c.kind ) && !( c.kind == Kind::Barrel && c.timer ) ) drop( x, y );
+    else if ( creature( c.kind ) && !c.timer ) walk( x, y );
 }
 
 bool Game::possible() const {
@@ -341,6 +406,7 @@ uint64_t Game::signature() const {
 
     mix( uint64_t( px_ * 64 + py_ ) );
     mix( uint64_t( gold_ * 64 + dynamite_ ) );
+    mix( uint64_t( keys_ * 16 + int( gravity_ ) * 2 + heavy_ ) );
     mix( uint64_t( fuse_ * 8 + busy_ * 4 + lean_ + ( now_ % 2 ) * 1024 ) );
 
     for ( int y = 1; y < h_ - 1; ++y )

@@ -20,9 +20,10 @@ const server = http.createServer((req, res) => {
     const browser = await (process.env.BROWSER === "webkit" ? webkit : chromium).launch();
 
     async function open(options) {
-        const context = await browser.newContext(options), page = await context.newPage(), errors = [];
+        const {before, ...rest} = options, context = await browser.newContext(rest), page = await context.newPage(), errors = [];
         page.on("pageerror", e => errors.push(e.message));
         page.on("console", m => { if (m.type() === "error" && !/favicon|404/.test(m.text())) errors.push(m.text()); });
+        if (before) await page.addInitScript(before);
         await page.goto(url);
         await page.waitForFunction(() => casibari.state()?.ready, null, {timeout: 25000});
         await page.waitForTimeout(400);
@@ -57,7 +58,7 @@ const server = http.createServer((req, res) => {
         const box = await phone.page.locator("#screen").boundingBox();
         assert.ok(box.x >= 0 && box.x + box.width <= 391, "the picture fits the phone");
         const at = (x, y) => ({x: box.x + x * box.width / 1280, y: box.y + y * box.height / 720});
-        const tap = at(620, 160);
+        const tap = at(620, 200);
         await phone.page.touchscreen.tap(tap.x, tap.y);
         await phone.page.waitForFunction(() => casibari.state().view === 1);
 
@@ -73,6 +74,14 @@ const server = http.createServer((req, res) => {
         assert.ok(last.y > first.y + 1, "dragging down walks down");
         await phone.page.screenshot({path: path.join(root, "../web-phone.png")});
         assert.deepEqual(phone.errors, []);
+        // Best times of the first version, which had room for 24 fields.
+        const old = await open({viewport: {width: 1280, height: 720}, before: () => {
+            const bytes = new Uint8Array(100);
+            bytes.set([67, 83, 66, 49, 77]);
+            localStorage.setItem("pocketos.casibari.save.v1", btoa(String.fromCharCode(...bytes)));
+        }});
+        assert.equal((await old.state()).best, 77, "an old save still counts");
+        assert.deepEqual(old.errors, []);
         console.log("CASIBARI browser: passed,", fps, "pictures a second");
     } finally {
         await browser.close();

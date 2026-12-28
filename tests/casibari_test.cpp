@@ -18,6 +18,7 @@ using namespace casibari;
 
 namespace {
 
+constexpr char LETTERS[] = " .O*#%X@cwbdB<>^v!8624gkD";
 int failures = 0, checks = 0;
 
 void check( bool good, const char* what, int line ) {
@@ -58,7 +59,7 @@ struct Field {
         int y = 1;
         for ( const char* row : rows ) {
             for ( int x = 0; row[x]; ++x ) {
-                const char seen = " .O*#%X@cwbdB<>^v!"[int( game.at( x + 1, y ).kind )];
+                const char seen = LETTERS[int( game.at( x + 1, y ).kind )];
                 if ( seen != row[x] ) return false;
             }
             ++y;
@@ -168,6 +169,43 @@ void promises() {
     CHECK( "12: closed without gold", Field( { "%%%%%", "%@X*%", "%%%%%" } ).play( "RR" ).game.status() == Status::Playing );
     CHECK( "12: open with enough", Field( { "%%%%%", "%@*X%", "%%%%%" } ).play( "RR" ).game.status() == Status::Won );
 
+    // The compass stones are the arrows of a number pad: 8 up, 6 right, 2 down, 4 left.
+    Field up( { "%%%%%", "%  .%", "%O..%", "%@8.%", "%%%%%" } );
+    CHECK( "15: down until the stone is taken", up.game.gravity() == Dir::Down );
+    CHECK( "15: the stone is used up", up.play( "R" ).shows( { "  .", "O..", " @." } ) && up.game.gravity() == Dir::Up );
+    CHECK( "15: rocks fall up", up.play( "-" ).shows( { "O .", " ..", " @." } ) );
+    CHECK( "15: to the left", Field( { "%%%%%%", "%.  O%", "%@4..%", "%%%%%%" } ).play( "R---" ).shows( { ".O  ", " @.." } ) );
+    CHECK( "15: to the right", Field( { "%%%%%%", "%O  .%", "%.6@.%", "%%%%%%" } ).play( "L---" ).shows( { "  O.", ".@ ." } ) );
+    CHECK( "15: and back down", Field( { "%%%%", "%O.%", "% .%", "%82%", "% @%", "%%%%" } ).play( "ULRR" ).game.gravity() == Dir::Up );
+    CHECK( "15: a rock from the side kills", Field( { "%%%%%%", "%@4 O%", "%....%", "%%%%%%" } ).play( "R----" ).game.status() == Status::Dead );
+    CHECK( "15: sideways a rock rolls off a rock", Field( { "%%%%%%", "%.O O%", "%.   %", "%.4@.%", "%%%%%%" } ).play( "L--------" ).shows( { ".O  ", ".O  " } ) );
+    CHECK( "15: a barrel bursts on the ceiling", Field( { "%%%%%%", "%  ..%", "%b...%", "%..8@%", "%%%%%%" } ).play( "L----" ).events & Boom );
+
+    CHECK( "16: down: pushed sideways", Field( { "%%%%%", "%@O %", "%...%", "%%%%%" } ).play( "RR" ).shows( { " @O" } ) );
+    Field across( { "%%%%", "%@4%", "%O.%", "% .%", "%%%%" } );
+    CHECK( "16: left: pushed down", across.play( "RLDD" ).shows( { "  ", "@.", "O." } ) );
+    CHECK( "16: left: not along the fall", Field( { "%%%%%%", "%4@..%", "%.O .%", "%%%%%%" } ).play( "LDRRR" ).shows( { "  ..", "@O ." } ) );
+
+    Field boots( { "%%%%%", "%@g.%", "%.  %", "%.  %", "%%%%%" } );
+    CHECK( "17: light: walking on air", Field( { "%%%%%", "%@  %", "%   %", "%%%%%" } ).play( "RR--" ).shows( { "  @", "   " } ) );
+    CHECK( "17: boots: one place a tick", boots.play( "R-" ).shows( { "  .", ".@ ", ".  " } ) && boots.game.heavy() );
+    CHECK( "17: down to the ground, unhurt", boots.play( "---" ).shows( { "  .", ".  ", ".@ " } ) && boots.game.status() == Status::Playing );
+    CHECK( "17: a second pair: light again", Field( { "%%%%%%", "%@gg.%", "%..  %", "%%%%%%" } ).play( "RR--" ).shows( { "  @.", "..  " } ) );
+    CHECK( "17: up when the rocks fall up", Field( { "%%%%%", "%  .%", "%  .%", "%@g8%", "%%%%%" } ).play( "RRLL---" ).shows( { " @.", "  .", "   " } ) );
+
+    CHECK( "18: not up through the air", Field( { "%%%%", "% .%", "% .%", "%g@%", "%%%%" } ).play( "LUU" ).shows( { " .", " .", "@ " } ) );
+    CHECK( "18: up through the green", Field( { "%%%%", "%..%", "%..%", "%g@%", "%%%%" } ).play( "LUU" ).shows( { "@.", " .", "  " } ) );
+    CHECK( "18: and down again after it", Field( { "%%%%", "%..%", "%..%", "%g@%", "%%%%" } ).play( "LUU--" ).shows( { " .", " .", "@ " } ) );
+    CHECK( "18: hold on sideways", Field( { "%%%%%", "%@g.%", "%.  %", "%%%%%" } ).play( "RR" ).shows( { "  @", ".  " } ) );
+
+    CHECK( "18: a gate the wrong way is no hold", Field( { "%%%%%", "%@g<%", "%. .%", "%%%%%" } ).play( "RR" ).shows( { "  <", ".@." } ) );
+
+    Field lock( { "%%%%%%", "%@kDD%", "%%%%%%" } );
+    CHECK( "19: open with a key", lock.play( "RR" ).shows( { "  @D" } ) );
+    CHECK( "19: one key, one lock", lock.play( "RR" ).shows( { "  @D" } ) && lock.game.keys() == 0 );
+    CHECK( "19: closed without", Field( { "%%%%", "%@D%", "%%%%" } ).play( "RR" ).shows( { "@D" } ) );
+    CHECK( "19: a blast leaves it shut", Field( { "%%%%%%%", "%b..#@%", "% D.#.%", "%%%%%%%" } ).play( "--------" ).shows( { "  .#@", " D.#." } ) );
+
     CHECK( "13: enough gold left", Field( { "%%%%%", "%@*X%", "%%%%%" } ).game.possible() );
     CHECK( "13: too little gold", !Field( { "%%%%%", "%@*X%", "%%%%%" }, 2 ).game.possible() );
     CHECK( "13: a glow counts as nine", Field( { "%%%%%", "%@%w%", "%%%%%" }, 9 ).game.possible() );
@@ -197,7 +235,7 @@ void drawings() {
 
             for ( std::size_t y = 0; y < rows.size(); ++y )
                 for ( std::size_t x = 0; x < rows[y].size(); ++x ) {
-                    char letter = " .O*#%X@cwbdB<>^v!"[int( game.at( int( x ) + 1, int( y ) + 1 ).kind )];
+                    char letter = LETTERS[int( game.at( int( x ) + 1, int( y ) + 1 ).kind )];
                     if ( letter == 'X' && game.exit_open() ) letter = 'E';
                     CHECK( frame.caption, letter == rows[y][x] );
                 }
@@ -218,8 +256,14 @@ void every_field() {
         for ( int i = 0; i < 400; ++i ) idle.tick( {} );
         CHECK( LEVELS[n].name, idle.status() == Status::Playing && idle.possible() );
 
-        for ( const char* p = CASIBARI_WALKS[n]; *p; ++p ) game.tick( input_of( *p ) );
+        uint32_t events = 0;
+        for ( const char* p = CASIBARI_WALKS[n]; *p; ++p ) { game.tick( input_of( *p ) ); events |= game.events(); }
         CHECK( LEVELS[n].name, game.status() == Status::Won );
+
+        // Each page of the menu is about its own rule; the last one mixes them.
+        static constexpr uint32_t THEME[5] = { 0, Turn, Weight, Unlock, 0 };
+        const uint32_t theme = THEME[n / 12 % 5];
+        CHECK( LEVELS[n].name, ( events & theme ) == theme );
     }
 }
 

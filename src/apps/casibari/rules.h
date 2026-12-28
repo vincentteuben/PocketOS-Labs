@@ -30,7 +30,10 @@ enum class Kind : uint8_t {
     Dynamite,   // to pick up
     Bomb,       // placed dynamite with a burning fuse
     GateLeft, GateRight, GateUp, GateDown,
-    Blast
+    Blast,
+    CompassUp, CompassRight, CompassDown, CompassLeft,  // from now on rocks fall that way
+    Boots,      // the hero falls as well; a second pair undoes it
+    Key, Door
 };
 
 enum class Dir : uint8_t { None, Up, Right, Down, Left };
@@ -63,7 +66,7 @@ struct Input {
 
 enum Event : uint32_t {
     Munch = 1, Coin = 2, Thud = 4, Push = 8, Boom = 16, Died = 32, Won = 64,
-    ExitOpen = 128, PickUp = 256, FuseLit = 512, Hop = 1024, Clink = 2048
+    ExitOpen = 128, PickUp = 256, FuseLit = 512, Hop = 1024, Clink = 2048, Turn = 4096, Weight = 8192, Unlock = 16384
 };
 
 enum class Status : uint8_t { Playing, Dead, Won };
@@ -81,6 +84,9 @@ public:
     int gold() const { return gold_; }
     int needed() const { return needed_; }
     int dynamite() const { return dynamite_; }
+    int keys() const { return keys_; }
+    Dir gravity() const { return gravity_; }
+    bool heavy() const { return heavy_; }
     int player_x() const { return px_; }
     int player_y() const { return py_; }
     Dir facing() const { return facing_; }
@@ -101,13 +107,17 @@ private:
     void drop( int x, int y );
     void walk( int x, int y );
     bool take( int x, int y );
+    bool free( int x, int y ) const;
+    bool offers( Dir d ) const;
+    void update( int x, int y );
 
     std::array<Cell, std::size_t( MAX_W * MAX_H )> cells_{};
     std::array<uint16_t, std::size_t( MAX_W * MAX_H )> done_{};
     int w_ = 0, h_ = 0, px_ = 0, py_ = 0;
-    int gold_ = 0, needed_ = 0, dynamite_ = 0, fuse_ = 0;
+    int gold_ = 0, needed_ = 0, dynamite_ = 0, fuse_ = 0, keys_ = 0;
     int lean_ = 0, busy_ = 0;
-    Dir facing_ = Dir::Right, lean_dir_ = Dir::None;
+    Dir facing_ = Dir::Right, lean_dir_ = Dir::None, gravity_ = Dir::Down;
+    bool heavy_ = false;
     Status status_ = Status::Playing;
     uint16_t now_ = 0;
     uint32_t events_ = 0;

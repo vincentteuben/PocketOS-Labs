@@ -86,7 +86,7 @@ int main( int argc, char** argv ) {
     check( loudest > 3000, "there is sound" );
     run( 900 );
     picture( "won" );
-    check( save_size() == 100 && casibari::best_ticks( 0 ) > 0, "the best time is saved" );
+    check( save_size() == 484 && casibari::best_ticks( 0 ) > 0, "the best time is saved" );
 
     press( Key::Primary );
     run( 100 );
@@ -107,14 +107,14 @@ int main( int argc, char** argv ) {
     tap( 1220, 20 );
     check( casibari::view() == View::Menu, "the other button opens the menu" );
 
-    tap( 900, 600 );
+    tap( 860, 550 );
     check( casibari::view() == View::Play && casibari::level() == 10, "tapping a field opens it" );
     run( 500 );
     picture( "big" );
 
     // Field nine with dynamite, up to the first blast.
     press( Key::Secondary ); run( 100 );
-    tap( 1100, 420 );
+    tap( 1100, 440 );
     check( casibari::level() == 8, "field nine" );
     bool blast = false;
     int last = 0;
@@ -135,7 +135,7 @@ int main( int argc, char** argv ) {
 
     // Under the falling stones of field two, standing still.
     press( Key::Secondary ); run( 100 );
-    tap( 900, 160 );
+    tap( 860, 200 );
     check( casibari::level() == 1, "field two" );
     for ( int i = 0; i < 60 && casibari::game().status() == Status::Playing; ++i ) {
         axes( i % 9 < 6 ? 1.f : 0.f, i % 9 < 6 ? 0.f : 1.f, 0, 0 );
@@ -144,6 +144,24 @@ int main( int argc, char** argv ) {
         run( 240 );
     }
     if ( casibari::game().status() == Status::Dead ) { run( 1300 ); picture( "dead" ); }
+
+    // One field of every other page: open it by its tab, play it, look at it.
+    for ( const int n : { 12, 25, 37, 57 } ) {
+        press( Key::Secondary ); run( 100 );
+        tap( 560 + n / 12 * 150, 120 );
+        check( casibari::selected() / 12 == n / 12, "a tab turns the page" );
+        if ( n == 12 ) picture( "page" );
+        tap( 600 + n % 3 * 253, 200 + n % 12 / 3 * 116 );
+        check( casibari::view() == View::Play && casibari::level() == n, "the field opens" );
+        press( Key::Reset ); run( 48 );     // the walk starts at tick zero
+        const std::string path = CASIBARI_WALKS[n];
+        const int half = int( path.size() ) * 2 / 3;
+        walk( path.c_str(), half );
+        picture( ( "field" + std::to_string( n + 1 ) ).c_str() );
+        walk( path.c_str() + casibari::game().now() );
+        check( casibari::game().status() == Status::Won, "keys play it to the end" );
+        run( 600 );
+    }
 
     std::printf( "CASIBARI app: %d checks, %d failed\n", checks, failures );
     return failures ? 1 : 0;

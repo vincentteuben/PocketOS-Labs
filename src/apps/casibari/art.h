@@ -35,6 +35,7 @@ struct Art {
 
     Sprite bush[2][16];         // a bit per open side: up 1, right 2, down 4, left 8
     Sprite rock[8], gold[4], brick[2], steel[2], exit[2], gate[4];
+    Sprite compass[4], boots, key, door;    // compass: Up Right Down Left
     Sprite player[4][4];        // Up Right Down Left, then the mouth
     Sprite crab[2], glow[4], barrel[2], dynamite, bomb[2], shadow;
     Sprite blast[6];

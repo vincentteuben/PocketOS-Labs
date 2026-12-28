@@ -61,6 +61,30 @@ constexpr Card CARDS[] = {
         { "", "pak het op", { "@d.....", "#######" } },
         { "RBRRRR", "leg het neer en ren", { " B   @.", "#######" } },
         { "-----------", "boem", { "!!!  @.", "!!!####" } } } },
+    { "15", "Een kompassteen draait het vallen om", 1, {
+        { "", "de pijl wijst omhoog", { "  ..", "  ..", "O...", "@8.." } },
+        { "R-", "pak hem", { "  ..", "O ..", " ...", " @.." } },
+        { "-", "de kei valt omhoog", { "O ..", "  ..", " ...", " @.." } } } },
+    { "15", "Ook opzij", 1, {
+        { "", "de pijl wijst naar links", { ".  O", "@4.." } },
+        { "R-", "de kei rolt weg", { ". O ", " @.." } },
+        { "-", "tot het groen", { ".O  ", " @.." } } } },
+    { "16", "Duwen kan alleen dwars", 1, {
+        { "", "de pijl wijst links", { "@4.", "O..", " .." } },
+        { "RLD", "leun omlaag", { "@ .", "O..", " .." } },
+        { "D", "hij schuift omlaag", { "  .", "@..", "O.." } } } },
+    { "17", "Met zware laarzen val je zelf", 1, {
+        { "", "laarzen boven een gat", { "@g.", ".  ", ".  " } },
+        { "R-", "je valt", { "  .", ".@ ", ".  " } },
+        { "-", "en landt heel", { "  .", ".  ", ".@ " } } } },
+    { "18", "Klimmen doe je door te eten", 1, {
+        { "", "zwaar, met groen erboven", { ". .", ". .", "g@." } },
+        { "LUU", "happend omhoog", { "@ .", "  .", "  ." } },
+        { "--", "en weer naar beneden", { "  .", "  .", "@ ." } } } },
+    { "19", "Een sleutel opent een slot", 1, {
+        { "", "sleutel en slot", { "@kD*", "####" } },
+        { "R", "sleutel gepakt", { " @D*", "####" } },
+        { "RR", "slot open", { "   @", "####" } } } },
     { "12", "De poort opent bij genoeg goud", 1, {
         { "", "de poort is dicht", { "@*X", "###" } },
         { "R", "genoeg goud: open", { " @E", "###" } },

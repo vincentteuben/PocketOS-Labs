@@ -11,7 +11,7 @@
 namespace casibari_host {
 
 constexpr int WIDTH = 1280, HEIGHT = 720;
-constexpr std::size_t BLOCK = 256, SAVE_CAPACITY = 256;
+constexpr std::size_t BLOCK = 256, SAVE_CAPACITY = 512;
 
 enum class Key : unsigned { Primary, Secondary, Reset };
 

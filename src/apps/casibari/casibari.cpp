@@ -38,8 +38,14 @@ struct Box {
 struct Speck { float x, y, vx, vy; int life, total, radius; uint16_t color; float gravity; };
 
 // Version, then the best number of ticks for every field; zero is not done yet.
-struct Save { char tag[4] = { 'C', 'S', 'B', '1' }; uint32_t best[24] = {}; } save;
-static_assert( LEVEL_COUNT <= 24, "The save file has room for 24 fields" );
+// The first version had room for 24 fields and is still read.
+struct Save { char tag[4] = { 'C', 'S', 'B', '2' }; uint32_t best[120] = {}; } save;
+struct OldSave { char tag[4]; uint32_t best[24]; };
+static_assert( LEVEL_COUNT <= 120, "The save file has room for 120 fields" );
+
+constexpr int PAGE = 12, PAGES = ( LEVEL_COUNT + PAGE - 1 ) / PAGE;
+constexpr const char* PAGE_NAMES[] = { "Casibari", "Kompas", "Laarzen", "Sleutels", "Alles" };
+static_assert( PAGES == int( sizeof( PAGE_NAMES ) / sizeof( PAGE_NAMES[0] ) ), "Every page has a name" );
 
 Art art;
 Sound sound;
@@ -48,7 +54,8 @@ View screen = View::Menu;
 int current = 0, choice = 0;
 bool record = false, streaming = false;
 
-uint32_t tick_at = 0, frame_at = 0, ended_at = 0, started_at = 0, clock_now = 0;
+uint32_t tick_at = 0, frame_at = 0, ended_at = 0, started_at = 0, clock_now = 0, news_at = 0;
+const char* news = nullptr;
 float camera_x = 0, camera_y = 0, shake = 0;
 std::vector<Speck> specks;
 
@@ -71,9 +78,13 @@ float rnd() {
 Box restart_box( int w ) { return { w - 232, 3, 112, BAR - 6 }; }
 Box menu_box( int w ) { return { w - 114, 3, 108, BAR - 6 }; }
 Box bomb_box( int w, int h ) { return { w - 150, h - 170, 116, 116 }; }
+Box page_box( int page, int w ) {
+    const int bw = ( w - 520 ) / PAGES - 10;
+    return { 500 + page * ( bw + 10 ), 98, bw, 46 };
+}
 Box level_box( int n, int w, int h ) {
-    const int bw = ( w - 520 ) / 3 - 14, bh = ( h - 200 ) / 4 - 14;
-    return { 500 + n % 3 * ( bw + 14 ), 104 + n / 3 * ( bh + 14 ), bw, bh };
+    const int bw = ( w - 520 ) / 3 - 14, bh = ( h - 254 ) / 4 - 14, place = n % PAGE;
+    return { 500 + place % 3 * ( bw + 14 ), 158 + place / 3 * ( bh + 14 ), bw, bh };
 }
 
 void open_level( PocketOSAppContext& c, int n ) {
@@ -85,6 +96,7 @@ void open_level( PocketOSAppContext& c, int n ) {
     record = false;
     tick_at = started_at = c.millis();
     ended_at = 0;
+    news = nullptr;
     camera_x = camera_y = -1;
     shake = 0;
     specks.clear();
@@ -139,6 +151,19 @@ void step_game( PocketOSAppContext& c ) {
     if ( e & Coin ) { sound.play( Sfx::Coin ); burst( hx, hy, 12, 150, 0xFF10, 450, 2, 60 ); }
     if ( e & PickUp ) sound.play( Sfx::PickUp );
     if ( e & Push ) sound.play( Sfx::Push );
+    if ( e & Unlock ) sound.play( Sfx::Unlock );
+    if ( e & Turn ) {
+        static constexpr const char* NEWS[4] = { "Alles valt nu omhoog!", "Alles valt nu naar rechts!", "Alles valt nu omlaag.", "Alles valt nu naar links!" };
+        sound.play( Sfx::Turn );
+        shake = std::max( shake, 5.f );
+        news = NEWS[int( field.gravity() ) - 1];
+        news_at = c.millis();
+    }
+    if ( e & Weight ) {
+        sound.play( Sfx::Weight );
+        news = field.heavy() ? "Zware laarzen: jij valt nu ook." : "Je bent weer licht.";
+        news_at = c.millis();
+    }
     if ( e & Hop ) sound.play( Sfx::Hop );
     if ( e & FuseLit ) sound.play( Sfx::Fuse );
     if ( e & Thud ) { sound.play( Sfx::Thud ); shake = std::max( shake, 1.5f ); }
@@ -185,6 +210,11 @@ const Sprite* picture( const Cell& cell, int x, int y, uint32_t now ) {
     case Kind::Bomb: return &art.bomb[now / 90 % 2];
     case Kind::GateLeft: case Kind::GateRight: case Kind::GateUp: case Kind::GateDown:
         return &art.gate[int( cell.kind ) - int( Kind::GateLeft )];
+    case Kind::CompassUp: case Kind::CompassRight: case Kind::CompassDown: case Kind::CompassLeft:
+        return &art.compass[int( cell.kind ) - int( Kind::CompassUp )];
+    case Kind::Boots: return &art.boots;
+    case Kind::Key: return &art.key;
+    case Kind::Door: return &art.door;
     default: return nullptr;
     }
 }
@@ -279,6 +309,9 @@ bool render_play( void* user, uint16_t* pixels ) {
     const Canvas bar{ pixels, to.w, BAR + 6, 0 };
     bar.draw( art.gold[0], 398, -4 );
     if ( field.dynamite() ) bar.draw( art.dynamite, 590, -4 );
+    if ( field.keys() ) bar.draw( art.key, 846, -4 );
+    if ( field.heavy() ) bar.draw( art.boots, 992, -4 );
+    if ( field.gravity() != Dir::Down ) bar.draw( art.compass[int( field.gravity() ) - 1], 938, -4 );
 
     if ( field.dynamite() && field.status() == Status::Playing ) {
         const Box b = bomb_box( to.w, to.h );
@@ -328,6 +361,11 @@ void draw_play( PocketOSAppContext& c ) {
         c.text_at_height( 642, 9, NORMAL, 26, WHITE, line );
     }
 
+    if ( field.keys() ) {
+        std::snprintf( line, sizeof( line ), "%d", field.keys() );
+        c.text_at_height( 902, 9, NORMAL, 26, WHITE, line );
+    }
+
     const int seconds = field.now() * TICK_MS / 1000;
     std::snprintf( line, sizeof( line ), "%d:%02d", seconds / 60, seconds % 60 );
     c.text_at_height( 760, 9, NORMAL, 26, SOFT, line );
@@ -345,13 +383,16 @@ void draw_play( PocketOSAppContext& c ) {
 
     const auto banner = [&]( const char* words, uint16_t color ) {
         const int w = c.text_width_at_height( words, NORMAL, 28 ) + 48;
-        const Box b{ ( c.width() - w ) / 2, c.height() - 74, w, 50 };
+        // Never over the hero.
+        const bool low = field.player_y() * TILE - int( camera_y ) > c.height() * 2 / 3 - BAR;
+        const Box b{ ( c.width() - w ) / 2, low ? BAR + 24 : c.height() - 74, w, 50 };
         c.ui_round_rect( b.x, b.y, b.w, b.h, 14, PANEL );
         label( c, b, words, color, 28 );
     };
 
     if ( field.status() == Status::Playing ) {
         if ( !field.possible() ) banner( "Er is te weinig goud over. Tik op Opnieuw of druk op R.", GOLD_TEXT );
+        else if ( news && clock_now - news_at < 2500 ) banner( news, 0xD5FF );
         else if ( field.exit_open() && field.now() % 40 < 30 ) banner( "Genoeg goud! Ga naar de poort.", 0x9FF3 );
         else if ( clock_now - started_at < TIP_MS ) banner( level.tip, WHITE );
         return;
@@ -388,21 +429,28 @@ void draw_menu( PocketOSAppContext& c ) {
     std::snprintf( line, sizeof( line ), "Kies een veld. Gehaald: %d van %d", done, LEVEL_COUNT );
     c.text_at_height( 502, 58, NORMAL, 28, WHITE, line );
 
-    for ( int n = 0; n < LEVEL_COUNT; ++n ) {
+    const int page = choice / PAGE;
+    for ( int p = 0; p < PAGES; ++p ) {
+        const Box b = page_box( p, c.width() );
+        c.ui_round_rect( b.x, b.y, b.w, b.h, 12, p == page ? 0xFE8A : BUTTON );
+        label( c, b, PAGE_NAMES[p], p == page ? 0x2104 : WHITE, 24 );
+    }
+
+    for ( int n = page * PAGE; n < std::min( LEVEL_COUNT, ( page + 1 ) * PAGE ); ++n ) {
         const Box b = level_box( n, c.width(), c.height() );
         const bool active = n == choice;
         if ( active ) c.ui_round_rect( b.x - 4, b.y - 4, b.w + 8, b.h + 8, 18, 0xFE8A );
         c.ui_round_rect( b.x, b.y, b.w, b.h, 15, active ? 0x4A2D : PANEL );
 
         std::snprintf( line, sizeof( line ), "%d", n + 1 );
-        c.text_at_height( b.x + 16, b.y + 14, NORMAL, 40, active ? WHITE : SOFT, line );
-        c.text_at_height( b.x + 16, b.y + b.h - 42, NORMAL, 24, WHITE, LEVELS[n].name );
+        c.text_at_height( b.x + 16, b.y + 10, NORMAL, 40, active ? WHITE : SOFT, line );
+        c.text_at_height( b.x + 16, b.y + b.h - 36, NORMAL, 24, WHITE, LEVELS[n].name );
 
         if ( save.best[n] ) {
             const uint32_t s = save.best[n] * TICK_MS / 1000;
             std::snprintf( line, sizeof( line ), "%u:%02u", unsigned( s / 60 ), unsigned( s % 60 ) );
             const int w = c.text_width_at_height( line, NORMAL, 26 );
-            c.text_at_height( b.x + b.w - w - 16, b.y + 20, NORMAL, 26, 0x9FF3, line );
+            c.text_at_height( b.x + b.w - w - 16, b.y + 16, NORMAL, 26, 0x9FF3, line );
         }
     }
 }
@@ -460,8 +508,12 @@ void update_menu( PocketOSAppContext& c ) {
     else if ( menu_released ) {
         menu_released = false;
         const auto s = step_of( d );
-        const int next = choice + s.x + s.y * 3;
-        if ( next >= 0 && next < LEVEL_COUNT ) { choice = next; sound.play( Sfx::Select ); }
+
+        // Past the side of a page comes the next page, on the same row.
+        const int column = choice % 3 + s.x, row = choice % PAGE / 3 + s.y;
+        const int turn = column < 0 ? -1 : column > 2 ? 1 : 0;
+        const int next = ( choice / PAGE + turn ) * PAGE + row * 3 + ( column + 3 ) % 3;
+        if ( row >= 0 && row < PAGE / 3 && next >= 0 && next < LEVEL_COUNT ) { choice = next; sound.play( Sfx::Select ); }
     }
 
     if ( pressed( c, "primary_count", primary ) ) open_level( c, choice );
@@ -512,9 +564,11 @@ void init( PocketOSAppContext& c ) {
 
     Save stored;
     std::size_t size = 0;
-    if ( c.read_file( SAVE_PATH, &stored, sizeof( stored ), size ) && size == sizeof( stored ) &&
-        std::memcmp( stored.tag, save.tag, sizeof( save.tag ) ) == 0 )
-        save = stored;
+    if ( c.read_file( SAVE_PATH, &stored, sizeof( stored ), size ) ) {
+        if ( size == sizeof( Save ) && std::memcmp( stored.tag, "CSB2", 4 ) == 0 ) save = stored;
+        else if ( size == sizeof( OldSave ) && std::memcmp( stored.tag, "CSB1", 4 ) == 0 )
+            std::copy_n( stored.best, 24, save.best );
+    }
 
     streaming = c.stream_pcm( []( void*, int16_t* out, std::size_t frames ) { sound.render( out, frames ); }, nullptr );
     primary = uint32_t( c.service_int( "INPUT", "primary_count" ) );
@@ -543,6 +597,14 @@ void update( PocketOSAppContext& c ) {
 
     if ( screen == View::Menu ) { draw_menu( c ); c.invalidate(); return; }
 
+    // Dust drifts the way things fall, as a reminder.
+    if ( field.gravity() != Dir::Down && specks.size() < 400 ) {
+        const auto s = step_of( field.gravity() );
+        const float speed = 90 + rnd() * 120;
+        specks.push_back( { camera_x + rnd() * float( c.width() ), camera_y + rnd() * float( c.height() ),
+            float( s.x ) * speed, float( s.y ) * speed, 1100, 1100, 2, 0xBD5F, 0 } );
+    }
+
     for ( auto& s : specks ) {
         s.life -= int( dt * 1000 );
         s.x += s.vx * dt;
@@ -561,7 +623,11 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     if ( e.type != PocketOSEventType::Tap ) return screen == View::Play;
 
     if ( screen == View::Menu ) {
-        for ( int n = 0; n < LEVEL_COUNT; ++n )
+        for ( int p = 0; p < PAGES; ++p )
+            if ( page_box( p, c.width() ).holds( e.x, e.y ) ) { choice = p * PAGE; sound.play( Sfx::Select ); return true; }
+
+        const int first = choice / PAGE * PAGE;
+        for ( int n = first; n < std::min( LEVEL_COUNT, first + PAGE ); ++n )
             if ( level_box( n, c.width(), c.height() ).holds( e.x, e.y ) ) { open_level( c, n ); return true; }
         return false;
     }

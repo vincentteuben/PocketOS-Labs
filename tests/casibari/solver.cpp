@@ -4,16 +4,18 @@
 //  Finds a walk through every field with the real rules and writes them down as
 //  tests/casibari/solutions.h. It looks for the nearest gold, again and again,
 //  and starts over with another order when it gets stuck. A walk it finds is a
-//  proof; not finding one proves nothing.
+//  proof; not finding one proves nothing. A walk that still works is kept.
 //
 
 // Includes
 #include "../../src/apps/casibari/levels.h"
 #include "../../src/apps/casibari/rules.h"
+#include "solutions.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <queue>
 #include <random>
@@ -27,7 +29,7 @@ using namespace casibari;
 namespace {
 
 constexpr char LETTERS[] = "-URDLB";
-constexpr std::size_t MAX_SEEN = 700000;
+constexpr std::size_t MAX_SEEN = 120000, QUICK = 25000;
 
 struct Trace { int parent; char letter; };
 struct Node { Game game; int trace; };
@@ -42,7 +44,7 @@ Input input_of( char letter ) {
 using Map = std::vector<int>;
 
 // Rough walking distance to anything worth having, or to an open exit.
-Map distances( const Game& g ) {
+Map distances( const Game& g, bool switches ) {
     Map map( std::size_t( MAX_W * MAX_H ), 9999 );
     std::queue<std::pair<int, int>> open;
 
@@ -52,13 +54,15 @@ Map distances( const Game& g ) {
     };
     const auto cost = [&]( int x, int y ) {
         const Kind k = g.at( x, y ).kind;
-        return k == Kind::Steel ? 9999 : k == Kind::Brick ? 9 : k == Kind::Rock || k == Kind::Barrel ? 4 : 1;
+        return k == Kind::Steel || ( k == Kind::Door && !g.keys() ) ? 9999 : k == Kind::Brick ? 9 : k == Kind::Rock || k == Kind::Barrel ? 4 : 1;
     };
 
     for ( int y = 0; y < g.height(); ++y )
         for ( int x = 0; x < g.width(); ++x ) {
             const Kind k = g.at( x, y ).kind;
-            if ( g.exit_open() ? k == Kind::Exit : k == Kind::Gold || k == Kind::Dynamite || k == Kind::Glow ) reach( x, y, 0 );
+            const bool turns = ( k >= Kind::CompassUp && k <= Kind::Boots ) || k == Kind::Key;
+            if ( switches && turns ) reach( x, y, 0 );
+            else if ( g.exit_open() ? k == Kind::Exit : k == Kind::Gold || k == Kind::Dynamite || k == Kind::Glow ) reach( x, y, 0 );
         }
 
     while ( !open.empty() ) {
@@ -102,7 +106,7 @@ int reachable( const Game& g ) {
         open.pop_back();
         const Kind k = g.at( x, y ).kind;
         auto& mark = seen[std::size_t( y * MAX_W + x )];
-        if ( mark || k == Kind::Steel || k == Kind::Brick ) continue;
+        if ( mark || k == Kind::Steel || k == Kind::Brick || k == Kind::Door ) continue;
         mark = 1;
         gold += k == Kind::Gold;
         for ( int n = 1; n < 5; ++n ) open.push_back( { x + step_of( Dir( n ) ).x, y + step_of( Dir( n ) ).y } );
@@ -112,10 +116,11 @@ int reachable( const Game& g ) {
 }
 
 // Walks to the next piece of gold or dynamite, or to the exit once that is open.
-bool advance( Game& game, std::string& walk, std::mt19937& random ) {
+// With switches also to a compass stone, boots or a key.
+bool advance( Game& game, std::string& walk, std::mt19937& random, bool switches, std::size_t limit ) {
     std::vector<Trace> traces{ { -1, 0 } };
     std::unordered_set<uint64_t> seen{ game.signature() };
-    const Map map = distances( game );
+    const Map map = distances( game, switches );
     const int in_reach = reachable( game );
     const int gold = game.gold(), dynamite = game.dynamite();
     std::string letters = LETTERS;
@@ -126,7 +131,7 @@ bool advance( Game& game, std::string& walk, std::mt19937& random ) {
     std::priority_queue<Entry, std::vector<Entry>, decltype( later )> open( later );
     open.push( { 0, 0, std::make_shared<const Node>( Node{ game, 0 } ) } );
 
-    while ( !open.empty() && seen.size() < MAX_SEEN ) {
+    while ( !open.empty() && seen.size() < limit ) {
         const Entry entry = open.top();
         open.pop();
         std::shuffle( letters.begin(), letters.end(), random );
@@ -146,7 +151,9 @@ bool advance( Game& game, std::string& walk, std::mt19937& random ) {
             // A blast that opens a vault is progress as well.
             const bool opened = dynamite && g.dynamite() < dynamite && !burning( g ) && reachable( g ) > in_reach;
 
-            if ( g.status() == Status::Won || opened || ( !game.exit_open() && ( g.gold() > gold || g.dynamite() > dynamite ) && !g.fuse() ) ) {
+            const bool turned = switches && ( g.events() & ( Turn | Weight ) || g.keys() > game.keys() );
+
+            if ( g.status() == Status::Won || opened || turned || ( !game.exit_open() && ( g.gold() > gold || g.dynamite() > dynamite ) && !g.fuse() ) ) {
                 std::string part;
                 for ( int t = here; t > 0; t = traces[std::size_t( t )].parent ) part += traces[std::size_t( t )].letter;
                 std::reverse( part.begin(), part.end() );
@@ -163,7 +170,17 @@ bool advance( Game& game, std::string& walk, std::mt19937& random ) {
     return false;
 }
 
+bool wins( const Level& level, const char* walk ) {
+    Game game;
+    if ( !game.load( level.field, level.rows, level.needed ) ) return false;
+    for ( ; *walk; ++walk ) game.tick( input_of( *walk ) );
+    return game.status() == Status::Won;
+}
+
+// Zero tries is a quick look, for choosing among many new fields.
 std::string solve( const Level& level, int tries ) {
+    const bool look = !tries;
+    tries = std::max( tries, 1 );
     Game start;
     if ( !start.load( level.field, level.rows, level.needed ) ) return "!";
 
@@ -178,7 +195,10 @@ std::string solve( const Level& level, int tries ) {
             Game game = games.back();
             std::string walk = walks.back();
 
-            if ( advance( game, walk, random ) ) {
+            // Mostly the gold first; now and then a switch early.
+            const bool early = random() % 4 == 0;
+            if ( advance( game, walk, random, early, QUICK ) || advance( game, walk, random, !early, QUICK ) ||
+                ( !look && advance( game, walk, random, true, MAX_SEEN ) ) ) {
                 if ( game.status() == Status::Won ) return walk;
                 games.push_back( game );
                 walks.push_back( walk );
@@ -206,7 +226,12 @@ int main( int argc, char** argv ) {
 
     for ( unsigned i = 0; i < std::max( 1u, std::thread::hardware_concurrency() ); ++i )
         pool.emplace_back( [&] {
-            for ( int n; ( n = job++ ) < LEVEL_COUNT; ) walks[std::size_t( n )] = solve( LEVELS[n], tries );
+            for ( int n; ( n = job++ ) < LEVEL_COUNT; ) {
+                constexpr int KNOWN = int( sizeof( CASIBARI_WALKS ) / sizeof( CASIBARI_WALKS[0] ) );
+                auto& walk = walks[std::size_t( n )];
+                for ( int k = 0; k < KNOWN && walk.empty(); ++k ) if ( wins( LEVELS[n], CASIBARI_WALKS[k] ) ) walk = CASIBARI_WALKS[k];
+                if ( walk.empty() ) walk = solve( LEVELS[n], tries );
+            }
         } );
     for ( auto& t : pool ) t.join();
 

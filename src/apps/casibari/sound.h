@@ -15,7 +15,7 @@
 
 namespace casibari {
 
-enum class Sfx : uint8_t { Munch, Coin, Thud, Clink, Push, Boom, Died, Won, Open, PickUp, Fuse, Hop, Select };
+enum class Sfx : uint8_t { Munch, Coin, Thud, Clink, Push, Boom, Died, Won, Open, PickUp, Fuse, Hop, Select, Turn, Weight, Unlock };
 
 class Sound {
 public:
@@ -99,6 +99,9 @@ private:
         case Sfx::PickUp: add( 0, 130, 500, 900, .35f ); break;
         case Sfx::Fuse: add( 0, 700, 0, 0, .35f, 1, .9f ); break;
         case Sfx::Hop: add( 0, 180, 300, 760, .35f ); break;
+        case Sfx::Turn: add( 0, 600, 180, 720, .35f ); add( 80, 600, 270, 1080, .25f ); add( 0, 500, 0, 0, .5f, 1, .1f ); break;
+        case Sfx::Weight: add( 0, 260, 260, 70, .6f ); add( 180, 160, 80, 50, .8f ); break;
+        case Sfx::Unlock: add( 0, 60, 1500, 1500, .25f ); add( 90, 90, 420, 420, .4f ); add( 170, 240, 840, 840, .3f ); break;
         case Sfx::Select: add( 0, 60, 700, 700, .25f ); break;
         }
     }

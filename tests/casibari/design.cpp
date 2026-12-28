@@ -47,6 +47,10 @@ const char* name_of( char letter ) {
     case 'd': return "dynamite";
     case 'B': return "bomb";
     case '!': return "fire";
+    case '8': case '6': case '2': case '4': return "compass";
+    case 'g': return "boots";
+    case 'k': return "key";
+    case 'D': return "door";
     case '<': case '>': case '^': case 'v': return "gate";
     default: return nullptr;
     }
@@ -55,7 +59,7 @@ const char* name_of( char letter ) {
 void tile( char letter, int x, int y, int size ) {
     const char* name = name_of( letter );
     if ( !name ) return;
-    const int turn = letter == '>' ? 90 : letter == 'v' ? 180 : letter == '<' ? 270 : 0;
+    const int turn = letter == '>' || letter == '6' ? 90 : letter == 'v' || letter == '2' ? 180 : letter == '<' || letter == '4' ? 270 : 0;
     svg( "<use href=\"#%s\" transform=\"translate(%d %d) scale(%.3f)", name, x, y, double( size ) / 40 );
     if ( turn ) svg( " rotate(%d 20 20)", turn );
     svg( "\"/>\n" );
@@ -85,6 +89,10 @@ void symbols() {
     svg( "<g id=\"dynamite\"><path d=\"M20 12Q22 4 30 5\" stroke=\"#ddd0b8\" stroke-width=\"2\" fill=\"none\"/><path d=\"M7 12h8v24H7zM16 12h8v24h-8zM25 12h8v24h-8z\" fill=\"#df2b20\"/><rect x=\"6\" y=\"20\" width=\"28\" height=\"6\" fill=\"#241f2c\"/></g>\n" );
     svg( "<g id=\"bomb\"><use href=\"#dynamite\"/><path d=\"M30 0L32 4L37 5L32 7L30 11L28 7L24 5L28 4Z\" fill=\"#ffe066\"/></g>\n" );
     svg( "<g id=\"gate\"><rect width=\"40\" height=\"40\" fill=\"#5a5d78\"/><rect x=\"6\" width=\"28\" height=\"40\" fill=\"#13212c\"/><path d=\"M10 16L20 8L30 16M10 27L20 19L30 27M10 38L20 30L30 38\" stroke=\"#5dffdc\" stroke-width=\"4\" fill=\"none\"/></g>\n" );
+    svg( "<g id=\"compass\"><circle cx=\"20\" cy=\"20\" r=\"18\" fill=\"#e0a93a\"/><circle cx=\"20\" cy=\"20\" r=\"14.5\" fill=\"#7a45c8\"/><path d=\"M20 9L30 20H23V30H17V20H10Z\" fill=\"#fffad2\"/></g>\n" );
+    svg( "<g id=\"boots\"><path d=\"M5 6h9v15l6 3v6H5zM23 6h9v15l6 3v6H23z\" fill=\"#a84d24\"/><path d=\"M5 6h9v4H5zM23 6h9v4h-9z\" fill=\"#edb85c\"/><path d=\"M4 30h17v5H4zM22 30h17v5H22z\" fill=\"#98a0b8\"/></g>\n" );
+    svg( "<g id=\"key\"><circle cx=\"13\" cy=\"13\" r=\"6.5\" fill=\"none\" stroke=\"#7ff0e2\" stroke-width=\"4\"/><path d=\"M18 18L34 34M28 28L23 33M33 33L28 38\" stroke=\"#7ff0e2\" stroke-width=\"4\"/></g>\n" );
+    svg( "<g id=\"door\"><rect width=\"40\" height=\"40\" fill=\"#4a4d66\"/><rect x=\"5\" y=\"5\" width=\"30\" height=\"30\" fill=\"#1f8a94\"/><circle cx=\"20\" cy=\"20\" r=\"8\" fill=\"#dcf2f2\"/><path d=\"M20 14a3 3 0 0 1 1.500 5.500L23 26H17l1.500-6.500A3 3 0 0 1 20 14\" fill=\"#0c161a\"/></g>\n" );
     svg( "<g id=\"fire\"><path d=\"M20 1L25 10L36 6L33 17L40 23L30 27L31 38L20 32L9 38L10 27L0 23L7 17L4 6L15 10Z\" fill=\"#ff8a1f\"/><circle cx=\"20\" cy=\"21\" r=\"9\" fill=\"#fff3b0\"/></g>\n</defs>\n" );
 }
 
@@ -147,10 +155,10 @@ void panel( int x, int y, const char* head, const char* color, const char* line,
 int main( int argc, char** argv ) {
     if ( argc < 2 || !( out = std::fopen( argv[1], "w" ) ) ) return 1;
 
-    svg( "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1780\" height=\"2300\" viewBox=\"0 0 1780 2300\">\n" );
+    svg( "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1780\" height=\"2720\" viewBox=\"0 0 1780 2720\">\n" );
     svg( "<title>CASIBARI, het grafische contract</title>\n<desc>Gemaakt door tests/casibari/design.cpp. Elke tekening bij een belofte wordt door tests/casibari_test.cpp met de echte spelregels nagespeeld.</desc>\n" );
     symbols();
-    svg( "<rect width=\"1780\" height=\"2300\" fill=\"#1b1116\"/>\n" );
+    svg( "<rect width=\"1780\" height=\"2720\" fill=\"#1b1116\"/>\n" );
     tile( '@', 30, 22, 70 );
     words( 112, 62, "title", "CASIBARI" );
     words( 112, 90, "small", "Het grafische contract. Eet het groen, pak het goud, pas op voor de keien. PocketOS Labs, spelletje, 1280 bij 720." );
@@ -161,9 +169,13 @@ int main( int argc, char** argv ) {
     screen( 30, 192, "scherm-menu", "Velden kiezen: pijltjes en Enter, of tikken" );
     svg( "<text x=\"56\" y=\"244\" class=\"title\" style=\"font-size:32px\">CASIBARI</text>\n" );
     tile( '@', 54, 286, 100 ); tile( 'O', 158, 292, 72 ); tile( '*', 172, 366, 46 );
+    static constexpr const char* PAGES[5] = { "Casibari", "Kompas", "Laarzen", "Sleutels", "Alles" };
+    for ( int n = 0; n < 5; ++n )
+        svg( "<rect x=\"%d\" y=\"234\" width=\"62\" height=\"21\" rx=\"5\" fill=\"%s\"/><text x=\"%d\" y=\"249\" class=\"mid\" style=\"font-size:12px;fill:%s\">%s</text>\n",
+            250 + n * 66, n ? "#38415c" : "#ffd84f", 281 + n * 66, n ? "#f6ece4" : "#241417", PAGES[n] );
     for ( int n = 0; n < 12; ++n ) {
-        const int x = 250 + n % 3 * 110, y = 240 + n / 3 * 57;
-        svg( "<rect x=\"%d\" y=\"%d\" width=\"102\" height=\"49\" rx=\"7\" fill=\"%s\"/><text x=\"%d\" y=\"%d\" class=\"name\">%d</text>\n", x, y, n ? "#1b1a2c" : "#4d466b", x + 10, y + 30, n + 1 );
+        const int x = 250 + n % 3 * 110, y = 262 + n / 3 * 52;
+        svg( "<rect x=\"%d\" y=\"%d\" width=\"102\" height=\"45\" rx=\"7\" fill=\"%s\"/><text x=\"%d\" y=\"%d\" class=\"name\">%d</text>\n", x, y, n ? "#1b1a2c" : "#4d466b", x + 10, y + 28, n + 1 );
     }
     svg( "</g>\n" );
 
@@ -211,10 +223,10 @@ int main( int argc, char** argv ) {
     words( 30, 972, "small", "Elke tekening is door de computer nagespeeld. Klopt het spel niet met de tekening, dan wordt de test rood." );
     cards( 30, 996 );
 
-    words( 30, 2126, "head", "Verder" );
-    words( 30, 2158, "small", "Zonder geluid of opslag speelt het spel gewoon door; dan worden alleen je beste tijden niet bewaard." );
-    words( 30, 2182, "small", "Op een smal scherm staat: draai je telefoon. HOME en PULSE werken zoals overal in PocketOS." );
-    words( 30, 2206, "small", "Licht en donker thema: het veld houdt zijn eigen kleuren, want gras en goud horen bij het spel." );
+    words( 30, 2546, "head", "Verder" );
+    words( 30, 2578, "small", "Zonder geluid of opslag speelt het spel gewoon door; dan worden alleen je beste tijden niet bewaard." );
+    words( 30, 2602, "small", "Op een smal scherm staat: draai je telefoon. HOME en PULSE werken zoals overal in PocketOS." );
+    words( 30, 2626, "small", "Licht en donker thema: het veld houdt zijn eigen kleuren, want gras en goud horen bij het spel." );
     svg( "</svg>\n" );
     std::fclose( out );
     return 0;

@@ -375,6 +375,52 @@ Ink gate_ink( float u, float v ) {
     return { c, 1 };
 }
 
+// A polished stone with an arrow that points up; the others are turned.
+Ink compass_ink( float u, float v, float du, float dv ) {
+    const float d = std::hypot( du, dv );
+    if ( d > .9f ) return CLEAR;
+    Rgb c = mix( { .30f, .12f, .55f }, { .62f, .38f, .95f }, unit( .55f - ( du + dv ) * .45f ) );
+    if ( d > .74f ) c = mix( { .95f, .75f, .3f }, { .6f, .38f, .1f }, unit( .5f + ( du + dv ) * .6f ) );
+    const bool head = v > -.56f && v < .02f && std::fabs( u ) < ( v + .56f ) * .82f;
+    const bool stem = v >= 0 && v < .52f && std::fabs( u ) < .16f;
+    if ( head || stem ) c = { 1, .98f, .82f };
+    return { c, unit( ( .9f - d ) * 14 ) };
+}
+
+Ink boots_ink( float u, float v ) {
+    const float x = u < 0 ? u + .45f : u - .42f;
+    const bool leg = x > -.34f && x < .06f && v > -.72f && v < .4f;
+    const bool foot = x > -.34f && x < .4f && v > .06f && v < .5f && !( x > .2f && v < .16f );
+    const bool sole = x > -.38f && x < .44f && v >= .5f && v < .74f;
+    if ( sole ) return { Rgb{ .52f, .56f, .66f } * ( v < .57f ? 1.4f : .9f ), 1 };
+    if ( !leg && !foot ) return CLEAR;
+    Rgb c = Rgb{ .66f, .30f, .14f } * ( 1.1f - x * .7f );
+    if ( v < -.52f ) c = { .93f, .72f, .36f };
+    if ( leg && x > -.1f && std::fabs( std::fmod( v + 1, .2f ) - .1f ) < .03f ) c = { .95f, .9f, .75f };
+    return { c, 1 };
+}
+
+Ink key_ink( float u, float v ) {
+    const float x = ( u + v ) * .7071f, y = ( v - u ) * .7071f;
+    const float ring = std::hypot( x + .45f, y );
+    const bool bow = ring < .4f && ring > .17f;
+    const bool stem = x > -.12f && x < .82f && std::fabs( y ) < .1f;
+    const bool teeth = y > 0 && y < .34f && ( std::fabs( x - .7f ) < .09f || std::fabs( x - .42f ) < .09f );
+    if ( !bow && !stem && !teeth ) return CLEAR;
+    return { mix( { .1f, .55f, .62f }, { .65f, 1, .95f }, unit( .6f - y * 1.6f ) ), 1 };
+}
+
+Ink door_ink( float u, float v ) {
+    Rgb c = steel_ink( u, v, 0 ).c * .8f;
+    if ( std::fabs( u ) < .74f && std::fabs( v ) < .74f ) {
+        c = mix( { .06f, .38f, .45f }, { .16f, .66f, .7f }, unit( .5f - v * .5f ) );
+        if ( std::fabs( std::fmod( u + 2, .37f ) - .185f ) < .025f ) c = c * .6f;
+        if ( std::hypot( u, v ) < .42f ) c = { .85f, .95f, .95f };
+        if ( std::hypot( u, v + .1f ) < .15f || ( v > -.1f && v < .28f && std::fabs( u ) < .05f + v * .16f ) ) c = { .04f, .08f, .1f };
+    }
+    return { c, 1 };
+}
+
 Ink blast_ink( float u, float v, float age ) {
     const float d = std::hypot( u, v );
     const float torn = noise( u * 3 + age * 2 + 20, v * 3 - age * 3 + 20 ) * .6f + noise( u * 7 + 50, v * 7 - age * 5 + 50 ) * .4f;
@@ -490,6 +536,14 @@ void Art::make() {
     bake( gate[1], TILE, []( float u, float v ) { return gate_ink( v, -u ); } );
     bake( gate[2], TILE, []( float u, float v ) { return gate_ink( u, v ); } );
     bake( gate[3], TILE, []( float u, float v ) { return gate_ink( u, -v ); } );
+
+    bake( compass[0], TILE, []( float u, float v ) { return compass_ink( u, v, u, v ); } );
+    bake( compass[1], TILE, []( float u, float v ) { return compass_ink( v, -u, u, v ); } );
+    bake( compass[2], TILE, []( float u, float v ) { return compass_ink( u, -v, u, v ); } );
+    bake( compass[3], TILE, []( float u, float v ) { return compass_ink( v, u, u, v ); } );
+    bake( boots, TILE, boots_ink );
+    bake( key, TILE, key_ink );
+    bake( door, TILE, door_ink );
 
     bake( dynamite, TILE, []( float u, float v ) { return dynamite_ink( u, v, 0 ); } );
     bake( shadow, TILE, []( float u, float v ) {
