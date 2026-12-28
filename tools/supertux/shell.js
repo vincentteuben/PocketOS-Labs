@@ -8,7 +8,7 @@
     const USER_FOLDER = '/home/web_user/.local/share/supertux2';
     const expected = document.body.dataset;
 
-    let game = null, silk = null, silkOpen = false, launcherSeen = false, busy = false, saveMode = 'persistent';
+    let game = null, silk = null, silkOpen = false, launcherSeen = false, busy = false, resting = false, saveMode = 'persistent';
 
     // Contract rule 5: only the exact expected data file reaches the engine.
     async function download() {
@@ -70,7 +70,7 @@
     }
 
     function showSaveMode() {
-        note.textContent = saveMode === 'session' ? 'Session only: voortgang wordt niet bewaard' : '';
+        note.textContent = resting ? 'Pauze: tik op het spel' : saveMode === 'session' ? 'Session only: voortgang wordt niet bewaard' : '';
     }
 
     function fail(error) {
@@ -192,13 +192,19 @@
     silkCanvas.addEventListener('pointermove', event => { if (event.buttons) silkTouch(event, true); });
     for (const name of ['pointerup', 'pointercancel']) silkCanvas.addEventListener(name, event => silkTouch(event, false));
 
+    /** The game and its sound stand still while the player is somewhere else. */
+    function rest(on) {
+        if (!game || silkOpen || busy) return;
+        resting = on;
+        game._labs_pause(on ? 1 : 0);
+        showSaveMode();
+    }
+
+    window.addEventListener('blur', () => rest(true));
+    window.addEventListener('focus', () => rest(false));
+    document.addEventListener('visibilitychange', () => rest(document.hidden || !document.hasFocus()));
     // iOS can stop the sound after a call or a lock; any touch brings it back.
-    for (const name of ['pointerdown', 'keydown']) window.addEventListener(name, () => {
-        if (game && !silkOpen && !busy && !document.hidden) game._labs_pause(0);
-    }, true);
-    document.addEventListener('visibilitychange', () => {
-        if (game && !silkOpen) game._labs_pause(document.hidden ? 1 : 0);
-    });
+    for (const name of ['pointerdown', 'keydown']) window.addEventListener(name, () => rest(false), true);
     window.addEventListener('keydown', event => {
         if (event.code !== 'Home' || !game) return;
         event.preventDefault();

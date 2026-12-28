@@ -12,7 +12,7 @@ starts with the rule number.
 | --- | --- | --- | --- |
 | 1. Real game | The page is opened from a web server | The pinned, original SuperTux engine plays the original *Icy Island* world: right moves Tux right, jump lifts Tux off the ground, by keyboard and by touch | A readable message, never a black screen |
 | 2. CPU only | - | The game is drawn by the CPU into a 640 x 480 RGB565 framebuffer. No WebGL or WebGPU context is ever requested | The browser test fails |
-| 3. HOME | A game is running | HOME opens the real pinned PocketOS Silk launcher. Game time and sound stand still. Tapping SuperTux continues at exactly the same point | "Silk unavailable", the game carries on |
+| 3. HOME | A game is running | HOME opens the real pinned PocketOS Silk launcher. Game time and sound stand still. Tapping SuperTux continues at exactly the same point. A click outside the game also makes it stand still | "Silk unavailable", the game carries on |
 | 4. Progress | The browser allows storage | Finished levels and settings survive a page reload | "Session only" on screen, the game still works |
 | 5. Honest start | - | The game only starts when the data file has the exact expected SHA-256 | A readable message and a working retry button; the engine does not start |
 | 6. Licences | - | Every shipped game file is listed with its origin, SHA-256 and licence note. Complete source is next to the game | The build stops |

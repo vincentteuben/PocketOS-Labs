@@ -157,6 +157,15 @@ function serve(request, response) {
         pass('rule 2: RGB565 picture, no GPU context');
 
         assert.equal((await state(page)).sound, 'running', 'Sound runs after the tap');
+        await page.evaluate(() => dispatchEvent(new Event('blur')));
+        const away = await state(page);
+        await page.waitForTimeout(500);
+        assert.equal((await state(page)).frames, away.frames, 'Nothing moves after a click elsewhere');
+        assert.equal((await state(page)).sound, 'suspended');
+        await page.evaluate(() => dispatchEvent(new Event('focus')));
+        await until(page, frames => superTuxLabs.state.frames > frames && superTuxLabs.state.sound === 'running', away.frames);
+        pass('rule 3: a click outside the game freezes game and sound');
+
         await page.locator('#home').tap();
         await until(page, () => superTuxLabs.silkOpen && superTuxLabs.silkMode === 1);
         const held = await state(page);
