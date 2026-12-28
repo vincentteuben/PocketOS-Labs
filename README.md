@@ -302,3 +302,12 @@ demo and layout. User files stay in browser memory and Save downloads them.
 ## Registry lifetime experiment
 
 See [volatile/persistent Registry](doc/REGISTRY_LIFETIME.md) for the local, opt-in Runtime-on-Demand snapshot backend and cold-boot examples. Core remains frozen.
+
+## PocketOS Arcade — Team Dushi
+
+- [CASIBARI](https://vincentteuben.github.io/PocketOS-Labs/casibari/): original digging puzzle, 60 fields, [contract](doc/CASIBARI-CONTRACT.md).
+- [YUANA](https://vincentteuben.github.io/PocketOS-Labs/yuana/): original platform adventure, 13 levels, [manual](doc/YUANA.md).
+
+These are separate WASM instances with the real pinned Silk Launcher and native app registration. Use HOME, the launcher tile or Resume, and Fullscreen; if Safari denies fullscreen, add the page to the Home Screen. No Android APK is distributed through this Arcade integration. Original contributions: Team Dushi, PRs #9 and #10.
+
+`sh build.sh casibari-fast` / `sh build.sh yuana-fast` run the native contracts. The matching `-web` targets build the browser apps.
