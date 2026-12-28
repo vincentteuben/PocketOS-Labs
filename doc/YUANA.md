@@ -48,6 +48,21 @@ one that RIZZISTA uses. Nothing in PocketOS is changed.
 On a Mac the Core needs a disk that is case-sensitive, because it holds both `LICENSE`
 and `license/`. Make one with Disk Utility and add `--core /Volumes/name/pocketos`.
 
+## On an Android phone
+
+[YUANA-2.0.apk](../android/YUANA-2.0.apk) is the browser page as an app, for Android 8
+and later. Download it on the phone, open it and allow the installation. It is not in
+the Play Store, so Android warns about an unknown maker. The app works without internet and
+asks for no permissions. The back button pauses the game.
+
+```sh
+python3 android/build.py yuana my.keystore                # What it needs is in the file.
+node android/test.cjs yuana android/YUANA-2.0.apk         # The page inside the app, in Chromium.
+```
+
+An update must be signed with the same key as the app on the phone. That key is not in this
+repository, so whoever builds their own version has to remove the old app first.
+
 ## How it is made
 
 | File | What it does |
@@ -60,6 +75,7 @@ and `license/`. Make one with Disk Utility and add `--core /Volumes/name/pocketo
 | `src/apps/yuana/yuana` | The PocketOS app: hands, menus and progress |
 | `src/yuana_host` | A PocketOS device made of memory, for the tests and the page |
 | `web/yuana` | The page around it. It passes on pixels, fingers, keys and sound |
+| `android` | A full-screen Android window around that page |
 
 The figures are painted once, and the world again when a level looks different.
 After that a picture is only copying, so the game keeps 60 pictures per second in a browser.

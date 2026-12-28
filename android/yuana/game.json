@@ -1,0 +1,9 @@
+{
+    "package": "aw.dushi.yuana",
+    "label": "YUANA",
+    "version": "2.0",
+    "code": 1,
+    "color": "#7FD3F2",
+    "web": "build/yuana/web",
+    "art": ["art_figures.cpp", "paint.cpp"]
+}
