@@ -1,0 +1,195 @@
+//
+//  PocketOS Labs - HELLYARD - the finished page in a real browser
+//
+//  node tests/hellyard/browser_test.js [picture folder]
+//
+
+"use strict";
+const fs = require("fs"), path = require("path"), { pathToFileURL } = require("url");
+const { chromium } = require("playwright");
+
+const ROOT = path.join(__dirname, "../..");
+const PAGE = pathToFileURL(path.join(ROOT, "build/hellyard/web/index.html")).href;
+const PICTURES = process.argv[2] || path.join(ROOT, "build/hellyard/browser");
+const TITLE = 0, LEVEL = 1, INVITE = 2, FIGHT = 3, PAUSED = 4, ALONE = 6;
+const X = 0, Z = 2, BULLETS = 5, WEAPON = 7;
+
+const check = (good, text) => {
+    if (!good) throw new Error("FAILED: " + text);
+    console.log("PASS " + text);
+};
+
+// A page that keeps a list of everything that went wrong in it.
+async function open(context) {
+    const page = await context.newPage();
+    page.wrong = [];
+    page.on("pageerror", error => page.wrong.push(String(error)));
+    page.on("console", message => { if (message.type() === "error") page.wrong.push(message.text()); });
+    page.on("request", request => { if (!/^(file|data|blob):/.test(request.url())) page.wrong.push("asks the network: " + request.url()); });
+    await page.goto(PAGE);
+    await page.waitForFunction(() => window.hellyard);
+    await page.waitForFunction(() => hellyard.engine._hellyard_home_state() === 0);
+    await until(page, TITLE);
+    await page.waitForTimeout(900);
+    return page;
+}
+
+const ask = (page, name, ...given) => page.evaluate(([name, given]) => hellyard.engine["_hellyard_" + name](...given), [name, given]);
+const until = (page, wanted) => page.waitForFunction(wanted => hellyard.engine._hellyard_screen() === wanted, wanted, { timeout: 20000 });
+const press = async (page, key) => { await page.keyboard.press(key, { delay: 80 }); await page.waitForTimeout(120); };
+const place = async page => [await ask(page, "fighter", await ask(page, "me"), X), await ask(page, "fighter", await ask(page, "me"), Z)];
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const turned = (from, to) => ((to - from + 98304) & 65535) - 32768;
+
+async function main() {
+    fs.mkdirSync(PICTURES, { recursive: true });
+    const browser = await chromium.launch({ channel: process.env.CHANNEL, args: ["--autoplay-policy=user-gesture-required"] });
+    const picture = (page, name) => page.screenshot({ path: path.join(PICTURES, name + ".png") });
+    const pages = [];
+
+    {   // Mouse, keys and sound.
+        const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+        const page = await open(context);
+        pages.push(page);
+        await picture(page, "title");
+        await press(page, "Enter");
+        await until(page, LEVEL);
+        await press(page, "ArrowUp");
+        await press(page, "Enter");
+        await until(page, FIGHT);
+        const start = await place(page);
+        await page.keyboard.down("KeyW");
+        await page.waitForTimeout(500);
+        await page.keyboard.up("KeyW");
+        check(far(start, await place(page)) > 800, "W walks");
+        await page.mouse.move(640, 400);
+        await page.mouse.down();
+        await page.mouse.up();
+        const yaw = await ask(page, "yaw");
+        await page.mouse.move(760, 400, { steps: 6 });
+        await page.waitForTimeout(150);
+        check(turned(yaw, await ask(page, "yaw")) > 1000, "the mouse aims");
+        await press(page, "Digit2");
+        await page.waitForTimeout(400);
+        const full = await ask(page, "fighter", 0, BULLETS);
+        await page.mouse.down();
+        await page.waitForTimeout(700);
+        await picture(page, "shooting");
+        await page.mouse.up();
+        check(await ask(page, "fighter", 0, BULLETS) < full - 3, "the mouse button shoots");
+
+        const sound = await page.evaluate(async () => {
+            const ear = hellyard.audio.createAnalyser(), heard = new Float32Array(ear.fftSize);
+            hellyard.speaker.bus = ear;
+            let most = 0;
+            for (let i = 0; i < 40; ++i) {
+                await new Promise(done => setTimeout(done, 30));
+                ear.getFloatTimeDomainData(heard);
+                for (const value of heard) most = Math.max(most, Math.abs(value));
+            }
+            return { state: hellyard.audio.state, most };
+        });
+        check(sound.state === "running" && sound.most > 0.02 && sound.most <= 1, "music reaches the speaker: " + sound.most.toFixed(2));
+
+        const speed = await page.evaluate(() => new Promise(done => {
+            const from = performance.now(), steps = hellyard.engine._hellyard_steps();
+            let count = 0;
+            const next = () => ++count < 120 ? requestAnimationFrame(next) : done({ pictures: count * 1000 / (performance.now() - from), steps: (hellyard.engine._hellyard_steps() - steps) * 1000 / (performance.now() - from), detail: hellyard.engine._hellyard_detail() });
+            requestAnimationFrame(next);
+        }));
+        console.log(`     ${speed.pictures.toFixed(0)} pictures and ${speed.steps.toFixed(0)} steps a second, detail ${speed.detail}%`);
+        await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+        await until(page, PAUSED);
+        check(true, "leaving the window pauses");
+        await picture(page, "pause");
+        await context.close();
+    }
+
+    {   // Fingers on a phone.
+        const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+        const page = await open(context);
+        pages.push(page);
+        const box = await page.locator("#screen").boundingBox(), unit = box.height / 540;
+        const at = (x, y) => ({ x: box.x + (x < 0 ? box.width + x * unit : x * unit), y: box.y + (y < 0 ? box.height + y * unit : y * unit) });
+        const devtools = await context.newCDPSession(page);
+        const touch = (type, ...points) => devtools.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([id, x, y]) => ({ id, ...at(x, y) })) });
+        const tap = async (x, y) => { await touch("touchStart", [9, x, y]); await page.waitForTimeout(80); await touch("touchEnd"); await page.waitForTimeout(150); };
+        const middle = box.width / unit / 2;
+        await tap(middle, 290);
+        await until(page, LEVEL);
+        await tap(middle, 260);
+        await until(page, FIGHT);
+        const start = await place(page), yaw = await ask(page, "yaw");
+        await touch("touchStart", [1, 120, -120]);
+        await touch("touchMove", [1, 120, -180]);
+        await touch("touchStart", [1, 120, -180], [2, middle + 100, 250]);
+        await touch("touchMove", [1, 120, -180], [2, middle + 200, 250]);
+        await page.waitForTimeout(500);
+        await picture(page, "phone");
+        await touch("touchEnd");
+        check(far(start, await place(page)) > 800 && turned(yaw, await ask(page, "yaw")) > 1500, "one thumb walks while the other aims");
+        await context.close();
+    }
+
+    {   // Two people, on two pages, with the codes that they send each other.
+        const context = await browser.newContext({ viewport: { width: 960, height: 600 } });
+        const one = await open(context), other = await open(context);
+        pages.push(one, other);
+        for (const page of [one, other]) {
+            await page.bringToFront();
+            await press(page, "ArrowDown");
+            await press(page, "Enter");
+            await until(page, INVITE);
+            await page.locator("input[value=near]").check();
+        }
+        await picture(other, "invite");
+        await one.bringToFront();
+        await one.click("#make");
+        await one.waitForSelector("#mine", { state: "visible" });
+        const code = await one.inputValue("#mine");
+        check(/^HY1-[\w-]+-[a-z0-9]{5}$/.test(code), `an invitation of ${code.length} letters`);
+        await picture(one, "code");
+        await other.bringToFront();
+        await other.click("#have");
+        await other.fill("#given", code.slice(0, -9));
+        await other.click("#accept");
+        await other.waitForFunction(() => /not complete/.test(document.getElementById("link-note").textContent));
+        check(true, "half a code is refused");
+        await other.fill("#given", "Come and fight! " + code.slice(0, 40) + "\n" + code.slice(40) + " ");
+        await other.click("#accept");
+        await other.waitForSelector("#mine", { state: "visible" });
+        const answer = await other.inputValue("#mine");
+        // A person needs time to send it back.
+        const patience = Number(process.env.PATIENCE || 3);
+        await one.waitForTimeout(patience * 1000);
+        await one.bringToFront();
+        await one.fill("#theirs", answer);
+        await one.click("#connect");
+        await Promise.all([until(one, FIGHT), until(other, FIGHT)].map(p => p.catch(() => {})));
+        for (const page of [one, other]) check(await ask(page, "together") === 1, `connected after ${patience} seconds of waiting`);
+        // The page at the back pauses, but the fight goes on.
+        await one.waitForFunction(() => hellyard.engine._hellyard_link_state() === 2, null, { timeout: 10000 });
+        const steps = [await ask(one, "steps"), await ask(other, "steps")];
+        await one.waitForTimeout(2000);
+        const later = [await ask(one, "steps"), await ask(other, "steps")];
+        console.log(`     Two seconds of fighting: ${later[0] - steps[0]} and ${later[1] - steps[1]} steps`);
+        check(later[0] - steps[0] > 80 && later[1] - steps[1] > 80, "both pages fight on");
+        const start = await place(one);
+        await one.keyboard.down("KeyW");
+        await one.waitForTimeout(600);
+        await one.keyboard.up("KeyW");
+        await one.waitForTimeout(500);
+        const seen = await ask(other, "fighter", 0, X), real = await ask(one, "fighter", 0, X);
+        check(far(start, await place(one)) > 800 && Math.abs(seen - real) < 50, "the other page sees the walk");
+        await picture(one, "together");
+        await other.close();
+        await until(one, ALONE);
+        check(true, "the one who stays is told");
+        await context.close();
+    }
+
+    for (const page of pages) check(!page.wrong.length, "no errors" + page.wrong.map(w => "\n  " + w).join(""));
+    await browser.close();
+}
+
+main().catch(error => { console.error(error.message || error); process.exit(1); });

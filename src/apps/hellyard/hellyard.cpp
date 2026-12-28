@@ -271,7 +271,7 @@ Box jump_box() { return { wide() - 256, high() - 104, 84, 84 }; }
 Box throw_box() { return { wide() - 112, high() - 268, 76, 76 }; }
 Box pause_box() { return { wide() - 68, 14, 54, 54 }; }
 Box slot_box( int i ) {
-    const float w = 84, y = upright() ? 104 : high() - 62;
+    const float w = 84, y = upright() ? 130 : high() - 62;
     return { wide() / 2 - 2 * w + float( i ) * w + 3, y, w - 6, 50 };
 }
 bool on( const Box& b, float x, float y, float more = 0 ) { return x >= b.x - more && x < b.x + b.w + more && y >= b.y - more && y < b.y + b.h + more; }
@@ -796,7 +796,7 @@ void bar( PocketOSAppContext& c, float y, int value, int most, uint16_t colour, 
 void draw_stand( PocketOSAppContext& c ) {
     const Fight& f = seen();
     const int mine = my();
-    const float middle = wide() / 2, y = upright() ? 62 : 14;
+    const float middle = wide() / 2, y = upright() ? 84 : 14;
     char text[24];
     std::snprintf( text, sizeof( text ), "%d - %d", f.fighters[size_t( mine )].points, f.fighters[size_t( 1 - mine )].points );
     words( c, middle, y, 38, text, WHITE, 1 );
@@ -841,7 +841,7 @@ void draw_fight( PocketOSAppContext& c ) {
     bar( c, 18, health, FULL, health < 30 ? RED : rgb( 0x5fd13c ), true );
     bar( c, 46, mine.armour, FULL, rgb( 0x4aa3ff ), false );
     draw_slots( c, mine );
-    words( c, upright() ? wide() - 24 : slot_box( 3 ).x + 96, upright() ? 160 : high() - 50, 22, "DYNAMITE " + std::to_string( mine.dynamite ), mine.dynamite ? WHITE : GREY, upright() ? 2 : 0 );
+    words( c, upright() ? wide() - 24 : slot_box( 3 ).x + 96, upright() ? 188 : high() - 50, 22, "DYNAMITE " + std::to_string( mine.dynamite ), mine.dynamite ? WHITE : GREY, upright() ? 2 : 0 );
 
     if ( !mine.out ) {
         // The cross is as wide as the shots spread.

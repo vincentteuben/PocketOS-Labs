@@ -102,7 +102,7 @@ def web(core):
         "-sENVIRONMENT=web", "-sALLOW_MEMORY_GROWTH=1", "-sINITIAL_MEMORY=67108864", "-sMAXIMUM_MEMORY=268435456",
         "-sSTACK_SIZE=1048576", "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPU16,HEAP16", "-lm", "-o", engine)
 
-    # One page that also works from a disk: nothing is fetched, nothing is sent.
+    # One page that also works from a disk: nothing is fetched.
     source = ROOT / "web/hellyard"
     read = lambda path: path.read_text(encoding="utf-8")
     page = read(source / "index.html")
@@ -111,6 +111,7 @@ def web(core):
             ('<script src="engine.js"></script>', "script", read(engine)),
             ('<script src="pcm-direct.js"></script>', "script", read(ROOT / "web/riddim-native/pcm-direct.js")),
             ('<script src="arcade-controls.js"></script>', "script", read(ROOT / "web/arcade-controls.js")),
+            ('<script src="link.js"></script>', "script", read(source / "link.js")),
             ('<script src="app.js"></script>', "script", read(source / "app.js"))):
         if page.count(tag) != 1:
             raise SystemExit("web/hellyard/index.html misses " + tag)

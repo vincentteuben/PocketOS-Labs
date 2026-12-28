@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>HELLYARD</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="arcade-controls" aria-label="PocketOS controls">
+  <a href="../" aria-label="PocketOS Labs">Labs</a>
+  <button id="arcade-home" disabled>HOME</button>
+  <button id="arcade-fullscreen" aria-pressed="false">Fullscreen</button>
+</nav>
+<p id="arcade-hint" hidden role="status"></p>
+<main>
+<canvas id="screen" tabindex="0" role="img" aria-label="HELLYARD, a shooting game for two. Walk with W A S D or the left thumb, aim with the mouse or the right thumb, shoot with the left button or the red button."></canvas>
+<p id="note" role="status">Loading the guns...</p>
+<section id="invite" hidden aria-label="Fight a friend">
+  <div class="step" id="step-start">
+    <h1>Fight a friend</h1>
+    <p>One of you invites. The other one gets a code. No account, no server in between.</p>
+    <button id="make" class="main">Invite a friend</button>
+    <button id="have">I have a code</button>
+    <fieldset>
+      <legend>Where is your friend?</legend>
+      <label><input type="radio" name="where" value="far" checked> Somewhere else, over the internet</label>
+      <label><input type="radio" name="where" value="near"> On the same wifi</label>
+    </fieldset>
+    <p class="small">You connect directly. The code holds your internet address, so only send it to somebody you know. For "over the internet" your browser first asks a server of Cloudflare what your address is.</p>
+  </div>
+  <div class="step" id="step-send" hidden>
+    <h1 id="send-title"></h1>
+    <p id="send-text"></p>
+    <textarea id="mine" readonly rows="4" aria-label="Your code"></textarea>
+    <div class="row"><button id="copy" class="main">Copy</button><button id="share">Send</button></div>
+    <div id="reply">
+      <p>Then paste the code that you get back:</p>
+      <textarea id="theirs" rows="3" aria-label="The code of your friend" autocomplete="off" spellcheck="false"></textarea>
+      <button id="connect" class="main">Fight</button>
+    </div>
+  </div>
+  <div class="step" id="step-paste" hidden>
+    <h1>Paste the code</h1>
+    <p>Paste the code of your friend here. You get a code back to return.</p>
+    <textarea id="given" rows="4" aria-label="The code of your friend" autocomplete="off" spellcheck="false"></textarea>
+    <button id="accept" class="main">Go on</button>
+  </div>
+  <p id="link-note" role="status"></p>
+  <button id="link-back">Back</button>
+</section>
+</main>
+<script src="engine.js"></script>
+<script src="pcm-direct.js"></script>
+<script src="arcade-controls.js"></script>
+<script src="link.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
