@@ -25,3 +25,5 @@ Program sources
 - PocketOS by Vincent Teuben, MIT: https://github.com/vincentteuben/PocketOS
 - The adapter in src/wolf and web/wolf is GPL-2.0-or-later, and the linked
   browser program is distributed under the GPL.
+  Source and build script:
+  https://github.com/vincentteuben/PocketOS-Labs/tree/dushi/wolf3d
