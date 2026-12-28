@@ -21,6 +21,7 @@ constexpr int JUMP_SPEED = 168, GRAVITY = 8, BOUNCE_SPEED = 128, DIVE_SPEED = -2
 constexpr int FIRST_SPEED = 150, LAST_SPEED = 290; // Millimetres in one step.
 constexpr int STANDING = 1400, DUCKING = 600; // How tall she is.
 constexpr int LEAST_GAP = 64; // Steps between two rows.
+constexpr int FINISH = 1500000; // The lighthouse.
 constexpr int SIGHT = 120000, NEAREST_NEW = 100000;
 constexpr int MOST_THINGS = 192;
 
@@ -40,7 +41,7 @@ struct Press {
 
 // What happened in the last step.
 enum Event : uint32_t {
-    Jumped = 1, Landed = 2, Ducked = 4, Steered = 8, TookMango = 16, GotHeart = 32, Stomped = 64, Hurt = 128, Over = 256
+    Jumped = 1, Landed = 2, Ducked = 4, Steered = 8, TookMango = 16, GotHeart = 32, Stomped = 64, Hurt = 128, Over = 256, Finished = 1 << 17
 };
 
 int speed_at( int way );

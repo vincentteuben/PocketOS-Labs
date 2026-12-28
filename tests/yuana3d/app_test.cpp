@@ -333,6 +333,24 @@ void choices() {
     CHECK( screen() == Screen::Walk && level() == 2 );
     finish_level( 60, 11 );
     press( ENTER );
+    CHECK( screen() == Screen::Play && !roaming() ); // The run is the fourth level.
+    game().steps = 100 * STEPS_PER_SECOND;
+    game().way = FINISH - 300;
+    game().things.fill( Thing{} );
+    tick( 4 );
+    CHECK( screen() == Screen::Ready && record().levels[LEVEL_COUNT].seconds == 100 && record().metres >= FINISH / 1000 );
+    tick( 40 );
+    picture( "finish" );
+    press( ENTER );
+    CHECK( screen() == Screen::Play && game().way > FINISH );
+    wait( 30 );
+    CHECK( screen() == Screen::Play );
+    press( ESCAPE );
+    CHECK( screen() == Screen::Paused );
+    yuana3d_host::finger( 91, W / 2 - H / 5, H / 2 + H / 4, true ); // "Stoppen"
+    tick( 2 );
+    yuana3d_host::finger( 91, W / 2 - H / 5, H / 2 + H / 4, false );
+    tick( 4 );
     CHECK( screen() == Screen::Choose );
     for ( int i = 0; i < LEVEL_COUNT; ++i ) {
         choose( i );
@@ -439,10 +457,10 @@ int main( int argc, char** argv ) {
 
     if ( argc == 2 ) {
         // A new start with a file: a good one, one byte too many, or a wrong sum.
-        const bool old = !std::strcmp( argv[1], "old" ), good = old || !std::strcmp( argv[1], "kept" );
-        const size_t size = old ? OLD_SAVE_BYTES : SAVE_BYTES;
-        uint8_t bytes[SAVE_BYTES + 1]{ 'Y', '3', uint8_t( old ? 1 : 2 ), 0x39, 5, 0, 0, 77, 0, 0, 0, 9, 0, 0, 0 };
-        if ( !old ) bytes[18] = 11, bytes[19] = 0x2c, bytes[20] = 1; // The second level, 300 seconds.
+        const bool first = !std::strcmp( argv[1], "first" ), second = !std::strcmp( argv[1], "second" ), good = first || second || !std::strcmp( argv[1], "kept" );
+        const size_t size = first ? OLD_SAVE_BYTES[0] : second ? OLD_SAVE_BYTES[1] : SAVE_BYTES;
+        uint8_t bytes[SAVE_BYTES + 1]{ 'Y', '3', uint8_t( first ? 1 : second ? 2 : 3 ), 0x39, 5, 0, 0, 77, 0, 0, 0, 9, 0, 0, 0 };
+        if ( !first ) bytes[18] = 11, bytes[19] = 0x2c, bytes[20] = 1; // The second level, 300 seconds.
         uint8_t sum = 0;
         for ( size_t i = 0; i + 1 < size; ++i ) sum = uint8_t( sum * 31 + bytes[i] );
         bytes[size - 1] = uint8_t( sum + !std::strcmp( argv[1], "broken" ) );
@@ -451,7 +469,7 @@ int main( int argc, char** argv ) {
         to_title();
         CHECK( screen() == Screen::Title );
         CHECK( record().metres == ( good ? 1337u : 0u ) && record().mangoes == ( good ? 77u : 0u ) && record().runs == ( good ? 9u : 0u ) );
-        CHECK( record().levels[1].seconds == ( good && !old ? 300 : 0 ) && record().levels[1].mangoes == ( good && !old ? 11 : 0 ) && !record().levels[0].seconds );
+        CHECK( record().levels[1].seconds == ( good && !first ? 300 : 0 ) && record().levels[1].mangoes == ( good && !first ? 11 : 0 ) && !record().levels[0].seconds );
         pass( "A3: the record is kept, and a damaged file is a new start" );
         return 0;
     }

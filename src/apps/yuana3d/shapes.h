@@ -46,7 +46,7 @@ struct Mesh {
 struct Shapes {
     Mesh trunk, head, eyes, tail[5], leg, arm;
     Mesh crab, claw, mango, rock, cactus, log, net;
-    Mesh palm, divi, tall_cactus, house[3], tower, boat, parasol, boulder, bush, mangrove;
+    Mesh palm, divi, tall_cactus, house[3], tower, boat, parasol, boulder, bush, mangrove, arch;
     void make();
 };
 

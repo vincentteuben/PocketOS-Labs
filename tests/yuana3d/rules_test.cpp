@@ -265,6 +265,22 @@ void tracks() {
         all += game.mangoes;
     }
     std::printf( "%d tracks of 3 km, %d mangoes on average\n", SEEDS, all / SEEDS );
+    int slowest = 0;
+    for ( uint32_t seed = 0; seed < 20; ++seed ) {
+        Game game;
+        game.start( seed );
+        int finished = 0;
+        while ( game.way < 2 * FINISH ) {
+            game.step( Runner{}.look( game ) );
+            if ( !( game.events & Finished ) ) continue;
+            ++finished;
+            CHECK( game.way >= FINISH && game.way < FINISH + 300 && !game.over );
+            slowest = std::max( slowest, int( game.steps ) / STEPS_PER_SECOND );
+        }
+        CHECK( finished == 1 );
+    }
+    std::printf( "%d seconds to the lighthouse\n", slowest );
+    pass( "R11: the lighthouse finishes the run once, and she may run on" );
     pass( "T1: every track can be run without losing a heart" );
     pass( "T3: every mango can be taken" );
 

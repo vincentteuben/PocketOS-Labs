@@ -233,6 +233,15 @@ void Shapes::make() {
     bush.ball( { 0, 0.3f, 0 }, { 0.6f, 0.45f, 0.55f }, Palm, 7, 4 );
     bush.ball( { 0.45f, 0.25f, -0.1f }, { 0.4f, 0.35f, 0.4f }, PalmLight, 6, 4 );
 
+    // The finish of the run: flags high over the way.
+    for ( const float side : { -1.0f, 1.0f } ) arch.tube( { 3.1f * side, 0, 0 }, 0.13f, { 3.1f * side, 4.6f, 0 }, 0.1f, Pole, 6 );
+    arch.box( { 0, 4.3f, 0 }, { 3.1f, 0.3f, 0.06f }, FlagRed );
+    for ( int i = 0; i < 9; ++i ) {
+        const float x = -2.7f + 0.675f * float( i );
+        arch.box( { x, 4.3f, -0.08f }, { 0.17f, 0.17f, 0.03f }, i % 2 ? FlagWhite : FlagYellow );
+        arch.triangle( { x - 0.28f, 4, -0.04f }, { x + 0.28f, 4, -0.04f }, { x, 3.5f, -0.04f }, i % 2 ? FlagBlue : FlagYellow );
+    }
+
     // A mangrove that bows over the water; a liana hangs from its end, at 0, 7.6, 0.
     for ( int i = 0; i < 5; ++i ) {
         const float angle = TURN * float( i ) / 5;

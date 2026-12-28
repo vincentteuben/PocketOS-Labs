@@ -75,13 +75,13 @@ Record read_record( PocketOSAppContext& c ) {
     uint8_t bytes[SAVE_BYTES + 1]{};
     size_t size = 0;
     if ( !c.read_file( SAVE_FILE, bytes, sizeof( bytes ), size ) ) return {};
-    const bool old = size == OLD_SAVE_BYTES;
-    if ( !old && size != SAVE_BYTES ) return {};
-    if ( bytes[0] != 'Y' || bytes[1] != '3' || bytes[2] != ( old ? 1 : 2 ) || sum_of( bytes, size - 1 ) != bytes[size - 1] ) return {};
+    const int version = size == OLD_SAVE_BYTES[0] ? 1 : size == OLD_SAVE_BYTES[1] ? 2 : 3;
+    if ( version == 3 && size != SAVE_BYTES ) return {};
+    if ( bytes[0] != 'Y' || bytes[1] != '3' || bytes[2] != version || sum_of( bytes, size - 1 ) != bytes[size - 1] ) return {};
     const auto number = [&]( int at ) { return uint32_t( bytes[at] ) | uint32_t( bytes[at + 1] ) << 8 | uint32_t( bytes[at + 2] ) << 16 | uint32_t( bytes[at + 3] ) << 24; };
     Record record;
     record.metres = number( 3 ), record.mangoes = number( 7 ), record.runs = number( 11 );
-    for ( int i = 0; !old && i < LEVEL_COUNT; ++i ) record.levels[i] = { bytes[15 + 3 * i], uint16_t( bytes[16 + 3 * i] | bytes[17 + 3 * i] << 8 ) };
+    for ( size_t i = 0; 16 + 3 * ( i + 1 ) <= size; ++i ) record.levels[i] = { bytes[15 + 3 * i], uint16_t( bytes[16 + 3 * i] | bytes[17 + 3 * i] << 8 ) };
     return record;
 }
 
@@ -100,8 +100,8 @@ void write_record( PocketOSAppContext& c ) {
     best.metres = std::max( best.metres, kept.metres );
     best.mangoes = std::max( best.mangoes, kept.mangoes );
     best.runs = std::max( best.runs, kept.runs );
-    for ( int i = 0; i < LEVEL_COUNT; ++i ) keep_best( best.levels[i], kept.levels[i] );
-    uint8_t bytes[SAVE_BYTES]{ 'Y', '3', 2 };
+    for ( int i = 0; i < GAMES; ++i ) keep_best( best.levels[i], kept.levels[i] );
+    uint8_t bytes[SAVE_BYTES]{ 'Y', '3', 3 };
     int at = 3;
     for ( const uint32_t number : { best.metres, best.mangoes, best.runs } )
         for ( int shift = 0; shift < 32; shift += 8 ) bytes[at++] = uint8_t( number >> shift );
@@ -401,20 +401,21 @@ Box choice_box( int i ) {
 void draw_choice( PocketOSAppContext& c ) {
     char text[64];
     words( c, wide() / 2, high() > wide() ? 70 : 46, 52, "Kies een spel", rgb( 0xffcf4a ), 1 );
-    static constexpr uint32_t COLOURS_NL[LEVEL_COUNT + 1]{ 0x1f8fc0, 0xc9772e, 0x5a4a94, 0x3f7f52 };
-    for ( int i = 0; i <= LEVEL_COUNT; ++i ) {
+    static constexpr uint32_t COLOURS_NL[GAMES]{ 0x1f8fc0, 0xc9772e, 0x5a4a94, 0x3f7f52 };
+    for ( int i = 0; i < GAMES; ++i ) {
         const Box box = choice_box( i );
         if ( i == chosen ) panel( c, { box.x - 5, box.y - 5, box.w + 10, box.h + 10 }, rgb( 0xffcf4a ), 22 );
         panel( c, box, rgb( COLOURS_NL[i] ), 18 );
-        if ( i < LEVEL_COUNT ) std::snprintf( text, sizeof( text ), "%d. %s", i + 1, LEVELS[i].name );
-        else std::snprintf( text, sizeof( text ), "Extra: het renspel" );
+        std::snprintf( text, sizeof( text ), "%d. %s", i + 1, i < LEVEL_COUNT ? LEVELS[i].name : "De renbaan" );
         words( c, box.x + 20, box.y + 18, 32, text, WHITE );
         if ( i == LEVEL_COUNT ) {
-            if ( best.metres ) std::snprintf( text, sizeof( text ), "Record: %u meter", unsigned( best.metres ) );
-            else std::snprintf( text, sizeof( text ), "Hoe ver kom jij?" );
+            const Record::Best& run = best.levels[i];
+            if ( run.seconds ) std::snprintf( text, sizeof( text ), "Gehaald: %d:%02d, record %u m", run.seconds / 60, run.seconds % 60, unsigned( best.metres ) );
+            else if ( best.metres ) std::snprintf( text, sizeof( text ), "Al %u van %d meter", unsigned( std::min<uint32_t>( best.metres, FINISH / 1000 ) ), FINISH / 1000 );
+            else std::snprintf( text, sizeof( text ), "Ren naar de vuurtoren" );
         } else if ( best.levels[i].seconds ) std::snprintf( text, sizeof( text ), "Gehaald: %d mango's, %d:%02d", best.levels[i].mangoes, best.levels[i].seconds / 60, best.levels[i].seconds % 60 );
         else std::snprintf( text, sizeof( text ), "Nog niet gehaald" );
-        words( c, box.x + 20, box.y + 62, 23, text, i < LEVEL_COUNT && best.levels[i].seconds ? YELLOW : WHITE );
+        words( c, box.x + 20, box.y + 62, 23, text, best.levels[i].seconds ? YELLOW : WHITE );
     }
     sound_button( c );
 }
@@ -521,7 +522,7 @@ void draw_words( PocketOSAppContext& c ) {
     if ( roams && !stroll.open() ) std::snprintf( text, sizeof( text ), "%d van %d", stroll.mangoes, stroll.level->needed );
     else std::snprintf( text, sizeof( text ), "%d", roams ? stroll.mangoes : play.mangoes );
     words( c, 48, 62, 28, text, roams && stroll.open() ? YELLOW : WHITE );
-    if ( !roams ) std::snprintf( text, sizeof( text ), "%d m", play.metres() ), words( c, middle, 18, 40, text, WHITE, 1 );
+    if ( !roams ) std::snprintf( text, sizeof( text ), play.way < FINISH ? "%d van %d m" : "%d m", play.metres(), FINISH / 1000 ), words( c, middle, 18, 40, text, WHITE, 1 );
     else if ( since < 260 || now != Screen::Walk ) words( c, middle, 18, 40, LEVELS[level_now].name, WHITE, 1 );
 
     if ( now == Screen::Walk ) {
@@ -553,6 +554,17 @@ void draw_words( PocketOSAppContext& c ) {
         sound_button( c );
         return;
     }
+    if ( now == Screen::Ready && !roams ) {
+        const int seconds = int( play.steps ) / STEPS_PER_SECOND;
+        words( c, middle, box.y + 26, 50, "Gehaald!", YELLOW, 1 );
+        words( c, middle, box.y + 98, 30, "Je bent bij de vuurtoren", WHITE, 1, false );
+        std::snprintf( text, sizeof( text ), "Tijd %d:%02d, %d mango's", seconds / 60, seconds % 60, play.mangoes );
+        words( c, middle, box.y + 148, 24, text, WHITE, 1, false );
+        words( c, middle, box.y + 200, 18, failed_to_save ? "Bewaren lukte niet" : "Bewaard", failed_to_save ? rgb( 0xff9f8a ) : rgb( 0xa8f08a ), 1, false );
+        button( c, choice( 0 ), "Verder rennen", true );
+        button( c, choice( 1 ), "Kiezen", false );
+        return;
+    }
     if ( roams ) {
         const bool good = now == Screen::Ready;
         words( c, middle, box.y + 26, 50, good ? "Gehaald!" : "Oei!", YELLOW, 1 );
@@ -563,7 +575,7 @@ void draw_words( PocketOSAppContext& c ) {
         else std::snprintf( text, sizeof( text ), "Je harten zijn op" );
         words( c, middle, box.y + 148, 24, text, WHITE, 1, false );
         if ( good ) words( c, middle, box.y + 200, 18, failed_to_save ? "Bewaren lukte niet" : "Bewaard", failed_to_save ? rgb( 0xff9f8a ) : rgb( 0xa8f08a ), 1, false );
-        button( c, choice( 0 ), !good ? "Nog een keer" : level_now + 1 < LEVEL_COUNT ? "Volgend level" : "Kiezen", true );
+        button( c, choice( 0 ), good ? "Volgend level" : "Nog een keer", true );
         button( c, choice( 1 ), good ? "Nog een keer" : "Kiezen", false );
         return;
     }
@@ -593,6 +605,7 @@ uint32_t heard( uint32_t events ) {
     if ( events & Stomped ) out |= yuana::Stomped;
     if ( events & Hurt ) out |= yuana::Hurt;
     if ( events & Over ) out |= yuana::LostLevel;
+    if ( events & Finished ) out |= yuana::WonLevel;
     return out;
 }
 
@@ -616,13 +629,15 @@ void step_play( PocketOSAppContext& c, const Hands& hands, int steps ) {
             place_steps = 130;
             sound.tune( TUNES[place] );
         }
-        if ( !play.over ) continue;
+        const bool finished = ( play.events & Finished ) && !play.over;
+        if ( !play.over && !finished ) continue;
         new_metres = uint32_t( play.metres() ) > best.metres;
         new_mangoes = uint32_t( play.mangoes ) > best.mangoes;
         best.metres = std::max( best.metres, uint32_t( play.metres() ) );
         best.mangoes = std::max( best.mangoes, uint32_t( play.mangoes ) );
+        if ( finished ) keep_best( best.levels[LEVEL_COUNT], { 0, uint16_t( std::max( 1, int( play.steps ) / STEPS_PER_SECOND ) ) } );
         write_record( c );
-        show( Screen::Over );
+        show( finished ? Screen::Ready : Screen::Over );
         return;
     }
 }
@@ -675,9 +690,9 @@ void step_choice( const Hands& hands ) {
     if ( p.right && ( across == 1 || chosen % 2 == 0 ) ) ++next;
     if ( p.jump && !hands.go ) next -= across;
     if ( p.duck ) next += across;
-    if ( next >= 0 && next <= LEVEL_COUNT && next != chosen ) chosen = next, sound.click();
+    if ( next >= 0 && next < GAMES && next != chosen ) chosen = next, sound.click();
     bool go = hands.go;
-    for ( int i = 0; i <= LEVEL_COUNT; ++i )
+    for ( int i = 0; i < GAMES; ++i )
         if ( inside( choice_box( i ), hands ) ) chosen = i, go = true;
     if ( hands.back ) sound.click(), open_title();
     else if ( go ) sound.click(), chosen < LEVEL_COUNT ? begin_level( chosen ) : begin();
@@ -701,7 +716,7 @@ void step_menu( const Hands& hands, int steps ) {
         sound.click();
         // First the level that is not finished yet.
         chosen = 0;
-        while ( chosen < LEVEL_COUNT - 1 && best.levels[chosen].seconds ) ++chosen;
+        while ( chosen < LEVEL_COUNT && best.levels[chosen].seconds ) ++chosen;
         open_choice();
         return;
     }
@@ -715,7 +730,9 @@ void step_menu( const Hands& hands, int steps ) {
     if ( !first && !second ) return;
     sound.click();
     if ( now == Screen::Ready ) {
-        if ( hands.back || ( first && level_now + 1 == LEVEL_COUNT ) ) open_choice();
+        if ( hands.back || ( !roams && !first ) ) open_choice();
+        else if ( !roams ) show( Screen::Play ); // On for a longer record.
+        else if ( first && level_now + 1 == LEVEL_COUNT ) begin();
         else begin_level( first ? level_now + 1 : level_now );
     } else if ( now == Screen::Over ) {
         if ( !first ) open_choice();

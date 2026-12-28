@@ -34,10 +34,13 @@ bool is_control( int x, int y );
 
 enum class Screen : uint8_t { Title, Play, Paused, Over, WrongSize, Choose, Walk, Ready };
 
+constexpr int GAMES = LEVEL_COUNT + 1; // The run is the last level.
+
 struct Record {
     uint32_t metres = 0, mangoes = 0, runs = 0;
     // The best of each free level; no seconds means not finished yet.
-    struct Best { uint8_t mangoes = 0; uint16_t seconds = 0; } levels[LEVEL_COUNT];
+    // Of the run only the time counts; its mangoes are above.
+    struct Best { uint8_t mangoes = 0; uint16_t seconds = 0; } levels[GAMES];
 };
 
 // For the target and the tests.
@@ -50,6 +53,7 @@ const Record& record();
 bool save_failed();
 
 constexpr const char* SAVE_FILE = "apps/yuana3d.save";
-constexpr size_t SAVE_BYTES = 16 + 3 * LEVEL_COUNT, OLD_SAVE_BYTES = 16; // The first version knew only the run.
+constexpr size_t SAVE_BYTES = 16 + 3 * GAMES;
+constexpr size_t OLD_SAVE_BYTES[]{ 16, 16 + 3 * 3 }; // Version 1 knew only the run, version 2 three levels.
 
 } // namespace yuana3d

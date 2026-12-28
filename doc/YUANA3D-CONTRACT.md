@@ -9,7 +9,7 @@ fails when a rule has no passing test.
 Lengths are whole millimetres. The game takes 60 steps per second. The track has
 three lanes of 1800 mm. A row is one place on the track with things to avoid.
 
-## The run (`game.h`)
+## The run, level 4 (`game.h`)
 
 **Before:** any seed is good. A press is one press: holding a button does not repeat it.
 
@@ -25,6 +25,7 @@ three lanes of 1800 mm. A row is one place on the track with things to avoid.
 | R8 | A mango counts once. Every 25th mango gives one heart back, never more than 3 hearts |
 | R9 | Without hearts the run is over. After that no press changes the result |
 | R10 | She begins at 9 metres per second, never slows down and never goes faster than 17.4 |
+| R11 | The lighthouse stands at 1500 metres. Passing it finishes the level, once. She may run on for a longer record |
 
 ## The track
 
@@ -39,7 +40,7 @@ three lanes of 1800 mm. A row is one place on the track with things to avoid.
 ## Free levels (`walk.h`)
 
 The main game: levels to walk around in, with a slide and lianas for speed. The run
-above stays in the app as an extra. These rules, the drawings and the levels were
+above is the fourth level. These rules, the drawings and the levels were
 written before the code.
 
 A level is a map of cells of 2000 mm. A letter is the height of a cell in steps of
@@ -81,9 +82,9 @@ of them may be missing. The picture is made by FENIX of the pinned PocketOS Core
 | A4 | When saving fails, the app says so. It never says that something was saved when it was not |
 | A5 | Sound is silent when paused or switched off |
 | A6 | A picture is a function of the game: drawing never changes the game |
-| A7 | From the title she goes to the choice: three free levels and the run, with a finger, keys or a gamepad. After a level comes the next one |
+| A7 | From the title she goes to the choice: three free levels and the run as the fourth, with a finger, keys or a gamepad. After a level comes the next one |
 | A8 | In a level the left thumb is a stick wherever it lands, and forward is where the camera looks. A second finger on the right jumps meanwhile. Arrows with the space bar and a gamepad do the same |
-| A9 | The best of each level is kept: most mangoes and least time. A record of the first version, with only the run, is still read |
+| A9 | The best of each level is kept: most mangoes and least time. Records of the first versions, without all levels, are still read |
 
 ## The graphic contract
 

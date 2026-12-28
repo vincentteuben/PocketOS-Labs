@@ -93,6 +93,7 @@ void View::step( const Game& game ) {
     if ( game.events & Stomped ) burst( { x, y + 0.3f, 0.3f }, 14, Shell, 0.07f );
     if ( game.events & GotHeart ) burst( { x, y + 1.3f, 0.2f }, 16, Petal, 0.07f );
     if ( game.events & Landed ) burst( { x, 0.1f, 0 }, 8, SandLight, 0.04f );
+    if ( game.events & Finished ) burst( { x, y + 1.5f, 1 }, 60, Lamp, 0.12f );
     if ( game.events & Hurt ) burst( { x, y + 0.8f, 0.4f }, 14, White, 0.07f ), shake_ = 22;
     if ( !game.in_air() && !game.over && time_ % ( game.duck ? 2 : 7 ) == 0 ) burst( { x, 0.06f, -0.2f }, 1, SandLight, 0.025f );
 }
@@ -345,6 +346,8 @@ void View::scenery( const Game& game ) {
 }
 
 void View::things( const Game& game ) {
+    const float finish = float( FINISH - game.way ) / 1000;
+    if ( finish < FAR - 8 ) put( shapes_.arch, { 0, 0, finish } );
     for ( const bool only_shadow : { true, false } )
         for ( const Thing& thing : game.things ) {
             if ( thing.kind == Kind::None ) continue;

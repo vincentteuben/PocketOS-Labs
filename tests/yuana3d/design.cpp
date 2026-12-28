@@ -314,7 +314,7 @@ void panel( int x, int y, const char* head, const char* one, const char* two, co
 
 int main( int argc, char** argv ) {
     if ( argc < 2 || !( out = std::fopen( argv[1], "wb" ) ) ) return 1;
-    constexpr int HIGH = 3760;
+    constexpr int HIGH = 3826;
 
     svg( "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1780\" height=\"%d\" viewBox=\"0 0 1780 %d\">\n", HIGH, HIGH );
     svg( "<title>YUANA 3D, het grafische contract</title>\n<desc>Gemaakt door tests/yuana3d/design.cpp. Elke tekening bij een belofte wordt door tests/yuana3d/drawings_test.cpp met de echte spelregels nagespeeld.</desc>\n" );
@@ -400,7 +400,18 @@ int main( int argc, char** argv ) {
     walk_cards( 30, y + 48 );
     y += 48 + ( yuana3d_cards::WALK_CARD_COUNT + 2 ) / 3 * 246 + 48;
 
-    words( 30, y, "head", "Extra: het renspel" );
+    words( 30, y, "head", "4. De renbaan: ren naar de vuurtoren" );
+    // The four places, up to the finish.
+    static constexpr const char* NAMES[4]{ "Het strand", "De cunucu", "De zon gaat onder", "Nacht bij de vuurtoren" };
+    static constexpr const char* TINTS[4]{ "#1f7fb0", "#a8682a", "#a34a68", "#35508f" };
+    for ( int i = 0; i < 4; ++i ) {
+        const int from = 1660 * i * 400 / ( FINISH / 1000 ), to = 1660 * std::min( FINISH / 1000, ( i + 1 ) * 400 ) / ( FINISH / 1000 );
+        box( 30 + from, y + 26, to - from, 40, 0, TINTS[i] );
+        words( 42 + from, y + 52, "small", NAMES[i] );
+    }
+    use( "tower", 1690, y + 6, 62 );
+    svg( "<text x=\"1680\" y=\"%d\" class=\"small\" text-anchor=\"end\">R11: na %d meter gehaald, en dan mag je verder</text>\n", y + 12, FINISH / 1000 );
+    y += 66;
     words( 30, y + 26, "small", "T4: eerst een krab, dan een kei, een boomstam en een net. T1 en T3: de witte lijn is echt gelopen, met elke mango en zonder een hart te verliezen. Blauw is springen, paars is duiken." );
     start_of_run( 30, y + 44 );
     cards( 30, y + 188 );

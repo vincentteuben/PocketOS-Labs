@@ -127,7 +127,9 @@ void Game::step( const Press& press ) {
     if ( over ) return;
     ++steps;
     if ( safe ) --safe;
+    const bool before = way < FINISH;
     way += speed_at( way );
+    if ( before && way >= FINISH ) events |= Finished;
 
     // To the side.
     const int wanted = std::clamp( lane + int( press.right ) - int( press.left ), -1, 1 );
