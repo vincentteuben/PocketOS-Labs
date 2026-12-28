@@ -103,6 +103,18 @@ void fight_rules() {
                 CHECK( far <= WALK * 60 && far > WALK * 60 * 95 / 100 );
             }
     }
+    {
+        // Running into each other, or thrown on top of each other: never inside each other for long.
+        Ground g;
+        g.open( {}, { 0, 0, 3000 } );
+        g.hands[0].ahead = g.hands[1].ahead = 100;
+        g.run( 120 );
+        CHECK( std::abs( g.a().at.z - g.b().at.z ) >= APART - WALK * 2 );
+        g.hands[0].ahead = g.hands[1].ahead = 0;
+        g.b().at = g.a().at;
+        g.run( 10 );
+        CHECK( std::max( std::abs( g.a().at.x - g.b().at.x ), std::abs( g.a().at.z - g.b().at.z ) ) >= APART - 2 );
+    }
     pass( "R2: equally fast in every direction, and never inside a wall" );
 
     for ( const int high : { 300, 450, 500, 1000, 1500 } ) {

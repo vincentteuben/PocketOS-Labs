@@ -25,6 +25,7 @@ public:
 
     Canvas& canvas() { return canvas_; }
     Flames& fire() { return fire_; }
+    void praise( int who ) { praised_ = who; } // Puts him in the light; -1 is nobody.
     float hurt() const { return hurt_; } // From 1 to 0 after a hit, for the edge of the screen.
     size_t triangles() const { return painter_.triangles(); }
 
@@ -37,6 +38,7 @@ private:
     struct Loose { const Mesh* mesh; Frame at; V3 speed, axis; float turn, age, lasts, size, reach; bool burns; };
 
     void scene( const Fight& fight, bool first_person );
+    void outline( const Fight& fight, int who ); // Draws him with a line of light around him.
     void hero( const Fight& fight, int who );
     void weapon( const Frame& at, int kind, const Body& body, const Painter::Shade& shade, float pumped, float size = 1 );
     void hand( const Fight& fight, float yaw, float pitch );
@@ -52,7 +54,9 @@ private:
     Shapes shapes_;
     Painter painter_;
     Flames fire_;
-    std::vector<float> depth_;
+    std::vector<float> depth_, before_;
+    uint16_t* pixels_ = nullptr;
+    int w_ = 0, h_ = 0, praised_ = -1;
     std::vector<Loose> loose_;
     Body bodies_[2];
     int me_ = 0;

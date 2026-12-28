@@ -109,7 +109,9 @@ async function main() {
         const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
         const page = await open(context);
         pages.push(page);
-        const box = await page.locator("#screen").boundingBox(), unit = box.height / 540;
+        let box, unit;
+        const measure = async () => { box = await page.locator("#screen").boundingBox(), unit = box.height / 540; };
+        await measure();
         const at = (x, y) => ({ x: box.x + (x < 0 ? box.width + x * unit : x * unit), y: box.y + (y < 0 ? box.height + y * unit : y * unit) });
         const devtools = await context.newCDPSession(page);
         const touch = (type, ...points) => devtools.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([id, x, y]) => ({ id, ...at(x, y) })) });
@@ -119,6 +121,8 @@ async function main() {
         await until(page, LEVEL);
         await tap(middle, 260);
         await until(page, FIGHT);
+        await page.waitForTimeout(200);
+        await measure(); // The buttons above the game are gone now.
         const start = await place(page), yaw = await ask(page, "yaw");
         await touch("touchStart", [1, 120, -120]);
         await touch("touchMove", [1, 120, -180]);
@@ -128,6 +132,11 @@ async function main() {
         await picture(page, "phone");
         await touch("touchEnd");
         check(far(start, await place(page)) > 800 && turned(yaw, await ask(page, "yaw")) > 1500, "one thumb walks while the other aims");
+        check(await page.locator("#arcade-controls").isHidden(), "a phone gets its whole screen in a fight");
+        await tap(-41, 41);
+        await until(page, PAUSED);
+        await page.waitForTimeout(200);
+        check(await page.locator("#arcade-controls").isVisible(), "and the buttons back in the pause");
         await context.close();
     }
 
@@ -140,6 +149,9 @@ async function main() {
             await press(page, "ArrowDown");
             await press(page, "Enter");
             await until(page, INVITE);
+            await page.evaluate(() => document.getElementById("have").click());
+            check(await page.locator("#step-paste").isHidden(), "the tap that opens the invitation presses nothing in it");
+            await page.waitForTimeout(600);
             await page.locator("input[value=near]").check();
         }
         await picture(other, "invite");
@@ -147,7 +159,7 @@ async function main() {
         await one.click("#make");
         await one.waitForSelector("#mine", { state: "visible" });
         const code = await one.inputValue("#mine");
-        check(/^HY1-[\w-]+-[a-z0-9]{5}$/.test(code), `an invitation of ${code.length} letters`);
+        check(/^HY1-[\w-]+-[a-z0-9]{5}-END$/.test(code), `an invitation of ${code.length} letters`);
         await picture(one, "code");
         await other.bringToFront();
         await other.click("#have");
@@ -155,7 +167,7 @@ async function main() {
         await other.click("#accept");
         await other.waitForFunction(() => /not complete/.test(document.getElementById("link-note").textContent));
         check(true, "half a code is refused");
-        await other.fill("#given", "Come and fight! " + code.slice(0, 40) + "\n" + code.slice(40) + " ");
+        await other.fill("#given", "Come and fight! " + code.slice(0, 40) + "\n" + code.slice(40) + " see you there");
         await other.click("#accept");
         await other.waitForSelector("#mine", { state: "visible" });
         const answer = await other.inputValue("#mine");
@@ -165,6 +177,7 @@ async function main() {
         await one.bringToFront();
         await one.fill("#theirs", answer);
         await one.click("#connect");
+        await one.click("#connect", { timeout: 1000 }).catch(() => {}); // Impatient people press twice.
         await Promise.all([until(one, FIGHT), until(other, FIGHT)].map(p => p.catch(() => {})));
         for (const page of [one, other]) check(await ask(page, "together") === 1, `connected after ${patience} seconds of waiting`);
         // The page at the back pauses, but the fight goes on.

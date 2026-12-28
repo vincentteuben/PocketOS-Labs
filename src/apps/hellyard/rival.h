@@ -35,7 +35,7 @@ struct Skill {
     int misses;  // How far it aims beside, at most.
     int rests;   // Of 100 moments, how many it does not shoot.
 };
-constexpr Skill SKILLS[3]{ { 45, 420, 2600, 55 }, { 24, 850, 1300, 25 }, { 8, 2200, 260, 0 } }; // Rustig, gewoon, pittig.
+constexpr Skill SKILLS[3]{ { 60, 300, 3600, 65 }, { 24, 850, 1300, 25 }, { 8, 2200, 260, 0 } }; // Rustig, gewoon, pittig.
 
 class Rival {
 public:

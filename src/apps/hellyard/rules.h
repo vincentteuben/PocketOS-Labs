@@ -15,6 +15,7 @@ namespace hellyard {
 
 constexpr int STEPS_PER_SECOND = 60;
 constexpr int BODY = 400, TALL = 1800, EYES = 1600; // Half the width, the height, and where the shots begin.
+constexpr int APART = 700; // Closer than this the two push each other away.
 constexpr int WALK = 130, CLIMB = 450;
 constexpr int FULL = 100, POINTS_TO_WIN = 10;
 constexpr int OUT_STEPS = 120, SAFE_STEPS = 60, SUPPLY_STEPS = 900, BARREL_STEPS = 1200;
@@ -117,6 +118,7 @@ struct Fight {
 
 private:
     void walk( const Arena& arena, int who, const Hands& hands );
+    void part_them( const Arena& arena );
     void shoot( const Arena& arena, int who, const Hands& hands );
     void bullet( const Arena& arena, int who, uint8_t weapon, Spot from, Spot to, int harm, bool through );
     void fly( const Arena& arena );

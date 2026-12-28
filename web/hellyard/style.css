@@ -62,3 +62,17 @@ canvas.aims { cursor: none; }
 #invite textarea { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid #6a5654; border-radius: 6px; background: #000; color: #ffe28e; font: 14px/1.3 ui-monospace, Consolas, monospace; word-break: break-all; resize: none; }
 #invite .row { display: flex; gap: 8px; }
 #link-note { min-height: 1.4em; color: #ffb52e; }
+
+/* A phone needs its whole screen in a fight; the pause button of the game brings this back. */
+@media (pointer: coarse) { body.fights #arcade-controls { display: none; } }
+/* A phone that lies down. */
+@media (max-height: 480px) {
+    #invite { width: 100cqw; padding: 10px 20px; font-size: 15px; line-height: 1.25; }
+    #invite h1 { font-size: 24px; margin: 0 0 4px; }
+    #invite p, #invite button, #invite fieldset { margin: 5px 0; }
+    #invite button { min-height: 44px; }
+    #invite .small { font-size: 13px; }
+    #invite label { display: inline-block; padding: 4px 12px 4px 0; }
+    #invite textarea { height: 3.4em; font-size: 12px; }
+}
+#arcade-controls a[hidden] { display: none; }

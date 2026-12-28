@@ -42,6 +42,8 @@ Hands unpack( const uint8_t* at ) {
 
 // The same thing seen twice: once as a guess, once for real.
 bool alike( const Event& a, const Event& b ) {
+    // Barrels never move: a blast next to it is another barrel.
+    if ( a.what == What::Blast && a.kind == 1 && distance( a.at, b.at ) > 0 ) return false;
     return a.what == b.what && a.who == b.who && a.kind == b.kind && distance( a.at, b.at ) < 2500;
 }
 
@@ -115,6 +117,7 @@ void Link::check() {
 bool Link::step( const Hands& mine ) {
     fresh_.clear();
     if ( state_ == State::Greeting || state_ == State::Fighting ) ++calls_;
+    if ( state_ == State::Greeting && calls_ > GREETING_STEPS ) state_ = State::Lost;
     if ( state_ != State::Fighting ) return false;
     if ( ++silence_ > LOST_STEPS ) {
         state_ = State::Lost;

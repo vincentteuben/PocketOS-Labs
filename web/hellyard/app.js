@@ -4,6 +4,8 @@
     "use strict";
     const STORE = "hellyard.save";
     // The picture has the shape of the window, lying down or standing up, and about 560,000 pixels.
+    // As one loose file there is no page with the other games to go back to.
+    if (location.protocol === "file:") document.querySelector("#arcade-controls a").hidden = true;
     const bar = document.getElementById("arcade-controls").offsetHeight;
     const shape = Math.min(2.3, Math.max(1 / 2.3, innerWidth / Math.max(1, innerHeight - bar)));
     const even = value => Math.min(1280, Math.round(value / 8) * 8);
@@ -119,6 +121,7 @@
         if (!fights && wasFight && locked()) document.exitPointerLock();
         wasFight = fights;
         canvas.classList.toggle("aims", fights && byMouse);
+        document.body.classList.toggle("fights", fights);
         if (fights && edge) engine._hellyard_mouse(edge * 14, 0, 0, held & 1, held >> 1 & 1);
     };
 
@@ -170,11 +173,13 @@
     // Keys as on a USB keyboard. Only the keys of the game are taken from the page.
     const KEYS = { ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, Space: 44, Enter: 40, Escape: 41,
         Digit1: 30, Digit2: 31, Digit3: 32, Digit4: 33,
-        KeyA: 4, KeyD: 7, KeyE: 8, KeyF: 9, KeyG: 10, KeyQ: 20, KeyR: 21, KeyM: 16, KeyP: 19, KeyS: 22, KeyW: 26 };
+        KeyA: 4, KeyD: 7, KeyE: 8, KeyF: 9, KeyG: 10, KeyQ: 20, KeyR: 21, KeyM: 16, KeyP: 19, KeyS: 22, KeyW: 26, Tab: 43 };
     const key = down => event => {
         // A Mac tells nothing about keys that come up while Command is down.
         if (event.key === "Meta") for (const code of Object.values(KEYS)) engine._hellyard_key(code, 0);
         if (!panel.hidden) return; // Typing a code.
+        // Tab is close to Q and W: in a fight it may not leave the game.
+        if (event.code === "Tab" && engine._hellyard_screen() !== FIGHT) return;
         const code = KEYS[event.code];
         if (!code || event.ctrlKey || event.metaKey || event.altKey) {
             if (code && !down) engine._hellyard_key(code, 0);
@@ -189,7 +194,7 @@
 
     // The invitation: a page over the game.
     const at = id => document.getElementById(id), panel = at("invite");
-    const WHY = { code: "This code is not complete. Copy all of it, from HY1 to the end.", other: "That is your own kind of code. You need the one that your friend sends.",
+    const WHY = { code: "This code is not complete. Copy all of it, from HY1 to END.", other: "That is your own kind of code. You need the one that your friend sends.",
         version: "Your friend has another version of the game." };
     const tell = text => { at("link-note").textContent = text; };
     const show = step => { for (const one of ["step-start", "step-send", "step-paste"]) at(one).hidden = one !== step; tell(""); };
@@ -250,6 +255,19 @@
         if (at("step-start").hidden) unlink(), show("step-start");
         else tapKey(41);
     };
+    // The tap that opened this page over the game may not press what lies under it.
+    let opened = 0;
+    panel.addEventListener("click", event => {
+        if (performance.now() - opened > 500) return;
+        event.preventDefault();
+        event.stopPropagation();
+    }, true);
+    panel.addEventListener("keydown", event => {
+        if (event.key === "Enter" && event.repeat) event.preventDefault();
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        at("link-back").click();
+    });
     if (!HellyardLink.possible()) at("make").disabled = at("have").disabled = true;
     const invitation = () => {
         const wanted = !!engine._hellyard_wants_link();
@@ -257,7 +275,7 @@
         const open = wanted && !engine._hellyard_together();
         if (open === !panel.hidden) return;
         panel.hidden = !open;
-        if (open) show("step-start"), at("make").focus();
+        if (open) opened = performance.now(), show("step-start"), at("make").focus();
         else canvas.focus({ preventScroll: true });
         if (open && !HellyardLink.possible()) tell("This browser can not make a direct connection.");
     };

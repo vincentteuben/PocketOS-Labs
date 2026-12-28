@@ -20,6 +20,7 @@ constexpr size_t MOST_PACKET = 512;
 constexpr int HAND_DELAY = 2;  // Steps before your own hands work, to have fewer wrong guesses.
 constexpr int MOST_GUESSED = 24; // Steps ahead of the other one; after that the fight waits.
 constexpr uint32_t LOST_STEPS = 300; // Five seconds without a packet.
+constexpr uint32_t GREETING_STEPS = 1200; // Twenty seconds without a first one.
 constexpr uint8_t VERSION = 1; // One higher when the rules or the arena change.
 
 class Link {
@@ -39,6 +40,7 @@ public:
     State state() const { return state_; }
     int me() const { return me_; }
     const Fight& fight() const { return now_; }
+    bool other_asks() const { return theirs_ && ( hands_[1 - me_][( theirs_ - 1 ) % ( KEPT * 4 )].buttons & Again ); } // For another fight.
     // What happened for the first time in the last call of step().
     const std::vector<Event>& fresh() const { return fresh_; }
 

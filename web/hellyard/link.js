@@ -27,13 +27,15 @@ const HellyardLink = (() => {
         for (const [, transport, address, port, type] of sdp.matchAll(/^a=candidate:\S+ 1 (\S+) \d+ (\S+) (\d+) typ (\S+)/gm))
             if (transport.toLowerCase() === "udp" && (type === "host" || type === "srflx")) seen.add(`${type[0]} ${address} ${port}`);
         if (!seen.size) throw new Error("no way out of this device");
-        const body = pack([kind, line("ice-ufrag"), line("ice-pwd"), pack(print), [...seen].slice(0, 8).join(",")].join("|"));
-        return `${VERSION}-${body}-${checksum(body)}`;
+        // The address on the internet first: it may never fall off a long list.
+        const ways = [...seen].sort((a, b) => (b[0] === "s") - (a[0] === "s"));
+        const body = pack([kind, line("ice-ufrag"), line("ice-pwd"), pack(print), ways.slice(0, 8).join(",")].join("|"));
+        return `${VERSION}-${body}-${checksum(body)}-END`;
     };
 
     const decode = (kind, given) => {
         // Chat programs add spaces, line ends and words around a code.
-        const [, body, sum] = given.replace(/\s+/g, "").match(/HY1-([\w-]{60,1500})-([a-z0-9]{5})(?![\w-])/) || [];
+        const [, body, sum] = given.replace(/[\s>\u200b-\u200f\u2060\ufeff]+/g, "").match(/HY1-([\w-]{60,1500}?)-([a-z0-9]{5})-END/) || [];
         if (!body) throw new Error(/HY\d+-/.test(given) && !given.includes(VERSION + "-") ? "version" : "code");
         if (checksum(body) !== sum) throw new Error("code");
         const [is, user, password, print, ways, ...more] = unpack(body).split("|");
@@ -85,6 +87,7 @@ const HellyardLink = (() => {
         }
         async finish(code) {
             const other = decode("a", code);
+            if (this.pc.signalingState === "stable") return; // Pressed twice.
             await this.pc.setRemoteDescription({ type: "answer", sdp: other.sdp });
             this.knock(other.candidates);
         }

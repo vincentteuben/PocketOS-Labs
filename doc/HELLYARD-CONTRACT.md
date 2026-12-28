@@ -16,7 +16,7 @@ walk (-100 to 100 on both axes), where to look, which weapon, and which buttons 
 | Rule | Promise |
 | --- | --- |
 | R1 | The same start and the same hands give the same fight, bit for bit, on every device. Whole numbers only; no clock and no other chance |
-| R2 | Everybody walks equally fast in every direction: at most 130 mm in a step. Nobody ends up inside a wall or, thrown by an explosion, outside the arena |
+| R2 | Everybody walks equally fast in every direction: at most 130 mm in a step. Nobody ends up inside a wall or, thrown by an explosion, outside the arena. Two fighters who stand in each other are pushed apart |
 | R3 | A step of 450 mm is walked up. A jump reaches a crate of 1000 mm, never one of 1500 mm |
 | R4 | Armour takes half of the damage as long as there is any. Without health a fighter is out, and the other one gets one point, once |
 | R5 | Who blows himself up gives the point to the other one. Your own explosion does half the damage to you |
@@ -58,10 +58,10 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 | N1 | Both devices end with the same fight, bit for bit, whatever the packets go through |
 | N2 | Your own hands work after 2 steps, also when the other one is an ocean away |
 | N3 | With 150 ms there and back, 20 ms of wobble and 5% loss, the fight runs at full speed |
-| N4 | When nothing arrives any more the fight waits, and after 5 seconds the game says so |
+| N4 | When nothing arrives any more the fight waits, and after 5 seconds the game says so. Without a first packet it says so after 20 seconds |
 | N5 | A damaged or strange packet never changes the fight and never breaks the game |
 | N6 | When the two fights differ after all, or the versions differ, both players are told |
-| N7 | A guess that was wrong never shows the same explosion twice |
+| N7 | Every explosion is shown once. A guess that was wrong never shows it twice, and in a row of barrels each one is seen |
 
 ## The computer as opponent (`rival.h`)
 
@@ -75,7 +75,7 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 
 | Rule | Promise |
 | --- | --- |
-| P1 | Keys and mouse, a gamepad, and fingers each can do everything |
+| P1 | Keys and mouse, a gamepad, and fingers each can do everything. Over a fight, a menu listens only to keys that nobody holds while fighting, and a fight of two is only left after a second yes |
 | P2 | Leaving the app or the window pauses a fight against the computer. A fight between two people goes on while you are in another window or in the pause menu, and you stand still. Leaving the app ends it, and the other one is told |
 | P3 | The picture never changes the fight |
 | P4 | It works on every screen from 320 by 270 up to 1280 by 1280 |
@@ -87,3 +87,5 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 - The two devices talk to each other directly. Some mobile and company networks do
   not allow that. The game then says that it did not work.
 - Direct contact means that the two players can see each other's internet address.
+- Both devices know the whole fight. Somebody who changes his own copy of the game can
+  see where you are. Fight with people you trust.

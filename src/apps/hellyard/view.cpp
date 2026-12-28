@@ -219,8 +219,9 @@ void View::hero( const Fight& fight, int who ) {
     if ( !painter_.sees( at + V3{ 0, 1, 0 }, 1.7f ) ) return;
     const float yaw = float( f.yaw ) * RADIANS, pitch = float( f.pitch ) * RADIANS;
     Painter::Shade shade = shade_at( at + V3{ 0, 1, 0 } );
-    shade.light.rest = shade.light.rest * 1.25f + V3{ .1f, .1f, .1f };
-    shade.more = b.flash * .5f + ( f.safe > 0 ? .25f + .2f * std::sin( time_ * 25 ) : 0 );
+    shade.light.rest = shade.light.rest * 1.35f + V3{ .2f, .2f, .2f };
+    if ( who == praised_ ) shade.light.sun = std::max( shade.light.sun, .45f );
+    shade.more = b.flash * .5f + .06f + ( f.safe > 0 ? .25f + .2f * std::sin( time_ * 25 ) : 0 );
     const float walk = std::min( 1.f, b.speed / 6 ), air = f.ground ? 0.f : 1.f;
     const float low = b.land * .25f + walk * .05f, bounce = std::fabs( std::sin( b.stride ) ) * walk * .05f;
     const Frame root = look( at, yaw );
@@ -255,6 +256,36 @@ void View::hero( const Fight& fight, int who ) {
         limb( h.lower_arm, elbow, end, root.up, shade );
         painter_.put( h.hand, { end, w.right, w.up, w.ahead }, shade );
     }
+}
+
+// Which pixels are his shows in the depth: they came closer while he was drawn.
+void View::outline( const Fight& fight, int who ) {
+    const Fighter& f = fight.fighters[size_t( who )];
+    float x = 0, y = 0, far = 0;
+    const V3 middle = metres( f.at ) + V3{ 0, 1, 0 };
+    if ( f.out > 0 || !painter_.sees( middle, 1.7f ) ) return;
+    if ( !painter_.find( middle, x, y, far ) || far < 1.5f ) return hero( fight, who );
+    painter_.flush();
+    const int line = std::max( 1, int( float( h_ ) / 400 * ( far > 9 ? 1.6f : 1.f ) + .4f ) ), reach = int( painter_.scale() / far * 1.6f ) + line + 1;
+    const int left = std::max( line, int( x ) - reach ), right = std::min( w_ - line, int( x ) + reach ), top = std::max( line, int( y ) - reach ), low = std::min( h_ - line, int( y ) + reach );
+    if ( left >= right || top >= low ) return hero( fight, who );
+    before_ = depth_;
+    hero( fight, who );
+    painter_.flush();
+    // Poison green: nothing else in the yard has that colour. Who just came back flickers.
+    const int much = f.safe > 0 ? int( 8 + 7 * std::sin( time_ * 25 ) ) : 14;
+    for ( int row = top; row < low; ++row )
+        for ( int column = left; column < right; ++column ) {
+            const size_t at = size_t( row ) * size_t( w_ ) + size_t( column );
+            if ( depth_[at] < before_[at] || before_[at] < far - 1.2f ) continue; // Himself, or something in front of him.
+            bool next = false;
+            for ( int d = 1; d <= line && !next; ++d )
+                for ( const size_t other : { at - size_t( d ), at + size_t( d ), at - size_t( d * w_ ), at + size_t( d * w_ ) } ) next = next || depth_[other] < before_[other];
+            if ( !next ) continue;
+            uint16_t& p = pixels_[at];
+const int r = p >> 11, g = p >> 5 & 63, b = p & 31;
+            p = uint16_t( ( r + ( ( 17 - r ) * much >> 4 ) ) << 11 | ( g + ( ( 63 - g ) * much >> 4 ) ) << 5 | ( b + ( ( 8 - b ) * much >> 4 ) ) );
+        }
 }
 
 // Your own weapon, with the hands that hold it.
@@ -318,7 +349,8 @@ void View::scene( const Fight& fight, bool first_person ) {
         painter_.put( *l.mesh, l.at, shade_at( l.at.at ), l.size * std::min( 1.f, left * 3 ) );
     }
     for ( int i = 0; i < 2; ++i )
-        if ( !first_person || i != me_ ) hero( fight, i );
+        if ( !first_person ) hero( fight, i );
+        else if ( i != me_ ) outline( fight, i );
 }
 
 void View::draw( uint16_t* pixels, int w, int h, const Fight& fight, uint16_t yaw_of, int16_t pitch_of ) {
@@ -329,6 +361,7 @@ void View::draw( uint16_t* pixels, int w, int h, const Fight& fight, uint16_t ya
     const bool out = f.out > 0;
     if ( out ) eye = look( metres( f.at ) + V3{ 0, 2.6f, 0 } - look( {}, yaw ).ahead * 2.f, yaw, -.42f );
     depth_.resize( size_t( w ) * size_t( h ) );
+    pixels_ = pixels, w_ = w, h_ = h;
     painter_.begin( pixels, depth_.data(), w, h, eye, w > h ? .72f : .62f, canvas_ );
     painter_.sky(); // It has no depth, so it goes before all else.
     if ( !out ) hand( fight, yaw, pitch );

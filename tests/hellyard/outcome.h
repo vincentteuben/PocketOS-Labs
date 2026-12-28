@@ -2,4 +2,4 @@
 #include <cstdint>
 
 // How the long wild fight of rules_test.cpp ends. Only changes with the rules or the arena.
-constexpr uint32_t LONG_FIGHT = 0xb78aaa38u;
+constexpr uint32_t LONG_FIGHT = 0x18b34059u;

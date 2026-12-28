@@ -507,6 +507,18 @@ void Fight::settle( const Arena& arena ) {
     }
 }
 
+// Two fighters never stay inside each other: both are pushed out, equally far.
+void Fight::part_them( const Arena& arena ) {
+    Fighter &a = fighters[0], &b = fighters[1];
+    if ( a.out || b.out || std::abs( a.at.y - b.at.y ) >= TALL ) return;
+    const int32_t x = b.at.x - a.at.x, z = b.at.z - a.at.z;
+    if ( std::abs( x ) >= APART || std::abs( z ) >= APART ) return;
+    // Along the axis on which they are furthest apart already.
+    const int axis = std::abs( x ) >= std::abs( z ) ? 0 : 2;
+    const int32_t between = axis ? z : x, way = std::min( ( APART - std::abs( between ) + 1 ) / 2, WALK ) * ( between < 0 ? -1 : 1 );
+    push( arena, a, axis, -way ), push( arena, b, axis, way );
+}
+
 void Fight::step( const Arena& arena, const Hands ( &hands )[2] ) {
     event_count = 0;
     ++steps;
@@ -531,6 +543,7 @@ void Fight::step( const Arena& arena, const Hands ( &hands )[2] ) {
         if ( f.safe ) --f.safe;
         walk( arena, who, hands[who] );
     }
+    part_them( arena );
     for ( int who = 0; who < 2; ++who )
         if ( !fighters[size_t( who )].out ) shoot( arena, who, hands[who] );
     for ( int who = 0; who < 2; ++who ) fighters[size_t( who )].held = hands[who].buttons;

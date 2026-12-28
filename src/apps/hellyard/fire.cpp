@@ -346,6 +346,13 @@ void Flames::draw( uint16_t* pixels, const float* depth, int w, int h, const Pai
         float x, y, far;
         if ( !painter.find( p.at, x, y, far ) || far < .07f ) continue;
         const float t = hold( p.age / p.lasts ), size = mix( p.small, p.big, 1 - ( 1 - t ) * ( 1 - t ) );
+        // Smoke in your face is thin: you can always see something of the fight.
+        if ( p.kind == Kind::Smoke && far < 4 ) {
+            Part thin = p;
+            thin.much *= hold( ( far - .8f ) / 3.2f );
+            if ( thin.much > .01f ) sprite( thin, x * .5f, y * .5f, far, std::max( .8f, size * painter.scale() * .5f / far ) );
+            continue;
+        }
         sprite( p, x * .5f, y * .5f, far, std::max( .8f, size * painter.scale() * .5f / far ) );
     }
 

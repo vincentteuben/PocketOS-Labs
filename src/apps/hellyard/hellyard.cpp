@@ -37,7 +37,7 @@ enum Key : uint16_t {
 
 constexpr int MOST_FINGERS = 8, PCM_RATE = 44100;
 constexpr float STICK = 62; // Units from the middle of the stick to its edge.
-constexpr float FINGER_TURN = .0058f; // Radians for each unit of a drag.
+constexpr float FINGER_TURN = .00116f; // Radians for each unit of a drag, times the chosen speed.
 constexpr float MOUSE_TURN = .00044f; // Radians for each pixel, times the chosen speed.
 constexpr float PAD_TURN = .052f, KEY_TURN = .034f; // Radians in a step.
 constexpr uint16_t WHITE = 0xffff, BLACK = 0, YELLOW = rgb( 0xffb52e ), RED = rgb( 0xff3b1f ), GREY = rgb( 0xb9b2b0 ), DARK = rgb( 0x120808 ), IRON = rgb( 0x2b2527 );
@@ -70,10 +70,16 @@ int chosen = 0;
 
 float yaw = 0, pitch = 0; // Where the player looks. The fight follows two steps later.
 int weapon = Hailstorm, last_weapon = Hailstorm;
-float orbit = 0;
+float orbit = 0, podium = 0; // Where the eye goes around, and the side from which the winner is seen.
 
 // What was just hit, for the middle of the screen.
 int hit_for = 0, news_for = 0, short_for = 0;
+constexpr int LAST_LOOK = 150; // Steps between the last hit and the menu, in slow motion.
+int hurt_for = 0;
+V3 hurt_from; // Where the last damage came from.
+bool sure = false; // Asked before a fight of two is left.
+int damage = 0, run_now = 0, run_best = 0; // Numbers for the end.
+uint32_t began = 0, ended = 0;
 bool hit_out = false;
 std::string news;
 uint16_t news_colour = WHITE;
@@ -121,7 +127,8 @@ void loudness() { sound.music( keeps.sound ? 0 : in_fight() ? .34f : .5f ); }
 
 void show( Screen next ) {
     now = next;
-    since = 0, chosen = 0;
+    since = 0, chosen = 0, sure = false;
+    view.praise( -1 );
     sound.pause( now == Screen::WrongSize || ( now == Screen::Paused && !two ) );
     loudness();
 }
@@ -137,7 +144,8 @@ void fresh_fight() {
     sound.start( ++seeds * 7919u, my() );
     look_like( seen().fighters[size_t( my() )] );
     weapon = last_weapon = Hailstorm;
-    hit_for = short_for = news_for = 0;
+    hit_for = short_for = news_for = hurt_for = 0;
+    damage = run_now = run_best = 0, began = seen().steps;
     asked = false;
 }
 
@@ -208,10 +216,10 @@ std::vector<Choice> choices() {
     case Screen::Invite: column( high() - 84, { { "BACK", Does::Back } } ); break;
     case Screen::Paused:
         column( top - 40, { { "GO ON", Does::Go }, { noise_name(), Does::Noise } } );
-        std::snprintf( text, sizeof( text ), "MOUSE: %d", int( keeps.speed ) );
+        std::snprintf( text, sizeof( text ), "AIMING: %d", int( keeps.speed ) );
         list.push_back( { { middle - w / 2, top + 100, 72, 58 }, "-", Does::Slower, false } );
         list.push_back( { { middle + w / 2 - 72, top + 100, 72, 58 }, "+", Does::Faster, false } );
-        list.push_back( { { middle - w / 2, top + 170, w, 58 }, "QUIT", Does::Quit, false } );
+        list.push_back( { { middle - w / 2, top + 170, w, 58 }, sure ? "SURE? THIS ENDS THE FIGHT" : "QUIT", Does::Quit, false } );
         break;
     case Screen::Won: column( high() - 160, { { two && asked ? "WAITING FOR THE OTHER..." : "AGAIN", Does::Again }, { "QUIT", Does::Quit } } ); break;
     case Screen::Alone: column( top + 40, { { "BACK", Does::Back } } ); break;
@@ -233,7 +241,11 @@ void act( PocketOSAppContext& c, Does does ) {
         write_kept( c );
         begin_alone();
         break;
-    case Does::Back: case Does::Quit: open_title(); break;
+    case Does::Quit:
+        if ( two && now == Screen::Paused && !sure ) sure = true;
+        else open_title();
+        break;
+    case Does::Back: open_title(); break;
     case Does::Go: show( Screen::Fight ), since = 999; break;
     case Does::Again: two ? void( asked = true ) : begin_alone(); break;
     case Does::Noise: keeps.sound = uint8_t( ( keeps.sound + 1 ) % 3 ), loudness(), write_kept( c ); break;
@@ -306,7 +318,7 @@ void read_touch( PocketOSAppContext& c, Input& in ) {
         if ( f != std::end( fingers ) ) {
             f->seen = true;
             // The finger that shoots or jumps turns too.
-            if ( f->role >= Finger::Looks ) in.now_turn += ( x - f->x ) * FINGER_TURN, in.now_tilt -= ( y - f->y ) * FINGER_TURN;
+            if ( f->role >= Finger::Looks ) in.now_turn += ( x - f->x ) * FINGER_TURN * float( keeps.speed ), in.now_tilt -= ( y - f->y ) * FINGER_TURN * float( keeps.speed );
             f->x = x, f->y = y;
             continue;
         }
@@ -334,6 +346,8 @@ void read_touch( PocketOSAppContext& c, Input& in ) {
 }
 
 void read_keys( Input& in ) {
+    // Over a fight only the arrows and Enter: the other keys may still be down from walking and jumping.
+    const bool calm = !in_fight() && now != Screen::Paused && now != Screen::Won;
     Keyboard::Event event;
     for ( int i = 0; keyboard && i < 64 && keyboard->read( event ); ++i ) {
         if ( !event.pressed || hands_new ) continue;
@@ -341,15 +355,17 @@ void read_keys( Input& in ) {
         if ( event.key >= Key1 && event.key <= Key4 ) in.pick = event.key - Key1;
         switch ( event.key ) {
         case KeyEnter: in.go = true; break;
-        case KeySpace: in.go = true, in.buttons |= Jump; break;
+        case KeySpace: in.go = calm, in.buttons |= Jump; break;
         case KeyEscape: case KeyP: in.back = true; break;
         case KeyM: in.noise = true; break;
         case KeyE: in.next = 1; break;
         case KeyQ: in.pick = last_weapon; break;
         case KeyG: case KeyF: in.buttons |= Throw; break;
         case KeyControl: in.buttons |= Fire; break;
-        case KeyUp: case KeyW: in.menu = -1; break;
-        case KeyDown: case KeyS: in.menu = 1; break;
+        case KeyUp: in.menu = -1; break;
+        case KeyW: in.menu = calm ? -1 : 0; break;
+        case KeyDown: in.menu = 1; break;
+        case KeyS: in.menu = calm ? 1 : 0; break;
         case KeyLeft: in.across = -1; break;
         case KeyRight: in.across = 1; break;
         default: break;
@@ -478,12 +494,22 @@ void notice( PocketOSAppContext& c, const Fight& f, const Event* events, int cou
         const Event& e = events[i];
         switch ( e.what ) {
         case What::Hurt:
-            if ( e.who != mine && e.kind == mine ) hit_for = 12, hit_out = false;
+            if ( e.who != mine && e.kind == mine ) hit_for = 12, hit_out = false, damage += e.much;
+            if ( e.who == mine ) {
+                // From the explosion that did it, or else from the weapon of the other one.
+                const Event* near = nullptr;
+                for ( int k = 0; k < count; ++k )
+                    if ( events[k].what == What::Blast && ( !near || distance( events[k].at, e.at ) < distance( near->at, e.at ) ) ) near = &events[k];
+                if ( near && distance( near->at, e.at ) > 6000 ) near = nullptr;
+                hurt_from = metres( near ? near->at : f.fighters[size_t( 1 - mine )].at );
+                hurt_for = near || e.kind != mine ? 60 : 0;
+            }
             break;
         case What::Out:
-            if ( e.who != mine ) hit_for = 26, hit_out = true;
+            if ( e.who != mine ) hit_for = 26, hit_out = true, run_best = std::max( run_best, ++run_now );
+            else run_now = 0, hurt_for = 0;
             if ( e.kind == e.who ) tell( e.who == mine ? "YOU BLEW YOURSELF UP" : std::string( HEROES[e.who] ) + " BLEW HIMSELF UP", e.who == mine ? RED : YELLOW );
-            else tell( std::string( HEROES[e.who] ) + " GOT WRECKED", e.who == mine ? RED : YELLOW );
+            else tell( e.who == mine ? "YOU GOT WRECKED" : std::string( HEROES[e.who] ) + " GOT WRECKED", e.who == mine ? RED : YELLOW );
             break;
         case What::Back:
             if ( e.who == mine ) look_like( f.fighters[size_t( mine )] ), weapon = Hailstorm, last_weapon = Hailstorm;
@@ -498,12 +524,18 @@ void notice( PocketOSAppContext& c, const Fight& f, const Event* events, int cou
             if ( now == Screen::Won ) show( Screen::Fight );
             break;
         case What::Won:
+            ended = ( f.steps - began ) / uint32_t( STEPS_PER_SECOND );
             if ( !two && e.who == mine && keeps.won[keeps.skill] < 65535 ) ++keeps.won[keeps.skill], write_kept( c );
             break;
         default: break;
         }
     }
 }
+
+float best_side( const Fighter& f );
+
+// After the last hit the pieces fly at half speed. The fight itself stands still by then.
+bool slow( size_t events ) { return short_for > 0 && now == Screen::Fight && !events && short_for % 2; }
 
 // One step of the fight, with everything that comes with it.
 void step_once( PocketOSAppContext& c, const Input& in, bool still ) {
@@ -514,7 +546,7 @@ void step_once( PocketOSAppContext& c, const Input& in, bool still ) {
     }
     const uint16_t ear = uint16_t( int32_t( std::lround( std::remainder( yaw, 6.2831853f ) / RADIANS ) ) );
     const Hands mine = hands_from( in, still );
-    hit_for = std::max( 0, hit_for - 1 ), news_for = std::max( 0, news_for - 1 );
+    hit_for = std::max( 0, hit_for - 1 ), hurt_for = std::max( 0, hurt_for - 1 ), news_for = std::max( 0, news_for - 1 );
     if ( two ) {
         const Link::State before = link.state();
         link.step( mine );
@@ -523,19 +555,23 @@ void step_once( PocketOSAppContext& c, const Input& in, bool still ) {
         const size_t size = link.send( packet, sizeof( packet ) );
         if ( size && outside ) outside->send( packet, size );
         const std::vector<Event> fresh = link.fresh();
-        view.step( link.fight(), fresh.data(), int( fresh.size() ) );
+        if ( !slow( fresh.size() ) ) view.step( link.fight(), fresh.data(), int( fresh.size() ) );
         sound.step( link.fight(), fresh.data(), int( fresh.size() ), ear );
         notice( c, link.fight(), fresh.data(), int( fresh.size() ) );
     } else {
         const Hands both[2]{ mine, rival.think( alone ) };
         alone.step( refinery(), both );
-        view.step( alone, alone.events.data(), alone.event_count );
+        if ( !slow( size_t( alone.event_count ) ) ) view.step( alone, alone.events.data(), alone.event_count );
         sound.step( alone, alone.events.data(), alone.event_count, ear );
         notice( c, alone, alone.events.data(), alone.event_count );
     }
-    if ( seen().winner >= 0 && now != Screen::Won ) short_for = std::min( short_for + 1, 100 );
+    if ( seen().winner >= 0 && now != Screen::Won ) short_for = std::min( short_for + 1, LAST_LOOK );
     else short_for = 0;
-    if ( short_for == 100 ) show( Screen::Won ), asked = false; // First see how it ended.
+    if ( short_for == LAST_LOOK ) show( Screen::Won ), asked = false, view.fire().start(), view.praise( seen().winner ), podium = best_side( seen().fighters[size_t( seen().winner )] ), orbit = 0; // First see how it ended.
+    if ( now == Screen::Won && seen().winner >= 0 ) {
+        const V3 at = metres( seen().fighters[size_t( seen().winner )].at );
+        view.fire().light( at + V3{ 0, 3, 0 }, { .5f, .38f, .24f }, 6, 2 );
+    }
 }
 
 void read_packets() {
@@ -594,7 +630,7 @@ void step_menu( PocketOSAppContext& c, const Input& in, int steps ) {
     if ( in.noise ) act( c, Does::Noise );
     if ( list.empty() || ( now == Screen::Won && since < 30 ) ) return;
     const int count = int( list.size() );
-    if ( in.menu || in.across ) chosen = ( chosen + ( in.menu ? in.menu : in.across ) + count ) % count;
+    if ( in.menu || in.across ) chosen += in.menu ? in.menu : in.across, sure = false;
     chosen = std::clamp( chosen, 0, count - 1 );
     if ( in.back ) act( c, now == Screen::Paused ? Does::Go : Does::Back );
     else if ( in.go ) act( c, list[size_t( chosen )].does );
@@ -633,6 +669,18 @@ Frame eye_around( V3 at, float turn, float far, float up ) {
     return look( eye, std::atan2( to.x, to.z ), std::asin( to.y ) );
 }
 
+// The winner from the front, or from the side with the most room.
+float best_side( const Fighter& f ) {
+    const V3 at = metres( f.at ) + V3{ 0, 1.25f, 0 };
+    float best = 0, most = -1;
+    for ( const float off : { 0.f, .7f, -.7f, 1.4f, -1.4f, 2.2f, -2.2f, 3.1f } ) {
+        float room = 9;
+        for ( const float sway : { -.35f, 0.f, .35f } ) room = std::min( room, size_of( eye_around( at, float( f.yaw ) * RADIANS + off + sway, 3.4f, .5f ).at - at ) );
+        if ( room > most + .3f ) most = room, best = float( f.yaw ) * RADIANS + off;
+    }
+    return best;
+}
+
 void draw_scene( uint16_t* pixels, int w, int h ) {
     const uint16_t y = uint16_t( int32_t( std::lround( std::remainder( yaw, 6.2831853f ) / RADIANS ) ) );
     if ( shows ) {
@@ -640,7 +688,15 @@ void draw_scene( uint16_t* pixels, int w, int h ) {
         view.draw_from( pixels, w, h, alone, look( eye, std::atan2( to.x, to.z ), std::asin( to.y ) ), upright() ? .9f : .7f );
     } else if ( now == Screen::Won ) {
         const Fight& f = seen();
-        view.draw_from( pixels, w, h, f, eye_around( metres( f.fighters[size_t( std::max<int>( 0, f.winner ) )].at ) + V3{ 0, 1.25f, 0 }, orbit * 4, 3.4f, .5f ), .7f );
+        view.draw_from( pixels, w, h, f, eye_around( metres( f.fighters[size_t( std::max<int>( 0, f.winner ) )].at ) + V3{ 0, 1.05f, 0 }, podium + .35f * std::sin( orbit * 4 ), 3.4f, .5f ), .7f );
+    } else if ( const Fight& f = seen(); f.fighters[size_t( my() )].out ) {
+        // From behind the place where he fell, at the one who did it.
+        const Fighter &fell = f.fighters[size_t( my() )], &other = f.fighters[size_t( 1 - my() )];
+        const V3 at = metres( fell.at ) + V3{ 0, 1.3f, 0 }, goal = other.out ? at : metres( other.at ) + V3{ 0, 1.1f, 0 }, way = goal - at;
+        const float turn = other.out || std::hypot( way.x, way.z ) < .5f ? yaw : std::atan2( way.x, way.z );
+        Frame eye = eye_around( at, turn + 3.1415927f, 2.4f, 1.3f );
+        const V3 to = unit( mix( at, goal, .8f ) - eye.at );
+        view.draw_from( pixels, w, h, f, look( eye.at, std::atan2( to.x, to.z ), std::asin( to.y ) ) );
     } else view.draw( pixels, w, h, seen(), y, int16_t( std::lround( pitch / RADIANS ) ) );
 }
 
@@ -779,7 +835,7 @@ void draw_choices( PocketOSAppContext& c ) {
         const float size = one.text.size() > 22 ? 21.f : 27.f;
         words( c, one.box.x + one.box.w / 2, one.box.y + one.box.h / 2 - size / 2, size, one.text, WHITE, 1, false );
     }
-    if ( now == Screen::Paused ) words( c, wide() / 2, list[2].box.y + 16, 26, "MOUSE: " + std::to_string( keeps.speed ), WHITE, 1 );
+    if ( now == Screen::Paused ) words( c, wide() / 2, list[2].box.y + 16, 26, "AIMING: " + std::to_string( keeps.speed ), WHITE, 1 );
 }
 
 void bar( PocketOSAppContext& c, float y, int value, int most, uint16_t colour, bool cross ) {
@@ -810,7 +866,7 @@ void draw_slots( PocketOSAppContext& c, const Fighter& f ) {
         const Box b = slot_box( i );
         const bool mine = i == weapon, full = can_shoot( f, i );
         c.fill_rect( px( b.x ), px( b.y + b.h - 4 ), px( b.w ), px( 4 ), 0, mine ? YELLOW : IRON );
-        words( c, b.x + b.w / 2, b.y + 4, 15, SHORT[i], mine ? YELLOW : full ? WHITE : rgb( 0x7a6f6d ), 1, false );
+        words( c, b.x + b.w / 2, b.y + 4, by_finger ? 15.f : 13.5f, by_finger ? std::string( SHORT[i] ) : std::to_string( i + 1 ) + " " + SHORT[i], mine ? YELLOW : full ? WHITE : rgb( 0x7a6f6d ), 1, false );
         if ( i ) words( c, b.x + b.w / 2, b.y + 20, 22, std::to_string( f.ammo[i] ), full ? WHITE : rgb( 0x7a6f6d ), 1, false );
         else words( c, b.x + b.w / 2, b.y + 22, 18, "ALWAYS", WHITE, 1, false );
     }
@@ -832,6 +888,23 @@ void draw_buttons( PocketOSAppContext& c, const Fighter& f ) {
     ring( c, x + dx, y + dy, 26, 26, WHITE );
 }
 
+// A red arc on the side that the damage came from.
+void draw_hurt( PocketOSAppContext& c, float x, float y ) {
+    if ( !hurt_for ) return;
+    const V3 to = hurt_from - metres( seen().fighters[size_t( my() )].at );
+    const float middle = std::atan2( to.x, to.z ) - yaw, wide_as = .2f + .35f * float( std::min( hurt_for, 40 ) ) / 40, far = 88, thick = 5 + 11 * float( std::min( hurt_for, 40 ) ) / 40;
+    constexpr int PARTS = 8;
+    const auto at_x = [&]( float a, float r ) { return px( x + std::sin( a ) * r ); };
+    const auto at_y = [&]( float a, float r ) { return px( y - std::cos( a ) * r ); };
+    for ( int i = 0; i < PARTS; ++i ) {
+        const float a = middle + wide_as * ( float( i ) * 2 / PARTS - 1 ), b = middle + wide_as * ( float( i + 1 ) * 2 / PARTS - 1 );
+        // Thick in the middle, and pointed at both ends.
+        const float ra = thick * ( 1 - std::fabs( float( i ) * 2 / PARTS - 1 ) ), rb = thick * ( 1 - std::fabs( float( i + 1 ) * 2 / PARTS - 1 ) );
+        c.fill_triangle( at_x( a, far ), at_y( a, far ), at_x( b, far ), at_y( b, far ), at_x( a, far + ra ), at_y( a, far + ra ), RED );
+        c.fill_triangle( at_x( b, far ), at_y( b, far ), at_x( b, far + rb ), at_y( b, far + rb ), at_x( a, far + ra ), at_y( a, far + ra ), RED );
+    }
+}
+
 void draw_fight( PocketOSAppContext& c ) {
     const Fight& f = seen();
     const Fighter& mine = f.fighters[size_t( my() )];
@@ -841,7 +914,7 @@ void draw_fight( PocketOSAppContext& c ) {
     bar( c, 18, health, FULL, health < 30 ? RED : rgb( 0x5fd13c ), true );
     bar( c, 46, mine.armour, FULL, rgb( 0x4aa3ff ), false );
     draw_slots( c, mine );
-    words( c, upright() ? wide() - 24 : slot_box( 3 ).x + 96, upright() ? 188 : high() - 50, 22, "DYNAMITE " + std::to_string( mine.dynamite ), mine.dynamite ? WHITE : GREY, upright() ? 2 : 0 );
+    words( c, upright() ? wide() - 24 : slot_box( 3 ).x + 96, upright() ? 188 : high() - 50, 22, ( by_finger ? "DYNAMITE " : "G: DYNAMITE " ) + std::to_string( mine.dynamite ), mine.dynamite ? WHITE : GREY, upright() ? 2 : 0 );
 
     if ( !mine.out ) {
         // The cross is as wide as the shots spread.
@@ -858,7 +931,8 @@ void draw_fight( PocketOSAppContext& c ) {
                     const float a = hit_out ? 14 : 10, b = hit_out ? 30 : 20;
                     c.fill_triangle( px( middle + sx * a ), px( centre + sy * a ), px( middle + sx * b - 3 ), px( centre + sy * b ), px( middle + sx * b ), px( centre + sy * b - 3 ), colour );
                 }
-    } else words( c, middle, high() * .62f, 28, "YOU WILL BE BACK", WHITE, 1 );
+        draw_hurt( c, middle, centre );
+    } else if ( f.winner < 0 ) words( c, middle, high() * .62f, 28, "YOU WILL BE BACK", WHITE, 1 );
 
     if ( f.winner >= 0 ) words( c, middle, high() * .26f, 56, f.winner == my() ? "YOU WIN" : "YOU LOSE", f.winner == my() ? YELLOW : RED, 1 );
     else if ( two && link.state() == Link::State::Greeting ) words( c, middle, high() * .26f, 34, "THE OTHER ONE IS COMING...", YELLOW, 1 );
@@ -898,6 +972,11 @@ void draw_words( PocketOSAppContext& c ) {
         const int winner = std::max<int>( 0, seen().winner );
         draw_stand( c );
         words( c, middle, upright() ? 130 : 76, 58, std::string( HEROES[winner] ) + " WINS", HERO_COLOURS[winner], 1 );
+        char text[80];
+        std::snprintf( text, sizeof( text ), "TIME %u:%02u    DAMAGE %d    BEST RUN %d", unsigned( ended / 60 ), unsigned( ended % 60 ), damage, run_best );
+        const float y = upright() ? 210 : 146;
+        words( c, middle, y, 24, text, WHITE, 1 );
+        if ( two && link.other_asks() && !asked ) words( c, middle, y + 36, 26, std::string( HEROES[1 - my()] ) + " WANTS ANOTHER FIGHT", YELLOW, 1 );
         if ( !two && failed_to_save ) words( c, middle, high() - 24, 16, "Could not save", RED, 1 );
         break;
     }

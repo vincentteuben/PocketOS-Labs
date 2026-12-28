@@ -244,6 +244,31 @@ int main() {
         std::printf( "     %d barrels went off, none of them twice\n", barrels );
         CHECK( barrels > 10 );
     }
-    pass( "N7: a corrected guess does not show an explosion twice" );
+    {
+        // A row of barrels goes off one after the other, close together in place and time. Every one is shown.
+        const Solid floor[]{ { { -60000, -1000, -60000 }, { 60000, 0, 60000 }, Look::Floor } };
+        const Spot row[]{ { 0, 0, 7000 }, { 1300, 0, 7000 }, { 2600, 0, 7000 }, { 3900, 0, 7000 } };
+        const Arena yard{ floor, 1, row, 4, nullptr, 0, nullptr, 0, { { {}, 0 }, { { 0, 0, -30000 }, 0 }, { { -40000, 0, 0 }, 0 }, { { 40000, 0, 0 }, 0 } } };
+        Link pair[2];
+        pair[0].open( yard, 0, 1234 ), pair[1].open( yard, 1, 99 );
+        uint8_t packet[MOST_PACKET];
+        int real = 0, shown[2]{};
+        for ( int n = 0; n < 500; ++n ) {
+            Hands hands[2]{};
+            hands[0].weapon = Rattler, hands[0].pitch = -1500;
+            if ( n > 70 && n < 200 ) hands[0].buttons = Fire;
+            for ( int who = 0; who < 2; ++who ) pair[who].step( hands[who] );
+            for ( int i = 0; i < pair[0].fight().event_count; ++i ) real += pair[0].fight().events[size_t( i )].what == What::Blast;
+            for ( int who = 0; who < 2; ++who )
+                for ( const Event& e : pair[who].fresh() ) shown[who] += e.what == What::Blast;
+            for ( int who = 0; who < 2; ++who ) {
+                const size_t size = pair[who].send( packet, sizeof( packet ) );
+                if ( size ) pair[1 - who].receive( packet, size );
+            }
+        }
+        std::printf( "     In a row went off: %d; shown: %d and %d\n", real, shown[0], shown[1] );
+        CHECK( real == 4 && shown[0] == real && shown[1] == real );
+    }
+    pass( "N7: every explosion is shown once: never twice after a corrected guess, and each barrel of a row" );
     return 0;
 }
