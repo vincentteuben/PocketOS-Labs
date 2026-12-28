@@ -1,8 +1,8 @@
 //
-//  PocketOS Labs - BOM DIA - small test helper
+//  PocketOS Labs - KNALHARD - small test helper
 //
 //  Each test carries the number of its contract rule in its name.
-//  tools/build_bomdia.py counts them.
+//  tools/build_knalhard.py counts them.
 //
 
 #pragma once

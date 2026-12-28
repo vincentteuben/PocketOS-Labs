@@ -1,12 +1,12 @@
 //
-//  PocketOS Labs - BOM DIA - the old refinery
+//  PocketOS Labs - KNALHARD - the old refinery
 //
 
 // Includes
 #include "arena.h"
 #include <vector>
 
-namespace bomdia {
+namespace knalhard {
 namespace {
 
 struct Built {
@@ -109,4 +109,4 @@ const Arena& refinery() {
     return built.arena;
 }
 
-} // namespace bomdia
+} // namespace knalhard

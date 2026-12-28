@@ -1,7 +1,7 @@
 //
-//  PocketOS Labs - BOM DIA - the rules of the fight
+//  PocketOS Labs - KNALHARD - the rules of the fight
 //
-//  doc/BOMDIA-CONTRACT.md, rules R and W. Whole numbers only: two devices that
+//  doc/KNALHARD-CONTRACT.md, rules R and W. Whole numbers only: two devices that
 //  get the same hands play the same fight, bit for bit.
 //
 
@@ -11,7 +11,7 @@
 #include <array>
 #include <cstdint>
 
-namespace bomdia {
+namespace knalhard {
 
 constexpr int STEPS_PER_SECOND = 60;
 constexpr int BODY = 400, TALL = 1800, EYES = 1600; // Half the width, the height, and where the shots begin.
@@ -155,4 +155,4 @@ constexpr int16_t MOST_AMMO[WEAPONS]{ 0, 200, 20, 10 };
 constexpr int16_t MOST_DYNAMITE = 5;
 constexpr int16_t WAITS[WEAPONS]{ 52, 4, 48, 90 };
 
-} // namespace bomdia
+} // namespace knalhard

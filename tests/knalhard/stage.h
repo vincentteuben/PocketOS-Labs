@@ -1,18 +1,18 @@
 //
-//  PocketOS Labs - BOM DIA - plays a drawing with the real rules
+//  PocketOS Labs - KNALHARD - plays a drawing with the real rules
 //
 
 #pragma once
 
 // Includes
-#include "../../src/apps/bomdia/rules.h"
+#include "../../src/apps/knalhard/rules.h"
 #include "cards.h"
 #include <cstring>
 #include <vector>
 
-namespace bomdia_cards {
+namespace knalhard_cards {
 
-using namespace bomdia;
+using namespace knalhard;
 
 struct Stage {
     std::vector<Solid> solids;
@@ -67,4 +67,4 @@ struct Stage {
     }
 };
 
-} // namespace bomdia_cards
+} // namespace knalhard_cards

@@ -1,7 +1,7 @@
 //
-//  PocketOS Labs - BOM DIA - the computer as opponent
+//  PocketOS Labs - KNALHARD - the computer as opponent
 //
-//  Rules C of doc/BOMDIA-CONTRACT.md. It gives hands like a player does. It only
+//  Rules C of doc/KNALHARD-CONTRACT.md. It gives hands like a player does. It only
 //  uses what a player in its place could see or hear, and what lies in the arena.
 //
 
@@ -11,7 +11,7 @@
 #include "rules.h"
 #include <vector>
 
-namespace bomdia {
+namespace knalhard {
 
 // Everywhere one can stand, a metre apart, and how to get from one place to the next.
 class Ways {
@@ -60,4 +60,4 @@ private:
     uint32_t taken_[MOST_STORES]{};
 };
 
-} // namespace bomdia
+} // namespace knalhard

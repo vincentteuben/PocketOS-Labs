@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - BOM DIA - the rules of the fight
+//  PocketOS Labs - KNALHARD - the rules of the fight
 //
 
 // Includes
@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cstdlib>
 
-namespace bomdia {
+namespace knalhard {
 namespace {
 
 constexpr int GRAVITY = 5, JUMP = 108, SWITCH = 15, FAST = 420;
@@ -558,4 +558,4 @@ uint32_t Fight::sum() const {
     return h;
 }
 
-} // namespace bomdia
+} // namespace knalhard

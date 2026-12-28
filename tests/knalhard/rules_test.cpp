@@ -1,10 +1,10 @@
 //
-//  PocketOS Labs - BOM DIA - the rules of the fight, the arena and the computer
+//  PocketOS Labs - KNALHARD - the rules of the fight, the arena and the computer
 //
 
 // Includes
-#include "../../src/apps/bomdia/arena.h"
-#include "../../src/apps/bomdia/rival.h"
+#include "../../src/apps/knalhard/arena.h"
+#include "../../src/apps/knalhard/rival.h"
 #include "check.h"
 #include "outcome.h"
 #include <algorithm>
@@ -12,7 +12,7 @@
 #include <random>
 #include <vector>
 
-using namespace bomdia;
+using namespace knalhard;
 
 namespace {
 

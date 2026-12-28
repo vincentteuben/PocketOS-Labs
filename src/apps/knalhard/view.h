@@ -1,0 +1,63 @@
+//
+//  PocketOS Labs - KNALHARD - the fight as a picture
+//
+//  Looks at a fight and at what happened in it, and never changes it (rule P3).
+//
+
+#pragma once
+
+// Includes
+#include "fire.h"
+
+namespace knalhard {
+
+class View {
+public:
+    void make( const Arena& arena ); // About a second, once.
+    bool made() const { return canvas_.made(); }
+    void start( const Fight& fight, int me ); // A new fight: clean walls.
+
+    // Once for every step of the fight, with what is new in it.
+    void step( const Fight& fight, const Event* events, int count );
+    // From the eyes of `me`, who looks there, or from somewhere else.
+    void draw( uint16_t* pixels, int w, int h, const Fight& fight, uint16_t yaw, int16_t pitch );
+    void draw_from( uint16_t* pixels, int w, int h, const Fight& fight, const Frame& eye, float zoom = .75f );
+
+    Canvas& canvas() { return canvas_; }
+    Flames& fire() { return fire_; }
+    float hurt() const { return hurt_; } // From 1 to 0 after a hit, for the edge of the screen.
+    size_t triangles() const { return painter_.triangles(); }
+
+private:
+    struct Body { // What the fight does not know: how he walks.
+        float stride = 0, speed = 0, lean = 0, kick = 0, land = 0, spin = 0, spin_speed = 0, change = 0, side = 0, ahead = 0, flash = 0;
+        uint8_t shown = 0;
+        V3 at, muzzle;
+    };
+    struct Loose { const Mesh* mesh; Frame at; V3 speed, axis; float turn, age, lasts, size, reach; bool burns; };
+
+    void scene( const Fight& fight, bool first_person );
+    void hero( const Fight& fight, int who );
+    void weapon( const Frame& at, int kind, const Body& body, const Painter::Shade& shade, float pumped, float size = 1 );
+    void hand( const Fight& fight, float yaw, float pitch );
+    void limb( const Mesh& mesh, V3 from, V3 to, V3 up, const Painter::Shade& shade );
+    void loosen( const Mesh& mesh, const Frame& at, V3 speed, float lasts, float size, bool burns = false );
+    void blast( V3 at, int size );
+    Painter::Shade shade_at( V3 at ) const;
+    Frame weapon_in_hand( const Fighter& f, const Body& body, float yaw, float pitch ) const;
+    float dice() { return float( scramble( ++dice_ ) >> 8 ) / 16777216; }
+
+    const Arena* arena_ = nullptr;
+    Canvas canvas_;
+    Shapes shapes_;
+    Painter painter_;
+    Flames fire_;
+    std::vector<float> depth_;
+    std::vector<Loose> loose_;
+    Body bodies_[2];
+    int me_ = 0;
+    float shake_ = 0, hurt_ = 0, time_ = 0;
+    uint32_t dice_ = 7;
+};
+
+} // namespace knalhard

@@ -1,10 +1,10 @@
 //
-//  PocketOS Labs - draws the graphic contract, src/apps/bomdia/design.svg
+//  PocketOS Labs - draws the graphic contract, src/apps/knalhard/design.svg
 //  Heroes, weapons, the real arena, the screens, and the promises before and after.
 //
 
 // Includes
-#include "../../src/apps/bomdia/arena.h"
+#include "../../src/apps/knalhard/arena.h"
 #include "cards.h"
 #include <algorithm>
 #include <cstdarg>
@@ -12,8 +12,8 @@
 #include <cstring>
 #include <vector>
 
-using namespace bomdia;
-using namespace bomdia_cards;
+using namespace knalhard;
+using namespace knalhard_cards;
 
 namespace {
 
@@ -48,9 +48,9 @@ void symbols() {
         "<path d=\"M-34-98h70v12h-70z\" fill=\"#17131c\"/><path d=\"M-6-98h14v12H-6z\" fill=\"#ffcf4a\"/>"
         "<path d=\"M-48-158q-20 6-20 30l10 30l18-6l-4-22zM46-158q18 6 18 28l-6 22l28 6l-2 16l-46-6l-4-20z\" fill=\"%s\"/>"
         "<path d=\"M-12-180h24v20h-24z\" fill=\"%s\"/><path d=\"M-22-214h42q6 24-2 38l-14 8h-18q-12-12-8-46z\" fill=\"%s\"/>%s</g>\n";
-    svg( HERO, "kadushi", "#2f4a34", "#2a6fc4", "#ffd23f", "#9a5f3c", "#9a5f3c", "#9a5f3c",
+    svg( HERO, "sloper", "#2f4a34", "#2a6fc4", "#ffd23f", "#9a5f3c", "#9a5f3c", "#9a5f3c",
         "<path d=\"M-8-202h34v10H-8z\" fill=\"#17131c\"/><path d=\"M-8-202l34 0-2 3h-32z\" fill=\"#5fd0ff\"/><path d=\"M-26-212l-8-14 12 4 0-18 10 14 8-16 6 16 12-10-2 14 10-2-8 12z\" fill=\"#3f9a48\"/><path d=\"M4-180h16v4H4z\" fill=\"#3a1a14\"/>" );
-    svg( HERO, "dijk", "#3a4660", "#ff7a1e", "#f3efe6", "#f0c09a", "#f0c09a", "#f0c09a",
+    svg( HERO, "beul", "#3a4660", "#ff7a1e", "#f3efe6", "#f0c09a", "#f0c09a", "#f0c09a",
         "<path d=\"M-26-218h48v12h-48z\" fill=\"#e8c860\"/><path d=\"M-26-210q-6 24 2 34h6v-30z\" fill=\"#e8c860\"/><path d=\"M0-184q12-8 24 0l-2 14q-14 8-24 0z\" fill=\"#d8b04a\"/><path d=\"M4-179h16v3H4z\" fill=\"#7a3a24\"/><circle cx=\"12\" cy=\"-196\" r=\"3\" fill=\"#234\"/>" );
     // The weapons point to the right and are about 300 wide.
     svg( "<g id=\"hagelbui\"><path d=\"M0 34L70 14h40v22L74 44 20 74q-16-6-20-40z\" fill=\"#8a4a24\"/><path d=\"M12 40L74 22v6L16 50z\" fill=\"#b8703c\"/><path d=\"M84 10h70v26H84z\" fill=\"#5a5f6e\"/><path d=\"M84 10h70v7H84z\" fill=\"#8d94a6\"/>"
@@ -164,8 +164,8 @@ void cards( int left, int top ) {
             if ( card.does == Does::Dynamite && f == 1 ) use( "dynamiet", bx - 6, 82, 22 );
             if ( card.does == Does::Rocket && f == 2 && card.promise[1] == '6' ) use( "boem", start + 7 * cell - 12, hand, 42 );
             if ( card.does == Does::OwnFeet && f ) use( "boem", ax, 92, 45 );
-            if ( ax && !a_out ) use( "kadushi", ax, 100, 26 );
-            if ( bx && !b_out ) use( "dijk", bx, 100, 26, true );
+            if ( ax && !a_out ) use( "sloper", ax, 100, 26 );
+            if ( bx && !b_out ) use( "beul", bx, 100, 26, true );
             if ( a_out ) use( "boem", ax, 74, 52 );
             if ( bx && b_out ) use( "boem", bx, 74, 52 );
             svg( "</svg>\n" );
@@ -203,37 +203,36 @@ int main( int argc, char** argv ) {
     if ( argc < 2 || !( out = std::fopen( argv[1], "wb" ) ) ) return 1;
     constexpr int HIGH = 3340;
     svg( "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1780\" height=\"%d\" viewBox=\"0 0 1780 %d\">\n", HIGH, HIGH );
-    svg( "<title>BOM DIA, het grafische contract</title>\n<desc>Gemaakt door tests/bomdia/design.cpp. Elke tekening bij een belofte wordt door tests/bomdia/drawings_test.cpp met de echte spelregels nagespeeld.</desc>\n" );
+    svg( "<title>KNALHARD, het grafische contract</title>\n<desc>Gemaakt door tests/knalhard/design.cpp. Elke tekening bij een belofte wordt door tests/knalhard/drawings_test.cpp met de echte spelregels nagespeeld.</desc>\n" );
     symbols();
     box( 0, 0, 1780, HIGH, 0, "#2a1428" );
 
     // The poster.
     svg( "<svg x=\"0\" y=\"0\" width=\"1780\" height=\"430\" viewBox=\"0 60 560 135\" preserveAspectRatio=\"xMidYMid slice\"><use href=\"#scene\"/></svg>\n" );
     use( "boem", 890, 225, 270 );
-    use( "kadushi", 560, 418, 165 );
-    use( "dijk", 1220, 418, 165, true );
+    use( "sloper", 560, 418, 165 );
+    use( "beul", 1220, 418, 165, true );
     use( "ratel", 625, 338, 78 );
     use( "vuurpijl", 1155, 345, 78, true );
-    svg( "<text x=\"890\" y=\"258\" class=\"title\" text-anchor=\"middle\" style=\"font-size:120px;stroke:#2a1428;stroke-width:14px;paint-order:stroke\">BOM DIA</text>\n" );
-    svg( "<text x=\"890\" y=\"308\" class=\"mid\" style=\"font-size:26px;stroke:#2a1428;stroke-width:6px;paint-order:stroke\">Aruba tegen Nederland</text>\n" );
+    svg( "<text x=\"890\" y=\"258\" class=\"title\" text-anchor=\"middle\" style=\"font-size:120px;stroke:#2a1428;stroke-width:14px;paint-order:stroke\">KNALHARD</text>\n" );
     words( 40, 60, "head", "Het grafische contract" );
     words( 30, 468, "small", "Een schietspel voor twee spelers via internet. Dit blad is getekend voordat het spel gebouwd werd. De computer speelt elke belofte na; klopt het spel niet, dan wordt de test rood." );
 
     words( 30, 524, "head", "De helden" );
     box( 30, 540, 560, 270, 14, "#3d2136" );
-    use( "kadushi", 130, 792, 110 );
-    words( 230, 588, "name", "Kadushi, van Aruba" );
-    words( 230, 616, "small", "Stug als de cactus waar hij naar heet." );
-    words( 230, 666, "quote", "\xe2\x80\x9e" "Bon dia. Of eigenlijk: BOM dia.\xe2\x80\x9d" );
-    words( 230, 696, "quote", "\xe2\x80\x9e" "Warm h\xc3\xa8? Dat ben ik.\xe2\x80\x9d" );
-    words( 230, 726, "quote", "\xe2\x80\x9e" "Ayo! En doe de deur dicht.\xe2\x80\x9d" );
+    use( "sloper", 130, 792, 110 );
+    words( 230, 588, "name", "Sloper" );
+    words( 230, 616, "small", "Breekt alles af wat hem in de weg staat." );
+    words( 230, 666, "quote", "\xe2\x80\x9e" "Wakker worden. Ik kom slopen.\xe2\x80\x9d" );
+    words( 230, 696, "quote", "\xe2\x80\x9e" "Dat was geen onweer. Dat was ik.\xe2\x80\x9d" );
+    words( 230, 726, "quote", "\xe2\x80\x9e" "Doe de groeten aan de bodem.\xe2\x80\x9d" );
     box( 610, 540, 560, 270, 14, "#3d2136" );
-    use( "dijk", 710, 792, 110 );
-    words( 810, 588, "name", "Dijk, uit Nederland" );
-    words( 810, 616, "small", "Houdt alles tegen, behalve zijn mond." );
-    words( 810, 666, "quote", "\xe2\x80\x9e" "Code rood, vriend.\xe2\x80\x9d" );
-    words( 810, 696, "quote", "\xe2\x80\x9e" "Dat was de storm. Nu de vloed.\xe2\x80\x9d" );
-    words( 810, 726, "quote", "\xe2\x80\x9e" "Doe normaal? Dit IS normaal.\xe2\x80\x9d" );
+    use( "beul", 710, 792, 110 );
+    words( 810, 588, "name", "Beul" );
+    words( 810, 616, "small", "Komt langzaam. Komt altijd aan." );
+    words( 810, 666, "quote", "\xe2\x80\x9e" "Zeg maar niks. Val maar om.\xe2\x80\x9d" );
+    words( 810, 696, "quote", "\xe2\x80\x9e" "Jij bent geen gevecht. Jij bent opwarming.\xe2\x80\x9d" );
+    words( 810, 726, "quote", "\xe2\x80\x9e" "Mijn kogels missen niet. Ze kiezen.\xe2\x80\x9d" );
     box( 1190, 540, 560, 270, 14, "#3d2136" );
     words( 1214, 584, "name", "Zo win je" );
     static constexpr const char* WIN[6]{ "Wie het eerst 10 punten heeft, wint (R8).", "Is iemand af, dan staat hij na 2 seconden weer op (R6).", "Hij begint ver van de ander en is dan 1 seconde veilig.",
@@ -257,12 +256,12 @@ int main( int argc, char** argv ) {
 
     words( 30, 1160, "head", "De schermen" );
     screen( 30, 1206, "scherm-titel", "Begin" );
-    svg( "<text x=\"310\" y=\"1290\" class=\"big\" style=\"font-size:74px;fill:#ffb52e\">BOM DIA</text>\n" );
+    svg( "<text x=\"310\" y=\"1290\" class=\"big\" style=\"font-size:74px;fill:#ffb52e\">KNALHARD</text>\n" );
     button( 160, 1330, 300, "Tegen de computer", true );
     button( 160, 1384, 300, "Tegen elkaar", false );
     svg( "<text x=\"310\" y=\"1462\" class=\"mid\">rustig, gewoon of pittig</text>\n</g>\n" );
     screen( 610, 1206, "scherm-spel", "Spelen: je ziet door zijn ogen, met je wapen in beeld" );
-    use( "dijk", 900, 1420, 50, true );
+    use( "beul", 900, 1420, 50, true );
     use( "boem", 1000, 1360, 90 );
     use( "vat", 820, 1420, 80 );
     svg( "<g transform=\"translate(1060 1462) rotate(-158) scale(.95 -.95)\"><use href=\"#vuurpijl\"/></g>\n" );
@@ -287,7 +286,7 @@ int main( int argc, char** argv ) {
     box( 780, 1636, 970, 340, 14, "#3d2136" );
     words( 804, 1678, "name", "Op de kaart" );
     struct Sign { const char *colour, *text; };
-    static constexpr Sign SIGNS[6]{ { "#2a8fe4", "Hier begint Kadushi. Oranje is Dijk. Je ziet elkaar nooit meteen (A3)." }, { "#ff5a2e", "Olievat: ontploft, en steekt de vaten ernaast aan (W7)." }, { "#5fe8ff", "Luchtstoot: gooit je omhoog, naar het dek of de hoge containers." },
+    static constexpr Sign SIGNS[6]{ { "#2a8fe4", "Hier begint Sloper. Oranje is Beul. Je ziet elkaar nooit meteen (A3)." }, { "#ff5a2e", "Olievat: ontploft, en steekt de vaten ernaast aan (W7)." }, { "#5fe8ff", "Luchtstoot: gooit je omhoog, naar het dek of de hoge containers." },
         { "#fff3e2", "Voorraad: + pleister, H harnas, K kogels, R raketten, B bliksem, D dynamiet." }, { "#8d8794", "Het dek, 3 meter hoog, met twee trappen en twee bruggen." }, { "#ffcf4a", "Reling: half zo hoog als jij, dus je schiet eroverheen." } };
     for ( int i = 0; i < 6; ++i ) {
         svg( "<circle cx=\"818\" cy=\"%d\" r=\"10\" fill=\"%s\"/>\n", 1712 + i * 42, SIGNS[i].colour );
@@ -310,7 +309,7 @@ int main( int argc, char** argv ) {
     }
 
     words( 30, 2420, "head", "De beloften: voor en na" );
-    words( 30, 2448, "small", "Van opzij gezien. Onder elk plaatje staat hoe gezond ze zijn: blauw is Kadushi, oranje is Dijk." );
+    words( 30, 2448, "small", "Van opzij gezien. Onder elk plaatje staat hoe gezond ze zijn: blauw is Sloper, oranje is Beul." );
     cards( 30, 2470 );
     svg( "</svg>\n" );
     std::fclose( out );

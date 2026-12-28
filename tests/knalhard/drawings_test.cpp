@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - BOM DIA - every drawing of the contract, played for real
+//  PocketOS Labs - KNALHARD - every drawing of the contract, played for real
 //
 
 // Includes
@@ -7,7 +7,7 @@
 #include "stage.h"
 #include <string>
 
-using namespace bomdia_cards;
+using namespace knalhard_cards;
 
 int main() {
     bool good = true;

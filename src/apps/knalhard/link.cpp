@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - BOM DIA - one fight on two devices
+//  PocketOS Labs - KNALHARD - one fight on two devices
 //
 
 // Includes
@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cstdlib>
 
-namespace bomdia {
+namespace knalhard {
 namespace {
 
 constexpr uint32_t RING = 256;
@@ -224,4 +224,4 @@ void Link::receive( const uint8_t* in, size_t size ) {
     }
 }
 
-} // namespace bomdia
+} // namespace knalhard

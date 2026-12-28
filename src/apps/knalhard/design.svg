@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1780" height="3340" viewBox="0 0 1780 3340">
-<title>BOM DIA, het grafische contract</title>
-<desc>Gemaakt door tests/bomdia/design.cpp. Elke tekening bij een belofte wordt door tests/bomdia/drawings_test.cpp met de echte spelregels nagespeeld.</desc>
+<title>KNALHARD, het grafische contract</title>
+<desc>Gemaakt door tests/knalhard/design.cpp. Elke tekening bij een belofte wordt door tests/knalhard/drawings_test.cpp met de echte spelregels nagespeeld.</desc>
 <defs>
 <style>text{font-family:PocketOS-SemiBold,Helvetica,Arial,sans-serif;font-weight:600;fill:#fff3e2}.title{font-size:76px;fill:#ffb52e;font-weight:800}.head{font-size:30px;fill:#ffb52e}.name{font-size:20px}.small{font-size:15px;fill:#d9b9a8}.mid{font-size:15px;text-anchor:middle}.big{font-size:44px;text-anchor:middle;font-weight:800}.nr{font-size:14px;fill:#2a1420;text-anchor:middle}.quote{font-size:19px;font-style:italic;fill:#ffd98a}</style>
 <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1748"/><stop offset=".55" stop-color="#b8405a"/><stop offset="1" stop-color="#ffa24a"/></linearGradient>
 <radialGradient id="fire"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#ffe27a"/><stop offset=".65" stop-color="#ff7a1e"/><stop offset="1" stop-color="#c22a10" stop-opacity="0"/></radialGradient>
-<g id="kadushi"><path d="M-34-92L-30-8h-14v8h34l6-70l12 70h34v-8h-16l-4-84z" fill="#2f4a34"/><path d="M-32-50h26v10h-26zM8-50h24v10H8z" fill="#17131c"/><path d="M-46 0v-14h38V0zM8 0v-14h36V0z" fill="#17131c"/><path d="M-48-158Q0-176 46-158L36-92h-72z" fill="#2a6fc4"/><path d="M-34-150h64l-6 40h-52z" fill="#ffd23f"/><path d="M-34-98h70v12h-70z" fill="#17131c"/><path d="M-6-98h14v12H-6z" fill="#ffcf4a"/><path d="M-48-158q-20 6-20 30l10 30l18-6l-4-22zM46-158q18 6 18 28l-6 22l28 6l-2 16l-46-6l-4-20z" fill="#9a5f3c"/><path d="M-12-180h24v20h-24z" fill="#9a5f3c"/><path d="M-22-214h42q6 24-2 38l-14 8h-18q-12-12-8-46z" fill="#9a5f3c"/><path d="M-8-202h34v10H-8z" fill="#17131c"/><path d="M-8-202l34 0-2 3h-32z" fill="#5fd0ff"/><path d="M-26-212l-8-14 12 4 0-18 10 14 8-16 6 16 12-10-2 14 10-2-8 12z" fill="#3f9a48"/><path d="M4-180h16v4H4z" fill="#3a1a14"/></g>
-<g id="dijk"><path d="M-34-92L-30-8h-14v8h34l6-70l12 70h34v-8h-16l-4-84z" fill="#3a4660"/><path d="M-32-50h26v10h-26zM8-50h24v10H8z" fill="#17131c"/><path d="M-46 0v-14h38V0zM8 0v-14h36V0z" fill="#17131c"/><path d="M-48-158Q0-176 46-158L36-92h-72z" fill="#ff7a1e"/><path d="M-34-150h64l-6 40h-52z" fill="#f3efe6"/><path d="M-34-98h70v12h-70z" fill="#17131c"/><path d="M-6-98h14v12H-6z" fill="#ffcf4a"/><path d="M-48-158q-20 6-20 30l10 30l18-6l-4-22zM46-158q18 6 18 28l-6 22l28 6l-2 16l-46-6l-4-20z" fill="#f0c09a"/><path d="M-12-180h24v20h-24z" fill="#f0c09a"/><path d="M-22-214h42q6 24-2 38l-14 8h-18q-12-12-8-46z" fill="#f0c09a"/><path d="M-26-218h48v12h-48z" fill="#e8c860"/><path d="M-26-210q-6 24 2 34h6v-30z" fill="#e8c860"/><path d="M0-184q12-8 24 0l-2 14q-14 8-24 0z" fill="#d8b04a"/><path d="M4-179h16v3H4z" fill="#7a3a24"/><circle cx="12" cy="-196" r="3" fill="#234"/></g>
+<g id="sloper"><path d="M-34-92L-30-8h-14v8h34l6-70l12 70h34v-8h-16l-4-84z" fill="#2f4a34"/><path d="M-32-50h26v10h-26zM8-50h24v10H8z" fill="#17131c"/><path d="M-46 0v-14h38V0zM8 0v-14h36V0z" fill="#17131c"/><path d="M-48-158Q0-176 46-158L36-92h-72z" fill="#2a6fc4"/><path d="M-34-150h64l-6 40h-52z" fill="#ffd23f"/><path d="M-34-98h70v12h-70z" fill="#17131c"/><path d="M-6-98h14v12H-6z" fill="#ffcf4a"/><path d="M-48-158q-20 6-20 30l10 30l18-6l-4-22zM46-158q18 6 18 28l-6 22l28 6l-2 16l-46-6l-4-20z" fill="#9a5f3c"/><path d="M-12-180h24v20h-24z" fill="#9a5f3c"/><path d="M-22-214h42q6 24-2 38l-14 8h-18q-12-12-8-46z" fill="#9a5f3c"/><path d="M-8-202h34v10H-8z" fill="#17131c"/><path d="M-8-202l34 0-2 3h-32z" fill="#5fd0ff"/><path d="M-26-212l-8-14 12 4 0-18 10 14 8-16 6 16 12-10-2 14 10-2-8 12z" fill="#3f9a48"/><path d="M4-180h16v4H4z" fill="#3a1a14"/></g>
+<g id="beul"><path d="M-34-92L-30-8h-14v8h34l6-70l12 70h34v-8h-16l-4-84z" fill="#3a4660"/><path d="M-32-50h26v10h-26zM8-50h24v10H8z" fill="#17131c"/><path d="M-46 0v-14h38V0zM8 0v-14h36V0z" fill="#17131c"/><path d="M-48-158Q0-176 46-158L36-92h-72z" fill="#ff7a1e"/><path d="M-34-150h64l-6 40h-52z" fill="#f3efe6"/><path d="M-34-98h70v12h-70z" fill="#17131c"/><path d="M-6-98h14v12H-6z" fill="#ffcf4a"/><path d="M-48-158q-20 6-20 30l10 30l18-6l-4-22zM46-158q18 6 18 28l-6 22l28 6l-2 16l-46-6l-4-20z" fill="#f0c09a"/><path d="M-12-180h24v20h-24z" fill="#f0c09a"/><path d="M-22-214h42q6 24-2 38l-14 8h-18q-12-12-8-46z" fill="#f0c09a"/><path d="M-26-218h48v12h-48z" fill="#e8c860"/><path d="M-26-210q-6 24 2 34h6v-30z" fill="#e8c860"/><path d="M0-184q12-8 24 0l-2 14q-14 8-24 0z" fill="#d8b04a"/><path d="M4-179h16v3H4z" fill="#7a3a24"/><circle cx="12" cy="-196" r="3" fill="#234"/></g>
 <g id="hagelbui"><path d="M0 34L70 14h40v22L74 44 20 74q-16-6-20-40z" fill="#8a4a24"/><path d="M12 40L74 22v6L16 50z" fill="#b8703c"/><path d="M84 10h70v26H84z" fill="#5a5f6e"/><path d="M84 10h70v7H84z" fill="#8d94a6"/><path d="M150 6h150v11H150zM150 20h150v11H150z" fill="#3a3e4c"/><path d="M150 6h150v4H150zM150 20h150v4H150z" fill="#7a8094"/><path d="M160 31h80l-6 16h-70z" fill="#8a4a24"/><path d="M104 36q2 18 20 16v-6q-10 0-12-10z" fill="#2a2d38"/><path d="M292 0h8v6h-8z" fill="#ffcf4a"/></g>
 <g id="ratel"><path d="M0 20h40v44H0z" fill="#2c303c"/><path d="M36 8h90v58H36z" fill="#4c5264"/><path d="M36 8h90v12H36z" fill="#7e869c"/><path d="M50 0h50v8H50z" fill="#2c303c"/><path d="M126 14h22v44h-22z" fill="#ff9a2e"/><path d="M148 14h146v8H148zM148 26h146v8H148zM148 38h146v8H148zM148 50h146v8H148z" fill="#5a6074"/><path d="M148 14h146v3H148zM148 26h146v3H148zM148 38h146v3H148zM148 50h146v3H148z" fill="#a4acc2"/><path d="M200 10h10v52h-10zM282 8h18v56h-18z" fill="#2c303c"/><path d="M60 66h50l8 40H52z" fill="#5c7a3c"/><path d="M58 78h54v5H57z" fill="#ffcf4a"/></g>
 <g id="vuurpijl"><path d="M0 12h26v44H0z" fill="#2c303c"/><path d="M20 16h230v36H20z" fill="#5c7a3c"/><path d="M20 16h230v10H20z" fill="#8fb060"/><path d="M90 12h12v44H90zM196 12h12v44h-12z" fill="#2c303c"/><path d="M110 52h22l8 40h-22z" fill="#2c303c"/><path d="M112 0h50v12h-50z" fill="#2c303c"/><path d="M156 2h8v8h-8z" fill="#ff4a3a"/><path d="M250 20l34 0 22 14-22 14h-34z" fill="#e23a24"/><path d="M250 20h10v28h-10z" fill="#fff"/></g>
@@ -19,29 +19,28 @@
 <rect x="0" y="0" width="1780" height="3340" rx="0" fill="#2a1428"/>
 <svg x="0" y="0" width="1780" height="430" viewBox="0 60 560 135" preserveAspectRatio="xMidYMid slice"><use href="#scene"/></svg>
 <use href="#boem" transform="translate(890 225) scale(2.70)"/>
-<use href="#kadushi" transform="translate(560 418) scale(1.65)"/>
-<use href="#dijk" transform="translate(1220 418) scale(-1.65 1.65)"/>
+<use href="#sloper" transform="translate(560 418) scale(1.65)"/>
+<use href="#beul" transform="translate(1220 418) scale(-1.65 1.65)"/>
 <use href="#ratel" transform="translate(625 338) scale(0.78)"/>
 <use href="#vuurpijl" transform="translate(1155 345) scale(-0.78 0.78)"/>
-<text x="890" y="258" class="title" text-anchor="middle" style="font-size:120px;stroke:#2a1428;stroke-width:14px;paint-order:stroke">BOM DIA</text>
-<text x="890" y="308" class="mid" style="font-size:26px;stroke:#2a1428;stroke-width:6px;paint-order:stroke">Aruba tegen Nederland</text>
+<text x="890" y="258" class="title" text-anchor="middle" style="font-size:120px;stroke:#2a1428;stroke-width:14px;paint-order:stroke">KNALHARD</text>
 <text x="40" y="60" class="head">Het grafische contract</text>
 <text x="30" y="468" class="small">Een schietspel voor twee spelers via internet. Dit blad is getekend voordat het spel gebouwd werd. De computer speelt elke belofte na; klopt het spel niet, dan wordt de test rood.</text>
 <text x="30" y="524" class="head">De helden</text>
 <rect x="30" y="540" width="560" height="270" rx="14" fill="#3d2136"/>
-<use href="#kadushi" transform="translate(130 792) scale(1.10)"/>
-<text x="230" y="588" class="name">Kadushi, van Aruba</text>
-<text x="230" y="616" class="small">Stug als de cactus waar hij naar heet.</text>
-<text x="230" y="666" class="quote">„Bon dia. Of eigenlijk: BOM dia.”</text>
-<text x="230" y="696" class="quote">„Warm hè? Dat ben ik.”</text>
-<text x="230" y="726" class="quote">„Ayo! En doe de deur dicht.”</text>
+<use href="#sloper" transform="translate(130 792) scale(1.10)"/>
+<text x="230" y="588" class="name">Sloper</text>
+<text x="230" y="616" class="small">Breekt alles af wat hem in de weg staat.</text>
+<text x="230" y="666" class="quote">„Wakker worden. Ik kom slopen.”</text>
+<text x="230" y="696" class="quote">„Dat was geen onweer. Dat was ik.”</text>
+<text x="230" y="726" class="quote">„Doe de groeten aan de bodem.”</text>
 <rect x="610" y="540" width="560" height="270" rx="14" fill="#3d2136"/>
-<use href="#dijk" transform="translate(710 792) scale(1.10)"/>
-<text x="810" y="588" class="name">Dijk, uit Nederland</text>
-<text x="810" y="616" class="small">Houdt alles tegen, behalve zijn mond.</text>
-<text x="810" y="666" class="quote">„Code rood, vriend.”</text>
-<text x="810" y="696" class="quote">„Dat was de storm. Nu de vloed.”</text>
-<text x="810" y="726" class="quote">„Doe normaal? Dit IS normaal.”</text>
+<use href="#beul" transform="translate(710 792) scale(1.10)"/>
+<text x="810" y="588" class="name">Beul</text>
+<text x="810" y="616" class="small">Komt langzaam. Komt altijd aan.</text>
+<text x="810" y="666" class="quote">„Zeg maar niks. Val maar om.”</text>
+<text x="810" y="696" class="quote">„Jij bent geen gevecht. Jij bent opwarming.”</text>
+<text x="810" y="726" class="quote">„Mijn kogels missen niet. Ze kiezen.”</text>
 <rect x="1190" y="540" width="560" height="270" rx="14" fill="#3d2136"/>
 <text x="1214" y="584" class="name">Zo win je</text>
 <text x="1214" y="622" class="small">Wie het eerst 10 punten heeft, wint (R8).</text>
@@ -90,7 +89,7 @@
 <g id="scherm-titel">
 <text x="30" y="1194" class="name">Begin</text>
 <use href="#scene" transform="translate(30 1206)"/>
-<text x="310" y="1290" class="big" style="font-size:74px;fill:#ffb52e">BOM DIA</text>
+<text x="310" y="1290" class="big" style="font-size:74px;fill:#ffb52e">KNALHARD</text>
 <rect x="160" y="1330" width="300" height="44" rx="10" fill="#ffb52e"/>
 <text x="310" y="1359" class="mid" style="font-size:18px;fill:#2a1420">Tegen de computer</text>
 <rect x="160" y="1384" width="300" height="44" rx="10" fill="#5c3450"/>
@@ -100,7 +99,7 @@
 <g id="scherm-spel">
 <text x="610" y="1194" class="name">Spelen: je ziet door zijn ogen, met je wapen in beeld</text>
 <use href="#scene" transform="translate(610 1206)"/>
-<use href="#dijk" transform="translate(900 1420) scale(-0.50 0.50)"/>
+<use href="#beul" transform="translate(900 1420) scale(-0.50 0.50)"/>
 <use href="#boem" transform="translate(1000 1360) scale(0.90)"/>
 <use href="#vat" transform="translate(820 1420) scale(0.80)"/>
 <g transform="translate(1060 1462) rotate(-158) scale(.95 -.95)"><use href="#vuurpijl"/></g>
@@ -224,10 +223,14 @@
 <rect x="249" y="2200" width="37" height="94" fill="#d8a12e"/>
 <rect x="495" y="1701" width="37" height="94" fill="#1a0e18" opacity=".5"/>
 <rect x="493" y="1699" width="37" height="94" fill="#2f74ac"/>
-<rect x="650" y="2092" width="37" height="55" fill="#1a0e18" opacity=".5"/>
-<rect x="648" y="2090" width="37" height="55" fill="#c23a2c"/>
-<rect x="96" y="1850" width="37" height="55" fill="#1a0e18" opacity=".5"/>
-<rect x="94" y="1848" width="37" height="55" fill="#d8a12e"/>
+<rect x="698" y="2053" width="38" height="94" fill="#1a0e18" opacity=".5"/>
+<rect x="696" y="2051" width="38" height="94" fill="#c23a2c"/>
+<rect x="47" y="1850" width="38" height="94" fill="#1a0e18" opacity=".5"/>
+<rect x="45" y="1848" width="38" height="94" fill="#d8a12e"/>
+<rect x="423" y="2277" width="37" height="66" fill="#1a0e18" opacity=".5"/>
+<rect x="421" y="2275" width="37" height="66" fill="#2f74ac"/>
+<rect x="323" y="1654" width="37" height="66" fill="#1a0e18" opacity=".5"/>
+<rect x="321" y="1652" width="37" height="66" fill="#4c8a4a"/>
 <rect x="324" y="2057" width="11" height="11" fill="#1a0e18" opacity=".5"/>
 <rect x="321" y="2054" width="11" height="11" fill="#4a4650"/>
 <rect x="450" y="1931" width="11" height="11" fill="#1a0e18" opacity=".5"/>
@@ -298,8 +301,8 @@
 <circle cx="656" cy="1950" r="7" fill="#ff5a2e" stroke="#1a0e18" stroke-width="2"/>
 <circle cx="632" cy="2075" r="7" fill="#ff5a2e" stroke="#1a0e18" stroke-width="2"/>
 <circle cx="147" cy="1918" r="7" fill="#ff5a2e" stroke="#1a0e18" stroke-width="2"/>
-<circle cx="261" cy="2015" r="12" fill="#5fe8ff" stroke="#1a0e18" stroke-width="2"/>
-<circle cx="518" cy="1978" r="12" fill="#5fe8ff" stroke="#1a0e18" stroke-width="2"/>
+<circle cx="261" cy="2029" r="12" fill="#5fe8ff" stroke="#1a0e18" stroke-width="2"/>
+<circle cx="518" cy="1964" r="12" fill="#5fe8ff" stroke="#1a0e18" stroke-width="2"/>
 <circle cx="210" cy="2176" r="12" fill="#5fe8ff" stroke="#1a0e18" stroke-width="2"/>
 <circle cx="570" cy="1816" r="12" fill="#5fe8ff" stroke="#1a0e18" stroke-width="2"/>
 <circle cx="390" cy="2022" r="11" fill="#fff3e2" stroke="#1a0e18" stroke-width="2"/>
@@ -330,10 +333,10 @@
 <text x="217" y="1845" class="nr" style="font-size:13px">K</text>
 <circle cx="562" cy="2153" r="11" fill="#fff3e2" stroke="#1a0e18" stroke-width="2"/>
 <text x="562" y="2158" class="nr" style="font-size:13px">K</text>
-<circle cx="710" cy="2051" r="11" fill="#fff3e2" stroke="#1a0e18" stroke-width="2"/>
-<text x="710" y="2056" class="nr" style="font-size:13px">+</text>
-<circle cx="69" cy="1942" r="11" fill="#fff3e2" stroke="#1a0e18" stroke-width="2"/>
-<text x="69" y="1947" class="nr" style="font-size:13px">+</text>
+<circle cx="710" cy="2028" r="11" fill="#fff3e2" stroke="#1a0e18" stroke-width="2"/>
+<text x="710" y="2033" class="nr" style="font-size:13px">+</text>
+<circle cx="69" cy="1965" r="11" fill="#fff3e2" stroke="#1a0e18" stroke-width="2"/>
+<text x="69" y="1970" class="nr" style="font-size:13px">+</text>
 <circle cx="76" cy="2310" r="13" fill="#2a8fe4" stroke="#1a0e18" stroke-width="2"/>
 <circle cx="703" cy="1683" r="13" fill="#ff7a1e" stroke="#1a0e18" stroke-width="2"/>
 <circle cx="703" cy="2310" r="13" fill="#2a8fe4" stroke="#1a0e18" stroke-width="2"/>
@@ -342,7 +345,7 @@
 <rect x="780" y="1636" width="970" height="340" rx="14" fill="#3d2136"/>
 <text x="804" y="1678" class="name">Op de kaart</text>
 <circle cx="818" cy="1712" r="10" fill="#2a8fe4"/>
-<text x="844" y="1718" class="small">Hier begint Kadushi. Oranje is Dijk. Je ziet elkaar nooit meteen (A3).</text>
+<text x="844" y="1718" class="small">Hier begint Sloper. Oranje is Beul. Je ziet elkaar nooit meteen (A3).</text>
 <circle cx="818" cy="1754" r="10" fill="#ff5a2e"/>
 <text x="844" y="1760" class="small">Olievat: ontploft, en steekt de vaten ernaast aan (W7).</text>
 <circle cx="818" cy="1796" r="10" fill="#5fe8ff"/>
@@ -393,15 +396,15 @@
 <text x="1264" y="2320" class="small">knop rechtsboven</text>
 <text x="1524" y="2320" class="small">Start</text>
 <text x="30" y="2420" class="head">De beloften: voor en na</text>
-<text x="30" y="2448" class="small">Van opzij gezien. Onder elk plaatje staat hoe gezond ze zijn: blauw is Kadushi, oranje is Dijk.</text>
+<text x="30" y="2448" class="small">Van opzij gezien. Onder elk plaatje staat hoe gezond ze zijn: blauw is Sloper, oranje is Beul.</text>
 <g id="belofte-W1-1">
 <rect x="30" y="2470" width="560" height="262" rx="14" fill="#3d2136"/>
 <circle cx="58" cy="2498" r="17" fill="#ffb52e"/>
 <text x="58" y="2503" class="nr">W1</text>
 <text x="86" y="2505" class="name">Hagelbui: van dichtbij dodelijk</text>
 <svg x="46" y="2530" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
-<use href="#kadushi" transform="translate(48 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(84 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(48 100) scale(0.26)"/>
+<use href="#beul" transform="translate(84 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="46" y="2658" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="46" y="2658" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -416,8 +419,8 @@
 <path d="M56 70L80 70" stroke="#ffe27a" stroke-width="2"/>
 <path d="M56 70L80 75" stroke="#ffe27a" stroke-width="2"/>
 <path d="M56 70L80 80" stroke="#ffe27a" stroke-width="2"/>
-<use href="#kadushi" transform="translate(48 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(84 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(48 100) scale(0.26)"/>
+<use href="#beul" transform="translate(84 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="226" y="2658" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="226" y="2658" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -433,7 +436,7 @@
 <path d="M56 70L80 70" stroke="#ffe27a" stroke-width="2"/>
 <path d="M56 70L80 75" stroke="#ffe27a" stroke-width="2"/>
 <path d="M56 70L80 80" stroke="#ffe27a" stroke-width="2"/>
-<use href="#kadushi" transform="translate(48 100) scale(0.26)"/>
+<use href="#sloper" transform="translate(48 100) scale(0.26)"/>
 <use href="#boem" transform="translate(84 74) scale(0.52)"/>
 </svg>
 <rect x="406" y="2658" width="78" height="9" rx="4" fill="#1a0e18"/>
@@ -450,8 +453,8 @@
 <text x="638" y="2503" class="nr">W3</text>
 <text x="666" y="2505" class="name">Vuurpijl: vol raak</text>
 <svg x="626" y="2530" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="626" y="2658" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="626" y="2658" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -462,8 +465,8 @@
 <text x="626" y="2710" class="small">vuur!</text>
 <svg x="806" y="2530" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
 <path d="M35 70h34" stroke="#ff9a2e" stroke-width="6" opacity=".7"/><path d="M69 66l12 4-12 4z" fill="#e23a24"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="806" y="2658" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="806" y="2658" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -474,7 +477,7 @@
 <text x="806" y="2710" class="small">hij is onderweg</text>
 <path d="M796 2582l8 7l-8 7z" fill="#ffb52e"/>
 <svg x="986" y="2530" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
 <use href="#boem" transform="translate(143 74) scale(0.52)"/>
 </svg>
 <rect x="986" y="2658" width="78" height="9" rx="4" fill="#1a0e18"/>
@@ -482,7 +485,7 @@
 <rect x="1076" y="2658" width="78" height="9" rx="4" fill="#1a0e18"/>
 <text x="986" y="2685" class="small">100 en 1 punt</text>
 <text x="1154" y="2685" class="small" text-anchor="end">0</text>
-<text x="986" y="2710" class="small">een punt voor Aruba</text>
+<text x="986" y="2710" class="small">een punt voor Sloper</text>
 <path d="M976 2582l8 7l-8 7z" fill="#ffb52e"/>
 </g>
 <g id="belofte-W4-3">
@@ -493,8 +496,8 @@
 <svg x="1206" y="2530" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
 <use href="#vat" transform="translate(98 100) scale(0.55)"/>
 <use href="#vat" transform="translate(113 100) scale(0.55)"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="1206" y="2658" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="1206" y="2658" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -507,8 +510,8 @@
 <use href="#vat" transform="translate(98 100) scale(0.55)"/>
 <use href="#vat" transform="translate(113 100) scale(0.55)"/>
 <path d="M31 70L168 78" stroke="#5fe8ff" stroke-width="7" opacity=".6"/><path d="M31 70L168 78" stroke="#fff" stroke-width="3"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="1386" y="2658" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="1386" y="2658" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -521,7 +524,7 @@
 <svg x="1566" y="2530" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
 <use href="#boem" transform="translate(98 84) scale(0.38)"/>
 <use href="#boem" transform="translate(113 84) scale(0.38)"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
 <use href="#boem" transform="translate(143 74) scale(0.52)"/>
 </svg>
 <rect x="1566" y="2658" width="78" height="9" rx="4" fill="#1a0e18"/>
@@ -538,8 +541,8 @@
 <text x="58" y="2785" class="nr">W5</text>
 <text x="86" y="2787" class="name">Dynamiet: na anderhalve seconde</text>
 <svg x="46" y="2812" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(128 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(128 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="46" y="2940" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="46" y="2940" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -550,8 +553,8 @@
 <text x="46" y="2992" class="small">gooien</text>
 <svg x="226" y="2812" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
 <use href="#dynamiet" transform="translate(122 82) scale(0.22)"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(128 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(128 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="226" y="2940" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="226" y="2940" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -562,7 +565,7 @@
 <text x="226" y="2992" class="small">de lont brandt nog</text>
 <path d="M216 2864l8 7l-8 7z" fill="#ffb52e"/>
 <svg x="406" y="2812" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
 <use href="#boem" transform="translate(128 74) scale(0.52)"/>
 </svg>
 <rect x="406" y="2940" width="78" height="9" rx="4" fill="#1a0e18"/>
@@ -580,8 +583,8 @@
 <text x="666" y="2787" class="name">Een muur beschermt helemaal</text>
 <svg x="626" y="2812" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
 <path d="M106 26h15v74h-15z" fill="#8d8794"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="626" y="2940" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="626" y="2940" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -589,12 +592,12 @@
 <rect x="716" y="2940" width="78" height="9" rx="4" fill="#ff7a1e"/>
 <text x="626" y="2967" class="small">100</text>
 <text x="794" y="2967" class="small" text-anchor="end">100</text>
-<text x="626" y="2992" class="small">Dijk staat erachter</text>
+<text x="626" y="2992" class="small">Beul staat erachter</text>
 <svg x="806" y="2812" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
 <path d="M106 26h15v74h-15z" fill="#8d8794"/>
 <path d="M35 70h34" stroke="#ff9a2e" stroke-width="6" opacity=".7"/><path d="M69 66l12 4-12 4z" fill="#e23a24"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="806" y="2940" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="806" y="2940" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -607,8 +610,8 @@
 <svg x="986" y="2812" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
 <path d="M106 26h15v74h-15z" fill="#8d8794"/>
 <use href="#boem" transform="translate(94 70) scale(0.42)"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="986" y="2940" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="986" y="2940" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -616,7 +619,7 @@
 <rect x="1076" y="2940" width="78" height="9" rx="4" fill="#ff7a1e"/>
 <text x="986" y="2967" class="small">100</text>
 <text x="1154" y="2967" class="small" text-anchor="end">100</text>
-<text x="986" y="2992" class="small">Dijk heeft niets</text>
+<text x="986" y="2992" class="small">Beul heeft niets</text>
 <path d="M976 2864l8 7l-8 7z" fill="#ffb52e"/>
 </g>
 <g id="belofte-W7-6">
@@ -628,7 +631,7 @@
 <use href="#vat" transform="translate(90 100) scale(0.55)"/>
 <use href="#vat" transform="translate(126 100) scale(0.55)"/>
 <use href="#vat" transform="translate(150 100) scale(0.55)"/>
-<use href="#kadushi" transform="translate(18 100) scale(0.26)"/>
+<use href="#sloper" transform="translate(18 100) scale(0.26)"/>
 </svg>
 <rect x="1206" y="2940" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="1206" y="2940" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -639,7 +642,7 @@
 <use href="#vat" transform="translate(126 100) scale(0.55)"/>
 <use href="#vat" transform="translate(150 100) scale(0.55)"/>
 <path d="M26 70L78 84" stroke="#ffe27a" stroke-width="3" stroke-dasharray="9 6"/>
-<use href="#kadushi" transform="translate(18 100) scale(0.26)"/>
+<use href="#sloper" transform="translate(18 100) scale(0.26)"/>
 </svg>
 <rect x="1386" y="2940" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="1386" y="2940" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -650,7 +653,7 @@
 <use href="#boem" transform="translate(90 84) scale(0.38)"/>
 <use href="#boem" transform="translate(126 84) scale(0.38)"/>
 <use href="#boem" transform="translate(150 84) scale(0.38)"/>
-<use href="#kadushi" transform="translate(18 100) scale(0.26)"/>
+<use href="#sloper" transform="translate(18 100) scale(0.26)"/>
 </svg>
 <rect x="1566" y="2940" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="1566" y="2940" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -664,8 +667,8 @@
 <text x="58" y="3067" class="nr">R4</text>
 <text x="86" y="3069" class="name">Een harnas vangt de helft op</text>
 <svg x="46" y="3094" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="46" y="3222" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="46" y="3222" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -673,11 +676,11 @@
 <rect x="136" y="3222" width="78" height="9" rx="4" fill="#ff7a1e"/>
 <text x="46" y="3249" class="small">100</text>
 <text x="214" y="3249" class="small" text-anchor="end">100</text>
-<text x="46" y="3274" class="small">Dijk draagt 50 harnas</text>
+<text x="46" y="3274" class="small">Beul draagt 50 harnas</text>
 <svg x="226" y="3094" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
 <path d="M31 70L168 78" stroke="#5fe8ff" stroke-width="7" opacity=".6"/><path d="M31 70L168 78" stroke="#fff" stroke-width="3"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="226" y="3222" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="226" y="3222" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -688,7 +691,7 @@
 <text x="226" y="3274" class="small">75 schade, 38 voelt hij</text>
 <path d="M216 3146l8 7l-8 7z" fill="#ffb52e"/>
 <svg x="406" y="3094" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
 <use href="#boem" transform="translate(143 74) scale(0.52)"/>
 </svg>
 <rect x="406" y="3222" width="78" height="9" rx="4" fill="#1a0e18"/>
@@ -705,8 +708,8 @@
 <text x="638" y="3067" class="nr">R5</text>
 <text x="666" y="3069" class="name">Jezelf opblazen helpt de ander</text>
 <svg x="626" y="3094" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="626" y="3222" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="626" y="3222" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -717,8 +720,8 @@
 <text x="626" y="3274" class="small">naar je eigen voeten</text>
 <svg x="806" y="3094" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
 <use href="#boem" transform="translate(23 92) scale(0.45)"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="806" y="3222" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="806" y="3222" width="35" height="9" rx="4" fill="#2a8fe4"/>
@@ -730,7 +733,7 @@
 <path d="M796 3146l8 7l-8 7z" fill="#ffb52e"/>
 <svg x="986" y="3094" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
 <use href="#boem" transform="translate(23 92) scale(0.45)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 <use href="#boem" transform="translate(23 74) scale(0.52)"/>
 </svg>
 <rect x="986" y="3222" width="78" height="9" rx="4" fill="#1a0e18"/>
@@ -738,7 +741,7 @@
 <rect x="1076" y="3222" width="78" height="9" rx="4" fill="#ff7a1e"/>
 <text x="986" y="3249" class="small">0</text>
 <text x="1154" y="3249" class="small" text-anchor="end">100 en 1 punt</text>
-<text x="986" y="3274" class="small">zo krijgt Dijk een punt</text>
+<text x="986" y="3274" class="small">zo krijgt Beul een punt</text>
 <path d="M976 3146l8 7l-8 7z" fill="#ffb52e"/>
 </g>
 <g id="belofte-R7-9">
@@ -747,8 +750,8 @@
 <text x="1218" y="3067" class="nr">R7</text>
 <text x="1246" y="3069" class="name">Samen raak telt allebei</text>
 <svg x="1206" y="3094" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="1206" y="3222" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="1206" y="3222" width="78" height="9" rx="4" fill="#2a8fe4"/>
@@ -760,8 +763,8 @@
 <svg x="1386" y="3094" width="168" height="120"><rect width="168" height="120" rx="4" fill="url(#dusk)"/><path d="M0 100h168v20H0z" fill="#4a3a44"/>
 <path d="M35 70h34" stroke="#ff9a2e" stroke-width="6" opacity=".7"/><path d="M69 66l12 4-12 4z" fill="#e23a24"/>
 <path d="M131 80h-34" stroke="#ff9a2e" stroke-width="6" opacity=".7"/><path d="M97 76l-12 4 12 4z" fill="#e23a24"/>
-<use href="#kadushi" transform="translate(23 100) scale(0.26)"/>
-<use href="#dijk" transform="translate(143 100) scale(-0.26 0.26)"/>
+<use href="#sloper" transform="translate(23 100) scale(0.26)"/>
+<use href="#beul" transform="translate(143 100) scale(-0.26 0.26)"/>
 </svg>
 <rect x="1386" y="3222" width="78" height="9" rx="4" fill="#1a0e18"/>
 <rect x="1386" y="3222" width="78" height="9" rx="4" fill="#2a8fe4"/>

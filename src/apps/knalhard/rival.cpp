@@ -1,5 +1,5 @@
 //
-//  PocketOS Labs - BOM DIA - the computer as opponent
+//  PocketOS Labs - KNALHARD - the computer as opponent
 //
 
 // Includes
@@ -9,7 +9,7 @@
 #include <deque>
 #include <map>
 
-namespace bomdia {
+namespace knalhard {
 namespace {
 
 constexpr int GAP = 1000, JUMP_UP = 1050;
@@ -271,4 +271,4 @@ Hands Rival::think( const Fight& fight ) {
     return hands_;
 }
 
-} // namespace bomdia
+} // namespace knalhard

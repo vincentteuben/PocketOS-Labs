@@ -1,7 +1,7 @@
 //
-//  PocketOS Labs - BOM DIA - one fight on two devices
+//  PocketOS Labs - KNALHARD - one fight on two devices
 //
-//  Rules N of doc/BOMDIA-CONTRACT.md. Both devices play the whole fight and only
+//  Rules N of doc/KNALHARD-CONTRACT.md. Both devices play the whole fight and only
 //  send hands. What the other one does is guessed until it arrives; after a wrong
 //  guess the last steps are played again. How the packets travel is not known here:
 //  a browser uses WebRTC, a PocketOS device could use its radio.
@@ -14,7 +14,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace bomdia {
+namespace knalhard {
 
 constexpr size_t MOST_PACKET = 512;
 constexpr int HAND_DELAY = 2;  // Steps before your own hands work, to have fewer wrong guesses.
@@ -76,4 +76,4 @@ private:
     std::vector<Event> fresh_;
 };
 
-} // namespace bomdia
+} // namespace knalhard

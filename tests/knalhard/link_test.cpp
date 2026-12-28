@@ -1,10 +1,10 @@
 //
-//  PocketOS Labs - BOM DIA - two devices with a bad line between them
+//  PocketOS Labs - KNALHARD - two devices with a bad line between them
 //
 
 // Includes
-#include "../../src/apps/bomdia/arena.h"
-#include "../../src/apps/bomdia/link.h"
+#include "../../src/apps/knalhard/arena.h"
+#include "../../src/apps/knalhard/link.h"
 #include "check.h"
 #include <algorithm>
 #include <map>
@@ -12,7 +12,7 @@
 #include <random>
 #include <vector>
 
-using namespace bomdia;
+using namespace knalhard;
 
 namespace {
 

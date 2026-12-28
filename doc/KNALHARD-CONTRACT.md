@@ -1,11 +1,11 @@
-# BOM DIA: contract
+# KNALHARD: contract
 
-BOM DIA is a shooting game for two players over the internet: Kadushi from Aruba
-against Dijk from the Netherlands, in an old refinery at dusk. Heroes, weapons,
+KNALHARD is a shooting game for two players over the internet: Sloper
+against Beul, in an old refinery at dusk. Heroes, weapons,
 lines and music are our own. This page says what the game promises. It was written
-before the code, together with [the drawings](../src/apps/bomdia/design.svg), and
+before the code, together with [the drawings](../src/apps/knalhard/design.svg), and
 each rule has at least one test with its number in the name.
-`sh build.sh bomdia-fast` fails when a rule has no passing test.
+`sh build.sh knalhard-fast` fails when a rule has no passing test.
 
 Lengths are whole millimetres. The game takes 60 steps per second. A full turn is
 65536. **Before:** each player gives one set of hands for each step: a direction to
@@ -71,7 +71,7 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 | C2 | It finds its way through the whole arena and never stands still for long |
 | C3 | On "rustig" it loses from a simple player, on "pittig" it wins from that player |
 
-## The app (`bomdia.h`)
+## The app (`knalhard.h`)
 
 | Rule | Promise |
 | --- | --- |
@@ -79,7 +79,7 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 | P2 | Leaving the app or the window pauses a fight against the computer. A fight between two people goes on, and you stand still |
 | P3 | The picture never changes the fight |
 | P4 | It works on every screen from 320 by 270 up to 1280 by 1280 |
-| P5 | An explosion lights its surroundings, makes smoke and debris, and is gone after 6 seconds |
+| P5 | An explosion lights its surroundings, makes smoke and debris, and is gone after 6 seconds. Only its soot stays until the next fight |
 | P6 | Sound never goes over its maximum, and stops when the game does |
 
 ## Not promised
