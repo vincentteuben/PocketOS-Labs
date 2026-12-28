@@ -58,7 +58,11 @@ One frame of the first level took 8 ms of CPU in Chromium on the build server
 - The download is about 59 MB; most of it is the original music.
 - Only *Icy Island*. The forest world, bonus worlds, level editor and add-ons are
   left out. Languages: English, Dutch, German, French, Spanish and Portuguese.
-- Safari needs version 15.2 or later (WebAssembly exceptions).
+- Safari needs version 15.2 or later (WebAssembly exceptions). With the older
+  WebKit of Playwright 1.49.1 (end of 2024) one test run crashed at the start and
+  others opened HOME only after 30 seconds. The cause is not known. WebKitGTK
+  2.52 started three out of three times and opened HOME in 0.6 seconds, so the
+  tests use the WebKit of Playwright 1.63.
 - The Labs web workflow does not build SuperTux yet, so merging this does not
   put it on the Labs site. That is a separate step for the maintainer:
   `sh build.sh supertux-web` before the Pages package, and a link to `supertux/`.
