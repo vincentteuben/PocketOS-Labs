@@ -34,6 +34,7 @@ Cloudflare for that address; on the same wifi it asks nobody.
 Both devices calculate the whole fight. They send each other only their hands, and guess
 the hands that are still on their way. A wrong guess is played again (`link`).
 
+Two people on two different networks have played it with a short ID (29 December 2026).
 A direct connection does not work on every network. Mobile internet often refuses it.
 
 ## Building
@@ -74,5 +75,4 @@ Banshee and Anvil.
 ## Not done
 
 - It has not run on a real PocketOS device, a phone or an iPad.
-- Two people have not played it over the internet yet. Two pages on one computer have.
 - It is not in the Labs web build or its index yet.
