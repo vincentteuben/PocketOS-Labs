@@ -8,6 +8,7 @@
 
 // Includes
 #include "../../src/apps/hellyard/arena.h"
+#include "../../src/apps/hellyard/canvas.h"
 #include "../../src/apps/hellyard/hellyard.h"
 #include "../../src/apps/hellyard/heroes.h"
 #include "../../src/apps/hellyard/sound.h"
@@ -89,11 +90,15 @@ void to_level() {
     press( ENTER );
     CHECK( screen() == Screen::Hero );
     press( ENTER );
+    CHECK( screen() == Screen::Field );
+    press( ENTER );
     CHECK( screen() == Screen::Level );
 }
 void to_invite() {
     press( DOWN ), press( ENTER );
     CHECK( screen() == Screen::Hero );
+    press( ENTER );
+    CHECK( screen() == Screen::Field );
     press( ENTER );
     CHECK( screen() == Screen::Invite && host::wants_link() );
 }
@@ -102,7 +107,7 @@ void quiet_fight() { // Against "easy".
     to_level();
     while ( kept().skill ) press( 82 ), press( ENTER ), to_title(), to_level(); // One row up each time.
     press( ENTER );
-    CHECK( screen() == Screen::Fight );
+    CHECK( until( Screen::Fight, 4000 ) ); // Its field may still have to come.
 }
 
 int32_t gone( Spot a, Spot b ) { return std::abs( a.x - b.x ) + std::abs( a.z - b.z ); }
@@ -153,6 +158,8 @@ void test_gamepad() {
     push( 0 ), push( A );
     CHECK( screen() == Screen::Hero );
     push( A );
+    CHECK( screen() == Screen::Field );
+    push( A );
     CHECK( screen() == Screen::Level );
     push( A );
     CHECK( screen() == Screen::Fight );
@@ -185,6 +192,8 @@ void test_fingers() {
     tap( wide() / 2, 262 + 29 );
     CHECK( screen() == Screen::Hero );
     tap( 200, 108 + 70 * 4 + 30 );
+    CHECK( screen() == Screen::Field );
+    tap( 200, 108 + 60 * 5 + 25 );
     CHECK( screen() == Screen::Level );
     tap( wide() / 2, 232 + 29 );
     CHECK( screen() == Screen::Fight );
@@ -239,7 +248,7 @@ void test_together() {
     to_title();
     to_invite();
     Link other;
-    other.open( refinery(), 1, 0, Hangman );
+    other.open( field( OldTown ), 1, 0, Hangman, OldTown, &field );
     host::linked( 0 );
     int32_t most = 0;
     const auto play = [&]( int count ) {
@@ -256,6 +265,7 @@ void test_together() {
         }
     };
     play( 60 );
+    CHECK( other.field() == kept().field && field_here() == kept().field );
     CHECK( screen() == Screen::Fight && together() && me() == 0 );
     CHECK( hero_of( 0 ) == kept().hero && hero_of( 1 ) == Hangman && other.other_hero() == kept().hero );
     CHECK( link_state() == Link::State::Fighting && other.state() == Link::State::Fighting );
@@ -281,13 +291,18 @@ void test_together() {
     pictures( 60 );
     CHECK( screen() == Screen::Title && !together() );
 
-    // And when the other one goes, this player is told.
+    // The other one invites, to a field that is not here yet. He hears from this player all the time.
     to_invite();
     Link second;
-    second.open( refinery(), 1, 0 );
+    second.open( field( GoldMill ), 0, 99, Anvil, GoldMill, &field );
     other = second;
-    host::linked( 0 ), play( 60 );
-    CHECK( screen() == Screen::Fight );
+    host::linked( 1 ), play( 20 );
+    CHECK( screen() == Screen::Fight && me() == 1 && field_here() == Refinery && fight().steps == 0 );
+    for ( int i = 0; i < 4000 && field_here() != GoldMill; ++i ) play( 1 );
+    CHECK( field_here() == GoldMill && other.state() == Link::State::Fighting && other.fight().steps <= uint32_t( MOST_GUESSED + HAND_DELAY + 1 ) );
+    play( 200 );
+    CHECK( link_state() == Link::State::Fighting && fight().steps > 100 && hero_of( 0 ) == Anvil );
+    // And when the other one goes, this player is told.
     host::linked( -1 ), pictures( 2 );
     CHECK( screen() == Screen::Alone );
     press( ENTER );
@@ -410,7 +425,7 @@ void test_choice() {
         CHECK( screen() == Screen::Hero );
         while ( kept().hero > hero ) press( UP );
         while ( kept().hero < hero ) press( DOWN );
-        press( ENTER );
+        press( ENTER ), press( ENTER );
         CHECK( screen() == Screen::Level && kept().hero == hero );
         press( ENTER );
         CHECK( screen() == Screen::Fight && hero_of( 0 ) == hero && hero_of( 1 ) != hero && hero_of( 1 ) < HEROES );
@@ -424,12 +439,90 @@ void test_choice() {
     tap( 200, 108 + 70 * 2 + 30 );
     CHECK( screen() == Screen::Hero && kept().hero == Banshee );
     tap( 200, 108 + 70 * 2 + 30 );
+    CHECK( screen() == Screen::Field );
+    tap( 200, 108 + 60 * 5 + 25 );
     CHECK( screen() == Screen::Level );
     // One way back at a time.
+    press( ESCAPE );
+    CHECK( screen() == Screen::Field );
     press( ESCAPE );
     CHECK( screen() == Screen::Hero );
     press( ESCAPE );
     CHECK( screen() == Screen::Title );
+}
+
+// Room for a picture, and what a page does with it. False when nobody asks.
+bool give_field( int number, uint16_t colour, bool good = true ) {
+    const int question = wanted_field();
+    if ( question < 0 || ( question & 15 ) != number ) return false;
+    Canvas same; // It knows how high the picture is, and for which layout.
+    same.more( field( number ) );
+    CHECK( !take_sky( 512, 128 ) );
+    uint16_t* const yard = take_yard( same.high(), same.layout() + ( good ? 0 : 1 ) );
+    CHECK( !yard == !good );
+    if ( !good ) return true;
+    std::fill( yard, yard + size_t( Canvas::WIDE ) * size_t( same.high() - SHADES ), colour );
+    CHECK( !take_yard( same.high(), same.layout() ) && !take_sky( 1, 1 ) );
+    uint16_t* const above = take_sky( 512, 128 );
+    CHECK( above && wanted_field() == question );
+    std::fill( above, above + 512 * 128, colour );
+    return true;
+}
+bool shows_only( uint16_t colour ) { return std::count( host::pixels(), host::pixels() + width * height, colour ) > width * height / 3; }
+
+void to_field( int number ) {
+    to_title(), press( ENTER ), press( ENTER );
+    CHECK( screen() == Screen::Field );
+    while ( kept().field > number ) press( UP );
+    while ( kept().field < number ) press( DOWN );
+}
+
+void test_fields() {
+    // Without pictures the game paints the field, while the menu goes on.
+    to_field( GoldMill );
+    CHECK( field_here() == Refinery && wanted_field() < 0 );
+    const uint32_t steps = fight().steps;
+    pictures( 5 );
+    CHECK( fight().steps > steps && field_here() == Refinery );
+    CHECK( happens( 4000, [] { return field_here() == GoldMill; } ) );
+    press( ENTER ), press( ENTER );
+    CHECK( screen() == Screen::Fight && kept().field == GoldMill && mine().at.y == 0 );
+    pictures( 60 );
+
+    // With pictures. Who changes his mind gets another question, and the old room is gone.
+    expect_fields( true );
+    to_field( DeadHotel );
+    const int first = wanted_field();
+    CHECK( ( first & 15 ) == DeadHotel && give_field( DeadHotel, 0x07e0 ) );
+    press( DOWN );
+    CHECK( ( wanted_field() & 15 ) == OldTown && wanted_field() != first );
+    CHECK( give_field( OldTown, 0x07ff ) );
+    press( ENTER ), press( ENTER ); // In a hurry: it begins when the field is there.
+    CHECK( screen() == Screen::Level && field_here() == GoldMill );
+    pictures( 30 );
+    CHECK( screen() == Screen::Level );
+    gives_field( true );
+    CHECK( until( Screen::Fight, 60 ) && field_here() == OldTown && wanted_field() < 0 );
+    pictures( 5 );
+    CHECK( shows_only( 0x07ff ) );
+    // A picture of something else: the game paints it. The same when none comes.
+    to_field( GoldMill );
+    CHECK( give_field( GoldMill, 0, false ) );
+    CHECK( happens( 4000, [] { return field_here() == GoldMill; } ) );
+    press( UP );
+    CHECK( kept().field == Refinery && ( wanted_field() & 15 ) == Refinery );
+    pictures( 200 );
+    CHECK( field_here() == GoldMill );
+    CHECK( happens( 4000, [] { return field_here() == Refinery; } ) );
+    // A page that began, and could not finish it.
+    press( DOWN );
+    CHECK( give_field( GoldMill, 0 ) );
+    gives_field( false );
+    CHECK( happens( 4000, [] { return field_here() == GoldMill; } ) );
+    to_field( Refinery );
+    expect_fields( false );
+    CHECK( happens( 4000, [] { return field_here() == Refinery; } ) );
+    to_title();
 }
 
 // What each of the four says, and nobody else.
@@ -528,14 +621,14 @@ int main( int count, char** given ) {
     }
     if ( count == 2 ) {
         const bool broken = !std::strcmp( given[1], "broken" );
-        uint8_t file[SAVE_BYTES]{ 'K', 'H', 1, 1, 7, 2 | Anvil << 4, 5, 0, 0, 1, 9, 0 };
+        uint8_t file[SAVE_BYTES]{ 'K', 'H', 1, 1 | DryDock << 4, 7, 2 | Anvil << 4, 5, 0, 0, 1, 9, 0 };
         uint8_t sum = 7;
         for ( size_t i = 0; i + 1 < SAVE_BYTES; ++i ) sum = uint8_t( sum * 31 + file[i] );
         file[SAVE_BYTES - 1] = uint8_t( sum + broken );
         CHECK( host::set_file( file, sizeof( file ) ) );
         open();
-        if ( broken ) CHECK( kept().speed == 5 && kept().won[0] == 0 && kept().skill == 1 && kept().hero == Wrecker );
-        else CHECK( kept().speed == 7 && kept().won[0] == 5 && kept().won[1] == 256 && kept().skill == 2 && kept().sound == 1 && kept().hero == Anvil );
+        if ( broken ) CHECK( kept().speed == 5 && kept().won[0] == 0 && kept().skill == 1 && kept().hero == Wrecker && kept().field == Refinery );
+        else CHECK( kept().speed == 7 && kept().won[0] == 5 && kept().won[1] == 256 && kept().skill == 2 && kept().sound == 1 && kept().hero == Anvil && kept().field == DryDock );
         pass( broken ? "before: a damaged file" : "before: what was kept" );
         return 0;
     }
@@ -544,6 +637,8 @@ int main( int count, char** given ) {
     pass( "P1: mouse and keys, a gamepad and fingers each do everything" );
     test_choice();
     pass( "H2: everybody can be chosen, and the computer is somebody else" );
+    test_fields();
+    pass( "P15: a field is chosen and kept, comes while the menu goes on, and is painted here when no picture comes" );
     test_voices();
     pass( "H4: each hero says his own lines, and never those of another one" );
     test_leaving(), test_together();

@@ -190,9 +190,11 @@ void Sound::step( const Fight& fight, const Event* events, int count, uint16_t y
             break;
         case What::Started:
             if ( !talks_ ) break;
-            say( me_, LINES[heroes_[me_ & 1]].start[dice() < .5f] ), quiet_for_ = 0; break;
+            say( me_, LINES[heroes_[me_ & 1]].start[dice() < .5f] ), quiet_for_ = 0;
+            break;
         case What::Won:
-            if ( talks_ ) say( e.who, LINES[heroes_[e.who & 1]].wins ); break;
+            if ( talks_ ) say( e.who, LINES[heroes_[e.who & 1]].wins );
+            break;
         default: break;
         }
     }

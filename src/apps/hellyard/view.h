@@ -20,6 +20,13 @@ public:
     uint16_t* take( const Arena& arena, int high, uint32_t layout ) { return canvas_.take( arena, high, layout ); }
     int more( const Arena& arena ); // A small part of make(), of 100.
     bool made() const { return canvas_.made(); }
+
+    // Another field. The old one stays to be seen until the new one is ready; begin a fight in it at once then.
+    void next( const Arena& arena );
+    uint16_t* take_next( int high, uint32_t layout ) { return coming_ ? coming_->take( *coming_arena_, high, layout ) : nullptr; }
+    uint16_t* take_sky( int wide, int high ) { return coming_ ? coming_->take_sky( wide, high ) : nullptr; }
+    void forget() { coming_.reset(); }
+    int more_next(); // A small part of it, of 100. At 100 it is there.
     void start( const Fight& fight, int me ); // A new fight: clean walls.
 
     void cast( int first, int second ) { heroes_[0] = uint8_t( first % HEROES ), heroes_[1] = uint8_t( second % HEROES ); } // Who they are.
@@ -71,8 +78,9 @@ private:
     Frame weapon_in_hand( const Fighter& f, const Body& body, float yaw, float pitch ) const;
     float dice() { return float( scramble( ++dice_ ) >> 8 ) / 16777216; }
 
-    const Arena* arena_ = nullptr;
+    const Arena *arena_ = nullptr, *coming_arena_ = nullptr;
     Canvas canvas_;
+    std::unique_ptr<Canvas> coming_;
     Shapes shapes_;
     Pictures pictures_;
     bool read_ = false; // The pictures, good or not.

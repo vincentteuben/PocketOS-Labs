@@ -61,7 +61,9 @@ void Flames::step() {
         p.speed = p.speed * ( 1 - p.drag * T );
         p.speed.y += p.lift * T;
         p.turn += p.spin * T;
-        if ( p.kind == Kind::Spark && p.at.y < .02f && p.speed.y < 0 ) p.at.y = .02f, p.speed = p.speed * V3{ .6f, -.35f, .6f };
+        if ( p.kind != Kind::Spark || p.at.y >= .02f || p.speed.y >= 0 ) continue;
+        const float low = .02f + ( arena_ ? float( ground_under( *arena_, int( p.at.x * 1000 ), int( p.at.z * 1000 ) ) ) * .001f : 0 );
+        if ( p.at.y < low ) p.at.y = low, p.speed = p.speed * V3{ .6f, -.35f, .6f };
     }
     parts_.erase( std::remove_if( parts_.begin(), parts_.end(), []( const Part& p ) { return p.age >= p.lasts; } ), parts_.end() );
 }

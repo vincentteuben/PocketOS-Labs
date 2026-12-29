@@ -201,6 +201,7 @@ Hands Rival::think( const Fight& fight ) {
         stuck_ = distance( before_, own.at ) < 700 ? stuck_ + 1 : 0;
         before_ = own.at;
         if ( stuck_ > 1 ) choose( fight );
+        if ( stuck_ > 2 ) lost_ = 30, lost_way_ = uint16_t( roll( 65536 ) ); // The way that it knows does not work here: first a bit somewhere else.
     }
     const auto& places = ways_->places();
     const int here = ways_->nearest( own.at );
@@ -227,6 +228,12 @@ Hands Rival::think( const Fight& fight ) {
         // Not off the deck, and not into a wall.
         if ( body_free( *arena_, there ) && first_solid( *arena_, { there.x, there.y + 300, there.z }, { there.x, there.y - 900, there.z } ) != CLEAR ) way_x = side.x + on.x, way_z = side.z + on.z, pace = skill_.pace;
         else dodge_steps_ = 0;
+    }
+
+    if ( lost_ > 0 ) {
+        --lost_;
+        const Spot off = toward( lost_way_, 0, 1000 );
+        way_x = off.x, way_z = off.z;
     }
 
     // Look: at him, at where he was, or along the way.

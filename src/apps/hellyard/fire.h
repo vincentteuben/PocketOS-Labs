@@ -9,6 +9,7 @@
 #pragma once
 
 // Includes
+#include "arena.h"
 #include "painter.h"
 
 namespace hellyard {
@@ -18,6 +19,7 @@ struct Glow { V3 at, light; float reach; int left, lasts; };
 class Flames {
 public:
     void start();
+    void over( const Arena& arena ) { arena_ = &arena; } // Sparks bounce on its floor.
     void step(); // 60 times per second.
 
     void blast( V3 at, float size, V3 away );
@@ -50,6 +52,7 @@ private:
     float dice() { return float( scramble( ++dice_ ) >> 8 ) / 16777216; }
     V3 any() { return unit( V3{ dice() - .5f, dice() - .5f, dice() - .5f } ); }
 
+    const Arena* arena_ = nullptr;
     std::vector<Part> parts_;
     std::vector<Glow> glows_;
     std::vector<std::pair<float, int>> order_;

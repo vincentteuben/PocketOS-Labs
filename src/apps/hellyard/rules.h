@@ -26,7 +26,9 @@ struct Spot { int32_t x = 0, y = 0, z = 0; };
 
 // -- The arena.
 
-enum class Look : uint8_t { Floor, Wall, Deck, Stair, Red, Blue, Yellow, Green, Crate, Block, Machine, Pillar, Rail };
+// What it is made of: only for the picture. The second row is for the other fields.
+enum class Look : uint8_t { Floor, Wall, Deck, Stair, Red, Blue, Yellow, Green, Crate, Block, Machine, Pillar, Rail,
+    Stone, Brick, Hull, Keel, Cabin, Plaster, Tile, Sign, RedHouse, BlueHouse, YellowHouse, GreenHouse, LOOKS };
 struct Solid { Spot low, high; Look look; };
 
 enum class Supply : uint8_t { Health, Armour, Bullets, Rockets, Bolts, Dynamite };
@@ -42,6 +44,7 @@ struct Arena {
     const Pad* pads; int pad_count;
     Start starts[STARTS];
     int32_t edge = 0; // Nobody goes further than this from the middle, however high he flies. 0 is no edge.
+    int field = 0; // Which one it is, for the picture.
 };
 
 // -- Hands.

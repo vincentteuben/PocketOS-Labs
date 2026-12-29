@@ -1,7 +1,8 @@
 # HELLYARD
 
-A shooting game for two in an old refinery, drawn by FENIX. Choose who you are, Wrecker,
-Hangman, Banshee or Anvil, and fight one of the others:
+A shooting game for two, drawn by FENIX. Choose who you are, Wrecker, Hangman, Banshee or
+Anvil, and where you fight: in HELLYARD (an old refinery), GOLD MILL, DRY DOCK, DEAD HOTEL or
+OLD TOWN:
 two people on two devices, or one person against the computer. The first one with ten
 points wins. Team Dushi made it for PocketOS Labs.
 
@@ -50,7 +51,7 @@ The page is `build/hellyard/web/index.html`. It is one file and also works from 
 
 | File in `src/apps/hellyard` | What it does |
 | --- | --- |
-| `rules`, `arena` | The fight and the map, in whole numbers |
+| `rules`, `arena` | The fight and the five fields, in whole numbers |
 | `link` | The same fight on two devices |
 | `rival` | The computer as a player: it gives hands, like everybody |
 | `heroes.h` | The names, colours and sayings of the four heroes |
@@ -61,7 +62,9 @@ The page is `build/hellyard/web/index.html`. It is one file and also works from 
 | `hellyard` | The PocketOS app: menus, hands and the words over the picture |
 
 `src/hellyard_host` is a PocketOS device made of memory, and `web/hellyard` the page around it.
-`web/hellyard/yard.webp` is the yard with its light, also made in Blender; the page gives it to the game.
+`web/hellyard/yard.webp` is the refinery with its light, also made in Blender; the page gives it to the game.
+`yard1.webp` to `yard4.webp` and `sky1.webp` to `sky4.webp` are the other fields. The page unpacks one when
+somebody chooses that field, so they do not make the start slower.
 [tools/blender](../tools/blender/README.md) tells how these pictures are made.
 
 The music, the voices and the sound effects were made with AI (ElevenLabs).

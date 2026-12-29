@@ -9,7 +9,7 @@
 #pragma once
 
 // Includes
-#include "space.h"
+#include "pictures.h"
 #include <memory>
 #include <vector>
 
@@ -23,12 +23,18 @@ enum Paint : uint8_t {
 };
 constexpr int SHADES = 64, SHADE_WHOLE = 36; // This row is the paint itself; above it shines.
 
-constexpr V3 SUN_LIGHT{ 2.5f, 1.42f, .72f };
-inline V3 to_sun() { return unit( { -.72f, .46f, .56f } ); }
-V3 sky_light( V3 way ); // What comes from the sky in that direction, without the sun.
-
 struct Lamp { V3 at, light; };
-const std::vector<Lamp>& lamps();
+
+// The time of the day in a field, and what shines there.
+struct Air {
+    V3 to_sun, sun; // At night that is the moon.
+    V3 sky[4];      // From the horizon up.
+    V3 glow;        // Around the sun, low above the ground.
+    std::vector<Lamp> lamps;
+    V3 sky_light( V3 way ) const; // What comes from the sky in that direction, without the sun.
+    float strength() const { return std::min( 1.f, sun.x / 2.5f ); } // Of the sun, next to that of the evening.
+};
+const Air& air_of( int field );
 
 // A flat piece of the arena with its own part of the sheet.
 struct Piece {
@@ -43,14 +49,20 @@ public:
 
     Canvas();
     ~Canvas();
+    Canvas( Canvas&& );
+    Canvas& operator=( Canvas&& );
 
     // Paints everything; takes about a second. The sky only when nothing better is there.
     void make( const Arena& arena, bool with_sky = true );
+    const Air& air() const { return *air_; }
     // The same, one small piece for each call. Tells how much is done, of 100.
     int more( const Arena& arena, bool with_sky = true );
     // Or somebody else has a picture of it, this high and with this layout: where its rows from SHADES on go,
     // or null when it is of another arena.
     uint16_t* take( const Arena& arena, int high, uint32_t layout );
+    // The same for what lies behind the wall: all around, from SKY_LOW to SKY_TOP. Null for a size that can not be.
+    uint16_t* take_sky( int wide, int high );
+    const Picture* dome() const { return dome_.pixels.empty() ? nullptr : &dome_; }
     // A number for where every piece lies, in the yard and on the sheet. Known once the painting has begun.
     uint32_t layout() const;
     bool made() const { return !first_.empty(); }
@@ -72,17 +84,19 @@ private:
     struct Rays;
     struct Order { int solid, side; };
     void begin( const Arena& arena );
-    void air( const Rays& rays );
+    void fill_air( const Rays& rays );
     void paints();
     void sky();
     void piece( const Arena& arena, const Rays& rays, Piece& piece, const Solid& solid, int side );
 
+    const Air* air_ = &air_of( 0 );
     std::vector<uint16_t> sheet_, first_;
+    Picture dome_;
     std::vector<Piece> pieces_;
     std::unique_ptr<Rays> rays_; // Only while painting.
     std::vector<Order> orders_;
     size_t painted_ = 0;
-    std::vector<Light> air_;
+    std::vector<Light> lit_;
     bool dirty_ = false;
 };
 

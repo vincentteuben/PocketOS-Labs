@@ -26,6 +26,11 @@ EMSCRIPTEN_KEEPALIVE int hellyard_start( int w, int h ) {
     return hellyard_host::start( w, h );
 }
 EMSCRIPTEN_KEEPALIVE uint16_t* hellyard_take_yard( int high, uint32_t layout ) { return hellyard::take_yard( high, layout ); }
+EMSCRIPTEN_KEEPALIVE uint16_t* hellyard_take_sky( int wide, int high ) { return hellyard::take_sky( wide, high ); }
+EMSCRIPTEN_KEEPALIVE void hellyard_expect_fields( int pictures ) { hellyard::expect_fields( pictures != 0 ); }
+EMSCRIPTEN_KEEPALIVE int hellyard_wanted_field() { return hellyard::wanted_field(); }
+EMSCRIPTEN_KEEPALIVE void hellyard_gives_field( int good ) { hellyard::gives_field( good != 0 ); }
+EMSCRIPTEN_KEEPALIVE int hellyard_field_here() { return hellyard::field_here(); }
 // Paints for some milliseconds; how much is done, of 100.
 EMSCRIPTEN_KEEPALIVE int hellyard_prepare( double ms ) {
     const double until = emscripten_get_now() + ms;

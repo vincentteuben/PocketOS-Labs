@@ -9,6 +9,8 @@
 #include "check.h"
 #include <algorithm>
 #include <cstring>
+#include <set>
+#include <vector>
 
 using namespace hellyard;
 
@@ -260,6 +262,45 @@ void test_yard() {
     CHECK( !given.take( refinery(), other.high(), layout ) ); // Not in the middle of a fight.
 }
 
+// The other fields: each has a picture of its own, and is not drawn slower than the refinery.
+void test_fields() {
+    std::set<uint32_t> layouts{ view.canvas().layout() };
+    Fight fight;
+    std::vector<uint16_t> pixels( size_t( W * H ) );
+    int above_all = 0;
+    const auto frames = [&]( int number ) {
+        fight.start( field( number ), 3 ), view.start( fight, 0 );
+        size_t most = 0, sum = 0;
+        everywhere( [&]( V3 at, float yaw ) {
+            view.draw_from( pixels.data(), W, H, fight, look( at, yaw ) );
+            most = std::max( most, view.triangles() ), sum += view.triangles();
+            above_all += int( std::count( pixels.begin(), pixels.end(), 0x4321 ) );
+        } );
+        std::printf( "     %s: %zu triangles in a frame, at most %zu\n", FIELD_NAMES[number], sum / 80, most );
+        return std::make_pair( sum, most );
+    };
+    const auto first = frames( Refinery );
+    for ( int number = 1; number < FIELDS; ++number ) {
+        Canvas same;
+        same.more( field( number ) );
+        const uint32_t before = view.canvas().layout();
+        CHECK( layouts.insert( same.layout() ).second );
+        view.next( field( number ) );
+        CHECK( !view.take_next( same.high(), before ) && !view.take_next( same.high() + 1, same.layout() ) && !view.take_sky( 0, 100 ) && !view.take_sky( 100000, 100 ) );
+        uint16_t *const room = view.take_next( same.high(), same.layout() ), *const above = view.take_sky( 512, 128 );
+        CHECK( room && above && view.canvas().layout() == before ); // The old one is still there.
+        std::fill( room, room + size_t( Canvas::WIDE ) * size_t( same.high() - SHADES ), uint16_t( 0x1234 ) ), std::fill( above, above + 512 * 128, uint16_t( 0x4321 ) );
+        while ( view.more_next() < 100 ) CHECK( view.canvas().layout() == before );
+        CHECK( view.canvas().layout() == same.layout() && view.canvas().sheet()[size_t( Canvas::WIDE ) * SHADES] == 0x1234 );
+        above_all = 0;
+        const auto now = frames( number );
+        CHECK( above_all > W * H * 5 ); // Its own sky.
+        CHECK( now.first < first.first * 3 / 2 && now.second < first.second * 3 / 2 );
+    }
+    view.next( refinery() ), view.forget();
+    CHECK( view.more_next() == 100 );
+}
+
 } // namespace
 
 int main() {
@@ -284,5 +325,6 @@ int main() {
     test_heroes( shapes );
     pass( "P13: the heroes are as big as the rules think" );
     test_yard();
+    test_fields();
     pass( "P14: only a picture of this yard is taken" );
 }

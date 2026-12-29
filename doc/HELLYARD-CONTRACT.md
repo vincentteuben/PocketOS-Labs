@@ -1,8 +1,9 @@
 # HELLYARD: contract
 
 HELLYARD is a shooting game for two players over the internet: two of four
-heroes, Wrecker, Hangman, Banshee and Anvil, against each other in an old refinery
-at dusk. Heroes, weapons, lines and music are our own. This page says what the game promises. It was written
+heroes, Wrecker, Hangman, Banshee and Anvil, against each other in one of five
+fields: an old refinery at dusk, a gold mill in the sun, a dry dock at night, a dead
+hotel at dawn and an old town full of neon. Heroes, weapons, lines and music are our own. This page says what the game promises. It was written
 before the code, together with [the drawings](../src/apps/hellyard/design.svg), and
 each rule has at least one test with its number in the name.
 `sh build.sh hellyard-fast` fails when a rule has no passing test.
@@ -38,13 +39,16 @@ walk (-100 to 100 on both axes), where to look, which weapon, and which buttons 
 | W7 | A barrel that is hit explodes, and sets off the barrels next to it one after the other |
 | W8 | An explosion throws fighters away from it |
 
-## The arena (`arena.h`)
+## The fields (`arena.h`)
+
+These hold for each of the five.
 
 | Rule | Promise |
 | --- | --- |
-| A1 | The arena is the same for both: turned half around it is itself |
-| A2 | Every start, every supply and the upper deck can be reached on foot, by jumping or with a jump pad |
+| A1 | A field is the same for both: turned half around it is itself |
+| A2 | Every start, every supply and the upper floors can be reached on foot, by jumping or with a jump pad |
 | A3 | No start can be seen from another start |
+| A4 | No barrel, supply, pad or start stands in something else or in another one, and none floats; only the rim of a pad may lie under a container. A field that does not exist is the refinery |
 
 ## The heroes (`heroes.h`)
 
@@ -70,6 +74,7 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 | N4 | When nothing arrives any more the fight waits, and after 5 seconds the game says so. Without a first packet it says so after 20 seconds |
 | N5 | A damaged or strange packet never changes the fight and never breaks the game |
 | N6 | When the two fights differ after all, or the versions differ, both players are told |
+| N8 | The one who invites chooses the field, and the other one hears it with the first packet. Who does not have that field yet takes the time to load it: the fight waits, and nobody is told that the connection is gone |
 | N7 | Every explosion is shown once. A guess that was wrong never shows it twice, and in a row of barrels each one is seen |
 
 ## The computer as opponent (`rival.h`)
@@ -77,7 +82,7 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 | Rule | Promise |
 | --- | --- |
 | C1 | The computer uses the same hands as a player and never knows more than a player can see |
-| C2 | It finds its way through the whole arena and never stands still for long |
+| C2 | It finds its way through the whole field, in each of the five, and never stands still for long |
 | C3 | On "easy" it loses from a simple player, on "brutal" it wins from that player |
 
 ## The app (`hellyard.h`)
@@ -93,11 +98,12 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 | P8 | Without a mouse everything works too: arrows aim and get the help of P7, Enter shoots. A shot can not press a button of the menu after the fight |
 | P6 | Sound never goes over its maximum, and stops when the game does |
 | P9 | The pictures that Blender made (the sky, the refinery behind the wall, the weapons, the heroes) are checked before they are used. When something in them is missing or damaged, the game paints its own as before, and never breaks |
-| P10 | Those pictures are at most 2100 kB in the game, the one of the yard at most 1000 kB. A frame has fewer triangles than without them: over the whole yard at most three quarters, and nowhere two hundred more |
+| P10 | Those pictures are at most 2100 kB in the game, the one of each yard at most 1000 kB. A frame has fewer triangles than without them: over the whole yard at most three quarters, and nowhere two hundred more. No other field needs more than one and a half times the triangles of the refinery |
 | P11 | The refinery behind the wall is closed: nowhere a fighter can stand, high or low, does he look under it or past an end of it. The gas burns on its chimneys |
 | P12 | Each weapon of Blender is as long as the painted one: it ends where its shots leave, and the left hand holds something. What moves (the pump, the barrels, the warhead) lies where it moves |
 | P13 | The heroes of Blender are as big as the painted ones, part for part: who aims at what he sees hits what the rules know |
-| P14 | The picture of the yard tells for which arena it was made. For any other arena it is refused, and the game paints the yard itself |
+| P14 | The picture of the yard tells for which arena it was made. For any other field it is refused, and the game paints the yard itself |
+| P15 | The choice of a field is kept. The field comes while the menu goes on, and a fight only begins when it is there. Without a picture, with a wrong one or with one that takes too long, the game paints the field itself; who changes his mind gets the last one he chose |
 
 ## Not promised
 

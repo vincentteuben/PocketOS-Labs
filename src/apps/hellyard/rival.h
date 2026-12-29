@@ -56,7 +56,8 @@ private:
     Skill skill_{};
     uint32_t chance_ = 1;
     Hands hands_;
-    int seen_ = 0, since_ = 999, goal_ = -1, goal_steps_ = 0, dodge_ = 1, dodge_steps_ = 0, off_yaw_ = 0, off_pitch_ = 0, stuck_ = 0, rests_ = 0;
+    int seen_ = 0, since_ = 999, goal_ = -1, goal_steps_ = 0, dodge_ = 1, dodge_steps_ = 0, off_yaw_ = 0, off_pitch_ = 0, stuck_ = 0, rests_ = 0, lost_ = 0;
+    uint16_t lost_way_ = 0;
     Spot last_{}, before_{}; // Where it saw the other one, and where it was itself.
     std::vector<int> far_;
     uint32_t taken_[MOST_STORES]{};

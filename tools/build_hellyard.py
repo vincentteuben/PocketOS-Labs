@@ -28,8 +28,8 @@ PROGRAM = ".exe" if os.name == "nt" else ""
 
 def coverage(output):
     """Each rule in the contract needs a passed test with its number."""
-    rules = set(re.findall(r"^\| ([RWANCP]\d+) \|", CONTRACT.read_text(encoding="utf-8"), re.M))
-    passed = set(re.findall(r"^PASS ([RWANCP]\d+):", output, re.M))
+    rules = set(re.findall(r"^\| ([RWANCPH]\d+) \|", CONTRACT.read_text(encoding="utf-8"), re.M))
+    passed = set(re.findall(r"^PASS ([RWANCPH]\d+):", output, re.M))
     missing, unknown = sorted(rules - passed), sorted(passed - rules)
     if "PASS before: the screen size" not in output:
         raise SystemExit("Contract: no test for the screen size")
@@ -63,7 +63,7 @@ def design(compiler, drawing):
     run(program, drawing)
 
 
-def test(core, compiler, sanitize):
+def test(core, compiler, sanitize, only=None):
     # The drawing in the repository has to be the one that the cards and the rules give.
     design(compiler, BUILD / "design.svg")
     if (BUILD / "design.svg").read_text(encoding="utf-8") != (APP / "design.svg").read_text(encoding="utf-8"):
@@ -82,6 +82,9 @@ def test(core, compiler, sanitize):
     jobs = [[program] for program in programs.values()]
     jobs += [[programs["app_test"], w, h] for w, h in SIZES]
     jobs += [[programs["app_test"], start] for start in ("kept", "broken", "prepared", "thumbs", "keys")]
+    jobs += [[programs["rules_test"], n] for n in range(5)]
+    if only:
+        jobs = [job for job in jobs if only in " ".join(map(str, [Path(job[0]).name, *job[1:]]))]
     output, failed = "", False
     for job, code, text in run_all(jobs):
         print(text, end="", flush=True)
@@ -91,7 +94,8 @@ def test(core, compiler, sanitize):
         output += text
     if failed:
         raise SystemExit(1)
-    coverage(output)
+    if not only:
+        coverage(output)
 
 
 def web(core):
@@ -115,6 +119,9 @@ def web(core):
     if page.count(picture) != 1:
         raise SystemExit("web/hellyard/index.html misses " + picture)
     page = page.replace(picture, 'src="data:image/webp;base64,' + base64.b64encode((source / "yard.webp").read_bytes()).decode() + '"')
+    for place in re.findall(r'<script type="text/plain" data-picture="[a-z0-9.]+"></script>', page):
+        file = source / place.split('"')[3]
+        page = page.replace(place, place.replace("></", ">" + base64.b64encode(file.read_bytes()).decode() + "</"))
     for tag, name, content in (
             ('<link rel="stylesheet" href="style.css">', "style", read(source / "style.css")),
             ('<script src="engine.js"></script>', "script", read(engine)),
@@ -138,6 +145,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", choices=["test", "design", "web"])
     parser.add_argument("--core", type=Path, default=ROOT / "vendor/pocketos")
+    parser.add_argument("--only", help="test: only the jobs with this in their name, for example \"app_test\"; then without counting the rules")
     parser.add_argument("--sanitize", action="store_true", help="test: also find memory faults")
     args = parser.parse_args()
     BUILD.mkdir(parents=True, exist_ok=True)
@@ -146,7 +154,7 @@ def main():
         return
     core = checkout(args.core.resolve()) / "src"
     if args.target == "test":
-        test(core, os.environ.get("CXX", "c++"), args.sanitize)
+        test(core, os.environ.get("CXX", "c++"), args.sanitize, args.only)
     else:
         web(core)
 

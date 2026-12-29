@@ -21,7 +21,7 @@ constexpr int HAND_DELAY = 2;  // Steps before your own hands work, to have fewe
 constexpr int MOST_GUESSED = 24; // Steps ahead of the other one; after that the fight waits.
 constexpr uint32_t LOST_STEPS = 300; // Five seconds without a packet.
 constexpr uint32_t GREETING_STEPS = 1200; // Twenty seconds without a first one.
-constexpr uint8_t VERSION = 2; // One higher when the rules or an arena change.
+constexpr uint8_t VERSION = 3; // One higher when the rules or an arena change.
 
 class Link {
 public:

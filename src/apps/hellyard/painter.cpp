@@ -166,7 +166,7 @@ void Painter::put( const Mesh& mesh, const Frame& at, const Shade& shade, float 
     // Everything into the eyes of the player at once.
     const Frame turned{ eye_.in( at.at ), { dot( at.right, eye_.right ), dot( at.right, eye_.up ), dot( at.right, eye_.ahead ) }, { dot( at.up, eye_.right ), dot( at.up, eye_.up ), dot( at.up, eye_.ahead ) },
         { dot( at.ahead, eye_.right ), dot( at.ahead, eye_.up ), dot( at.ahead, eye_.ahead ) } };
-    const V3 sun = to_sun(), sun_seen{ dot( sun, eye_.right ), dot( sun, eye_.up ), dot( sun, eye_.ahead ) }, up_seen{ eye_.right.y, eye_.up.y, eye_.ahead.y };
+    const V3 sun = canvas_->air().to_sun, sun_seen{ dot( sun, eye_.right ), dot( sun, eye_.up ), dot( sun, eye_.ahead ) }, up_seen{ eye_.right.y, eye_.up.y, eye_.ahead.y };
     const float rest = ( shade.light.rest.x * .4f + shade.light.rest.y * .45f + shade.light.rest.z * .15f ) * 1.25f + .1f, bright = shade.light.sun * .85f;
     if ( seen_.size() < mesh.corners.size() ) seen_.resize( mesh.corners.size() );
     static thread_local std::vector<float> shines;
@@ -223,7 +223,7 @@ void Painter::put( const Skin& skin, const Picture& picture, const Frame& at, co
     const float rest = ( shade.light.rest.x * .4f + shade.light.rest.y * .45f + shade.light.rest.z * .15f ) * 1.25f + .1f;
     const auto light = [&]( float above, float sunny ) { return uint32_t( hold( .22f + .95f * rest * above + .38f * shade.light.sun * sunny + shade.more ) * 65536 ); };
     const uint32_t same = light( 1, 1 );
-    const V3 sun = to_sun();
+    const V3 sun = canvas_->air().to_sun;
     if ( seen_.size() < skin.corners.size() ) seen_.resize( skin.corners.size() );
     for ( size_t i = 0; i < skin.corners.size(); ++i ) seen_[i].at = eye_.in( at.out( skin.corners[i].at * size ) );
     for ( const Skin::Face& f : skin.faces ) {

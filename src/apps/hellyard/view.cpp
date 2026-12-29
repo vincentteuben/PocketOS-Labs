@@ -15,17 +15,31 @@ constexpr V3 GRIP{ .2f, 1.27f, .22f }; // Where a hero holds his weapon.
 void View::make( const Arena& arena, const void* pictures, size_t size ) {
     arena_ = &arena;
     if ( !read_ ) pictures_.read( static_cast<const uint8_t*>( pictures ), size ), read_ = true;
-    canvas_.make( arena, !pictures_.there() );
+    canvas_.make( arena, !pictures_.there() || arena.field );
     shapes_.make();
 }
 
 int View::more( const Arena& arena ) {
     if ( !read_ ) return pictures_.read( reinterpret_cast<const uint8_t*>( PICTURE_BANK ), PICTURE_BANK_BYTES ), read_ = true, 0;
-    return canvas_.more( arena, !pictures_.there() );
+    return canvas_.more( arena, !pictures_.there() || arena.field );
+}
+
+void View::next( const Arena& arena ) { coming_arena_ = &arena, coming_ = std::make_unique<Canvas>(); }
+
+int View::more_next() {
+    if ( !coming_ ) return 100;
+    const int done = coming_->more( *coming_arena_, !coming_->dome() && ( coming_arena_->field || !pictures_.there() ) );
+    if ( done < 100 ) return done;
+    canvas_ = std::move( *coming_ );
+    coming_.reset();
+    arena_ = coming_arena_;
+    loose_.clear(), fire_.start();
+    return 100;
 }
 
 void View::start( const Fight& fight, int me ) {
     me_ = me;
+    fire_.over( *arena_ );
     canvas_.clean();
     fire_.start();
     loose_.clear();
@@ -158,17 +172,18 @@ void View::step( const Fight& fight, const Event* events, int count ) {
     }
     for ( int i = 0; i < arena_->barrel_count; ++i )
         if ( fight.barrels[size_t( i )].fuse > 0 ) fire_.burn( metres( arena_->barrels[i] ) + V3{ 0, 1, 0 }, { 0, 2, 0 }, .3f );
-    if ( int( time_ * 60 ) % 3 == 0 )
+    if ( int( time_ * 60 ) % 3 == 0 && !arena_->field )
         for ( const V3& at : shapes_.flares ) fire_.flare( at + V3{ 0, pictures_.there() ? 1.1f : 0, 0 } ); // Those of the picture have a mouth.
     // Pieces fall, turn and lie still.
     for ( Loose& l : loose_ ) {
         l.age += T;
-        if ( size_of( l.speed ) < .05f && l.at.at.y < l.reach + .02f ) continue;
+        const float low = l.reach + float( ground_under( *arena_, int( l.at.at.x * 1000 ), int( l.at.at.z * 1000 ) ) ) * .001f;
+        if ( size_of( l.speed ) < .05f && l.at.at.y < low + .02f ) continue;
         l.speed.y -= 13 * T;
         const V3 next = l.at.at + l.speed * T;
         const auto spot = []( V3 v ) { return Spot{ int32_t( v.x * 1000 ), int32_t( v.y * 1000 ), int32_t( v.z * 1000 ) }; };
-        if ( next.y < l.reach ) {
-            l.at.at = { next.x, l.reach, next.z };
+        if ( next.y < low ) {
+            l.at.at = { next.x, low, next.z };
             l.speed = l.speed * V3{ .62f, -.36f, .62f }, l.turn *= .6f;
             if ( std::fabs( l.speed.y ) < .7f ) l.speed.y = 0, l.speed = l.speed * .7f, l.turn *= .5f;
         } else if ( first_solid( *arena_, spot( l.at.at ), spot( next ) ) != CLEAR ) {
@@ -334,15 +349,17 @@ void View::hand( const Fight& fight, float yaw, float pitch ) {
 }
 
 void View::sky() {
-    if ( !pictures_.there() ) return painter_.sky();
+    // The pictures in the program are of the refinery; another field brings its own, or it is painted.
+    if ( const Picture* dome = canvas_.dome() ) return painter_.sky( *dome );
+    if ( arena_->field || !pictures_.there() ) return painter_.sky();
     painter_.sky( pictures_.sky );
     painter_.behind( pictures_.works_shape, pictures_.works );
 }
 
 void View::scene( const Fight& fight, bool first_person ) {
     painter_.arena();
-    if ( !pictures_.there() ) painter_.put( shapes_.works, {}, { { .9f, { .42f, .34f, .46f } }, 0 } );
-    for ( const Lamp& l : lamps() ) {
+    if ( !pictures_.there() && !arena_->field ) painter_.put( shapes_.works, {}, { { .9f, { .42f, .34f, .46f } }, 0 } );
+    for ( const Lamp& l : canvas_.air().lamps ) {
         // Against the nearest wall, shining away from it.
         painter_.put( shapes_.fixture, look( l.at, std::atan2( -l.at.x, -l.at.z ) ), shade_at( l.at ) );
     }

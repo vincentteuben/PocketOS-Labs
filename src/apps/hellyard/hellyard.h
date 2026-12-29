@@ -48,13 +48,22 @@ int prepare();
 // Its height and its layout have to be those of this arena.
 uint16_t* take_yard( int high, uint32_t layout );
 
+// The other fields. A target with pictures of them says so, and looks at wanted_field() now and then: 16 times
+// a number that is new for every question, plus the field; or -1 when nothing is asked. It then calls
+// take_yard(), take_sky(), fills both, and gives_field(). When the question changes, that room is gone.
+// Without pictures the game paints the field itself, in small parts.
+void expect_fields( bool pictures );
+int wanted_field();
+uint16_t* take_sky( int wide, int high );
+void gives_field( bool good );
+
 // The window is no longer looked at (rule P2).
 void pause();
 
 // Is this place part of the fight now? Then the finger does not work PocketOS itself.
 bool is_control( int x, int y );
 
-enum class Screen : uint8_t { Title, Level, Invite, Fight, Paused, Won, Alone, WrongSize, Hero };
+enum class Screen : uint8_t { Title, Level, Invite, Fight, Paused, Won, Alone, WrongSize, Hero, Field };
 
 struct Kept { // On the device.
     bool by_itself = true; // For thumbs: the gun shoots when it would hit.
@@ -62,6 +71,7 @@ struct Kept { // On the device.
     uint8_t speed = 5; // Of the mouse, 1 to 9.
     uint8_t skill = 1;
     uint8_t hero = 0; // One of heroes.h.
+    uint8_t field = 0; // One of arena.h.
     uint16_t won[3]{}; // Fights won from the computer.
 };
 
@@ -71,6 +81,7 @@ const Fight& fight();
 int me();
 bool together(); // Two people.
 int hero_of( int who ); // Of the two that fight.
+int field_here(); // The one in the picture.
 uint16_t looks_yaw();
 int16_t looks_pitch();
 const Kept& kept();

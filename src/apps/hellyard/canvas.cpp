@@ -23,34 +23,91 @@ float clouds( float x, float y, int seed, int layers ) {
     return sum / all;
 }
 
-V3 sky_light( V3 way ) {
+V3 Air::sky_light( V3 way ) const {
     const float up = hold( way.y );
-    V3 c = mix( hex( 0xf08a5c ), hex( 0xa0446a ), ease( up * 3.6f ) );
-    c = mix( c, hex( 0x46306e ), ease( up * 2.2f - .25f ) );
-    c = mix( c, hex( 0x221c4c ), ease( up * 1.5f - .45f ) );
-    const V3 sun = to_sun(), flat = unit( { sun.x, 0, sun.z } ), at = unit( { way.x, 0, way.z } );
+    V3 c = mix( sky[0], sky[1], ease( up * 3.6f ) );
+    c = mix( c, sky[2], ease( up * 2.2f - .25f ) );
+    c = mix( c, sky[3], ease( up * 1.5f - .45f ) );
+    const V3 flat = unit( { to_sun.x, 0, to_sun.z } ), at = unit( { way.x, 0, way.z } );
     const float toward = hold( dot( flat, at ) * .5f + .5f );
     c = c * mix( .62f, 1.1f, toward );
-    c += V3{ 1.1f, .55f, .16f } * ( std::pow( toward, 7.f ) * std::pow( 1 - up, 3.5f ) );
+    c += glow * ( std::pow( toward, 7.f ) * std::pow( 1 - up, 3.5f ) );
     return c;
 }
 
-const std::vector<Lamp>& lamps() {
-    static const std::vector<Lamp> all = [] {
-        std::vector<Lamp> list;
-        const auto both = [&]( V3 at, V3 one, V3 other ) { list.push_back( { at, one } ), list.push_back( { { -at.x, at.y, -at.z }, other } ); };
-        const V3 sodium{ 7, 3.6f, 1.1f }, cyan{ 1.2f, 4.6f, 5.6f }, red{ 6, .9f, .5f };
-        both( { -2.6f, 2.45f, -2.6f }, sodium, sodium );
-        both( { 2.6f, 2.45f, -2.6f }, sodium, sodium );
-        both( { -21.6f, 3.9f, -12 }, sodium * 2, sodium * 2 );
-        both( { 12, 3.9f, -21.6f }, sodium * 2, sodium * 2 );
-        both( { 13.4f, 2.1f, .25f }, cyan, cyan );
-        both( { -12.4f, 3.7f, -9.5f }, red * 1.3f, red * 1.3f );
-        both( { -6.4f, 2.1f, -15.5f }, cyan * 1.2f, cyan * 1.2f );
-        both( { 7.75f, 3.6f, -6.3f }, red, red );
+const Air& air_of( int field ) {
+    static const std::array<Air, FIELDS> all = [] {
+        std::array<Air, FIELDS> list;
+        const auto both = []( Air& a, V3 at, V3 one, V3 other ) { a.lamps.push_back( { at, one } ), a.lamps.push_back( { { -at.x, at.y, -at.z }, other } ); };
+        const V3 sodium{ 7, 3.6f, 1.1f }, cyan{ 1.2f, 4.6f, 5.6f }, red{ 6, .9f, .5f }, white{ 6, 6.4f, 7 }, pink{ 6.5f, 1.1f, 4.4f }, warm{ 7, 4.3f, 1.8f }, green{ 1.2f, 5.6f, 2.2f };
+        {   // An evening that burns.
+            Air& a = list[Refinery];
+            a.to_sun = unit( { -.72f, .46f, .56f } ), a.sun = { 2.5f, 1.42f, .72f };
+            a.sky[0] = hex( 0xf08a5c ), a.sky[1] = hex( 0xa0446a ), a.sky[2] = hex( 0x46306e ), a.sky[3] = hex( 0x221c4c ), a.glow = { 1.1f, .55f, .16f };
+            both( a, { -2.6f, 2.45f, -2.6f }, sodium, sodium );
+            both( a, { 2.6f, 2.45f, -2.6f }, sodium, sodium );
+            both( a, { -21.6f, 3.9f, -12 }, sodium * 2, sodium * 2 );
+            both( a, { 12, 3.9f, -21.6f }, sodium * 2, sodium * 2 );
+            both( a, { 13.4f, 2.1f, .25f }, cyan, cyan );
+            both( a, { -12.4f, 3.7f, -9.5f }, red * 1.3f, red * 1.3f );
+            both( a, { -6.4f, 2.1f, -15.5f }, cyan * 1.2f, cyan * 1.2f );
+            both( a, { 7.75f, 3.6f, -6.3f }, red, red );
+        }
+        {   // The hottest hour.
+            Air& a = list[GoldMill];
+            a.to_sun = unit( { .62f, .52f, .58f } ), a.sun = { 3, 2.25f, 1.4f };
+            a.sky[0] = hex( 0xf0cf9c ), a.sky[1] = hex( 0x8fb4c4 ), a.sky[2] = hex( 0x3d7fae ), a.sky[3] = hex( 0x1f5488 ), a.glow = { .8f, .55f, .22f };
+            both( a, { -1, 2.2f, -1.6f }, sodium * .8f, sodium * .8f );
+            both( a, { -14.35f, 2.2f, -8.5f }, sodium * .7f, sodium * .7f );
+            both( a, { 7.15f, 2.3f, -13.5f }, sodium * .7f, sodium * .7f );
+        }
+        {   // Night, with the big lights of the dock on.
+            Air& a = list[DryDock];
+            a.to_sun = unit( { -.5f, .62f, -.6f } ), a.sun = { .52f, .68f, 1 };
+            a.sky[0] = hex( 0x37587a ), a.sky[1] = hex( 0x1c3656 ), a.sky[2] = hex( 0x101f3e ), a.sky[3] = hex( 0x081028 ), a.glow = { .2f, .3f, .4f };
+            for ( const float x : { -10.f, 10.f } ) both( a, { x, 7.4f, -7.6f }, white * 4.5f, white * 4.5f );
+            both( a, { -21.6f, 4.2f, -15 }, sodium * 3, sodium * 3 );
+            both( a, { -21.6f, 4.2f, 15 }, sodium * 3, sodium * 3 );
+            both( a, { 14, 4.2f, -21.6f }, sodium * 3, sodium * 3 );
+            both( a, { -1.5f, 1.8f, -6.6f }, warm * 1.2f, warm * 1.2f );
+            both( a, { 0, 6.1f, -2.4f }, warm * 1.4f, warm * 1.4f );
+            both( a, { -7.3f, 3.6f, -4.5f }, red * 1.4f, red * 1.4f );
+            both( a, { 9.6f, 2.2f, -13 }, cyan * 1.6f, cyan * 1.6f );
+            both( a, { -1.2f, 2.3f, -14.1f }, white * 1.6f, white * 1.6f );
+        }
+        {   // The first light of the day, and neon that nobody turned off.
+            Air& a = list[DeadHotel];
+            a.to_sun = unit( { -.78f, .30f, -.55f } ), a.sun = { 2.5f, 1.45f, 1 };
+            a.sky[0] = hex( 0xffb48c ), a.sky[1] = hex( 0xd4869e ), a.sky[2] = hex( 0x7478b0 ), a.sky[3] = hex( 0x3c5088 ), a.glow = { .9f, .5f, .3f };
+            both( a, { -1.35f, 2.8f, 0 }, pink * 2, pink * 2 );
+            both( a, { 0, 2.8f, -1.35f }, cyan * 1.8f, cyan * 1.8f );
+            both( a, { -16, 2.45f, -4.5f }, sodium, sodium );
+            both( a, { -16, 5.5f, -8 }, sodium, sodium );
+            both( a, { 6.7f, 1.9f, -9.5f }, cyan * 1.5f, cyan * 1.5f );
+            both( a, { -21.6f, 3.6f, -13 }, pink * 1.5f, pink * 1.5f );
+            both( a, { 9.5f, 3.6f, -21.6f }, sodium * 1.5f, sodium * 1.5f );
+            both( a, { -1.5f, 2.9f, -13.4f }, pink * 1.2f, pink * 1.2f );
+        }
+        {   // Night. Every bar is open.
+            Air& a = list[OldTown];
+            a.to_sun = unit( { .55f, .66f, -.5f } ), a.sun = { .5f, .58f, .95f };
+            a.sky[0] = hex( 0x7a4274 ), a.sky[1] = hex( 0x3e2d62 ), a.sky[2] = hex( 0x1c2048 ), a.sky[3] = hex( 0x0b1130 ), a.glow = { .4f, .2f, .35f };
+            both( a, { -2.8f, 2.4f, -2.8f }, warm * 1.4f, warm * 1.4f );
+            both( a, { 2.8f, 2.4f, -2.8f }, warm * 1.4f, warm * 1.4f );
+            both( a, { 0, 5.4f, -2.6f }, warm * 1.4f, warm * 1.4f );
+            both( a, { -8.2f, 3.2f, -8.6f }, pink * 2.2f, pink * 2.2f );
+            both( a, { -12.6f, 3, -3.2f }, cyan * 2, cyan * 2 );
+            both( a, { 7.2f, 3.4f, -8.8f }, green * 1.8f, green * 1.8f );
+            both( a, { 12.2f, 3, -12 }, warm * 2, warm * 2 );
+            both( a, { -21.6f, 3.4f, -7 }, warm * 2.6f, warm * 2.6f );
+            both( a, { -21.6f, 3.4f, 7.5f }, pink * 2.4f, pink * 2.4f );
+            both( a, { -14, 3.4f, -21.6f }, cyan * 2.4f, cyan * 2.4f );
+            both( a, { 8, 3.4f, -21.6f }, warm * 2.6f, warm * 2.6f );
+            both( a, { 11.6f, 1.9f, -3.2f }, cyan * 1.6f, cyan * 1.6f );
+        }
         return list;
     }();
-    return all;
+    return all[size_t( field > 0 && field < FIELDS ? field : 0 )];
 }
 
 
@@ -58,7 +115,8 @@ const std::vector<Lamp>& lamps() {
 
 struct Canvas::Rays {
     static constexpr int SIDE = 24;
-    static constexpr float CELL = 2, TOP = 5.25f;
+    static constexpr float CELL = 2;
+    float top = 5.25f; // Above this there is only sky.
     struct Box { V3 low, high; Look look; };
     std::vector<Box> boxes;
     std::array<std::vector<uint16_t>, SIDE * SIDE> cells;
@@ -71,7 +129,7 @@ struct Canvas::Rays {
             const auto cell = []( float v ) { return std::clamp( int( ( v + SIDE ) / CELL ), 0, SIDE - 1 ); };
             for ( int x = cell( box.low.x ); x <= cell( box.high.x - .001f ); ++x )
                 for ( int z = cell( box.low.z ); z <= cell( box.high.z - .001f ); ++z ) cells[size_t( z * SIDE + x )].push_back( uint16_t( boxes.size() ) );
-            boxes.push_back( box );
+            boxes.push_back( box ), top = std::max( top, box.high.y + .05f );
         }
     }
 
@@ -83,7 +141,7 @@ struct Canvas::Rays {
 
     // The first box within `far` metres, or null. The floor is not a box.
     const Box* hit( V3 from, V3 way, float far, float* where = nullptr ) const {
-        if ( way.y > 0 ) far = std::min( far, ( TOP - from.y ) / way.y );
+        if ( way.y > 0 ) far = std::min( far, ( top - from.y ) / way.y );
         const float bx = 1 / ( std::fabs( way.x ) > 1e-6f ? way.x : 1e-6f ), by = 1 / ( std::fabs( way.y ) > 1e-6f ? way.y : 1e-6f ), bz = 1 / ( std::fabs( way.z ) > 1e-6f ? way.z : 1e-6f );
         int x = int( ( from.x + SIDE ) / CELL ), z = int( ( from.z + SIDE ) / CELL );
         const int sx = way.x > 0 ? 1 : -1, sz = way.z > 0 ? 1 : -1;
@@ -125,6 +183,18 @@ V3 plain( Look look ) {
     case Look::Deck: case Look::Stair: return hex( 0x77757e );
     case Look::Rail: return hex( 0xd8a52c );
     case Look::Wall: return hex( 0x7c6a66 );
+    case Look::Stone: return hex( 0xb09a74 );
+    case Look::Brick: return hex( 0xa05a3c );
+    case Look::Hull: return hex( 0x34465e );
+    case Look::Keel: return hex( 0x8a2e24 );
+    case Look::Cabin: return hex( 0xc8c4b6 );
+    case Look::Plaster: return hex( 0xc2a298 );
+    case Look::Tile: return hex( 0x5aa8ac );
+    case Look::Sign: return hex( 0x5a2a4e );
+    case Look::RedHouse: return hex( 0xb8483c );
+    case Look::BlueHouse: return hex( 0x3a6ca8 );
+    case Look::YellowHouse: return hex( 0xd8a640 );
+    case Look::GreenHouse: return hex( 0x458a5e );
     default: return hex( 0x6e6668 );
     }
 }
@@ -188,6 +258,58 @@ V3 rusted( V3 paint, float u, float v, int seed, float much ) {
     const float spot = clouds( u * 1.3f, v * 1.3f, seed, 4 ), fine = clouds( u * 9, v * 9, seed + 40, 2 );
     const float rust = ease( ( spot + much - .74f ) * 7 + ( fine - .5f ) );
     return mix( paint, mix( hex( 0x6a3418 ), hex( 0x9c5626 ), fine ), rust * .85f );
+}
+
+// Stones or tiles in rows, each row moved half of one. The joints lie deeper.
+void rows( Stuff& s, float u, float v, float wide, float tall, float joint, V3 between, int seed, float vary ) {
+    const float row = v / tall;
+    const int iv = int( std::floor( row ) );
+    const float along = u / wide + ( iv & 1 ? .5f : 0.f );
+    const int iu = int( std::floor( along ) );
+    const float du = ( along - float( iu ) ) * wide, dv = ( row - float( iv ) ) * tall;
+    s.paint = s.paint * ( 1 - vary + 2 * vary * chance( iu, iv, seed ) );
+    if ( du < joint || dv < joint ) s.paint = between;
+    else if ( du < joint * 2 ) s.tilt_u = -.5f;
+    else if ( dv < joint * 2 ) s.tilt_v = -.5f;
+}
+
+// The other fields, when there is no picture of them: plainer than the refinery, but every field looks like itself.
+Stuff other_stuff( const Solid& solid, int field, int number, int side, V3 at, float u, float v, float w, float h ) {
+    Stuff s;
+    const int seed = number * 31 + side * 7;
+    const float dirt = clouds( u * .7f + float( number ), v * .7f, 11, 4 ), grain = chance( int( std::floor( ( u + 50 ) * 22 ) ), int( std::floor( ( v + 50 ) * 22 ) ), seed );
+    s.paint = plain( solid.look );
+    const bool flat = side == 2 || side == 3;
+    if ( solid.look == Look::Floor ) {
+        static constexpr uint32_t GROUND[FIELDS]{ 0x7a7070, 0xc09a68, 0x6c7074, 0xa88c7c, 0x6a6470 };
+        s.paint = hex( GROUND[field] );
+        if ( field == DeadHotel ) rows( s, at.x + 50, at.z + 50, 1, 1, .035f, hex( 0x5a4a44 ), 5, .12f );
+        if ( field == OldTown ) rows( s, at.x + 50, at.z + 50, .34f, .2f, .035f, hex( 0x2c2830 ), 5, .2f );
+        if ( field == DryDock && ( std::fabs( std::remainder( at.x, 4.f ) ) < .03f || std::fabs( std::remainder( at.z, 4.f ) ) < .03f ) ) s.paint = s.paint * .5f;
+        s.paint = s.paint * ( .7f + .5f * clouds( at.x * .4f, at.z * .4f, 3, 5 ) );
+        return s;
+    }
+    if ( solid.look == Look::Wall ) s.paint = hex( field == GoldMill ? 0xa89068 : field == DryDock ? 0x747a80 : field == DeadHotel ? 0xc0a094 : at.x + at.z < 0 ? 0xb8584a : 0x4a7a9c );
+    const bool stone = solid.look == Look::Stone || ( field == GoldMill && ( solid.look == Look::Wall || solid.look == Look::Stair || solid.look == Look::Block ) );
+    const bool house = solid.look >= Look::RedHouse || solid.look == Look::Plaster || solid.look == Look::Cabin || ( solid.look == Look::Wall && field >= DeadHotel );
+    if ( stone ) rows( s, u + 50, v + 50, .62f, .34f, .035f, hex( 0x5c4c38 ), seed, .16f );
+    else if ( solid.look == Look::Brick ) rows( s, u + 50, v + 50, .42f, .17f, .03f, hex( 0x4a3a34 ), seed, .18f );
+    else if ( solid.look == Look::Tile ) rows( s, u + 50, v + 50, .3f, .3f, .03f, hex( 0x35585c ), seed, .1f );
+    else if ( solid.look == Look::Hull || solid.look == Look::Keel ) rows( s, u + 50, v + 50, 2, 1.1f, .03f, s.paint * .5f, seed, .06f ), s.shine = .3f;
+    else if ( solid.look == Look::Sign ) s.paint = stripe( v, .5f, .06f ) > 0 ? hex( 0xff5ac0 ) : s.paint, s.glow = stripe( v, .5f, .06f ) > 0 ? V3{ 1, .2f, .7f } : V3{};
+    else if ( house && !flat && h > 1.8f && w > 1.5f ) {
+        // A window in every part of the wall, and a white edge.
+        const float each = w / float( std::max( 1, int( w / 1.6f ) ) ), du = u - std::floor( u / each ) * each - each / 2, dv = v - std::floor( v / 2.7f ) * 2.7f - 1.55f;
+        const bool lit = field != DeadHotel && chance( int( u / each ), int( v / 2.7f ), seed ) > .55f;
+        if ( std::fabs( du ) < .42f && std::fabs( dv ) < .62f && v < h - .4f ) {
+            s.paint = std::fabs( du ) > .34f || std::fabs( dv ) > .54f || std::fabs( du ) < .03f ? hex( 0xe8e0d0 ) : lit ? hex( 0xffc870 ) : hex( 0x1c2430 );
+            if ( lit && std::fabs( du ) < .34f && std::fabs( dv ) < .54f ) s.glow = { .9f, .55f, .2f };
+        }
+        if ( v > h - .18f || u < .1f || u > w - .1f ) s.paint = hex( 0xe0d8c8 );
+    }
+    s.paint = s.paint * ( .72f + .4f * dirt ) * ( .94f + .1f * grain );
+    if ( !house && !stone && solid.look != Look::Sign ) s.paint = rusted( s.paint, u, v, seed, solid.look == Look::Tile ? 0 : .1f );
+    return s;
 }
 
 // side: 0 and 1 look along x, 2 and 3 up and down, 4 and 5 along z.
@@ -393,6 +515,7 @@ Stuff stuff( const Solid& solid, int number, int side, V3 at, float u, float v, 
         s.shine = .4f;
         break;
     }
+    default: break;
     }
     return s;
 }
@@ -429,13 +552,13 @@ void Canvas::paints() {
 // -- The evening sky, all around.
 
 void Canvas::sky() {
-    const V3 sun = to_sun();
+    const V3 sun = air_->to_sun;
     for ( int y = 0; y < SKY_HIGH; ++y ) {
         const float up = mix( SKY_TOP, SKY_LOW, ( float( y ) + .5f ) / SKY_HIGH ), cu = std::cos( up ), su = std::sin( up );
         for ( int x = 0; x < WIDE; ++x ) {
             const float turn = ( float( x ) + .5f ) / WIDE * 6.2831853f;
             const V3 way{ std::sin( turn ) * cu, su, std::cos( turn ) * cu };
-            V3 c = sky_light( way );
+            V3 c = air_->sky_light( way );
             // Long clouds, lit from below by the sun. Seen on a flat layer far above.
             const float lay = 1 / ( std::max( su, 0.f ) + .16f ), px = way.x * lay * 1.5f, pz = way.z * lay * 1.5f;
             const float thick = clouds( px * .7f + 3, pz * 1.9f, 501, 6 ), body = ease( ( thick - .47f ) * 5 );
@@ -458,10 +581,10 @@ void Canvas::sky() {
 
 // -- The arena.
 
-void Canvas::piece( const Arena&, const Rays& rays, Piece& p, const Solid& solid, int side ) {
+void Canvas::piece( const Arena& arena, const Rays& rays, Piece& p, const Solid& solid, int side ) {
     constexpr float EVERY = .25f;
     const float w = size_of( p.right ), h = size_of( p.up );
-    const V3 du = p.right * ( 1 / w ), dv = p.up * ( 1 / h ), sun = to_sun();
+    const V3 du = p.right * ( 1 / w ), dv = p.up * ( 1 / h ), sun = air_->to_sun;
     const int number = int( &p - pieces_.data() );
     (void)number;
 
@@ -500,10 +623,10 @@ void Canvas::piece( const Arena&, const Rays& rays, Piece& p, const Solid& solid
                 V3 light;
                 if ( box && far < down ) light = plain( box->look ) * V3{ .42f, .33f, .4f };
                 else if ( way.y < 0 ) light = V3{ .24f, .19f, .21f };
-                else light = sky_light( way );
+                else light = air_->sky_light( way );
                 l.rest += light * ( 1.f / float( ways.size() ) );
             }
-            for ( const Lamp& lamp : lamps() ) {
+            for ( const Lamp& lamp : air_->lamps ) {
                 const V3 to = lamp.at - at;
                 const float far = size_of( to );
                 if ( far > 11 || far < .05f ) continue;
@@ -550,10 +673,11 @@ void Canvas::piece( const Arena&, const Rays& rays, Piece& p, const Solid& solid
             const float shone = mix( mix( a.sun, b.sun, tx ), mix( c.sun, d.sun, tx ), ty );
             const V3 rest = mix( mix( a.rest, b.rest, tx ), mix( c.rest, d.rest, tx ), ty );
             const V3 at = p.corner + du * u + dv * v;
-            const Stuff s = stuff( solid, solid_number, side, at, from_u + u, from_v + v, whole_w, whole_h );
+            const bool other = arena.field && ( solid.look >= Look::Stone || solid.look == Look::Floor || solid.look == Look::Wall || ( arena.field == GoldMill && ( solid.look == Look::Stair || solid.look == Look::Block ) ) );
+            const Stuff s = other ? other_stuff( solid, arena.field, solid_number, side, at, from_u + u, from_v + v, whole_w, whole_h ) : stuff( solid, solid_number, side, at, from_u + u, from_v + v, whole_w, whole_h );
             const V3 n = unit( p.normal + du * s.tilt_u + dv * s.tilt_v );
             const float slope = hold( dot( n, sun ) ), s4 = slope * slope * slope * slope;
-            V3 light = SUN_LIGHT * ( ease( shone * 1.3f - .15f ) * ( slope + s.shine * .25f * s4 * s4 * s4 ) );
+            V3 light = air_->sun * ( ease( shone * 1.3f - .15f ) * ( slope + s.shine * .25f * s4 * s4 * s4 ) );
             light += rest * ( 1.15f + s.tilt_v * .35f + ( s.tilt_u * dot( du, sun ) ) * .35f );
             V3 colour = s.paint * light + s.glow;
             colour = developed( colour * 1.18f );
@@ -563,6 +687,8 @@ void Canvas::piece( const Arena&, const Rays& rays, Piece& p, const Solid& solid
 
 Canvas::Canvas() = default;
 Canvas::~Canvas() = default;
+Canvas::Canvas( Canvas&& ) = default;
+Canvas& Canvas::operator=( Canvas&& ) = default;
 
 void Canvas::make( const Arena& arena, bool with_sky ) {
     while ( more( arena, with_sky ) < 100 ) {}
@@ -581,7 +707,7 @@ int Canvas::more( const Arena& arena, bool with_sky ) {
         return int( painted_ * 98 / pieces_.size() );
     }
     if ( with_sky ) sky();
-    air( *rays_ );
+    fill_air( *rays_ );
     first_ = sheet_;
     rays_.reset();
     return 100;
@@ -596,6 +722,13 @@ uint16_t* Canvas::take( const Arena& arena, int high, uint32_t layout ) {
     return sheet_.data() + size_t( SHADES ) * WIDE;
 }
 
+uint16_t* Canvas::take_sky( int wide, int high ) {
+    if ( wide < 64 || wide > 8192 || high < 16 || high > 4096 ) return nullptr;
+    dome_.wide = wide, dome_.high = high;
+    dome_.pixels.assign( size_t( wide ) * size_t( high ), 0 );
+    return dome_.pixels.data();
+}
+
 uint32_t Canvas::layout() const {
     uint32_t sum = 2166136261u;
     for ( const Piece& p : pieces_ ) {
@@ -607,6 +740,7 @@ uint32_t Canvas::layout() const {
 }
 
 void Canvas::begin( const Arena& arena ) {
+    air_ = &air_of( arena.field );
     rays_ = std::make_unique<Rays>( arena );
     const Rays& rays = *rays_;
     pieces_.clear(), orders_.clear();
@@ -620,7 +754,7 @@ void Canvas::begin( const Arena& arena ) {
             const int axis = side / 2;
             const bool plus = side & 1;
             if ( s.look == Look::Floor && side != 3 ) continue;
-            if ( side == 2 && s.low.y == 0 ) continue;
+            if ( side == 2 && s.low.y <= 0 ) continue;
             if ( s.look == Look::Wall && side != 3 && ( axis == 0 ? ( plus ? high.x : -low.x ) : ( plus ? high.z : -low.z ) ) > 22.5f ) continue; // The outside.
             // Seen from outside: right, up and out of the wall.
             V3 corner, right, up, normal;
@@ -668,44 +802,44 @@ void Canvas::begin( const Arena& arena ) {
     paints();
 }
 
-void Canvas::air( const Rays& rays ) {
+void Canvas::fill_air( const Rays& rays ) {
     // The light in the air: points two metres apart, on three heights.
-    air_.resize( 24 * 24 * 3 );
+    lit_.resize( 24 * 24 * 3 );
     for ( int h = 0; h < 3; ++h )
         for ( int z = 0; z < 24; ++z )
             for ( int px = 0; px < 24; ++px ) {
                 const V3 at{ float( px ) * 2 - 23, .9f + float( h ) * 2.6f, float( z ) * 2 - 23 };
-                Light& l = air_[size_t( ( h * 24 + z ) * 24 + px )];
+                Light& l = lit_[size_t( ( h * 24 + z ) * 24 + px )];
                 l = {};
                 int open = 0;
                 for ( int k = 0; k < 5; ++k ) {
                     const V3 from = at + V3{ k == 1 ? .7f : k == 2 ? -.7f : 0, 0, k == 3 ? .7f : k == 4 ? -.7f : 0 };
                     if ( rays.inside( from ) ) continue;
                     ++open;
-                    if ( !rays.hit( from, to_sun(), 60 ) ) l.sun += 1;
+                    if ( !rays.hit( from, air_->to_sun, 60 ) ) l.sun += 1;
                     for ( int i = 0; i < 12; ++i ) {
                         const V3 way = unit( { std::cos( float( i ) * 2.4f ), .1f + .075f * float( i ), std::sin( float( i ) * 2.4f ) } );
-                        l.rest += ( rays.hit( from, way, 30 ) ? V3{ .16f, .13f, .15f } : sky_light( way ) ) * ( 1 / 12.f );
+                        l.rest += ( rays.hit( from, way, 30 ) ? V3{ .16f, .13f, .15f } : air_->sky_light( way ) ) * ( 1 / 12.f );
                     }
-                    for ( const Lamp& lamp : lamps() ) {
+                    for ( const Lamp& lamp : air_->lamps ) {
                         const V3 to = lamp.at - from;
                         const float far = size_of( to );
                         if ( far < 11 && !rays.hit( from, to * ( 1 / far ), far - .35f ) ) l.rest += lamp.light * ( .5f * ease( 1 - far / 11 ) / ( 1 + far * far * .9f ) );
                     }
                 }
-                if ( open ) l.sun /= float( open ), l.rest = l.rest * ( 1.f / float( open ) );
-                else l = { .3f, { .3f, .25f, .3f } };
+                if ( open ) l.sun *= air_->strength() / float( open ), l.rest = l.rest * ( 1.f / float( open ) );
+                else l = { .3f * air_->strength(), { .3f, .25f, .3f } };
             }
 }
 
 Canvas::Light Canvas::light_at( V3 at ) const {
-    if ( air_.empty() ) return { 1, { .5f, .5f, .5f } };
+    if ( lit_.empty() ) return { 1, { .5f, .5f, .5f } };
     const float x = hold( ( at.x + 23 ) / 2, 0, 22.99f ), z = hold( ( at.z + 23 ) / 2, 0, 22.99f ), h = hold( ( at.y - .9f ) / 2.6f, 0, 1.99f );
     const int ix = int( x ), iz = int( z ), ih = int( h );
     Light sum{ 0, {} };
     for ( int i = 0; i < 8; ++i ) {
         const float part = ( i & 1 ? x - float( ix ) : 1 - x + float( ix ) ) * ( i & 2 ? z - float( iz ) : 1 - z + float( iz ) ) * ( i & 4 ? h - float( ih ) : 1 - h + float( ih ) );
-        const Light& l = air_[size_t( ( ( ih + ( i >> 2 ) ) * 24 + iz + ( i >> 1 & 1 ) ) * 24 + ix + ( i & 1 ) )];
+        const Light& l = lit_[size_t( ( ( ih + ( i >> 2 ) ) * 24 + iz + ( i >> 1 & 1 ) ) * 24 + ix + ( i & 1 ) )];
         sum.sun += l.sun * part, sum.rest += l.rest * part;
     }
     return sum;

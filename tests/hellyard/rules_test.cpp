@@ -92,7 +92,7 @@ void fight_rules() {
 
     {
         Ground g;
-        for ( const auto way : { std::make_pair( 100, 0 ), std::make_pair( 0, 100 ), std::make_pair( 100, 100 ), std::make_pair( -100, 100 ), std::make_pair( -128, -128 ), std::make_pair( 30, -100 ) } )
+        for ( const auto& way : { std::make_pair( 100, 0 ), std::make_pair( 0, 100 ), std::make_pair( 100, 100 ), std::make_pair( -100, 100 ), std::make_pair( -128, -128 ), std::make_pair( 30, -100 ) } )
             for ( const uint16_t yaw : { 0, 5000, 20000, 41000 } ) {
                 g.open( {}, { 0, 0, 50000 } );
                 g.hands[0].side = int8_t( way.first ), g.hands[0].ahead = int8_t( way.second ), g.hands[0].yaw = yaw;
@@ -381,8 +381,7 @@ void weapon_rules() {
     pass( "W8: an explosion throws you away from it" );
 }
 
-void arena_rules() {
-    const Arena& arena = refinery();
+void arena_rules( const Arena& arena, int number ) {
     const auto turned = []( Spot s ) { return Spot{ -s.x, s.y, -s.z }; };
     const auto same = []( Spot a, Spot b ) { return a.x == b.x && a.y == b.y && a.z == b.z; };
     for ( int i = 0; i < arena.solid_count; ++i ) {
@@ -400,7 +399,10 @@ void arena_rules() {
     std::vector<Spot> goals;
     for ( const Start& s : arena.starts ) goals.push_back( s.at );
     for ( int i = 0; i < arena.store_count; ++i ) goals.push_back( arena.stores[i].at );
-    goals.push_back( { 0, 3000, 0 } ), goals.push_back( { -14000, 5200, -10000 } );
+    // And the upper floors.
+    static const std::vector<Spot> UPPER[FIELDS]{ { { 0, 3000, 0 }, { -14000, 5200, -10000 } }, { { 0, 3000, 2000 }, { 12000, 3500, -1000 }, { 3000, 4000, 3000 } },
+        { { 0, 4200, 3000 }, { 0, 5100, 7000 }, { 15000, 2600, -12000 } }, { { 13000, 3000, 0 }, { 13000, 3900, -5000 } }, { { 0, 3000, 0 }, { 0, 3900, 12000 }, { 13000, 4400, -14000 } } };
+    goals.insert( goals.end(), UPPER[number].begin(), UPPER[number].end() );
     for ( const Spot& goal : goals ) {
         const int place = ways.nearest( goal );
         CHECK( distance( ways.places()[size_t( place )].at, goal ) < 1100 );
@@ -411,7 +413,7 @@ void arena_rules() {
             CHECK( steps >= 0 );
         }
     }
-    pass( "A2: every start, supply, the deck and the high containers can be reached" );
+    pass( "A2: every start, every supply and the upper floors can be reached" );
 
     for ( int i = 0; i < STARTS; ++i )
         for ( int k = 0; k < STARTS; ++k ) {
@@ -426,8 +428,7 @@ void arena_rules() {
 }
 
 // Two computers against each other; returns the points of number 0 and 1.
-std::pair<int, int> duel( const Ways& ways, Skill one, Skill two, uint32_t seed, int rounds ) {
-    const Arena& arena = refinery();
+std::pair<int, int> duel( const Arena& arena, const Ways& ways, Skill one, Skill two, uint32_t seed, int rounds ) {
     std::pair<int, int> points;
     for ( int round = 0; round < rounds; ++round ) {
         Fight fight;
@@ -454,6 +455,76 @@ std::pair<int, int> duel( const Ways& ways, Skill one, Skill two, uint32_t seed,
     return points;
 }
 
+// Alone it walks the whole arena.
+void walk_around( const Arena& arena, const Ways& ways ) {
+    Fight fight;
+    fight.start( arena, 5 );
+    Rival rival;
+    rival.start( arena, ways, 1, SKILLS[1], 4 );
+    std::vector<bool> been( 64 );
+    bool high = false;
+    for ( int i = 0; i < 60 * 240; ++i ) {
+        fight.fighters[0].out = 100;
+        const Hands hands[2]{ {}, rival.think( fight ) };
+        fight.step( arena, hands );
+        const Spot at = fight.fighters[1].at;
+        been[size_t( ( at.x + ARENA_HALF ) * 4 / ( 2 * ARENA_HALF ) * 4 + ( at.z + ARENA_HALF ) * 4 / ( 2 * ARENA_HALF ) )] = true;
+        high = high || at.y >= 2900;
+    }
+    std::printf( "     It walked through %d of 16 parts%s\n", int( std::count( been.begin(), been.end(), true ) ), high ? ", also high" : "" );
+    CHECK( std::count( been.begin(), been.end(), true ) >= 13 && high );
+}
+
+// The same promises for every field.
+void field_rules( int number ) {
+    const Arena& arena = field( number );
+    CHECK( arena.field == number && &field( FIELDS ) == &refinery() && &field( -1 ) == &refinery() );
+    arena_rules( arena, number );
+
+    // Nothing stands in something else, or on nothing.
+    const auto stands = [&]( Spot at, int half, int high, const char* what ) {
+        bool on = false;
+        for ( int i = 0; i < arena.solid_count; ++i ) {
+            const Solid& s = arena.solids[i];
+            const bool in = at.x + half > s.low.x && at.x - half < s.high.x && at.z + half > s.low.z && at.z - half < s.high.z && at.y + high > s.low.y && at.y < s.high.y;
+            if ( in ) std::printf( "%s at %d %d %d stands in solid %d\n", what, at.x, at.y, at.z, i );
+            CHECK( !in );
+            on = on || ( at.x > s.low.x && at.x < s.high.x && at.z > s.low.z && at.z < s.high.z && at.y == s.high.y );
+        }
+        if ( !on ) std::printf( "%s at %d %d %d floats\n", what, at.x, at.y, at.z );
+        CHECK( on );
+    };
+    for ( int i = 0; i < arena.barrel_count; ++i ) stands( arena.barrels[i], 320, 1000, "A barrel" );
+    for ( int i = 0; i < arena.store_count; ++i ) stands( arena.stores[i].at, 300, 1200, "A supply" );
+    for ( int i = 0; i < arena.pad_count; ++i ) stands( arena.pads[i].at, 400, 400, "A pad" ); // Its rim may lie under something.
+    for ( const Start& s : arena.starts ) stands( s.at, BODY, TALL, "A start" );
+    const auto apart = []( Spot a, Spot b, int least ) { return std::abs( a.x - b.x ) >= least || std::abs( a.z - b.z ) >= least || a.y != b.y; };
+    for ( int i = 0; i < arena.barrel_count; ++i ) {
+        for ( int k = 0; k < i; ++k ) CHECK( apart( arena.barrels[i], arena.barrels[k], 640 ) );
+        for ( int k = 0; k < arena.store_count; ++k ) CHECK( apart( arena.barrels[i], arena.stores[k].at, 720 ) );
+    }
+    pass( "A4: nothing stands in something else, and nothing floats" );
+
+    const Ways ways( arena );
+    CHECK( ways.places().size() > 1000 );
+    if ( number ) {
+        std::mt19937 dice( 78 );
+        Fight fight;
+        fight.start( arena, 42 );
+        Hands hands[2];
+        for ( int i = 0; i < 12000; ++i ) {
+            for ( Hands& h : hands ) h = wild( dice, h );
+            fight.step( arena, hands );
+            for ( const Fighter& f : fight.fighters ) CHECK( !in_wall( arena, f ) && std::abs( f.at.x ) < ARENA_HALF && std::abs( f.at.z ) < ARENA_HALF && f.at.y >= ground_under( arena, f.at.x, f.at.z ) );
+        }
+        pass( "R2: never inside a wall, in every field" );
+        const auto even = duel( arena, ways, SKILLS[1], SKILLS[1], 21, 2 );
+        CHECK( even.first > 0 && even.second > 0 );
+        walk_around( arena, ways );
+        pass( "C2: it finds its way in every field" );
+    }
+}
+
 void rival_rules() {
     const Arena& arena = refinery();
     const Ways ways( arena );
@@ -474,30 +545,12 @@ void rival_rules() {
         }
     }
     pass( "C1: what it cannot see does not change what it does" );
-    const auto even = duel( ways, SKILLS[1], SKILLS[1], 21, 3 );
+    const auto even = duel( arena, ways, SKILLS[1], SKILLS[1], 21, 3 );
     CHECK( even.first > 0 && even.second > 0 );
-    {
-        // Alone it walks the whole arena.
-        Fight fight;
-        fight.start( arena, 5 );
-        Rival rival;
-        rival.start( arena, ways, 1, SKILLS[1], 4 );
-        std::vector<bool> been( 64 );
-        bool high = false;
-        for ( int i = 0; i < 60 * 240; ++i ) {
-            fight.fighters[0].out = 100;
-            const Hands hands[2]{ {}, rival.think( fight ) };
-            fight.step( arena, hands );
-            const Spot at = fight.fighters[1].at;
-            been[size_t( ( at.x + ARENA_HALF ) * 4 / ( 2 * ARENA_HALF ) * 4 + ( at.z + ARENA_HALF ) * 4 / ( 2 * ARENA_HALF ) )] = true;
-            high = high || at.y >= 2900;
-        }
-        std::printf( "     It walked through %d of 16 parts\n", int( std::count( been.begin(), been.end(), true ) ) );
-        CHECK( std::count( been.begin(), been.end(), true ) >= 13 && high );
-    }
+    walk_around( arena, ways );
     pass( "C2: it finds its way and never stands still for long" );
     const Skill simple{ 25, 800, 1400, 30, 100, 10 };
-    const auto easy = duel( ways, SKILLS[0], simple, 31, 4 ), hard = duel( ways, SKILLS[2], simple, 41, 4 );
+    const auto easy = duel( arena, ways, SKILLS[0], simple, 31, 4 ), hard = duel( arena, ways, SKILLS[2], simple, 41, 4 );
     CHECK( easy.first < easy.second && hard.first > hard.second );
     pass( "C3: on easy it loses from a simple player, on brutal it wins" );
 }
@@ -505,10 +558,14 @@ void rival_rules() {
 } // namespace
 
 
-int main() {
+// rules_test 0 to 4: one field. Without a number: everything else.
+int main( int count, char** given ) {
+    if ( count == 2 ) {
+        field_rules( std::atoi( given[1] ) );
+        return 0;
+    }
     fight_rules();
     weapon_rules();
-    arena_rules();
     rival_rules();
     return 0;
 }

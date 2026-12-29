@@ -11,7 +11,7 @@ const { chromium } = require("playwright");
 const ROOT = path.join(__dirname, "../..");
 const PAGE = pathToFileURL(path.join(ROOT, "build/hellyard/web/index.html")).href;
 const PICTURES = process.argv[2] || path.join(ROOT, "build/hellyard/browser");
-const TITLE = 0, LEVEL = 1, INVITE = 2, FIGHT = 3, PAUSED = 4, ALONE = 6, HERO = 8;
+const TITLE = 0, LEVEL = 1, INVITE = 2, FIGHT = 3, PAUSED = 4, ALONE = 6, HERO = 8, FIELD = 9;
 const X = 0, Z = 2, BULLETS = 5, WEAPON = 7;
 
 const check = (good, text) => {
@@ -41,6 +41,10 @@ const place = async page => [await ask(page, "fighter", await ask(page, "me"), X
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const turned = (from, to) => ((to - from + 98304) & 65535) - 32768;
 
+// From the heroes on, with the field that was chosen before.
+const agree = async (page, wanted) => { await press(page, "Enter"); await until(page, FIELD); await press(page, "Enter"); await until(page, wanted); };
+const field_here = (page, wanted) => page.waitForFunction(wanted => hellyard.engine._hellyard_field_here() === wanted && hellyard.engine._hellyard_wanted_field() < 0, wanted, { timeout: 20000 });
+
 async function main() {
     fs.mkdirSync(PICTURES, { recursive: true });
     const browser = await chromium.launch({ channel: process.env.CHANNEL, args: ["--autoplay-policy=user-gesture-required"] });
@@ -59,8 +63,7 @@ async function main() {
         await press(page, "ArrowDown");
         await page.waitForTimeout(400);
         await picture(page, "hero");
-        await press(page, "Enter");
-        await until(page, LEVEL);
+        await agree(page, LEVEL);
         await press(page, "ArrowUp");
         await press(page, "Enter");
         await until(page, FIGHT);
@@ -120,6 +123,41 @@ async function main() {
         await context.close();
     }
 
+    {   // Each field, with its own picture from the page.
+        const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+        const page = await open(context);
+        pages.push(page);
+        await press(page, "Enter");
+        await until(page, HERO);
+        await press(page, "Enter");
+        await until(page, FIELD);
+        const times = [];
+        for (let number = 1; number < 5; ++number) {
+            const from = Date.now();
+            await page.keyboard.press("ArrowDown", { delay: 60 });
+            await field_here(page, number);
+            times.push(((Date.now() - from) / 1000).toFixed(1));
+            check(await page.evaluate(() => hellyard.fieldGiven), "the picture of field " + number + " is that of its arena");
+            await page.waitForTimeout(900);
+            await picture(page, "field" + number);
+        }
+        // And back to the refinery, which has its picture too.
+        for (let number = 0; number < 4; ++number) await page.keyboard.press("ArrowUp", { delay: 40 });
+        await field_here(page, 0);
+        check(await page.evaluate(() => hellyard.fieldGiven), "back in the refinery, with its picture");
+        await page.waitForTimeout(600);
+        await picture(page, "field0");
+        await page.keyboard.press("ArrowDown", { delay: 60 });
+        console.log("     A field came after " + times.join(", ") + " seconds");
+        await press(page, "Enter");
+        await until(page, LEVEL);
+        await press(page, "Enter");
+        await until(page, FIGHT);
+        await page.waitForTimeout(700);
+        await picture(page, "field-fight");
+        await context.close();
+    }
+
     {   // Fingers on a phone.
         const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
         const page = await open(context);
@@ -137,6 +175,10 @@ async function main() {
         await tap(180, 138 + 70 * 3); // The last hero, and then the button below.
         await picture(page, "phone-hero");
         await tap(180, 138 + 70 * 4);
+        await until(page, FIELD);
+        await tap(180, 133 + 60 * 3); // A field, and then the button below.
+        await picture(page, "phone-field");
+        await tap(180, 133 + 60 * 5);
         await until(page, LEVEL);
         await tap(middle, 260);
         await until(page, FIGHT);
@@ -169,8 +211,7 @@ async function main() {
             await press(page, "Enter");
             await until(page, HERO);
             if (page === other) for (let i = 0; i < 3; ++i) await press(page, "ArrowDown");
-            await press(page, "Enter");
-            await until(page, INVITE);
+            await agree(page, INVITE);
             await page.evaluate(() => document.getElementById("have").click());
             check(await page.locator("#step-paste").isHidden(), "the tap that opens the invitation presses nothing in it");
             await page.waitForTimeout(600);
@@ -251,6 +292,10 @@ async function main() {
             await until(page, HERO);
             if (page === other) for (let i = 0; i < 3; ++i) await press(page, "ArrowDown");
             await press(page, "Enter");
+            await until(page, FIELD);
+            // The one who invites wants to fight in GOLD MILL, the other one in OLD TOWN.
+            await press(page, page === one ? "ArrowDown" : "ArrowUp");
+            await press(page, "Enter");
             await until(page, INVITE);
             await page.waitForTimeout(600);
         }
@@ -277,7 +322,11 @@ async function main() {
         await Promise.all([until(one, FIGHT), until(other, FIGHT)]);
         await one.waitForFunction(() => hellyard.engine._hellyard_link_state() === 2, null, { timeout: 10000 });
         check(await ask(one, "me") === 0 && await ask(other, "me") === 1, "a short ID brings two players together, also after a lost line");
-        await one.waitForTimeout(500);
+        await Promise.all([field_here(one, 1), field_here(other, 1)]);
+        const begun = [await ask(one, "steps"), await ask(other, "steps")];
+        await one.waitForTimeout(1500);
+        check(await ask(one, "steps") > begun[0] + 60 && await ask(other, "steps") > begun[1] + 60, "both fight in the field of the one who invites");
+        await picture(one, "together-field");
         check(!there.size, "after that the service is let go");
         await one.bringToFront();
         await other.close();
@@ -290,8 +339,7 @@ async function main() {
         await press(one, "ArrowDown");
         await press(one, "Enter");
         await until(one, HERO);
-        await press(one, "Enter");
-        await until(one, INVITE);
+        await agree(one, INVITE);
         await one.waitForTimeout(600);
         await one.click("#id-make");
         await says(one, "can not be reached");

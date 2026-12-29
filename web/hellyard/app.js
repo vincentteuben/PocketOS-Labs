@@ -50,7 +50,7 @@
     // Or almost at once: a picture of the painted yard comes along. Only its upper 64 rows are left out.
     // Those are 32 squares, light or dark: together the number of the arena that it is a picture of.
     const PAINTS = 64;
-    let yardGiven = false;
+    let yardGiven = false, fieldGiven = false, refinery = "";
     const layoutOf = picture => {
         const small = document.createElement("canvas");
         small.width = 32, small.height = 1;
@@ -61,24 +61,55 @@
         for (let i = 0; i < 32; i++) if (colours[i * 4] > 127) number += 2 ** i;
         return number;
     };
+    // The rows of a picture from `top` on, as RGB565, in parts. False when nobody waits for them anymore.
+    const copy = async (picture, room, top, wanted) => {
+        const w = picture.naturalWidth, h = picture.naturalHeight, sheet = document.createElement("canvas"), rows = 256;
+        sheet.width = w, sheet.height = rows;
+        const brush = sheet.getContext("2d", { alpha: false, willReadFrequently: true });
+        for (let to = room >> 1; top < h; top += rows) {
+            if (wanted) await new Promise(next => setTimeout(next));
+            if (wanted && !wanted()) return false;
+            const high = Math.min(rows, h - top);
+            brush.drawImage(picture, 0, top, w, high, 0, 0, w, high);
+            const from = new Uint32Array(brush.getImageData(0, 0, w, high).data.buffer), out = engine.HEAPU16;
+            for (let i = 0; i < from.length; i++) out[to++] = from[i] << 8 & 0xf800 | from[i] >> 5 & 0x7e0 | from[i] >> 19 & 31;
+        }
+        return true;
+    };
     const readYard = async () => {
         const picture = document.getElementById("yard");
         try {
             await picture.decode();
-            const w = picture.naturalWidth, h = picture.naturalHeight, room = engine._hellyard_take_yard(h, layoutOf(picture)) >> 1;
-            if (!room) return;
-            const sheet = document.createElement("canvas"), rows = 256;
-            sheet.width = w, sheet.height = rows;
-            const brush = sheet.getContext("2d", { alpha: false, willReadFrequently: true });
-            for (let top = PAINTS, to = room; top < h; top += rows) {
-                const high = Math.min(rows, h - top);
-                brush.drawImage(picture, 0, top, w, high, 0, 0, w, high);
-                const from = new Uint32Array(brush.getImageData(0, 0, w, high).data.buffer), out = engine.HEAPU16;
-                for (let i = 0; i < from.length; i++) out[to++] = from[i] << 8 & 0xf800 | from[i] >> 5 & 0x7e0 | from[i] >> 19 & 31;
-            }
-            yardGiven = true;
+            refinery = picture.src; // To come back to it from another field.
+            const room = engine._hellyard_take_yard(picture.naturalHeight, layoutOf(picture));
+            if (room) yardGiven = await copy(picture, room, PAINTS);
         } catch (error) { console.warn("The yard is painted here:", error); }
         picture.remove();
+    };
+    // The other fields wait in the page as text, so that they cost nothing until somebody goes there.
+    const pictureOf = async name => {
+        const text = name === refinery ? "" : document.querySelector(`[data-picture="${name}"]`).textContent.trim(), picture = new Image();
+        picture.src = text ? "data:image/webp;base64," + text : name;
+        await picture.decode();
+        return picture;
+    };
+    let answered = -1;
+    const readField = async () => {
+        const question = engine._hellyard_wanted_field(), wanted = () => engine._hellyard_wanted_field() === question;
+        if (question < 0 || question === answered) return;
+        answered = question, fieldGiven = false;
+        try {
+            // The sky of the refinery is in the game itself.
+            const number = question & 15;
+            const [yard, sky] = await Promise.all(number ? [pictureOf(`yard${number}.webp`), pictureOf(`sky${number}.webp`)] : [pictureOf(refinery)]);
+            if (!wanted()) return;
+            const room = engine._hellyard_take_yard(yard.naturalHeight, layoutOf(yard)), above = room && sky && engine._hellyard_take_sky(sky.naturalWidth, sky.naturalHeight);
+            if (!room || sky && !above) throw new Error("the picture is of another field");
+            if (await copy(yard, room, PAINTS, wanted) && (!sky || await copy(sky, above, 0, wanted)) && wanted()) engine._hellyard_gives_field(1), fieldGiven = true;
+        } catch (error) {
+            console.warn("This field is painted here:", error);
+            if (wanted()) engine._hellyard_gives_field(0);
+        }
     };
     const paintYard = async () => {
         await readYard();
@@ -96,6 +127,7 @@
         giveKept();
         await paintYard();
         if (!engine._hellyard_start(WIDTH, HEIGHT)) throw new Error("PocketOS did not start");
+        engine._hellyard_expect_fields(1);
     } catch (error) {
         console.error(error);
         say("The game can not start here. Try another browser.");
@@ -414,6 +446,7 @@
         if (stopped) return;
         try {
             if (done < 100) done = engine._hellyard_prepare(12);
+            readField();
             readPad();
             readMouse();
             engine._hellyard_step(Math.max(0, time - start));
@@ -453,5 +486,5 @@
     requestAnimationFrame(frame);
 
     // For the browser test.
-    window.hellyard = { engine, yardGiven, get audio() { return audio; }, get speaker() { return speaker; }, get link() { return link; } };
+    window.hellyard = { engine, yardGiven, get fieldGiven() { return fieldGiven; }, get audio() { return audio; }, get speaker() { return speaker; }, get link() { return link; } };
 })();

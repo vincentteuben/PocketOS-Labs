@@ -17,6 +17,7 @@
 #include "sound.h"
 #include "view.h"
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -53,6 +54,7 @@ Outside* outside = nullptr;
 View view;
 Sound sound;
 std::unique_ptr<Ways> ways;
+int ways_of = -1; // Of this field.
 Fight alone; // Against the computer, and the fight behind the menus.
 Link link;
 Rival rival, other_rival;
@@ -73,6 +75,15 @@ int cast_of[2]{ Wrecker, Hangman }; // Who plays, but in a fight of two only you
 bool for_two = false; // The choices are made for a fight against a friend.
 Fight posed; // One hero who stands still to be looked at.
 bool asked = false; // For another fight.
+bool soon = false; // The fight begins when its field is there.
+bool met = false; // The other one of a fight of two.
+int waits = 0; // For how many steps nothing came from him.
+
+// The field in the picture, and the one that is wanted.
+int here = Refinery, wish = Refinery, question = 0;
+bool opened = false, by_picture = false, taken = false, given = false;
+uint32_t asked_at = 0;
+constexpr uint32_t PATIENCE = 6000, PART_MS = 8; // How long a picture may take to come, and a part of our own painting.
 int chosen = 0;
 
 float yaw = 0, pitch = 0; // Where the player looks. The fight follows two steps later.
@@ -104,10 +115,14 @@ int hero_at( int who ) { return !two ? cast_of[who & 1] : who == my() ? keeps.he
 const HeroCard& card( int who ) { return HERO_CARDS[hero_at( who )]; }
 bool twins() { return hero_at( 0 ) == hero_at( 1 ); } // Two people may choose the same one.
 std::string called( int who ) { return twins() && who == my() ? "YOU" : card( who ).name; }
+const Arena& ground() { return two ? link.arena() : field( here ); }
+bool loading() { return wish != here; }
+// Two people, but this device does not have their field yet.
+bool lost_ground() { return two && ground().field != here; }
 bool in_fight() { return now == Screen::Fight || ( two && now == Screen::Paused ); }
 
 
-// -- What is kept: 'K', 'H', version, sound, speed, skill and hero, three times two bytes, sum.
+// -- What is kept: 'K', 'H', version, sound and field, speed, skill and hero, three times two bytes, sum.
 
 uint8_t sum_of( const uint8_t* bytes, size_t count ) {
     uint8_t sum = 7;
@@ -120,13 +135,13 @@ Kept read_kept( PocketOSAppContext& c ) {
     size_t size = 0;
     if ( !c.read_file( SAVE_FILE, b, sizeof( b ), size ) || size != SAVE_BYTES || b[0] != 'K' || b[1] != 'H' || b[2] != 1 || sum_of( b, size - 1 ) != b[size - 1] ) return {};
     Kept k;
-    k.sound = uint8_t( std::min<int>( b[3] & 3, 2 ) ), k.by_itself = !( b[3] & 4 ), k.speed = uint8_t( std::clamp<int>( b[4], 1, 9 ) ), k.skill = uint8_t( std::min<int>( b[5] & 15, 2 ) ), k.hero = uint8_t( ( b[5] >> 4 ) % HEROES );
+    k.sound = uint8_t( std::min<int>( b[3] & 3, 2 ) ), k.by_itself = !( b[3] & 4 ), k.field = uint8_t( ( b[3] >> 4 ) % FIELDS ), k.speed = uint8_t( std::clamp<int>( b[4], 1, 9 ) ), k.skill = uint8_t( std::min<int>( b[5] & 15, 2 ) ), k.hero = uint8_t( ( b[5] >> 4 ) % HEROES );
     for ( int i = 0; i < 3; ++i ) k.won[i] = uint16_t( b[6 + i * 2] | b[7 + i * 2] << 8 );
     return k;
 }
 
 void write_kept( PocketOSAppContext& c ) {
-    uint8_t b[SAVE_BYTES]{ 'K', 'H', 1, uint8_t( keeps.sound | ( keeps.by_itself ? 0 : 4 ) ), keeps.speed, uint8_t( keeps.skill | keeps.hero << 4 ) };
+    uint8_t b[SAVE_BYTES]{ 'K', 'H', 1, uint8_t( keeps.sound | ( keeps.by_itself ? 0 : 4 ) | keeps.field << 4 ), keeps.speed, uint8_t( keeps.skill | keeps.hero << 4 ) };
     for ( int i = 0; i < 3; ++i ) b[6 + i * 2] = uint8_t( keeps.won[i] ), b[7 + i * 2] = uint8_t( keeps.won[i] >> 8 );
     b[SAVE_BYTES - 1] = sum_of( b, SAVE_BYTES - 1 );
     failed_to_save = !c.write_file( SAVE_FILE, b, sizeof( b ) );
@@ -139,7 +154,7 @@ void loudness() { sound.music( keeps.sound ? 0 : in_fight() ? .34f : .5f ); }
 
 void show( Screen next ) {
     now = next;
-    since = 0, chosen = 0, sure = false;
+    since = 0, chosen = 0, sure = soon = false;
     view.praise( -1 );
     sound.pause( now == Screen::WrongSize || ( now == Screen::Paused && !two ) );
     loudness();
@@ -167,13 +182,26 @@ void fresh_fight() {
     asked = false;
 }
 
+// -- The field. It comes while the menu goes on.
+
+const Ways& paths() {
+    if ( ways_of != here ) ways = std::make_unique<Ways>( field( here ) ), ways_of = here;
+    return *ways;
+}
+
+void want( int number ) {
+    if ( number == wish ) return;
+    wish = number, ++question, taken = given = false, asked_at = last_ms;
+    loading() ? view.next( field( wish ) ) : view.forget();
+}
+
 // Two computers fight behind the menus.
 void open_show() {
     two = false, shows = true;
     meet_other(), cast();
-    alone.start( refinery(), ++seeds );
-    rival.start( refinery(), *ways, 1, SKILLS[1], seeds + 1 );
-    other_rival.start( refinery(), *ways, 0, SKILLS[2], seeds + 2 );
+    alone.start( field( here ), ++seeds );
+    rival.start( field( here ), paths(), 1, SKILLS[1], seeds + 1 );
+    other_rival.start( field( here ), paths(), 0, SKILLS[2], seeds + 2 );
     view.start( alone, 0 );
 }
 
@@ -192,7 +220,7 @@ void open_title() {
 // The one you may become, close by.
 void pose() {
     static constexpr uint8_t HOLDS[HEROES]{ Hailstorm, Rattler, Bolt, Rocket };
-    posed.start( refinery(), 1 );
+    posed.start( field( here ), 1 );
     Fighter& f = posed.fighters[0];
     f.weapon = HOLDS[keeps.hero], f.yaw = uint16_t( f.yaw + 32768 ), f.pitch = -500, f.safe = 0, f.ammo[Rocket] = 1;
     posed.fighters[1].out = 1;
@@ -206,17 +234,38 @@ void choose_hero( int hero ) {
 
 void open_heroes() { show( Screen::Hero ), chosen = keeps.hero, pose(), sound.present( keeps.hero ); }
 
+void open_fields() {
+    show( Screen::Field ), chosen = keeps.field;
+    open_show();
+    want( keeps.field );
+}
+
+// A part of the work, when there is any.
+void load_field() {
+    if ( !loading() || ( by_picture && !given && ( taken || last_ms - asked_at < PATIENCE ) ) ) return;
+    given = true; // From here on it is ours.
+    // The clock of the device may stand still during a picture, so not that one.
+    using Clock = std::chrono::steady_clock;
+    for ( const auto from = Clock::now(); view.more_next() < 100; )
+        if ( Clock::now() - from >= std::chrono::milliseconds( PART_MS ) ) return;
+    here = wish;
+    if ( two ) return;
+    if ( now == Screen::Hero ) pose();
+    else if ( shows ) open_show();
+}
+
 void begin_alone() {
     two = shows = false;
-    alone.start( refinery(), ++seeds );
-    rival.start( refinery(), *ways, 1, SKILLS[keeps.skill], seeds );
+    alone.start( field( here ), ++seeds );
+    rival.start( field( here ), paths(), 1, SKILLS[keeps.skill], seeds );
     fresh_fight();
     show( Screen::Fight );
 }
 
 void begin_together( int number ) {
     two = true, shows = false;
-    link.open( refinery(), number, ( last_ms * 2654435761u ) ^ ( seeds << 20 ), keeps.hero );
+    met = false, waits = 0;
+    link.open( field( here ), number, ( last_ms * 2654435761u ) ^ ( seeds << 20 ), keeps.hero, here, field );
     fresh_fight();
     show( Screen::Fight );
 }
@@ -225,7 +274,7 @@ void begin_together( int number ) {
 // -- Menus. Every screen is a list of buttons.
 
 struct Box { float x, y, w, h; };
-enum class Does : uint8_t { Hero0, Hero1, Hero2, Hero3, Chosen, Computer, Together, Skill0, Skill1, Skill2, Back, Go, Quit, Again, Noise, Slower, Faster, Itself };
+enum class Does : uint8_t { Hero0, Hero1, Hero2, Hero3, Field0, Field1, Field2, Field3, Field4, Chosen, Computer, Together, Skill0, Skill1, Skill2, Back, Go, Quit, Again, Noise, Slower, Faster, Itself };
 struct Choice { Box box; std::string text; Does does; bool main; };
 
 const char* noise_name() { return keeps.sound == 0 ? "SOUND: ALL" : keeps.sound == 1 ? "SOUND: NO MUSIC" : "SOUND: OFF"; }
@@ -258,6 +307,12 @@ std::vector<Choice> choices() {
         for ( int i = 0; i < HEROES + 2; ++i ) list.push_back( { { b.x, b.y + each * float( i ), b.w, each - 10 }, i < HEROES ? HERO_CARDS[i].name : i == HEROES ? std::string( "TAKE " ) + HERO_CARDS[keeps.hero].him : "BACK", i < HEROES ? Does( i ) : i == HEROES ? Does::Chosen : Does::Back, !i } );
         break;
     }
+    case Screen::Field: {
+        const Box b = hero_list();
+        const float each = b.h / float( FIELDS + 2 );
+        for ( int i = 0; i < FIELDS + 2; ++i ) list.push_back( { { b.x, b.y + each * float( i ), b.w, each - 9 }, i < FIELDS ? FIELD_NAMES[i] : i == FIELDS ? "FIGHT HERE" : "BACK", i < FIELDS ? Does( int( Does::Field0 ) + i ) : i == FIELDS ? Does::Chosen : Does::Back, !i } );
+        break;
+    }
     case Screen::Invite: column( high() - 84, { { "BACK", Does::Back } } ); break;
     case Screen::Paused:
         if ( by_finger ) {
@@ -287,14 +342,19 @@ void act( PocketOSAppContext& c, Does does ) {
     switch ( does ) {
     case Does::Hero0: case Does::Hero1: case Does::Hero2: case Does::Hero3:
         // Once to look at him, once more to take him.
-        if ( int( does ) != keeps.hero ) {
-            choose_hero( chosen = int( does ) );
-            break;
-        }
-        [[fallthrough]];
+        if ( int( does ) != keeps.hero ) choose_hero( chosen = int( does ) );
+        else act( c, Does::Chosen );
+        break;
+    case Does::Field0: case Does::Field1: case Does::Field2: case Does::Field3: case Does::Field4:
+        if ( const int one = int( does ) - int( Does::Field0 ); one != keeps.field ) keeps.field = uint8_t( chosen = one ), want( one );
+        else act( c, Does::Chosen );
+        break;
     case Does::Chosen:
         write_kept( c );
-        open_show();
+        if ( now == Screen::Hero ) {
+            open_fields();
+            break;
+        }
         if ( !for_two ) show( Screen::Level ), chosen = keeps.skill;
         else {
             show( Screen::Invite );
@@ -305,7 +365,8 @@ void act( PocketOSAppContext& c, Does does ) {
     case Does::Skill0: case Does::Skill1: case Does::Skill2:
         keeps.skill = uint8_t( int( does ) - int( Does::Skill0 ) );
         write_kept( c );
-        begin_alone();
+        if ( loading() ) soon = true;
+        else begin_alone();
         break;
     case Does::Quit:
         if ( two && now == Screen::Paused && !sure ) sure = true;
@@ -313,7 +374,8 @@ void act( PocketOSAppContext& c, Does does ) {
         break;
     case Does::Back:
         if ( now == Screen::Hero ) open_show();
-        if ( now == Screen::Level || now == Screen::Invite ) stop_link(), open_heroes();
+        if ( now == Screen::Level || now == Screen::Invite ) stop_link(), open_fields();
+        else if ( now == Screen::Field ) open_heroes();
         else open_title();
         break;
     case Does::Go: show( Screen::Fight ), since = 999; break;
@@ -552,7 +614,7 @@ void help_aim( const Fight& f ) {
     const Spot eyes{ a.at.x, a.at.y + EYES, a.at.z }, chest{ b.at.x, b.at.y + 1100, b.at.z };
     const V3 to = metres( chest ) - metres( eyes );
     const float flat = std::hypot( to.x, to.z ), way = std::remainder( std::atan2( to.x, to.z ) - yaw, 6.2831853f ), up = std::atan2( to.y, flat ) - pitch;
-    if ( std::fabs( way ) > .16f || std::fabs( up ) > .22f || first_solid( refinery(), eyes, chest ) != CLEAR ) return;
+    if ( std::fabs( way ) > .16f || std::fabs( up ) > .22f || first_solid( ground(), eyes, chest ) != CLEAR ) return;
     yaw += way * .075f, pitch += up * .06f;
 }
 
@@ -562,7 +624,7 @@ void help_thumb( const Fight& f, Input& in, bool may_shoot ) {
     const Fighter &a = f.fighters[size_t( my() )], &b = f.fighters[size_t( 1 - my() )];
     if ( a.out || b.out ) return;
     const Spot eyes{ a.at.x, a.at.y + EYES, a.at.z }, chest{ b.at.x, b.at.y + 1100, b.at.z };
-    if ( first_solid( refinery(), eyes, chest ) != CLEAR ) return;
+    if ( first_solid( ground(), eyes, chest ) != CLEAR ) return;
     V3 goal = metres( chest );
     const float away = size_of( goal - metres( eyes ) );
     if ( weapon == Rocket ) goal += metres( Spot{ b.speed.x, 0, b.speed.z } ) * ( away / .55f ); // Where he will be.
@@ -659,9 +721,7 @@ void step_once( PocketOSAppContext& c, Input in, bool still ) {
     const Hands mine = hands_from( in, still );
     hit_for = std::max( 0, hit_for - 1 ), hurt_for = std::max( 0, hurt_for - 1 ), news_for = std::max( 0, news_for - 1 );
     if ( two ) {
-        const Link::State before = link.state();
-        link.step( mine );
-        if ( before == Link::State::Greeting && link.state() == Link::State::Fighting ) fresh_fight();
+        waits = link.step( mine ) || link.state() != Link::State::Fighting ? 0 : waits + 1;
         uint8_t packet[MOST_PACKET];
         const size_t size = link.send( packet, sizeof( packet ) );
         if ( size && outside ) outside->send( packet, size );
@@ -671,7 +731,7 @@ void step_once( PocketOSAppContext& c, Input in, bool still ) {
         notice( c, link.fight(), fresh.data(), int( fresh.size() ) );
     } else {
         const Hands both[2]{ mine, rival.think( alone ) };
-        alone.step( refinery(), both );
+        alone.step( ground(), both );
         if ( !slow( size_t( alone.event_count ) ) ) view.step( alone, alone.events.data(), alone.event_count );
         sound.step( alone, alone.events.data(), alone.event_count, ear );
         notice( c, alone, alone.events.data(), alone.event_count );
@@ -704,7 +764,17 @@ void step_fight( PocketOSAppContext& c, const Input& in, int steps ) {
         pick_weapon( in );
     }
     if ( two && outside ) read_packets();
-    for ( int i = 0; i < steps; ++i ) ++since, step_once( c, in, now != Screen::Fight );
+    if ( two && link.state() == Link::State::Fighting ) {
+        want( ground().field ); // Number 0 chose it.
+        if ( !met && !lost_ground() ) met = true, fresh_fight();
+    }
+    if ( lost_ground() ) {
+        // The other one waits, but he has to hear that somebody is still here.
+        uint8_t packet[MOST_PACKET];
+        const size_t size = link.send( packet, sizeof( packet ) );
+        if ( size && outside ) outside->send( packet, size );
+        since += uint32_t( steps );
+    } else for ( int i = 0; i < steps; ++i ) ++since, step_once( c, in, now != Screen::Fight );
     if ( !two ) return;
     const Link::State state = link.state();
     if ( !outside || outside->linked() < 0 || state == Link::State::Lost || state == Link::State::Differs || state == Link::State::OtherVersion ) {
@@ -724,7 +794,7 @@ void step_show( int steps ) {
             continue;
         }
         const Hands both[2]{ other_rival.think( alone ), rival.think( alone ) };
-        alone.step( refinery(), both );
+        alone.step( ground(), both );
         view.step( alone, alone.events.data(), alone.event_count );
         sound.step_quiet();
         if ( alone.winner >= 0 ) open_show();
@@ -739,7 +809,13 @@ void step_menu( PocketOSAppContext& c, const Input& in, int steps ) {
     if ( now == Screen::Fight || now == Screen::WrongSize ) return; // Another fight began.
 
     if ( now == Screen::Invite && outside && outside->linked() >= 0 ) {
+        if ( outside->linked() == 1 ) want( here ); // The one who invites chooses the field.
+        if ( loading() ) return;
         click(), begin_together( outside->linked() );
+        return;
+    }
+    if ( soon && !loading() ) {
+        begin_alone();
         return;
     }
     const std::vector<Choice> list = choices();
@@ -749,6 +825,7 @@ void step_menu( PocketOSAppContext& c, const Input& in, int steps ) {
     if ( in.menu || in.across ) chosen += in.menu ? in.menu : in.across, sure = false;
     chosen = std::clamp( chosen, 0, count - 1 );
     if ( now == Screen::Hero && in.menu && chosen < HEROES ) choose_hero( chosen );
+    if ( now == Screen::Field && in.menu && chosen < FIELDS ) keeps.field = uint8_t( chosen ), want( chosen );
     if ( in.back ) act( c, now == Screen::Paused ? Does::Go : Does::Back );
     else if ( in.go ) act( c, list[size_t( chosen )].does );
     else if ( in.tap )
@@ -781,7 +858,7 @@ void judge_speed( uint32_t ms ) {
 Frame eye_around( V3 at, float turn, float far, float up ) {
     const auto spot = []( V3 v ) { return Spot{ int32_t( v.x * 1000 ), int32_t( v.y * 1000 ), int32_t( v.z * 1000 ) }; };
     const V3 way{ std::sin( turn ) * far, up, std::cos( turn ) * far };
-    float t = float( std::min( first_solid( refinery(), spot( at ), spot( at + way ) ), 65536 ) ) / 65536;
+    float t = float( std::min( first_solid( ground(), spot( at ), spot( at + way ) ), 65536 ) ) / 65536;
     const V3 eye = at + way * std::max( .12f, t - .06f ), to = unit( at - eye );
     return look( eye, std::atan2( to.x, to.z ), std::asin( to.y ) );
 }
@@ -800,7 +877,8 @@ float best_side( const Fighter& f ) {
 
 void draw_scene( uint16_t* pixels, int w, int h ) {
     const uint16_t y = uint16_t( int32_t( std::lround( std::remainder( yaw, 6.2831853f ) / RADIANS ) ) );
-    if ( now == Screen::Hero ) {
+    if ( lost_ground() ) std::fill( pixels, pixels + size_t( w ) * size_t( h ), DARK );
+    else if ( now == Screen::Hero ) {
         // At the free side of the picture.
         const Fighter& f = posed.fighters[0];
         const float turn = float( f.yaw ) * RADIANS + .12f + .3f * std::sin( float( since ) * .012f ), far = upright() ? 2.6f : 2.05f;
@@ -1057,6 +1135,10 @@ void draw_fight( PocketOSAppContext& c ) {
     const Fight& f = seen();
     const Fighter& mine = f.fighters[size_t( my() )];
     const float middle = wide() / 2, centre = high() / 2;
+    if ( lost_ground() ) {
+        words( c, middle, centre - 50, 48, FIELD_NAMES[ground().field], YELLOW, 1 ), words( c, middle, centre + 12, 26, "LOADING...", WHITE, 1 );
+        return;
+    }
     draw_stand( c );
     const int health = std::max<int>( 0, mine.health );
     bar( c, 18, health, FULL, health < 30 ? RED : rgb( 0x5fd13c ), true );
@@ -1082,6 +1164,7 @@ void draw_fight( PocketOSAppContext& c ) {
         draw_hurt( c, middle, centre );
     } else if ( f.winner < 0 ) words( c, middle, high() * .62f, 28, "YOU WILL BE BACK", WHITE, 1 );
 
+    if ( waits > 20 ) words( c, middle, high() * .20f, 26, "WAITING FOR THE OTHER...", YELLOW, 1 );
     if ( f.winner >= 0 ) words( c, middle, high() * .26f, 56, f.winner == my() ? "YOU WIN" : "YOU LOSE", f.winner == my() ? YELLOW : RED, 1 );
     else if ( two && link.state() == Link::State::Greeting ) words( c, middle, high() * .26f, 34, "THE OTHER ONE IS COMING...", YELLOW, 1 );
     else if ( news_for ) words( c, middle, high() * .26f, news_for > 90 ? 38.f + float( news_for - 90 ) * .5f : 38.f, news, news_colour, 1 );
@@ -1110,7 +1193,15 @@ void draw_words( PocketOSAppContext& c ) {
         words( c, x, y + 54, 21, who.his_story, WHITE, 1 );
         break;
     }
+    case Screen::Field: {
+        const float x = upright() ? middle : ( hero_list().x + hero_list().w + wide() ) / 2, y = upright() ? hero_list().y - 104 : high() - 100;
+        words( c, upright() ? middle : 36, upright() ? 60 : 40, 44, "PICK A FIELD", YELLOW, upright() ? 1 : 0 );
+        words( c, x, y, 50, FIELD_NAMES[keeps.field], YELLOW, 1 );
+        words( c, x, y + 56, 21, loading() ? "Loading..." : for_two ? "Whoever invites picks the field." : FIELD_STORIES[keeps.field], WHITE, 1 );
+        break;
+    }
     case Screen::Level:
+        if ( soon ) words( c, middle, top - 190, 26, "Loading...", WHITE, 1 );
         words( c, middle, top - 150, 48, "HOW HARD DO YOU WANT IT?", YELLOW, 1 );
         words( c, middle, top - 84, 24, std::string( "You are " ) + HERO_CARDS[cast_of[0]].name + ". The computer is " + HERO_CARDS[cast_of[1]].name + ".", WHITE, 1 );
         break;
@@ -1154,9 +1245,9 @@ void init( PocketOSAppContext& c ) {
     active = true, streaming = false;
     forget_hands();
     keeps = read_kept( c );
-    if ( !ways ) { // The yard itself may be painted already: see prepare().
+    if ( !opened ) { // The yard itself may be painted already: see prepare().
+        opened = true;
         view.make( refinery() );
-        ways = std::make_unique<Ways>( refinery() );
         sound.open( reinterpret_cast<const uint8_t*>( SOUND_BANK ), SOUND_BANK_BYTES, PCM_RATE );
     }
     seeds += last_ms;
@@ -1197,7 +1288,8 @@ void update( PocketOSAppContext& c ) {
 
     const uint32_t ms = c.millis(), passed = ms - last_ms;
     last_ms = ms;
-    judge_speed( passed );
+    if ( !loading() ) judge_speed( passed );
+    load_field();
     // Two people share one clock: a slow moment has to be made up for.
     behind += std::min<uint32_t>( passed, two ? 1500 : 250 ) * uint32_t( STEPS_PER_SECOND );
     const int steps = std::min( int( behind / 1000 ), two ? 90 : 4 );
@@ -1234,13 +1326,27 @@ bool event( PocketOSAppContext&, const PocketOSEvent& e ) { return e.type == Poc
 
 
 PocketOSApp descriptor() {
-    return pocketos_app::make_descriptor( "HELLYARD", "Four heroes, one yard", pocket_os_app_icon( "DOOM" ), init, update, leave, event,
+    return pocketos_app::make_descriptor( "HELLYARD", "Four heroes, five fields", pocket_os_app_icon( "DOOM" ), init, update, leave, event,
         nullptr, 0, nullptr, 0, RED, true, true, PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite );
 }
 
 void connect( const Touch* t, Keyboard* k, const Gamepad* g, Outside* o ) { touch = t, keyboard = k, gamepad = g, outside = o; }
 
-uint16_t* take_yard( int high, uint32_t layout ) { return view.take( refinery(), high, layout ); }
+uint16_t* take_yard( int high, uint32_t layout ) {
+    if ( !opened ) return view.take( refinery(), high, layout );
+    if ( !loading() || taken || given ) return nullptr;
+    uint16_t* const room = view.take_next( high, layout );
+    taken = room != nullptr, given = !room;
+    return room;
+}
+uint16_t* take_sky( int wide, int high ) { return taken && !given ? view.take_sky( wide, high ) : nullptr; }
+void expect_fields( bool pictures ) { by_picture = pictures; }
+int wanted_field() { return loading() && by_picture && !given ? question * 16 + wish : -1; }
+void gives_field( bool good ) {
+    if ( !loading() || given ) return;
+    if ( !good ) view.next( field( wish ) );
+    given = true;
+}
 int prepare() { return view.more( refinery() ); }
 
 void pause() {
@@ -1258,6 +1364,7 @@ const Fight& fight() { return seen(); }
 int me() { return my(); }
 bool together() { return two; }
 int hero_of( int who ) { return hero_at( who & 1 ); }
+int field_here() { return here; }
 uint16_t looks_yaw() { return uint16_t( int32_t( std::lround( std::remainder( yaw, 6.2831853f ) / RADIANS ) ) ); }
 int16_t looks_pitch() { return int16_t( std::lround( pitch / RADIANS ) ); }
 const Kept& kept() { return keeps; }

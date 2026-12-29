@@ -240,6 +240,25 @@ int main() {
     pass( "H3: each knows who the other one is, from the first step on" );
 
     {
+        // Number 1 stood ready for another field, and may think long before it goes on.
+        for ( int one = 0; one < FIELDS; ++one ) {
+            auto pair = std::make_unique<Pair>();
+            pair->link[0].open( field( one ), 0, 1234, 0, one, &field ), pair->link[1].open( field( ( one + 2 ) % FIELDS ), 1, 0, 0, ( one + 2 ) % FIELDS, &field );
+            uint8_t packet[MOST_PACKET];
+            for ( int i = 0; i < 600; ++i ) {
+                if ( size_t size = pair->link[0].send( packet, sizeof( packet ) ) ) pair->link[1].receive( packet, size );
+                if ( i ) CHECK( pair->link[1].field() == one && &pair->link[1].arena() == &field( one ) && !pair->link[1].fight().steps );
+                if ( size_t size = pair->link[1].send( packet, sizeof( packet ) ) ) pair->link[0].receive( packet, size );
+                pair->link[0].step( {} );
+                CHECK( pair->link[0].fight().steps <= MOST_GUESSED + 2 );
+            }
+            for ( int i = 0; i < 1500; ++i ) pair->tick( { 4, 1, 2 } );
+            for ( int who = 0; who < 2; ++who ) CHECK( pair->link[who].state() == Link::State::Fighting && pair->link[who].fight().steps > 1300 && pair->link[who].fight().fighters[0].at.y >= -1500 );
+        }
+    }
+    pass( "N8: the one who invites chooses the field, and waits until the other one is there" );
+
+    {
         auto pair = std::make_unique<Pair>();
         for ( int i = 0; i < 9000; ++i ) pair->tick( { 5, 2, 5, 0, 0 } );
         int blasts[2]{}, outs[2]{};

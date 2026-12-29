@@ -48,6 +48,7 @@ class Side:
         if self.stamp: x, y, w, h, u0, v0, uw, vh = self.stamp; ud = [(x + (c[0] - u0) / uw * w, y + (c[1] - v0) / vh * h) if -.01 <= (c[0] - u0) / uw <= 1.01 and -.01 <= (c[1] - v0) / vh <= 1.01 else None for c in a]; ud = ud if None not in ud else None
         quad(p, n, mat, [(c[1], c[0]) if turn else (c[0], c[1]) for c in a], ud, tint)
     def box(self, u0, u1, v0, v1, d0, d1, mat, tint=.5, grain=False, round=0):
+        d1 = -.0015 if FIELD and abs(d1 + .004) < .002 else d1 # There the end of the next side lies.
         off = (r.random() * 9, r.random() * 9) if grain else (0, 0); turn = grain and v1 - v0 > u1 - u0; b = round; o = lambda u, v: ((v if turn else u) + off[0], (u if turn else v) + off[1])
         A = [(u0 + b, v0 + b), (u1 - b, v0 + b), (u1 - b, v1 - b), (u0 + b, v1 - b)]; B = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]; keep = self.stamp; self.stamp = keep if not grain else None
         ud = None
@@ -302,6 +303,8 @@ def floor(lo, hi):
     for x, z in ((-4, -18.6), (4, 18.6), (-20, -6), (20, 6)): g = Side((x, 0, z), (1, 0, 0), Z, 1, 1); g.disc(0, 0, .42, -.05, .003, "casting", 36); g.disc(0, 0, .35, -.05, .006, "steel", 36); [g.disc(math.cos(k * .785) * .22, math.sin(k * .785) * .22, .028, -.02, .0075, "black", 8) for k in range(8)]
 
 MAKE = dict(Crate=crate, Block=block, Machine=machine, Pillar=pillar, Deck=deck, Stair=stair, Rail=rail, Wall=wall, Floor=floor)
+lin = lambda h: tuple(((h >> k & 255) / 255) ** 2.2 for k in (16, 8, 0)); FIELD = LAYOUT.get("field", 0); MORE = {}
+if FIELD: exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "yards.py")).read(), "yards.py", "exec"))
 for lo, hi, look in LAYOUT["solids"]:
     lo, hi = Vector(lo), Vector(hi); MAKE[look](lo, hi) if look in MAKE else container(lo, hi, look)
 
@@ -313,7 +316,6 @@ def picture(path, colour=True):
 ink.save(os.path.join(TMP, "yard_ink.png")); N = 512 # The pattern of tread plate, as heights: ribs, each across the next.
 y, x = np.mgrid[0:N, 0:N] / N * 2; cu, cv = np.floor(x), np.floor(y); fu, fv = x - cu - .5, y - cv - .5; t = np.where((cu + cv) % 2 == 1, 1, -1); a, b = (fu + fv * t) * .707, (fv - fu * t) * .707
 Image.fromarray((np.clip(1.25 - np.maximum(np.abs(a) / .12, np.abs(b) / .40), 0, .25) * 4 * 255).astype("uint8")).save(os.path.join(TMP, "tread.png"))
-lin = lambda h: tuple(((h >> k & 255) / 255) ** 2.2 for k in (16, 8, 0))
 def material(name):
     m = bpy.data.materials.new(name); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; b = n["Principled BSDF"]
     def link(v, k):
@@ -341,6 +343,7 @@ def material(name):
         return finish(col, mth("ADD", mth("MULTIPLY", a, .4), rough), mth("MULTIPLY", mth("SUBTRACT", 1, a), metal) if metal else 0, bump(mth("ADD", mth("MULTIPLY", a, mth("ADD", fine, .4)), mth("MULTIPLY", noise(8, 3), .4)), .35, .006, extra))
     def two(a, c, every, fifty=.5): q = mth("FRACT", mth("DIVIDE", mth("ADD", mth("ADD", suv.outputs[0], suv.outputs[1]), 50), every)); return mixc(step(q, fifty - .012, fifty + .012), a, c)
     vary = lambda c, much=.25: mixc(mth("ADD", mth("MULTIPLY", tint, .6), mth("MULTIPLY", noise(1.3, 4), .5)), tuple(v * (1 - much) for v in c), tuple(min(1, v * (1 + much)) for v in c))
+    if name in MORE: return MORE[name](types.SimpleNamespace(**locals()))
     if name.startswith("paint_"): return rusty(vary(dict(red=lin(0xb02a1c), blue=lin(0x1c6296), yellow=lin(0xd28a14), green=lin(0x2f7446))[name[6:]]), .0)
     if name.startswith("wall_"): return rusty(vary(dict(blue=lin(0x2d6088), rust=lin(0x9a4622))[name[5:]]), .03, low=False)
     if name in ("yellowpaint", "whitepaint", "redpaint"): return rusty(vary(dict(yellowpaint=lin(0xe0a01c), whitepaint=lin(0xd8cfc2), redpaint=lin(0xc02818))[name], .15), .02, stamp=False)
@@ -368,7 +371,7 @@ def material(name):
         col = mixc(step(big, .3, .7), lin(0x6a5f5f), lin(0x9c9089)); col = mixc(mth("MULTIPLY", step(mid, .35, .65), .70), col, lin(0x544a4c)); col = mixc(mth("MULTIPLY", stones, .45), col, lin(0xb6aaa0)); col = mixc(mth("MULTIPLY", mth("SUBTRACT", fine, .5), 1.4), col, (0, 0, 0))
         worn = step(mth("ADD", mth("MULTIPLY", noise(2.4, 9, .72), .75), mth("MULTIPLY", fine, .25)), .43, .53); col = mixc(mth("MULTIPLY", mth("MULTIPLY", t.outputs[1], worn), .88), col, mixc(.16, t.outputs[0], (.05, .04, .04)))
         col = mixc(mth("MULTIPLY", mth("MULTIPLY", soot, step(noise(3, 6), .30, .62)), 1.0), col, (.022, .018, .020)); oil = step(noise(.42, 7, .62), .635, .69); col = mixc(mth("MULTIPLY", oil, .85), col, (.020, .014, .020)); col = mixc(mth("MAXIMUM", mth("MULTIPLY", joint, .85), crack), col, (.014, .011, .012))
-        wet = step(noise(.30, 4, .5, (1, 1, 1)), .625, .64) ; l.new(mixc(wet, (0, 0, 0), (.050, .021, .042)), b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = 1.0; col = mixc(mth("MULTIPLY", wet, .8), col, (.012, .009, .014))
+        wet = step(noise(.30, 4, .5, (1, 1, 1)), .625, .64) ; l.new(mixc(wet, (0, 0, 0), (.006, .012, .022) if FIELD else (.050, .021, .042)), b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = 1.0; col = mixc(mth("MULTIPLY", wet, .8), col, (.012, .009, .014))
         h = mth("SUBTRACT", mth("ADD", mth("MULTIPLY", mid, .8), mth("MULTIPLY", fine, .35)), mth("MULTIPLY", mth("MAXIMUM", joint, crack), 1.6)); return finish(col, mth("SUBTRACT", .85, mth("MULTIPLY", mth("MAXIMUM", oil, wet), .6)), 0, bump(h, .55, .02))
     if name == "dial": b.inputs["Emission Color"].default_value = (1, .72, .38, 1); b.inputs["Emission Strength"].default_value = .10; return finish(lin(0xb8a888), .4, 0, None, .2)
     glow = dict(screen=((.02, .20, .17), 1), trace=((.12, 1, .75), 1.6), ledred=((1, .05, .02), 3), ledgreen=((.08, 1, .22), 2.2), ledamber=((1, .42, .05), 2.6), redglow=((.7, .03, .02), .5))[name]; b.inputs["Base Color"].default_value = (.02, .02, .02, 1); b.inputs["Emission Color"].default_value = (*glow[0], 1); b.inputs["Emission Strength"].default_value = glow[1]; return m
@@ -382,12 +385,12 @@ for k in NAMES: me.materials.append(material(k))
 print("faces", len(F), "stencils to row", taken[1] + taken[2], flush=True)
 
 # -- Light: the sky of the game, its sun and its lamps.
-base = os.path.dirname(os.path.abspath(__file__)); sky = np.load("sky.npy"); k = max(1, sky.shape[1] // 1024); sky = sky[::k, ::k]; h, wd = sky.shape[:2]; full = np.zeros((wd // 2, wd, 3), np.float32)
+base = os.path.dirname(os.path.abspath(__file__)); sky = np.load(f"sky{FIELD or str()}.npy"); k = max(1, sky.shape[1] // 1024); sky = sky[::k, ::k]; h, wd = sky.shape[:2]; full = np.zeros((wd // 2, wd, 3), np.float32)
 for i in range(wd // 2): a = np.pi / 2 - (i + .5) / (wd // 2) * np.pi; full[i] = sky[int(np.clip((1.45 - a) / 1.57 * h, 0, h - 1))] if a > -.02 else np.array([.05, .03, .04])
 full = np.roll(full, wd // 2, 1); im = bpy.data.images.new("sky", wd, wd // 2, float_buffer=True); im.pixels.foreach_set(np.concatenate([full[::-1], np.ones((*full.shape[:2], 1), np.float32)], -1).astype(np.float32).ravel()); im.update()
 s.world = bpy.data.worlds.new("w"); s.world.use_nodes = True; n, l = s.world.node_tree.nodes, s.world.node_tree.links; env = n.new("ShaderNodeTexEnvironment"); env.image = im; tc = n.new("ShaderNodeTexCoord"); mp = n.new("ShaderNodeMapping"); mp.inputs["Rotation"].default_value[2] = -math.pi / 2
-l.new(tc.outputs["Generated"], mp.inputs[0]); l.new(mp.outputs[0], env.inputs[0]); l.new(env.outputs[0], n["Background"].inputs[0]); n["Background"].inputs[1].default_value = 2.1
-la = bpy.data.lights.new("sun", "SUN"); la.energy = 9.5; la.color = (1, .52, .22); la.angle = .012; o = bpy.data.objects.new("sun", la); s.collection.objects.link(o); o.rotation_euler = Vector((-.72, .56, .46)).to_track_quat("Z", "Y").to_euler()
+l.new(tc.outputs["Generated"], mp.inputs[0]); l.new(mp.outputs[0], env.inputs[0]); l.new(env.outputs[0], n["Background"].inputs[0]); n["Background"].inputs[1].default_value = (2.1, 1.35, 3.2, 1.7, 3.2)[FIELD]
+la = bpy.data.lights.new("sun", "SUN"); la.energy = (9.5, 9.5, 2.0, 8.0, 1.8)[FIELD]; la.color = (1, .52, .22) if not FIELD else tuple((v / max(LAYOUT["sun"][1])) ** 1.7 for v in LAYOUT["sun"][1]); la.angle = .012; o = bpy.data.objects.new("sun", la); s.collection.objects.link(o); o.rotation_euler = Vector(P(LAYOUT["sun"][0]) if FIELD else (-.72, .56, .46)).to_track_quat("Z", "Y").to_euler()
 for at, light in LAYOUT["lamps"]:
     top = max(light); la = bpy.data.lights.new("lamp", "POINT"); la.energy = top * 17; la.color = tuple((v / top) ** 1.6 for v in light); la.shadow_soft_size = .12; o = bpy.data.objects.new("lamp", la); o.location = P(at); s.collection.objects.link(o)
 s.render.engine = "CYCLES"; c = s.cycles; c.device = "CPU"; c.samples = S; c.use_denoising = True; c.max_bounces = 4; c.sample_clamp_indirect = 3; s.view_settings.view_transform = "Standard"
