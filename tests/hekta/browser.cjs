@@ -55,21 +55,32 @@ const { chromium, webkit }=require("playwright");
         assert.equal(await page.evaluate(()=>hekta.studioMode),1);
         await tap(1142,299);assert.equal(await page.evaluate(()=>hekta.studioFinish),1);
         await tap(1230,299);assert.equal(await page.evaluate(()=>hekta.studioFinish),2);
-        await tap(1075,644);assert.equal(await page.evaluate(()=>hekta.studioMaterial),6);
+        await tap(1075,615);assert.equal(await page.evaluate(()=>hekta.studioMaterial),6);
         await tap(631,31);
-        await page.waitForFunction(()=>hekta.sketches===27&&hekta.bodies===27&&hekta.studioTriangles>2000,{},{timeout:30000});
+        await page.screenshot({path:"build/hekta/"+(process.env.BROWSER||"chromium")+"-gallery.png"});
+        await tap(1180,31);
+        assert.equal(await page.evaluate(()=>hekta.bodies),1);
+        // Verify every gallery entry through the real PocketGUI surface.
+        const counts=[32,1,6,10,20,10,8,10,21,8,16];
+        for(let i=1;i<counts.length;++i){
+            await tap(631,31);
+            await tap(16+(i%4)*312+150,72+Math.floor(i/4)*230+90);
+            await page.waitForFunction(n=>hekta.bodies===n&&hekta.studioTriangles>0,counts[i]);
+        }
+        await tap(631,31);await tap(166,162);
+        await page.waitForFunction(()=>hekta.sketches===32&&hekta.bodies===32&&hekta.studioTriangles>2000,{},{timeout:30000});
         await page.screenshot({path:"build/hekta/"+(process.env.BROWSER||"chromium")+"-studio-dummy.png"});
         const studioDownloading=page.waitForEvent("download");
         await page.locator("#save").click();
         const studioDownload=await studioDownloading;
         assert.equal(studioDownload.suggestedFilename(),"HEKTA-project.hekta");
         const studioBytes=fs.readFileSync(await studioDownload.path());
-        assert.ok(studioBytes.toString().startsWith("HEKTA 2\n27 27\n"));
+        assert.ok(studioBytes.toString().startsWith("HEKTA 2\n32 32\n"));
         await page.locator("#file").setInputFiles({name:"dummy.hekta",mimeType:"text/plain",buffer:studioBytes});
-        await page.waitForFunction(()=>hekta.bodies===27&&hekta.studioTriangles>2000);
+        await page.waitForFunction(()=>hekta.bodies===32&&hekta.studioTriangles>2000);
         await tap(744,31);
         await page.waitForFunction(()=>hekta.studio===0);
-        console.log("HEKTA STUDIO WASM sketch, finish, palette, 27 editable dummy solids and file PASS");
+        console.log("HEKTA STUDIO WASM sketch, finish, palette, 11 gallery examples, 32 editable dummy solids and file PASS");
         await page.screenshot({path:"build/hekta/"+(process.env.BROWSER||"chromium")+"-sketch.png"});
         await tap(394,89);
         assert.equal((await snapshot()).stage,1);

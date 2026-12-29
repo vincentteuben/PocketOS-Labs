@@ -19,9 +19,9 @@ constexpr size_t MAX_FILE=262144;
 constexpr float LIMIT=10000.f, PI=3.14159265358979323846f;
 enum Kind { Point, Line, Guide, Triangle, Square, Rectangle, Circle, Loop, KindCount };
 enum Finish { Sharp, Bevel, Round };
-enum Material { Surface, Text, Muted, Accent, Bright, Background, Gold, Red, Green, Crown, MaterialCount };
+enum Material { Surface, Text, Muted, Accent, Bright, Background, Gold, Red, Green, Crown, Blue, Alloy, Graphite, Ivory, MaterialCount };
 inline constexpr const char* KIND_NAMES[]={"Point","Line","Guide","Triangle","Square","Rectangle","Circle","Loop"};
-inline constexpr const char* MATERIAL_NAMES[]={"Surface","Text","Muted","Accent","Bright","Background","Gold","Red","Green","Crown SVG"};
+inline constexpr const char* MATERIAL_NAMES[]={"Surface","Text","Muted","Accent","Bright","Background","Gold","Red","Green","Crown SVG","Blue","Alloy","Graphite","Ivory"};
 
 struct P {
     float x=0,y=0;
@@ -254,27 +254,4 @@ inline bool load(const std::string& data,Doc& d) {
     s>>std::ws;if(!s.eof()||!valid(next))return false;d=std::move(next);return true;
 }
 
-// Recreate the GRAVITOM reset-pose reference from editable CAD features.
-// Coordinates and joint/shaft radii are from src/apps/gravitom/physics.h;
-// metres are converted to mm. No game's render mesh is imported.
-inline Doc dummy() {
-    Doc d;
-    const V nodes[]={{0,1020,-580},{0,1530,-580},{0,1950,-580},{-320,1570,-580},{320,1570,-580},
-        {-430,1190,-580},{430,1190,-580},{-440,830,-560},{440,830,-560},{-190,600,-580},
-        {190,600,-580},{-190,160,-530},{190,160,-530}};
-    const float radii[]={230,250,220,130,130,120,120,120,120,130,130,160,160};
-    auto solid=[&](float radius,float depth,V c,Material material,float round,float rx=0,float ry=0) {
-        int i=add(d,shape(Circle,{0,0},{radius,0}));int j=extrude(d,i,depth);auto& b=d.bodies[j];
-        b.x=c.x;b.y=c.y;b.z=c.z+580;b.rx=rx;b.ry=ry;b.material=material;b.finish=Round;b.radius=round;
-    };
-    const int edges[][2]={{0,1},{1,2},{1,3},{1,4},{3,5},{4,6},{5,7},{6,8},{0,9},{0,10},{9,11},{10,12}};
-    for(int i=0;i<12;++i){
-        V a=nodes[edges[i][0]],b=nodes[edges[i][1]],v=sub(b,a);float l=len3(v),rad=i==0?230:i==1?110:115;
-        solid(rad,l*.82f,{(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2},Gold,rad*.30f,
-            -std::asin(v.y/l)*180/PI,std::atan2(v.x,v.z)*180/PI);
-    }
-    for(int i=0;i<13;++i)solid(radii[i],radii[i]*2,nodes[i],i==0||i==1||i==2||i==11||i==12?Gold:Muted,radii[i]*.96f);
-    for(float side:{-85.f,85.f})solid(46,92,{side,1982,-773},Background,43);
-    return d;
-}
 } // namespace hekta::cad

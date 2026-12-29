@@ -3,7 +3,7 @@
 //
 // Includes
 #include "../../src/apps/hekta/render.h"
-#include "../../src/apps/hekta/cad.h"
+#include "../../src/apps/hekta/examples.h"
 #include "../../src/apps/hekta/studio_render.h"
 #include <algorithm>
 #include <cassert>
@@ -86,18 +86,46 @@ int main() {
         const auto before=c::save(restored);
         for(auto bad:{"HEKTA 2\n999 0\n","HEKTA 2\n0 1\n0 20 0 0 0 0 0 0 0 0 0\n","HEKTA 2\n1 0\n7 5 4 0 0 10 10 0 10 10 0\n","HEKTA 2\n0 0\njunk"})
             assert(!c::load(bad,restored)&&c::save(restored)==before);
-        auto dummy=c::dummy();assert(c::valid(dummy)&&dummy.sketches.size()==27&&dummy.bodies.size()==27);
+        auto dummy=c::dummy();assert(c::valid(dummy)&&dummy.sketches.size()==32&&dummy.bodies.size()==32);
         for(const auto& part:dummy.bodies){auto m=c::mesh(dummy.sketches[part.sketch],part);assert(!m.base.empty()&&!m.shell.empty());}
         assert(c::load(c::save(dummy),restored)&&c::save(dummy)==c::save(restored));
         hekta::studio::View view;assert(view.rebuild(dummy)&&view.triangles()>2000);
-        std::array<uint16_t,c::MaterialCount> colors={0x7bef,0xffff,0x2965,0x259f,0x5d5f,0x18e3,0xfd24,0xf800,0x07e0,0xffff};
+        std::array<uint16_t,c::MaterialCount> colors={0x7bef,0xffff,0x2965,0x259f,0x5d5f,0x18e3,0xfd24,0xf800,0x07e0,0xffff,0x259f,0xbe39,0x08c4,0xef9e};
         std::fill(pixels.begin(),pixels.end(),0xa55a);
         assert(view.draw(pixels.data(),W,H,S,true,-.32f,.18f,1,colors));
         bool picked=false;for(int y=H/4;y<3*H/4;y+=10)for(int x=W/4;x<3*W/4;x+=10)if(view.pick(x,y)>=0)picked=true;
         assert(picked);
         for(int y=0;y<H;++y)for(int x=W;x<S;++x)assert(pixels[y*S+x]==0xa55a);
         assert(pixels.back()==0xa55a);
-        std::cout<<"HEKTA STUDIO FAST PASS: 8 sketch types, 7 solid profiles, real bevel/round mesh, 27 editable dummy bodies, bounded file, FENIX picking and guards\n";
+        // Geometry, content and actual thumbnail rendering for every gallery card.
+        assert(c::examples::COUNT==11);
+        const size_t count[]={32,1,6,10,20,10,8,10,21,8,16};
+        assert(dummy.bodies[0].material==c::Blue&&dummy.bodies[12].material==c::Blue);
+        assert(dummy.bodies[15].material==c::Alloy&&dummy.bodies[23].material==c::Graphite);
+        assert(dummy.bodies[25].material==c::Graphite&&dummy.bodies[26].material==c::Ivory);
+        assert(dummy.bodies[25].z==-198&&dummy.bodies[26].z==-237);
+        for(int i=0;i<c::examples::COUNT;++i){
+            auto& e=c::examples::catalog[i];auto example=e.make();
+            assert(c::valid(example)&&example.bodies.size()==count[i]);
+            for(const auto& part:example.bodies){
+                auto m=c::mesh(example.sketches[part.sketch],part);
+                assert(!m.base.empty()&&!m.shell.empty());
+                for(const auto& f:m.shell)assert(std::abs(c::len3(f.normal)-1)<.001f);
+            }
+            assert(c::load(c::save(example),restored)&&c::save(example)==c::save(restored));
+            assert(view.rebuild(example)&&view.triangles()>0);
+            std::fill(pixels.begin(),pixels.end(),0xa55a);
+            assert(view.draw(pixels.data(),W,H,S,true,e.yaw,e.pitch,1,colors));
+            bool visible=false;
+            for(int y=H/4;y<3*H/4;y+=10)for(int x=W/4;x<3*W/4;x+=10)if(view.pick(x,y)>=0)visible=true;
+            assert(visible);
+            for(int y=0;y<H;++y)for(int x=W;x<S;++x)assert(pixels[y*S+x]==0xa55a);
+            assert(pixels.back()==0xa55a);
+            assert(c::edit_sketch(example.sketches[example.bodies[0].sketch],0,45));
+            assert(c::valid(example));
+            std::cout<<"HEKTA Example "<<e.name<<" - "<<count[i]<<" editable bodies PASS\n";
+        }
+        std::cout<<"HEKTA STUDIO FAST PASS: 11 examples, 32-part current dummy, real FENIX meshes, parametric edits, bounded file, picking and guards\n";
     }
     std::cout<<"HEKTA FAST PASS: parametric rebuild, project validation, original SVG curves, RGB565 guards, FENIX picking, adaptive texture cache\n";
 }
