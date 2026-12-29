@@ -6,8 +6,8 @@ const { chromium,webkit }=require("playwright");
 
 (async()=>{
     const root=path.resolve("build/gravitom/web");
-    const prefix="/preview/gravitom-impact-tumble/gravitom/";
-    const shim=fs.readFileSync("tools/fastlane/preview-storage.js","utf8").replace("__FASTLANE_PREFIX__",JSON.stringify("pocketos.preview.gravitom-impact-tumble."));
+    const prefix="/preview/gravitom-arcade-finale/gravitom/";
+    const shim=fs.readFileSync("tools/fastlane/preview-storage.js","utf8").replace("__FASTLANE_PREFIX__",JSON.stringify("pocketos.preview.gravitom-arcade-finale."));
     const server=http.createServer((req,res)=>{
         if(!req.url.startsWith(prefix)){res.writeHead(404).end();return;}
         const name=req.url.slice(prefix.length).split("?")[0]||"index.html";
@@ -30,10 +30,14 @@ const { chromium,webkit }=require("playwright");
         const state=()=>page.evaluate(()=>gravitom.state());
         const wait=fn=>page.waitForFunction(fn,{},{timeout:90000});
         await wait(()=>window.gravitom?.state()?.home===0);await page.waitForTimeout(1000);
-        const canvas=await page.locator("#screen").boundingBox();
+        const rect=()=>page.evaluate(()=>{
+            const r=document.getElementById("screen").getBoundingClientRect();
+            return {x:r.x,y:r.y,width:r.width,height:r.height};
+        });
+        const canvas=await rect();assert.ok(canvas.width>0&&canvas.height>0);
         async function tap(x,y,settle=350){
-            const rect=await page.locator("#screen").boundingBox();
-            await page.mouse.move(rect.x+x*rect.width/1280,rect.y+y*rect.height/720);
+            const box=await rect();
+            await page.mouse.move(box.x+x*box.width/1280,box.y+y*box.height/720);
             await page.mouse.down();await page.waitForTimeout(170);await page.mouse.up();
             await page.waitForTimeout(settle);
         }
@@ -74,7 +78,7 @@ const { chromium,webkit }=require("playwright");
         assert.ok(orbit.overviewTilt<.1&&orbit.mode===0&&orbit.home===0&&orbit.yaw===0&&orbit.ticks===0);
         const aiming=page.waitForFunction(()=>gravitom.state().mode===1&&gravitom.state().camera>0&&gravitom.state().camera<.99,{},{timeout:10000});
         await tap(1145,680,0);await aiming;
-        await wait(()=>gravitom.state().mode===1&&gravitom.state().camera>.99);
+        await wait(()=>gravitom.state().aimPhase===1);
         await animated();
         await wait(()=>gravitom.state().aimPhase===1);
         // Nine projected impact markers in the 1280x720 native viewport.
@@ -139,13 +143,34 @@ const { chromium,webkit }=require("playwright");
         assert.equal(retry.best,result.best);assert.equal(retry.force,tuned.force);
         assert.ok(Math.abs(retry.yaw)<.001&&Math.abs(retry.pitch-.12)<.001);
         await tap(1145,680);
-        await wait(()=>gravitom.state().mode===1&&gravitom.state().camera>.99);
+        await wait(()=>gravitom.state().aimPhase===1);
         assert.equal((await state()).ticks,0);
         assert.equal((await state()).aimPhase,1);assert.equal((await state()).target,2);
         await page.reload();await wait(()=>window.gravitom?.state()?.home===0);await page.waitForTimeout(1000);
         assert.equal((await state()).best,result.best);assert.equal((await state()).force,100);
         assert.equal((await state()).overviewYaw,0); assert.equal((await state()).overviewTilt,0);
         await wait(()=>gravitom.state().mode===0&&gravitom.state().camera<.01);
+        assert.equal((await state()).replayScore,result.score);
+        await wait(()=>gravitom.state().replaying&&gravitom.state().mode===3);
+        await wait(()=>gravitom.state().replaying&&gravitom.state().mode===4);
+        const replay=await state();
+        assert.equal(replay.score,result.score);assert.equal(replay.ticks,result.ticks);assert.equal(replay.celebrations,0);
+        const press=async(key,hold=140)=>{
+            await page.keyboard.down(key);await page.waitForTimeout(hold);
+            await page.keyboard.up(key);await page.waitForTimeout(180);
+        };
+        await press("Enter");
+        await wait(()=>!gravitom.state().replaying&&gravitom.state().mode===0);
+        await press("ArrowRight",300);
+        assert.ok((await state()).overviewYaw>.1);
+        await press("Enter");await wait(()=>gravitom.state().aimPhase===1);
+        await press("ArrowRight");
+        assert.ok((await state()).target!==2);
+        await press("Enter");await wait(()=>gravitom.state().aimPhase===2);
+        await press("ArrowRight",300);await press("ArrowUp",300);await press("Minus",300);
+        const keyboard=await state();assert.ok(keyboard.yaw<0&&keyboard.pitch<.12&&keyboard.force<100);
+        await press("Enter");await wait(()=>gravitom.state().mode===4);
+        await press("Enter");await wait(()=>gravitom.state().mode===0);
         assert.deepEqual(errors,[]);
         console.log("GRAVITOM browser animated SHOWTIME / PocketOS/FENIX overview / AIM flight / force / drag both axes / impact / close-up / fly-back / second AIM / HOME / persistent record PASS",process.env.BROWSER||"chromium");
     }finally{if(browser)await browser.close();server.close();}

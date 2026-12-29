@@ -11,6 +11,11 @@ EMSCRIPTEN_KEEPALIVE int gravitom_toggle_home(){return toggle_home();}
 EMSCRIPTEN_KEEPALIVE void gravitom_step(double ms){step(uint32_t(ms));}
 EMSCRIPTEN_KEEPALIVE void gravitom_touch(int x,int y,int down){touch(x,y,down!=0);}
 EMSCRIPTEN_KEEPALIVE void gravitom_cancel(){cancel();}
+EMSCRIPTEN_KEEPALIVE void gravitom_axes(float x,float y,float lx,float ly){axes(x,y,lx,ly);}
+EMSCRIPTEN_KEEPALIVE void gravitom_press(unsigned k){press(Key(k));}
+EMSCRIPTEN_KEEPALIVE int gravitom_replaying(){return gravitom::is_replay();}
+EMSCRIPTEN_KEEPALIVE int gravitom_replay_score(){return gravitom::replay_score();}
+EMSCRIPTEN_KEEPALIVE unsigned gravitom_record_celebrations(){return gravitom::record_celebrations();}
 EMSCRIPTEN_KEEPALIVE const uint16_t* gravitom_pixels(){return pixels();}
 EMSCRIPTEN_KEEPALIVE unsigned gravitom_frames(){return frames();}
 EMSCRIPTEN_KEEPALIVE const int16_t* gravitom_pcm(){return pull();}

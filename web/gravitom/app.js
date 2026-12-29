@@ -13,11 +13,22 @@
 
     let wasm, epoch = 0, lastFrame = -1, revision = 0, pointer = null;
     let ctx = null, bus = null, adapter = null, muted = false;
+    const held = new Set(), pending = new Set();
+    const axisKeys = new Set(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","KeyA","KeyD","KeyW","KeyS","Minus","Equal","NumpadSubtract","NumpadAdd","KeyQ","KeyE","KeyI","KeyK"]);
+    function syncAxes() {
+        const has = (...codes) => Number(codes.some(c => held.has(c) || pending.has(c)));
+        wasm._gravitom_axes(has("ArrowRight","KeyD")-has("ArrowLeft","KeyA"),
+            has("ArrowDown","KeyS")-has("ArrowUp","KeyW"),0,
+            has("Equal","NumpadAdd","KeyE","KeyK")-has("Minus","NumpadSubtract","KeyQ","KeyI"));
+    }
     const controls = arcadeControls(screen, () => wasm ? wasm._gravitom_home_state() : -1,
         () => { release(); unlock(); return wasm._gravitom_toggle_home(); });
 
     function picture(now) {
+        syncAxes();
         wasm._gravitom_step(now - epoch);
+        // Keep even a very short key tap through one native input poll.
+        pending.clear();
         controls.update();
         const count = wasm._gravitom_frames();
         if (count !== lastFrame) {
@@ -72,12 +83,29 @@
     }
 
     function release() {
-        pointer = null;
-        if (wasm) wasm._gravitom_cancel();
+        pointer = null; held.clear(); pending.clear();
+        if (wasm) { wasm._gravitom_cancel(); syncAxes(); }
     }
     addEventListener("blur", release);
     addEventListener("keydown", e => {
-        if(wasm && e.code==="Escape") { e.preventDefault(); release(); wasm._gravitom_toggle_home(); }
+        if (!wasm || e.ctrlKey || e.metaKey || e.altKey || e.target?.tagName==="INPUT") return;
+        const code = e.code;
+        if (axisKeys.has(code)) {
+            e.preventDefault(); unlock(); held.add(code); pending.add(code); return;
+        }
+        if (!["Escape","KeyH","Space","Enter","KeyT","KeyR","KeyM","KeyF"].includes(code)) return;
+        e.preventDefault();
+        if (e.repeat) return;
+        unlock();
+        if (code==="Escape" || code==="KeyH") { release(); wasm._gravitom_toggle_home(); }
+        else if (code==="KeyM") soundButton.click();
+        else if (code==="KeyF") $("arcade-fullscreen")?.click();
+        else if (wasm._gravitom_home_state()===1) {
+            if (code==="Space" || code==="Enter") wasm._gravitom_toggle_home();
+        } else wasm._gravitom_press(code==="KeyR"?2:code==="KeyT"?1:0);
+    });
+    addEventListener("keyup", e => {
+        if (axisKeys.has(e.code)) { e.preventDefault(); held.delete(e.code); }
     });
 
     function spot(e) {
@@ -120,6 +148,7 @@
         overviewYaw:wasm._gravitom_overview_yaw(), overviewTilt:wasm._gravitom_overview_tilt(),
         focusError:wasm._gravitom_camera_focus_error(), yaw:wasm._gravitom_yaw(), pitch:wasm._gravitom_pitch(), force:wasm._gravitom_force(),
         ticks:wasm._gravitom_ticks(), score:wasm._gravitom_score(), best:wasm._gravitom_best(),
+        replaying:!!wasm._gravitom_replaying(), replayScore:wasm._gravitom_replay_score(), celebrations:wasm._gravitom_record_celebrations(),
         hits:wasm._gravitom_hits(), stairHits:wasm._gravitom_stair_hits(), stairSteps:wasm._gravitom_stair_steps(),
         stairBreaks:wasm._gravitom_stair_breaks(), groundScore:wasm._gravitom_ground_score(), frames:wasm._gravitom_frames(), audio:ctx?ctx.state:"locked"} : null};
     createGravitom().then(module => {

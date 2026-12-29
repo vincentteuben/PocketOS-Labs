@@ -198,15 +198,18 @@
         }
         if(["CASIBARI","GRAVITOM"].includes(active())&&!pulse()) {
             const axes={ArrowLeft:1,ArrowRight:1,ArrowUp:1,ArrowDown:1,KeyA:1,KeyD:1,KeyW:1,KeyS:1};
-            if(axes[e.code]){
+            const grav=active()==="GRAVITOM";
+            const force=["Minus","Equal","NumpadSubtract","NumpadAdd","KeyQ","KeyE","KeyI","KeyK"];
+            if(axes[e.code]||(grav&&force.includes(e.code))){
                 e.preventDefault();e.stopImmediatePropagation();
                 if(down)held.add(e.code);else held.delete(e.code);
                 const has=(...codes)=>Number(codes.some(c=>held.has(c)));
                 core._allinone_axes(has("ArrowRight","KeyD")-has("ArrowLeft","KeyA"),
-                    has("ArrowDown","KeyS")-has("ArrowUp","KeyW"),0,0);return;
+                    has("ArrowDown","KeyS")-has("ArrowUp","KeyW"),0,
+                    grav?has("Equal","NumpadAdd","KeyE","KeyK")-has("Minus","NumpadSubtract","KeyQ","KeyI"):0);return;
             }
-            if(down&&!e.repeat&&["Space","Enter","KeyE","KeyR"].includes(e.code)){
-                e.preventDefault();e.stopImmediatePropagation();core._allinone_press(e.code==="KeyR"?2:e.code==="KeyE"?1:0);return;
+            if(down&&!e.repeat&&["Space","Enter",grav?"KeyT":"KeyE","KeyR"].includes(e.code)){
+                e.preventDefault();e.stopImmediatePropagation();core._allinone_press(e.code==="KeyR"?2:e.code==="KeyE"||e.code==="KeyT"?1:0);return;
             }
         }
         if(nav[e.code]){e.preventDefault();e.stopImmediatePropagation();if(down&&!e.repeat)core._allinone_nav(nav[e.code]);}
