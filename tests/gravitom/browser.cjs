@@ -78,7 +78,7 @@ const { chromium,webkit }=require("playwright");
         assert.ok(orbit.overviewTilt<.1&&orbit.mode===0&&orbit.home===0&&orbit.yaw===0&&orbit.ticks===0);
         const aiming=page.waitForFunction(()=>gravitom.state().mode===1&&gravitom.state().camera>0&&gravitom.state().camera<.99,{},{timeout:10000});
         await tap(1145,680,0);await aiming;
-        await wait(()=>gravitom.state().aimPhase===1);
+        await wait(()=>gravitom.state().mode===1&&gravitom.state().aimPhase===1);
         await animated();
         await wait(()=>gravitom.state().aimPhase===1);
         // Nine projected impact markers in the 1280x720 native viewport.
@@ -143,7 +143,7 @@ const { chromium,webkit }=require("playwright");
         assert.equal(retry.best,result.best);assert.equal(retry.force,tuned.force);
         assert.ok(Math.abs(retry.yaw)<.001&&Math.abs(retry.pitch-.12)<.001);
         await tap(1145,680);
-        await wait(()=>gravitom.state().aimPhase===1);
+        await wait(()=>gravitom.state().mode===1&&gravitom.state().aimPhase===1);
         assert.equal((await state()).ticks,0);
         assert.equal((await state()).aimPhase,1);assert.equal((await state()).target,2);
         await page.reload();await wait(()=>window.gravitom?.state()?.home===0);await page.waitForTimeout(1000);
@@ -175,3 +175,4 @@ const { chromium,webkit }=require("playwright");
         console.log("GRAVITOM browser animated SHOWTIME / PocketOS/FENIX overview / AIM flight / force / drag both axes / impact / close-up / fly-back / second AIM / HOME / persistent record PASS",process.env.BROWSER||"chromium");
     }finally{if(browser)await browser.close();server.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
+

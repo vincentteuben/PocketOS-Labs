@@ -11,6 +11,7 @@
 #include "../../src/apps/riddim_live/app.h"
 #include "../../src/apps/yuana/yuana.h"
 #include "apps/launcher/catalogue.h"
+#include "pocketos/contracts/Gamepad.h"
 #include "apps/launcher/layout.h"
 #include <algorithm>
 #include <array>
@@ -176,25 +177,51 @@ int main() {
     home();
 
     tile( "GRAVITOM" );
-    tap( 1145, 680 ); ticks( 1000 );
-    check( gravitom::mode() == 1 && gravitom::camera() > .99f && gravitom::aim_phase() == 1,
-           "GRAVITOM native impact selection camera" );
-    tap( 640, 186 );
-    check( gravitom::selected_target() == 0, "GRAVITOM head impact selected" );
-    tap( 1145, 680 ); ticks( 500 );
-    check( gravitom::aim_phase() == 2, "GRAVITOM native angle and force stage" );
+    check( allinone_game_ready(), "GRAVITOM ready" );
+    const float orbit_before=gravitom::overview_yaw();
+    allinone_gamepad(1,0,32767,0,0,0,0,0); ticks(200); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(80);
+    check( gravitom::overview_yaw()!=orbit_before, "GRAVITOM deck orbits overview" );
+    allinone_gamepad(1,1,0,0,0,0,0,0); ticks(100); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(1000);
+    check( gravitom::aim_phase()==1, "GRAVITOM deck enters first AIM stage" );
+    const int old_target=gravitom::selected_target();
+    allinone_gamepad(1,0,32767,0,0,0,0,0); ticks(100); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
+    check( gravitom::selected_target()!=old_target, "GRAVITOM deck selects different body region" );
+    const int chosen_target=gravitom::selected_target();
+    allinone_gamepad(1,1,0,0,0,0,0,0); ticks(100); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(500);
+    check( gravitom::aim_phase()==2, "GRAVITOM deck enters angle stage" );
+    const float yaw_before=gravitom::direction_yaw();
+    allinone_gamepad(1,0,32767,0,0,-32767,0,0); ticks(200); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
+    check( gravitom::direction_yaw()!=yaw_before && gravitom::launch_force()<100, "GRAVITOM angle and force through deck" );
+    const int lower_force=gravitom::launch_force();
+    allinone_gamepad(1,0,0,0,0,32767,0,0); ticks(200); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
+    check( gravitom::launch_force()>lower_force, "GRAVITOM Force + matches keyboard force direction" );
+
     home();
 
     tile( "CASIBARI" );
     check( casibari::view() == casibari::View::Menu, "CASIBARI native menu" );
-    tap( 620, 200 );
+    allinone_gamepad(1,1,0,0,0,0,0,0); ticks(100); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
     check( casibari::view() == casibari::View::Play, "CASIBARI native field opens" );
     const int field = casibari::level();
+    const auto& puzzle=casibari::game();
+    const int px=puzzle.player_x(),py=puzzle.player_y();
+    // Select a traversable neighbour so this verifies actual walking, not simply the mask.
+    const std::array<casibari::Dir,4> dirs={casibari::Dir::Right,casibari::Dir::Left,casibari::Dir::Up,casibari::Dir::Down};
+    for(const auto dir:dirs){
+        const auto d=casibari::step_of(dir);
+        const auto kind=puzzle.at(px+d.x,py+d.y).kind;
+        if(kind!=casibari::Kind::Empty&&kind!=casibari::Kind::Bush&&kind!=casibari::Kind::Gold)continue;
+        allinone_gamepad(1,0,d.x*32767,-d.y*32767,0,0,0,0); ticks(200);
+        allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
+        break;
+    }
+    check( puzzle.player_x()!=px || puzzle.player_y()!=py, "CASIBARI deck walks real field" );
+    check( !casibari::on_bite_button(90,600), "CASIBARI does not expose duplicate hidden deck button" );
     home();
 
     tile( "YUANA" ); ticks( 1200 );
     check( yuana::screen() == yuana::Screen::Title, "YUANA runs on shared display, not WrongSize" );
-    tap( 640, 500 );
+    allinone_gamepad(1,1,0,0,0,0,0,0); ticks(100); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
     check( yuana::screen() == yuana::Screen::Map, "YUANA title opens actual level map" );
     home();
 
@@ -205,8 +232,7 @@ int main() {
     check( pocketos::koper::situation() == schematic, "RIZZISTA open schematic survives switches" );
     home();
     tile( "GRAVITOM" );
-    check( gravitom::mode() == 1 && gravitom::aim_phase() == 2 && gravitom::selected_target() == 0,
-           "GRAVITOM selected impact and AIM stage retained" );
+    check( gravitom::mode() == 1 && gravitom::aim_phase()==2 && gravitom::selected_target()==chosen_target, "GRAVITOM selected impact and AIM stage retained" );
     home();
     tile( "CASIBARI" );
     check( casibari::view() == casibari::View::Play && casibari::level() == field, "CASIBARI field retained" );
@@ -227,6 +253,24 @@ int main() {
     for ( int i = 0; i < 4; ++i ) {
         tile( guests[i] );
         check( allinone_external_id() == i + 1, "active descriptor identifies its engine only" );
+        if ( i == 0 ) {
+            check( allinone_doom_mask() == 0, "DOOM controller starts neutral" );
+            allinone_gamepad( 1, Gamepad::R1 | Gamepad::X | Gamepad::A | Gamepad::Start, -32767, 32767, 32767, 0, 0, 0 );
+            check( allinone_doom_mask() == ( 1u | 8u | 16u | 32u | 64u | 128u | 256u ), "forward turn strafe and four action bits combine" );
+            allinone_gamepad( 1, 0, 32768, -32768, -32768, 0, -1, 65536 );
+            check( allinone_doom_mask() == ( 2u | 4u | 16u | 512u ), "axes and trigger clamp to valid Gamepad state" );
+            allinone_gamepad( 1, Gamepad::Up | Gamepad::Left, 0, 0, 0, 0, 0, 0 );
+            check( allinone_doom_mask() == 5u, "physical D-pad controls DOOM" );
+            allinone_gamepad( 0, Gamepad::R1, 0, 32767, 0, 0, 0, 0 );
+            check( allinone_doom_mask() == 0, "disconnected pad is neutral" );
+            allinone_gamepad( 1, Gamepad::R1, 0, 32767, 0, 0, 0, 0 );
+        } else {
+            check( allinone_doom_mask() == 0, "no DOOM input leaks into other guests" );
+            allinone_gamepad(1,0,32767,32767,32767,0,0,0);
+            check( allinone_guest_mask()==(i<3?521u:9u), "guest-specific movement mask" );
+            allinone_gamepad(0,0,0,0,0,0,0,0);
+            check( allinone_guest_mask()==0, "guest controller disconnect clears input" );
+        }
         check( !allinone_external_frame( ( i + 1 ) % 4 + 1, diagnostic.data(), 2, 2 ), "rejects frame from inactive guest" );
         check( !allinone_external_frame( i + 1, diagnostic.data(), 1921, 2 ), "rejects oversized frame before reading it" );
         check( allinone_external_frame( i + 1, diagnostic.data(), 2, 2 ), "active guest frame accepted" ); ticks( 250 );
@@ -235,9 +279,11 @@ int main() {
                surface[540 * 1280 + 460] == diagnostic[2] && surface[540 * 1280 + 820] == diagnostic[3], "diagnostic guest frame really composed into central RGB565 surface" );
         pulse( true );
         check( allinone_external_id() == 0 && active( guests[i] ), "PULSE pauses guest without relaunching Core" );
+        check( allinone_doom_mask() == 0, "PULSE releases gamepad" );
         check( !allinone_external_frame( i + 1, diagnostic.data(), 2, 2 ), "paused guest cannot submit stale frames" );
         pulse( false );
         check( allinone_external_id() == i + 1, "same guest resumes when PULSE closes" );
+        check( allinone_doom_mask() == 0, "resumed gamepad is neutral" );
         home();
     }
 
@@ -246,3 +292,4 @@ int main() {
     check( active( "LAUNCHER" ), "second start cannot replace original Core" );
     std::cout << "ALL IN ONE native FAST PASS: " << checks << " checks; six real native apps, four external descriptor handoffs, one Core EUID " << identity << '\n';
 }
+

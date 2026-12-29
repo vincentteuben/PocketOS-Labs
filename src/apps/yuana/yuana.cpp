@@ -51,7 +51,7 @@ int hint_steps = 0;
 const char* hint = nullptr;
 uint32_t last_ms = 0, behind = 0;
 uint32_t since = 0; // Steps on this screen.
-bool finger_buttons = false;
+bool finger_buttons = false, external_deck = false;
 bool streaming = false;
 bool active = false;
 
@@ -273,7 +273,7 @@ Hands read_hands( PocketOSAppContext& c ) {
             hands.tap = true;
             hands.x = finger.x;
             hands.y = finger.y;
-            finger_buttons = true;
+            finger_buttons = !external_deck;
         }
         if ( roles[i] == Role::High ) continue;
         if ( roles[i] == Role::Tongue ) {
@@ -716,6 +716,8 @@ void connect( const Touch* t, Keyboard* k, const Gamepad* g ) {
     keyboard = k;
     gamepad = g;
 }
+
+void external_touch_deck( bool enabled ) { external_deck=enabled; if(enabled)finger_buttons=false; }
 
 void pause() {
     if ( now == Screen::Play ) show( Screen::Paused );

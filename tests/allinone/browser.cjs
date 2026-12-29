@@ -48,7 +48,7 @@ const staged = {
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
     let browser;
     try {
-        browser = await (process.env.BROWSER === "chromium" ? chromium : webkit).launch();
+        browser = await (process.env.BROWSER === "chromium" ? chromium : webkit).launch(process.env.BROWSER_EXECUTABLE ? {executablePath:process.env.BROWSER_EXECUTABLE} : {});
         const page = await browser.newPage({ viewport: { width: 1194, height: 834 }, hasTouch: true });
         const errors = [], requests = [], topNavigations = [];
         page.on("pageerror", error => errors.push(error.message));
@@ -134,7 +134,7 @@ const staged = {
             });
         }
         async function holdControl(label, callback) {
-            const button = page.locator("#guestControls").getByRole("button", { name: label, exact: true });
+            const button = page.locator("#guestControls:not([hidden]), #touchDeckControls:not([hidden])").getByRole("button", { name: label, exact: true });
             await button.waitFor({state:"visible", timeout:10000});
             const b = await button.boundingBox();
             assert.ok(b, `real ${label} control visible`);
@@ -196,8 +196,17 @@ const staged = {
                         "actual native Save Project reached browser storage via common device");
                 }
                 if (id === "HEKTA") { await tap(158, 89); await tap(340, 200); }
-                if (id === "CASIBARI") await tap(620, 200);
-                if (id === "GRAVITOM") await tap(1145, 680);
+                if (["CASIBARI","GRAVITOM","YUANA"].includes(id)){
+                    await page.locator("#touchDeckControls").waitFor({state:"visible"});
+                    assert.equal(await page.locator("#touchDeck").getAttribute("data-profile"),id);
+                    const label=id==="CASIBARI"?"Bomb / OK":id==="GRAVITOM"?"Next":"Jump / OK";
+                    await holdControl(label,async()=>{await wait(()=>allInOne.gamepad.buttons===1);});
+                    await wait(()=>allInOne.gamepad.buttons===0);
+                    await page.locator("#deckToggle").tap();
+                    assert.ok(await page.locator("#touchDeckControls").isHidden());
+                    await page.locator("#deckToggle").tap();
+                    assert.ok(await page.locator("#touchDeckControls").isVisible());
+                }
             } else if (guests.has(id)) {
                 await wait(n => allInOne.externalId === n, guests.get(id));
                 // Real licensed data and engine bytes may be staged by the
@@ -206,7 +215,31 @@ const staged = {
                 if (localFile) {
                     assert.ok(fs.existsSync(localFile), `${id} user-owned data path missing`);
                     await page.locator("#gameFile").waitFor({ state: "visible", timeout: 10000 });
-                    await page.locator("#gameFile").setInputFiles(localFile);
+                    if(id==="DOOM"){
+                        // Files on iPad may return a change event with the page
+                        // hidden, or before the next animation frame restores
+                        // the foreground. Test a retry and that exact ordering.
+                        const input=page.locator("#gameFile");
+                        assert.equal(await input.getAttribute("accept"),null,"unknown MIME WAD remains selectable");
+                        const invalid={name:"bad.wad",mimeType:"application/octet-stream",buffer:Buffer.from("invalid IWAD")};
+                        for(let attempt=0;attempt<2;attempt++){
+                            await input.setInputFiles(invalid);
+                            await wait(()=>!document.querySelector("#gamePicker").hidden &&
+                                document.querySelector("#guestPrompt").textContent.includes("IWAD, geen patch"));
+                            assert.equal(await input.inputValue(),"","same file must be selectable again");
+                        }
+                        await page.evaluate(()=>{
+                            Object.defineProperty(document,"hidden",{configurable:true,value:true});
+                            document.dispatchEvent(new Event("visibilitychange"));
+                        });
+                        await wait(()=>allInOne.externalId===0&&allInOne.active==="DOOM");
+                        await input.setInputFiles(localFile);
+                        await page.evaluate(()=>{
+                            delete document.hidden;
+                            document.dispatchEvent(new Event("visibilitychange"));
+                        });
+                        console.log("PASS iPad Files selection survives visibility change, same-file retries and untyped WAD");
+                    }else await page.locator("#gameFile").setInputFiles(localFile);
                     await wait(() => allInOne.guestState === "active" && allInOne.guestFrames > 0);
                     await waitGamePixels(id, before);
                     executed.add(id);
@@ -220,15 +253,36 @@ const staged = {
                 } else if (id === "DOOM" || id === "WOLF3D") {
                     await page.locator("#gameFile").waitFor({ state: "visible", timeout: 10000 });
                     const accept = await page.locator("#gameFile").getAttribute("accept");
-                    assert.ok(accept.includes(id === "DOOM" ? ".wad" : ".zip"), "correct user-file route");
+                    assert.ok(id==="DOOM"?accept===null:accept?.includes(".zip"), "correct user-file route");
                     if (id === "WOLF3D" && requiredGuests.length) {
                         assert.ok(haveAsset("allinone/engines/wolf.js") && haveAsset("allinone/engines/wolf.wasm"),
                             "Wolf engine binary must be built even when authorized game archive is unavailable");
                     }
                 }
+                if(executed.has(id)){
+                    await page.locator("#touchDeckControls").waitFor({state:"visible"});
+                    assert.equal(await page.locator("#touchDeck").getAttribute("data-profile"),id);
+                }
+                if(executed.has(id)&&id==="NEVERBALL"){
+                    await holdControl("Forward",async()=>{await wait(()=>allInOne.gamepad.left_y===32767&&(allInOne.guestInputMask&1));});
+                    await wait(()=>allInOne.guestInputMask===0);
+                    await holdControl("Camera left",async()=>{await wait(()=>allInOne.guestInputMask===256);});
+                    await wait(()=>allInOne.guestInputMask===0);
+                    console.log("PASS Neverball real engine SDL input");
+                }
+                if(executed.has(id)&&id==="WOLF3D"){
+                    await holdControl("Forward",async()=>{await wait(()=>allInOne.guestInputMask&1);});
+                    await wait(()=>allInOne.guestInputMask===0);
+                }
                 if (executed.has(id) && id === "STK") {
                     await page.waitForFunction(() => window.Module?.stkRaceProof?.active && Module.stkRaceProof.track === "lighthouse" && Module.fenixStats?.frames > 5,
                         null, {timeout:180000});
+                    const quality=page.locator("#quality");
+                    for(const value of ["0","2","1"]){
+                        await quality.selectOption(value);
+                        await wait(n=>Module.fenixStats?.profile===n,Number(value));
+                    }
+                    console.log("PASS STK all three actual FENIX quality profiles");
                     const prior = await page.evaluate(() => ({...Module.stkRaceProof}));
                     await holdControl("Accelerate", async () => {
                         await page.waitForFunction(before => {
@@ -241,13 +295,41 @@ const staged = {
                 }
                 if (executed.has(id) && id === "DOOM") {
                     const beforeInput = (await read()).guestFrames;
-                    await holdControl("OK", () => page.waitForTimeout(200));
-                    await holdControl("Fire", () => page.waitForTimeout(200));
+                    const input = (code, down) => page.locator(`[data-pad="${code}"]`).dispatchEvent(down?"pointerdown":"pointerup",{pointerId:code==="forward"?41:42,pointerType:"touch",button:0,bubbles:true});
+                    assert.equal(await page.locator("#touchDeckControls button").count(),10);
+                    assert.equal(await page.locator("#touchDeck").getAttribute("data-theme"),await page.evaluate(()=>allInOne.theme?"dark":"light"));
+                    await holdControl("OK", async()=>{await wait(()=>allInOne.doomInputMask&64);});
+                    await holdControl("Fire", async()=>{await wait(()=>allInOne.doomInputMask&16);});
+                    await input("forward",true);await input("fire",true);
+                    await wait(()=>allInOne.gamepad.left_y===32767 && allInOne.gamepad.buttons===512 && (allInOne.doomInputMask&17)===17);
+                    await input("forward",false);
+                    await wait(()=>allInOne.gamepad.left_y===0 && (allInOne.doomInputMask&17)===16);
+                    await page.locator('[data-pad="fire"]').dispatchEvent("pointercancel",{pointerId:42,pointerType:"touch",bubbles:true});
+                    await wait(()=>allInOne.doomInputMask===0);
+                    const size=await page.locator("#screen").boundingBox();
+                    await input("forward",true);
+                    await page.locator("#deckToggle").tap();
+                    assert.ok(await page.locator("#touchDeckControls").isHidden());
+                    assert.deepEqual(await page.locator("#screen").boundingBox(),size,"hiding the deck does not shrink the framebuffer");
+                    await wait(()=>allInOne.doomInputMask===0);
+                    await page.keyboard.down("Space");await wait(()=>allInOne.doomInputMask&16);
+                    await page.keyboard.up("Space");await wait(()=>allInOne.doomInputMask===0);
+                    await page.locator("#deckToggle").tap();
+                    assert.ok(await page.locator("#touchDeckControls").isVisible());
+                    await input("forward",true);await wait(()=>allInOne.doomInputMask&1);
+                    // PULSE and HOME lifecycle tests below must release this held button.
                     await wait(n => allInOne.guestFrames > n, beforeInput);
                     console.log("PASS DOOM real guest controls and frames");
                 }
                 const prePulse = await sameCore();
                 await pulseGuest(id, executed.has(id));
+                if(id==="DOOM"&&executed.has(id)){
+                    assert.equal(await page.evaluate(()=>allInOne.doomInputMask),0,"no held DOOM input after PULSE");
+                    assert.ok(await page.locator("#touchDeckControls").isVisible());
+                } else if(executed.has(id)){
+                    assert.ok(await page.locator("#touchDeckControls").isVisible());
+                    assert.equal(await page.evaluate(()=>allInOne.guestInputMask),0,"PULSE releases game controller");
+                } else assert.ok(await page.locator("#touchDeck").isHidden(),"deck only available after engine loaded");
                 if (executed.has(id)) {
                     const resumed = await sameCore();
                     assert.equal(resumed.engineCount, prePulse.engineCount, `${id} restarted instead of resumed`);

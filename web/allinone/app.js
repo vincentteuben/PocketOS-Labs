@@ -15,9 +15,96 @@
     }
     let core=null,w=1280,h=720,epoch=0,image=null,rgba=null,last=-1,booting=false,foreground=0;
     let ctx=null,speaker=null,mic=null,micNode=null,micSink=null,micSource=null;
-    let guestPointer=0, guestCapacity=0, pendingFileId=0;
+    let guestPointer=0, guestCapacity=0;
+    const gameFiles=new AllInOneClassic.FileSelection();
     let selectedActive="", nativeFrames=0;
     const revisions=new Map();
+    const deck=new PocketOSTouchDeck.State(), deckButtons=[];
+    let deckProfile="", fpsFrames=0, fpsTime=0;
+    let deckVisible=true, deckImmersive=false, deckState=PocketOSTouchDeck.zero();
+    try{deckVisible=localStorage.getItem(Store+"touch-deck")!=="off";}catch(_){}
+    function deckShowMenu(show) {
+        $("deckMenu").hidden=!show;$("deckMore").setAttribute("aria-expanded",String(show));
+    }
+    function deckReset() {
+        deck.clear();deckButtons.forEach(b=>b.classList.remove("pressed"));deckState=PocketOSTouchDeck.zero();
+        core?._allinone_gamepad(0,0,0,0,0,0,0,0);for(const guest of guests.values())guest.gamepad?.(0);
+    }
+    function currentDeck() {
+        if(!isBooted()||document.hidden||pulse()||!core._allinone_game_ready())return "";
+        if(foreground)return guests.has(foreground)&&!guests.get(foreground).failed?.()?names[foreground]:"";
+        return ["YUANA","CASIBARI","GRAVITOM"].includes(active())?active():"";
+    }
+    function bindDeckButton(b) {
+        b.addEventListener("pointerdown",e=>{
+            if(!deckProfile||!deckVisible||e.button>0)return;
+            e.preventDefault();wakeAudio();try{b.setPointerCapture(e.pointerId);}catch(_){}
+            deck.down(e.pointerId,b.dataset.pad,performance.now());deckUpdate(performance.now());
+        });
+        for(const name of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(name,e=>{
+            const contact=deck.contacts.get(e.pointerId);
+            if(name==="lostpointercapture"&&contact?.until!==Infinity)return;
+            deck.up(e.pointerId,performance.now(),name!=="pointerup");deckUpdate(performance.now());
+        });
+    }
+    function layoutDeck(profile) {
+        deckReset();deckShowMenu(false);deckProfile=profile;
+        $("touchDeck").dataset.profile=profile;
+        const spec=PocketOSTouchDeck.profiles[profile];
+        for(const [selector,entries] of [[".deck-move",spec?.move],[".deck-actions",spec?.actions]]){
+            const parent=document.querySelector(selector);parent.replaceChildren();
+            if(selector===".deck-move")parent.style.setProperty("--deck-columns",spec?.columns||3);
+            for(const [action,label,name,primary] of entries||[]){
+                const b=document.createElement(action?"button":"span");
+                if(action){b.dataset.pad=action;b.textContent=label;b.setAttribute("aria-label",name);if(primary)b.classList.add("primary");bindDeckButton(b);}
+                parent.append(b);
+            }
+        }
+        deckButtons.splice(0,deckButtons.length,...document.querySelectorAll("[data-pad]"));
+        $("stkQuality").hidden=profile!=="STK";
+        if(profile==="STK"){
+            $("quality").value=String(guests.get(4).quality());
+            fpsTime=performance.now();fpsFrames=guests.get(4).frames;
+        }
+    }
+    function deckPresentation() {
+        const profile=currentDeck();
+        if(profile!==deckProfile)layoutDeck(profile);
+        $("touchDeck").hidden=!profile;
+        $("touchDeckControls").hidden=!deckVisible;
+        $("deckToggle").textContent=deckVisible?"Touch on":"Touch off";
+        $("deckToggle").setAttribute("aria-pressed",String(deckVisible));
+        document.body.classList.toggle("deck-immersive",!!profile&&deckImmersive);
+        $("deckFullscreen").textContent=deckImmersive?"Exit fullscreen":"Fullscreen";
+        if(core)$("touchDeck").dataset.theme=core._allinone_theme_dark()?"dark":"light";
+    }
+    function deckUpdate(now) {
+        if(!deckProfile||$("touchDeck").hidden)return;
+        let physical=null;
+        if(document.hasFocus())try{physical=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected&&p.mapping==="standard");}catch(_){}
+        const state=deck.sample(now,PocketOSTouchDeck.physical(physical));deckState=state;
+        for(const b of deckButtons)b.classList.toggle("pressed",deck.held(b.dataset.pad));
+        core._allinone_gamepad(deckVisible||physical?1:0,state.buttons,state.left_x,state.left_y,state.right_x,state.right_y,state.left_trigger,state.right_trigger);
+        guests.get(foreground)?.gamepad?.(core._allinone_guest_mask());
+        if(deckProfile==="STK"&&now-fpsTime>=500){
+            const frames=guests.get(4).frames;
+            $("stkFps").textContent=((frames-fpsFrames)*1000/(now-fpsTime)).toFixed(1)+" FPS";
+            fpsFrames=frames;fpsTime=now;
+        }
+    }
+    $("quality").onchange=()=>{
+        if(deckProfile==="STK")guests.get(4).quality(Number($("quality").value));
+        guests.get(4)?.canvas?.focus({preventScroll:true});
+    };
+    $("deckToggle").onclick=()=>{
+        deckVisible=!deckVisible;deckReset();deckPresentation();
+        try{localStorage.setItem(Store+"touch-deck",deckVisible?"on":"off");}catch(_){}
+    };
+    $("deckMore").onclick=()=>deckShowMenu($("deckMenu").hidden);
+    $("deckHome").onclick=()=>{deckShowMenu(false);home();};
+    $("deckPulse").onclick=()=>{deckShowMenu(false);togglePulse();};
+    $("deckFullscreen").onclick=()=>{$("fullscreen").click();deckShowMenu(false);};
+    document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&deckImmersive){deckImmersive=false;deckPresentation();}});
     const say=message=>{$("status").textContent=message;};
     const str=ptr=>ptr?core.UTF8ToString(ptr):"";
     const active=()=>core?str(core._allinone_active()):"";
@@ -115,13 +202,19 @@
     function release() {
         const guest=guests.get(foreground);
         for(const code of held)guest?.key(code,false);
-        held.clear();fingers.clear();core?._allinone_cancel();
+        held.clear();fingers.clear();deckReset();core?._allinone_cancel();
     }
-    function home() {if(!isBooted())return;release();stopGuest();core._allinone_home();}
-    function togglePulse() {if(!isBooted())return;release();stopGuest();core._allinone_pulse();}
+    function home() {if(!isBooted())return;gameFiles.cancel();release();stopGuest();core._allinone_home();}
+    function togglePulse() {if(!isBooted())return;gameFiles.cancel();release();stopGuest();core._allinone_pulse();}
     $("home").onclick=()=>{wakeAudio();home();};
     $("pulse").onclick=()=>{wakeAudio();togglePulse();};
     $("fullscreen").onclick=async()=>{
+        if(currentDeck()){
+            deckImmersive=!deckImmersive;deckPresentation();
+            try{if(deckImmersive&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
+                else if(!deckImmersive&&document.fullscreenElement)await document.exitFullscreen();}catch(_){}
+            return;
+        }
         try {
             if(document.fullscreenElement)await document.exitFullscreen();
             else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
@@ -176,14 +269,22 @@
     const nav={ArrowLeft:8,ArrowRight:9,ArrowUp:10,ArrowDown:11,Enter:12,Space:12,PageDown:13,PageUp:14,Escape:15};
     const edit={Backspace:256,Enter:257,Escape:258,ArrowLeft:259,ArrowRight:260};
     function key(e,down) {
-        if(!isBooted()||e.metaKey||e.altKey||e.target instanceof HTMLInputElement)return;
+        if(!isBooted()||e.metaKey||e.altKey||(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement))return;
         // Guest SDL receives trusted keyboard events when active. Buttons
         // below use synthetic SDL events, not a second app launcher.
         if(e.code==="F1"||e.code==="Home"){e.preventDefault();e.stopImmediatePropagation();if(down)home();return;}
         if(e.code==="F10"){e.preventDefault();if(down)$("fullscreen").click();return;}
         if(e.code==="F2"){e.preventDefault();e.stopImmediatePropagation();if(down)togglePulse();return;}
         const guest=guests.get(foreground);
-        if(guest?.canvas) return;
+        if(guest?.canvas){
+            if(!e.isTrusted)return; // translated SDL events must not recurse
+            if(guest.acceptsKey(e.code)){
+                e.preventDefault();e.stopImmediatePropagation();
+                if(down)held.add(e.code);else held.delete(e.code);
+                guest.key(e.code,down);
+            }
+            return;
+        }
         if(guest){e.preventDefault();e.stopImmediatePropagation();guest.key(e.code,down);return;}
         if(e.ctrlKey)return;
         if(down)wakeAudio();
@@ -227,49 +328,45 @@
 
     // All four heavyweight game modules are demand-loaded. The sole Core
     // descriptor is the lifecycle authority and receives their RGB565 pixels.
-    function controls(id) {
-        const bar=$("guestControls");bar.replaceChildren();
-        const buttons=id===4?[["◀","ArrowLeft"],["▶","ArrowRight"],["Accelerate","ArrowUp"],["Brake","ArrowDown"]]
-            :id===3?[]:[["▲","ArrowUp"],["◀","ArrowLeft"],["▼","ArrowDown"],["▶","ArrowRight"],
-                ["Fire","Space"],["Use","KeyE"],["OK","Enter"],["Menu","Escape"]];
-        for(const [label,code] of buttons) {
-            const button=document.createElement("button");button.textContent=label;
-            button.addEventListener("pointerdown",e=>{
-                e.preventDefault();wakeAudio();if(foreground!==id)return;
-                button.setPointerCapture(e.pointerId);held.add(code);guests.get(id)?.key(code,true);
-            });
-            for(const name of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(name,()=>{
-                held.delete(code);guests.get(id)?.key(code,false);
-            });
-            bar.append(button);
-        }
-        bar.hidden=!buttons.length||!guests.has(id);
-    }
+    function controls() { $("guestControls").hidden=true;deckPresentation(); }
     function pauseActive() {guests.get(foreground)?.pause();}
     function stopGuest() {
         if(!foreground)return;
         const e=guests.get(foreground);
+        deckReset();deckShowMenu(false);
         e?.pause();
         if(e?.canvas){e.canvas.hidden=true;e.canvas.id="engine-"+foreground;}
-        foreground=0;
+        foreground=0;deckPresentation();
         $("guestPanel").hidden=true;$("guestControls").hidden=true;
         $("topEdge").hidden=$("bottomEdge").hidden=true;
         release();
     }
     function showFile(id,message) {
-        if(foreground!==id)return;
+        gameFiles.request(id,message);
+        if(foreground!==id||document.hidden)return;
         $("guestPanel").hidden=false;$("gamePicker").hidden=false;$("guestRetry").hidden=true;
         $("guestPrompt").textContent=message;
-        pendingFileId=id;
-        $("gameFile").accept=id===1?".wad,application/octet-stream":".zip,application/zip";
-        $("gameFile").value="";
+        gameFiles.open(id);
+        // WADs often have an unknown MIME type in iPad Files. Validate
+        // bytes in readDoom instead of disabling legitimate file choices.
+        if(id===1)$("gameFile").removeAttribute("accept");
+        else $("gameFile").accept=".zip,application/zip";
+        $("gamePickerLabel").textContent=id===1?"Choose DOOM.WAD / DOOM1.WAD":"Choose 1wolf14.zip";
         statusGuest(id,message);
     }
     function showError(id,error) {
+        if(id<=2){showFile(id,error.message||String(error));return;}
         if(foreground!==id)return;
         statusGuest(id,error.message||String(error));
-        $("guestPanel").hidden=false;$("gamePicker").hidden=id>2;$("guestRetry").hidden=id<=2;
-        if(id<=2)pendingFileId=id;
+        $("guestPanel").hidden=false;$("gamePicker").hidden=true;$("guestRetry").hidden=false;
+    }
+    function loadSelectedFile(id) {
+        if(foreground!==id||document.hidden||lifetime.has(id)||!gameFiles.has(id))return false;
+        const previous=guests.get(id);
+        if(previous){previous.pause();guests.delete(id);}
+        const file=gameFiles.take(id);
+        void loadGuest(id,file);
+        return true;
     }
     async function loadGuest(id,file=null) {
         if(lifetime.has(id))return lifetime.get(id);
@@ -295,7 +392,7 @@
                 canvas?.remove();
                 if(id<=2&&!file){showFile(id,id===1?"Choose your authorized local DOOM IWAD.":"Choose your local 1wolf14.zip to start Wolfenstein.");}
                 else showError(id,error);
-            }finally{lifetime.delete(id);}
+            }finally{lifetime.delete(id);loadSelectedFile(id);}
         })();
         lifetime.set(id,task);
         return task;
@@ -315,14 +412,21 @@
         stopGuest();if(!id||document.hidden)return;
         foreground=id;
         $("topEdge").hidden=$("bottomEdge").hidden=false;
-        if(guests.has(id)){resumeGuest(id);return;}
         if(lifetime.has(id)){$("guestPanel").hidden=false;return;}
+        if(loadSelectedFile(id))return;
+        if(guests.has(id)){resumeGuest(id);return;}
+        const prompt=gameFiles.message(id);
+        if(prompt){showFile(id,prompt);return;}
         $("guestPanel").hidden=false;$("gamePicker").hidden=true;
         void loadGuest(id);
     }
     $("gameFile").onchange=()=>{
-        const file=$("gameFile").files[0],id=pendingFileId;
-        if(file&&foreground===id){wakeAudio();void loadGuest(id,file);}
+        // The Core still owns DOOM while iPad Files temporarily hides Safari.
+        // Capture first, even with no visible foreground, and start once active.
+        const input=$("gameFile"),file=input.files[0];
+        input.value=""; // also allow choosing the exact same file after an error
+        const id=gameFiles.capture(file,core?core._allinone_external_id():0);
+        if(id){wakeAudio();loadSelectedFile(id);}
     };
     $("guestRetry").onclick=()=>{if(foreground&&!guests.has(foreground))void loadGuest(foreground);};
     function pushFrame(id,engine) {
@@ -473,6 +577,8 @@
         try {
             const wanted=document.hidden?0:core._allinone_external_id();
             if(wanted!==foreground)enterGuest(wanted);
+            if(currentDeck()!==deckProfile||$("touchDeck").dataset.theme!==(core._allinone_theme_dark()?"dark":"light"))deckPresentation();
+            deckUpdate(now);
             const e=guests.get(foreground);
             if(e&&!document.hidden){
                 e.volume?.(core._allinone_volume());
@@ -514,6 +620,7 @@
             return !foreground?"inactive":guests.get(foreground)?.failed?.()?"failed":guests.has(foreground)?"active":lifetime.has(foreground)?"loading":"needs-file-or-retry";
         },
         get guestFrames(){return guests.get(foreground)?.frames||0;},
+        get gamepad(){return {...deckState};},get doomInputMask(){return guests.get(1)?.inputMask||0;},get guestInputMask(){return guests.get(foreground)?.inputMask||0;},
         get guestCopiedFrameCounts(){return Object.fromEntries([...copied]);},
         get guestFrameCounts(){return Object.fromEntries([...guests].flatMap(([id,e])=>[[id,e.frames||0],[names[id],e.frames||0]]));},
         get width(){return w;},get height(){return h;},get pulse(){return pulse();},
@@ -541,3 +648,4 @@
         finally{booting=false;}
     };
 })();
+
