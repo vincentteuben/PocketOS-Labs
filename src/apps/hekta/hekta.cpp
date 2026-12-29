@@ -223,9 +223,13 @@ void dimension_lines( PocketOSAppContext& c, Box b ) {
 }
 
 void init( PocketOSAppContext& c ) {
+#ifdef POCKETOS_LABS_ALLINONE
+    (void)c; // Honor the shared Silk theme, including on first launch.
+#else
     static bool first=true;
     if ( first && !c.service_bool("THEME","dark") ) c.service_set_bool("THEME","toggle",true);
     first=false;
+#endif
 }
 
 void update( PocketOSAppContext& c ) {

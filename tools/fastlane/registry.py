@@ -65,6 +65,23 @@ APPS = {
         ("neverball", "neverball-fenix"),
         ("neverball/index.html", "neverball/neverball.wasm", "neverball-fenix/index.html", "neverball-fenix/neverball.wasm"),
         (("neverball/", "Neverball"), ("neverball-fenix/", "Neverball · FENIX"))),
+    # Native app source is genuinely shared with the single-Core integration.
+    # Their standalone frontends and game-engine release jobs remain independent.
+    "allinone": App(
+        PIN+("src/allinone/*", "src/allinone_engines/*", "tools/allinone_engines/*",
+             "tools/build_allinone.py", "web/allinone/*", "tests/allinone/*",
+             "tests/allinone_engines/*", "src/runtime/boot_identity.h", "src/runtime/euid.h",
+             "src/apps/casibari/*", "src/apps/gravitom/*", "src/apps/hekta/*",
+             "src/apps/koper/*", "src/apps/riddim_live/*", "src/apps/yuana/*",
+             "examples/koper/*", "tools/riddim_bank.cjs", "web/riddim-native/pcm-direct.js",
+             "src/web/web_sound.c", "src/wolf/bridge.h", "src/wolf/engine_glue.cpp",
+             "src/wolf/sdl_shim.cpp", "src/wolf/unpack.cpp", "src/wolf/blast/*",
+             "tools/build_web.py", "tools/build_wolf.py", "web/audio.js", "licenses/GPL-2.0.txt"),
+        ("allinone",), ("allinone/index.html", "allinone/engine.js", "allinone/source.zip",
+            "allinone/CORE_PIN.txt", "allinone/pcm-direct.js",
+            "allinone/engines/doom.js", "allinone/engines/doom.wasm",
+            "allinone/engines/wolf.js", "allinone/engines/wolf.wasm",
+            "allinone/engines/classic-source.zip"), (("allinone/", "ALL IN ONE"),)),
     # These use the existing independent STK release workflows on main.
     # A sprint preview uses its isolated equivalent, never recompiles other apps.
     "stk-probe": App(

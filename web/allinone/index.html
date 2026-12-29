@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111318">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<title>PocketOS Labs · All in One</title>
+<script defer src="engine.js"></script>
+<script defer src="pcm-direct.js"></script>
+<script defer src="fenix.js"></script>
+<script defer src="cad-files.js"></script>
+<script defer src="doom_wolf.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><strong>PocketOS</strong><small>Labs · ALL IN ONE</small></div>
+  <button id="home" disabled>HOME</button>
+  <button id="pulse" disabled>PULSE</button>
+  <button id="audio" aria-pressed="false">Enable audio</button>
+  <button id="fullscreen">Fullscreen</button>
+</header>
+<main id="stage">
+  <canvas id="screen" width="1280" height="800" aria-label="PocketOS Silk framebuffer" tabindex="0"></canvas>
+  <div id="guests"></div>
+  <section id="setup">
+    <h1>PocketOS Labs</h1>
+    <p>One boot. One Silk Launcher.</p>
+    <button id="start">Boot PocketOS</button>
+  </section>
+  <section id="guestPanel" hidden>
+    <p id="guestPrompt"></p>
+    <label id="gamePicker" hidden>Choose game file<input id="gameFile" type="file"></label>
+    <button id="guestRetry" hidden>Retry</button>
+  </section>
+  <div id="topEdge" class="edge" hidden></div>
+  <div id="bottomEdge" class="edge" hidden></div>
+</main>
+<div id="guestControls" hidden></div>
+<footer>
+  <span id="status" role="status" aria-live="polite">Ready to boot.</span>
+  <div id="fileControls" hidden>
+    <button id="openFile">Open file</button><button id="saveFile">Save file</button>
+    <input id="projectFile" type="file" hidden>
+  </div>
+  <a id="licenses" href="source.html">Source &amp; licenses</a>
+</footer>
+</body>
+</html>

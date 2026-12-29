@@ -339,3 +339,17 @@ PCM placeholder SFX, and local high score. See [GRAVITOM](doc/GRAVITOM.md).
 
 `sh build.sh gravitom-fast` / `sh build.sh gravitom-native` /
 `sh build.sh gravitom-web`.
+
+## ALL IN ONE — integrated single-Core iPad target
+
+[Open ALL IN ONE](https://vincentteuben.github.io/PocketOS-Labs/allinone/) after
+verified Pages publication. Ten native Silk tiles share one unmodified pinned
+RC1 Core and boot identity. Six Labs apps link directly; DOOM/Wolf engine-only
+WASM and the existing silent Neverball/STK FENIX engines load on first use
+without booting another PocketOS. HOME/PULSE retain the guest session.
+Bring your authorized game data if the local verified classic-game cache is
+missing. Independent FAST LANE URLs are unchanged.
+
+`python3 tools/build_allinone.py test` runs native integration FAST.
+`python3 tools/fastlane/build.py allinone` is the full integration candidate
+gate with Emscripten and WebKit. See [ALL IN ONE](doc/ALL-IN-ONE.md).

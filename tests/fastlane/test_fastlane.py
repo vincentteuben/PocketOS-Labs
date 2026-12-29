@@ -25,11 +25,15 @@ class Paths(unittest.TestCase):
                          ("wolf","web/wolf/app.js"),("riddim","web/riddim/prototype.js"),
                          ("rizzista","src/apps/koper/editor.cpp"),
                          ("casibari","web/casibari/index.html"),("yuana","src/apps/yuana/game.cpp")):
-            self.assertEqual(affected([path]),[app])
+            self.assertEqual(affected([path]),[app,"allinone"] if path.startswith("src/apps/") else [app])
     def test_shared(self):
         self.assertIn("gravitom",affected(["src/apps/casibari/sound.h"]))
         self.assertEqual(affected(["tests/arcade_web_test.cjs"]),["casibari","yuana"])
         self.assertEqual(affected(["doc/FAST-LANE.md","AGENTS.md","tools/fastlane/package.py"]),[])
+        self.assertEqual(affected(["web/allinone/app.js"]),["allinone"])
+        self.assertEqual(affected(["src/allinone/host.cpp"]),["allinone"])
+        self.assertEqual(affected(["src/apps/hekta/hekta.cpp"]),["hekta","allinone"])
+        self.assertEqual(affected(["web/hekta/app.js"]),["hekta"])
         self.assertIn("stk-race",affected(["tools/supertuxkart/driver/CFenixDriver.cpp"]))
     def test_slug(self):
         self.assertEqual(preview_slug("sprint/gravitom"),"gravitom")
@@ -83,6 +87,15 @@ class Packaging(unittest.TestCase):
         self.assertEqual(before["wolf/index.html"],after["wolf/index.html"])
         self.assertEqual(before["supertuxkart-fenix-race/index.html"],after["supertuxkart-fenix-race/index.html"])
         self.assertEqual(self.state["stable"]["gravitom"]["sha"],SHA)
+    def test_allinone_preserves_independent_apps(self):
+        before=inventory(self.site)
+        c=self.candidate("allinone")
+        self.assertEqual(overlay(self.site,c,"allinone",SHA,"main",1,self.state),"allinone/")
+        write_state(self.site,self.state)
+        after=inventory(self.site)
+        allowed_changes(before,after,[("allinone","main")])
+        self.assertTrue(all(before[path]==after[path] for path in before if path!="index.html"))
+        self.assertIn('href="allinone/"',(self.site/"index.html").read_text())
     def test_two_independent_previews(self):
         before=inventory(self.site)
         for app,branch in (("gravitom","sprint/physics"),("hekta","sprint/design")):

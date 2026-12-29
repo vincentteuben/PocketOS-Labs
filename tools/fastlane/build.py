@@ -101,6 +101,29 @@ def build(app, dest):
         for webkit in (False,True):node("tests/neverball/fenix_browser.cjs",webkit)
         copy("build/web/neverball",dest/"neverball")
         copy("build/web/neverball-fenix",dest/"neverball-fenix")
+    elif app=="allinone":
+        run("python3","tools/build_allinone.py","test")
+        for script in ("app.js","fenix.js","cad-files.js","doom_wolf.js"):
+            run("node","--check","web/allinone/"+script)
+        node("tests/allinone_engines/classic.cjs")
+        node("tests/allinone/cad_files.cjs")
+        run("python3","tools/build_allinone.py","web")
+        run("python3","tools/allinone_engines/build.py","--output","build/allinone/web/engines")
+        run("node","tests/allinone_engines/wasm.cjs",env={"BROWSER":"node"})
+        node("tests/allinone_engines/wasm.cjs",True)
+        # Licensed already-published silent FENIX ports, not a second Core.
+        # The maintainer-supplied IWAD is test-only; no game data is shipped here.
+        run("python3","tools/allinone_engines/stage_fenix.py")
+        run("node","tests/allinone/browser.cjs",env={
+            "BROWSER":"webkit",
+            "ALLINONE_DOOM_WAD":str(ROOT/"assets/doom-shareware/DOOM1.WAD"),
+            "ALLINONE_REQUIRE_GUESTS":"DOOM,NEVERBALL,STK"})
+        # The independent Wolf engine build and local ZIP flow are covered;
+        # actual Wolf play requires the owner's archive on their device.
+        for path in (ROOT/"build/allinone/web").rglob("*"):
+            assert path.suffix.lower() not in {".wad",".wl1",".shr",".data",".exe",".ogg",".mp3"}
+            assert path.name.lower()!="1wolf14.zip"
+        copy("build/allinone/web",dest/"allinone")
     elif app=="stk-probe":
         run("sh","tools/supertuxkart/driver-fast.sh")
         run("sh","tools/supertuxkart/driver-fast.sh","wasm")
