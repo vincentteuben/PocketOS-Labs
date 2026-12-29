@@ -45,8 +45,8 @@ void connect( const Touch* touch, Keyboard* keyboard, const Gamepad* gamepad, Ou
 // before the app opens; what is left then is done at once.
 int prepare();
 // Or it has a picture of the whole yard: room for its rows from SHADES on, or null when it does not fit.
-uint16_t* take_yard( int high );
-int yard_differs(); // From a freshly painted one, in thousandths.
+// Its height and its layout have to be those of this arena.
+uint16_t* take_yard( int high, uint32_t layout );
 
 // The window is no longer looked at (rule P2).
 void pause();

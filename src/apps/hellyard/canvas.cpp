@@ -564,48 +564,46 @@ void Canvas::piece( const Arena&, const Rays& rays, Piece& p, const Solid& solid
 Canvas::Canvas() = default;
 Canvas::~Canvas() = default;
 
-void Canvas::make( const Arena& arena ) {
-    while ( more( arena ) < 100 ) {}
+void Canvas::make( const Arena& arena, bool with_sky ) {
+    while ( more( arena, with_sky ) < 100 ) {}
 }
 
-int Canvas::more( const Arena& arena ) {
+int Canvas::more( const Arena& arena, bool with_sky ) {
     if ( made() ) return 100;
     if ( !rays_ ) {
         begin( arena );
         return 0;
     }
-    if ( !painted_ && !given_ ) sky();
     if ( painted_ < pieces_.size() ) {
         const Order& o = orders_[painted_];
         piece( arena, *rays_, pieces_[painted_], arena.solids[o.solid], o.side );
         ++painted_;
         return int( painted_ * 98 / pieces_.size() );
     }
+    if ( with_sky ) sky();
     air( *rays_ );
     first_ = sheet_;
     rays_.reset();
     return 100;
 }
 
-uint16_t* Canvas::take( const Arena& arena, int high ) {
+uint16_t* Canvas::take( const Arena& arena, int high, uint32_t layout ) {
     if ( made() || painted_ ) return nullptr;
     if ( !rays_ ) begin( arena );
-    if ( high != int( sheet_.size() / WIDE ) ) return nullptr; // Of another arena.
-    painted_ = pieces_.size(), given_ = true;
+    if ( high != this->high() || layout != this->layout() ) return nullptr; // Of another arena.
+    painted_ = pieces_.size();
     // The paints stay as they are: the upper rows may not lose any colour.
     return sheet_.data() + size_t( SHADES ) * WIDE;
 }
 
-int Canvas::differs( const Arena& arena ) const {
-    Canvas fresh;
-    fresh.make( arena );
-    if ( fresh.first_.size() != first_.size() || first_.empty() ) return 1000;
-    double sum = 0;
-    for ( size_t i = 0; i < first_.size(); ++i ) {
-        const V3 a = unpack( first_[i] ), b = unpack( fresh.first_[i] );
-        sum += std::fabs( a.x - b.x ) + std::fabs( a.y - b.y ) + std::fabs( a.z - b.z );
+uint32_t Canvas::layout() const {
+    uint32_t sum = 2166136261u;
+    for ( const Piece& p : pieces_ ) {
+        for ( const V3& v : { p.corner, p.right, p.up } )
+            for ( const float f : { v.x, v.y, v.z } ) sum = ( sum ^ uint32_t( int32_t( std::lround( f * 1000 ) ) ) ) * 16777619u;
+        for ( const int n : { p.left, p.top, p.wide, p.high } ) sum = ( sum ^ uint32_t( n ) ) * 16777619u;
     }
-    return int( sum * 1000 / 3 / double( first_.size() ) );
+    return sum;
 }
 
 void Canvas::begin( const Arena& arena ) {

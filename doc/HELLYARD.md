@@ -52,12 +52,15 @@ The page is `build/hellyard/web/index.html`. It is one file and also works from 
 | `rules`, `arena` | The fight and the map, in whole numbers |
 | `link` | The same fight on two devices |
 | `rival` | The computer as a player: it gives hands, like everybody |
-| `shapes`, `canvas` | Figures, weapons and paint, all made in code |
+| `shapes`, `canvas` | Figures, weapons and paint, all made in code: what the game falls back on |
+| `pictures`, `pictures.bin` | Sky, refinery, weapons and heroes, made in Blender |
 | `painter`, `fire`, `view` | Light, smoke and the camera, drawn by FENIX |
 | `sound`, `sounds.bin` | Sounds, voices and music |
 | `hellyard` | The PocketOS app: menus, hands and the words over the picture |
 
 `src/hellyard_host` is a PocketOS device made of memory, and `web/hellyard` the page around it.
+`web/hellyard/yard.webp` is the yard with its light, also made in Blender; the page gives it to the game.
+[tools/blender](../tools/blender/README.md) tells how these pictures are made.
 
 The music, the voices and the sound effects were made with AI (ElevenLabs).
 `tools/pack_hellyard_sounds.py` packs them.

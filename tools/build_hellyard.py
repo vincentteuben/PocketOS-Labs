@@ -38,19 +38,23 @@ def coverage(output):
     print(f"Contract: {len(rules)} of {len(rules)} rules have a passed test")
 
 
-def bank():
-    """The sounds as C++: numbers of eight bytes, which every compiler reads quickly."""
-    data = (APP / "sounds.bin").read_bytes()
+def bank(file, name):
+    """A file as C++: numbers of eight bytes, which every compiler reads quickly."""
+    data = (APP / file).read_bytes()
     data += bytes(-len(data) % 8)
     numbers = struct.unpack(f"<{len(data) // 8}Q", data)
     lines = [",".join(hex(n) + "u" for n in numbers[i:i + 8]) for i in range(0, len(numbers), 8)]
-    text = ("// Made from sounds.bin by tools/build_hellyard.py.\n#include <cstddef>\n#include <cstdint>\nnamespace hellyard {\n"
-            "extern const uint64_t SOUND_BANK[];\nextern const size_t SOUND_BANK_BYTES;\nconst uint64_t SOUND_BANK[] = {\n" + ",\n".join(lines) +
-            f"}};\nconst size_t SOUND_BANK_BYTES = {(APP / 'sounds.bin').stat().st_size};\n}}\n")
-    path = BUILD / "sound_bank.cpp"
+    text = (f"// Made from {file} by tools/build_hellyard.py.\n#include <cstddef>\n#include <cstdint>\nnamespace hellyard {{\n"
+            f"extern const uint64_t {name}[];\nextern const size_t {name}_BYTES;\nconst uint64_t {name}[] = {{\n" + ",\n".join(lines) +
+            f"}};\nconst size_t {name}_BYTES = {(APP / file).stat().st_size};\n}}\n")
+    path = BUILD / (name.lower() + ".cpp")
     if not path.exists() or path.read_text(encoding="utf-8") != text:
         path.write_text(text, encoding="utf-8")
     return path
+
+
+def banks():
+    return [bank("sounds.bin", "SOUND_BANK"), bank("pictures.bin", "PICTURE_BANK")]
 
 
 def design(compiler, drawing):
@@ -67,7 +71,7 @@ def test(core, compiler, sanitize):
     extra = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if sanitize else []
     flags = ["-std=c++17", "-O2", *extra, "-I", HOST, "-isystem", core]
     names = ("rules_test", "drawings_test", "link_test", "view_test", "app_test")
-    own = [*sorted(APP.glob("*.cpp")), bank(), HOST / "host.cpp", *(TESTS / (n + ".cpp") for n in names)]
+    own = [*sorted(APP.glob("*.cpp")), *banks(), HOST / "host.cpp", *(TESTS / (n + ".cpp") for n in names)]
     objects = compile_all(compiler, flags, core_sources(core) + own, BUILD / ("sanitize" if sanitize else "native"), core)
     shared = [o for o in objects if not o.name.startswith(names)]
     programs = {}
@@ -93,7 +97,7 @@ def test(core, compiler, sanitize):
 def web(core):
     compiler = shutil.which("em++") or "em++"
     flags = ["-std=c++17", "-O3", "-I", HOST, "-isystem", core]
-    sources = core_sources(core) + sorted(APP.glob("*.cpp")) + [bank(), HOST / "host.cpp", HOST / "browser.cpp"]
+    sources = core_sources(core) + sorted(APP.glob("*.cpp")) + [*banks(), HOST / "host.cpp", HOST / "browser.cpp"]
     objects = compile_all(compiler, flags, sources, BUILD / "web-objects", core)
     engine = BUILD / "engine.js"
     # The list of objects is too long for one command on some systems.

@@ -10,6 +10,7 @@
 
 // Includes
 #include "graphics/fenix/fenix3d.h"
+#include "pictures.h"
 #include "shapes.h"
 
 namespace hellyard {
@@ -18,10 +19,14 @@ class Painter {
 public:
     // The eye looks along its `ahead`; `zoom` is the height of the picture for a thing as far as it is high.
     void begin( uint16_t* pixels, float* depth, int w, int h, const Frame& eye, float zoom, const Canvas& canvas );
-    void sky();
+    void sky(); // As the canvas has it.
+    void sky( const Picture& picture ); // The same part of the world, from a picture.
+    void behind( const Skin& skin, const Picture& picture ); // Behind all that comes later, like the sky.
     void arena();
     struct Shade { Canvas::Light light{ 1, { .5f, .5f, .5f } }; float more = 0; }; // More makes it glow.
     void put( const Mesh& mesh, const Frame& at, const Shade& shade, float size = 1 );
+    // With `form` the side to the sun is lighter: for what turns around in it.
+    void put( const Skin& skin, const Picture& picture, const Frame& at, const Shade& shade, float size = 1, bool form = false );
     void flush();
 
     bool sees( V3 middle, float reach ) const;
@@ -34,11 +39,15 @@ public:
 private:
     struct Point { V3 at; float u, v; };
     void polygon( const Point* points, int count, uint32_t light );
+    void dome( float first_row, float rows, float all_rows );
+    void use( const uint16_t* colours, int wide, int high ); // Where the next triangles find their colours.
+    void use_canvas() { use( canvas_->sheet(), Canvas::WIDE, canvas_->high() ); }
 
     fenix::surface_t surface_{};
     fenix::config_t config_;
     float* depth_ = nullptr;
     const Canvas* canvas_ = nullptr;
+    fenix::texture_t colours_{};
     Frame eye_;
     float focal_ = 1, half_w_ = 0, half_h_ = 0;
     std::vector<fenix::prepared_face_t> waiting_;

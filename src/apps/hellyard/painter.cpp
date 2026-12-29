@@ -13,6 +13,7 @@ constexpr size_t MOST_WAITING = 4096;
 void Painter::begin( uint16_t* pixels, float* depth, int w, int h, const Frame& eye, float zoom, const Canvas& canvas ) {
     surface_ = { pixels, size_t( w ) * size_t( h ), w, h, w };
     depth_ = depth, canvas_ = &canvas, eye_ = eye;
+    colours_ = { canvas.sheet(), size_t( Canvas::WIDE ) * size_t( canvas.high() ), Canvas::WIDE, canvas.high() };
     half_w_ = float( w ) * .5f, half_h_ = float( h ) * .5f;
     focal_ = float( h ) * zoom;
     config_ = {};
@@ -26,10 +27,15 @@ void Painter::begin( uint16_t* pixels, float* depth, int w, int h, const Frame& 
 void Painter::flush() {
     if ( !count_ ) return;
     const fenix::prepared_model_t model{ waiting_.data(), waiting_.size(), count_, surface_.width, surface_.height };
-    const fenix::texture_t sheet{ canvas_->sheet(), size_t( Canvas::WIDE ) * size_t( canvas_->high() ), Canvas::WIDE, canvas_->high() };
-    fenix::fenix3d_render_prepared( config_, surface_, model, &sheet, deep_ ? depth_ : nullptr, deep_ ? size_t( surface_.width ) * size_t( surface_.height ) : 0 );
+    fenix::fenix3d_render_prepared( config_, surface_, model, &colours_, deep_ ? depth_ : nullptr, deep_ ? size_t( surface_.width ) * size_t( surface_.height ) : 0 );
     drawn_ += count_;
     count_ = 0;
+}
+
+void Painter::use( const uint16_t* colours, int wide, int high ) {
+    if ( colours_.data == colours ) return;
+    flush();
+    colours_ = { colours, size_t( wide ) * size_t( high ), wide, high };
 }
 
 bool Painter::find( V3 at, float& x, float& y, float& far ) const {
@@ -84,19 +90,43 @@ void Painter::polygon( const Point* in, int count, uint32_t light ) {
 }
 
 void Painter::sky() {
+    use_canvas();
+    dome( float( SHADES ), Canvas::SKY_HIGH, float( canvas_->high() - 1 ) );
+}
+
+void Painter::sky( const Picture& picture ) {
+    use( picture.pixels.data(), picture.wide, picture.high );
+    dome( 0, float( picture.high - 1 ), float( picture.high - 1 ) );
+}
+
+void Painter::behind( const Skin& skin, const Picture& picture ) {
+    use( picture.pixels.data(), picture.wide, picture.high );
     flush();
     deep_ = false;
-    constexpr int SIDES = 24, RINGS = 5;
-    const float bottom = float( canvas_->high() - 1 );
+    for ( const Skin::Face& f : skin.faces ) {
+        Point p[3];
+        int k = 0;
+        for ( const uint16_t i : { f.a, f.b, f.c } ) p[k++] = { eye_.in( skin.corners[i].at ), skin.corners[i].u, skin.corners[i].v };
+        polygon( p, 3, 65536 );
+    }
+    flush();
+    deep_ = true;
+}
+
+void Painter::dome( float first_row, float rows, float bottom ) {
+    flush();
+    deep_ = false;
+    // Upright walls around the eye, not a ball: on those a tower in the picture stays straight.
+    constexpr int SIDES = 32, RINGS = 8;
     // From high up you look over the wall, at the dark land below the sky.
     for ( int r = eye_.at.y > 5.5f ? -1 : 0; r < RINGS; ++r ) {
         const float low = r < 0 ? -1.4f : r ? mix( 0, Canvas::SKY_TOP, float( r - 0 ) / RINGS ) : Canvas::SKY_LOW, high = r < 0 ? Canvas::SKY_LOW : mix( 0, Canvas::SKY_TOP, float( r + 1 ) / RINGS );
-        const auto row = [&]( float up ) { return ( float( SHADES ) + hold( ( Canvas::SKY_TOP - up ) / ( Canvas::SKY_TOP - Canvas::SKY_LOW ), .002f, .998f ) * Canvas::SKY_HIGH ) / bottom; };
+        const auto row = [&]( float up ) { return ( first_row + hold( ( Canvas::SKY_TOP - up ) / ( Canvas::SKY_TOP - Canvas::SKY_LOW ), .002f, .998f ) * rows ) / bottom; };
         for ( int i = 0; i < SIDES; ++i ) {
             Point p[4];
             for ( int k = 0; k < 4; ++k ) {
                 const float side = float( i + ( k == 1 || k == 2 ) ) / SIDES, up = k > 1 ? high : low, t = side * 6.2831853f;
-                p[k] = { eye_.in( eye_.at + V3{ std::sin( t ) * std::cos( up ), std::sin( up ), std::cos( t ) * std::cos( up ) } * 100 ), hold( side, .0003f, .9997f ), row( up ) };
+                p[k] = { eye_.in( eye_.at + V3{ std::sin( t ), std::tan( up ), std::cos( t ) } * 30 ), hold( side, .0003f, .9997f ), row( up ) };
             }
             polygon( p, 4, 65536 );
         }
@@ -106,6 +136,7 @@ void Painter::sky() {
 }
 
 void Painter::arena() {
+    use_canvas();
     const auto& pieces = canvas_->pieces();
     order_.clear();
     for ( size_t i = 0; i < pieces.size(); ++i ) {
@@ -131,6 +162,7 @@ void Painter::arena() {
 
 void Painter::put( const Mesh& mesh, const Frame& at, const Shade& shade, float size ) {
     if ( mesh.faces.empty() || !sees( at.at, mesh.reach * size * std::max( size_of( at.up ), size_of( at.right ) ) ) ) return;
+    use_canvas();
     // Everything into the eyes of the player at once.
     const Frame turned{ eye_.in( at.at ), { dot( at.right, eye_.right ), dot( at.right, eye_.up ), dot( at.right, eye_.ahead ) }, { dot( at.up, eye_.right ), dot( at.up, eye_.up ), dot( at.up, eye_.ahead ) },
         { dot( at.ahead, eye_.right ), dot( at.ahead, eye_.up ), dot( at.ahead, eye_.ahead ) } };
@@ -181,6 +213,28 @@ void Painter::put( const Mesh& mesh, const Frame& at, const Shade& shade, float 
         out.points[0] = { { a->x, a->y, a->at.z }, { u, va } }, out.points[1] = { { b->x, b->y, b->at.z }, { u, vb } }, out.points[2] = { { c->x, c->y, c->at.z }, { u, vc } };
         out.count = 3, out.light = 65536;
         out.min_y = top, out.max_y = low;
+    }
+}
+
+// The light on it is in its picture already; the place where it is only makes all of it darker or lighter.
+void Painter::put( const Skin& skin, const Picture& picture, const Frame& at, const Shade& shade, float size, bool form ) {
+    if ( !sees( at.at, skin.reach * size * std::max( size_of( at.up ), size_of( at.right ) ) ) ) return;
+    use( picture.pixels.data(), picture.wide, picture.high );
+    const float rest = ( shade.light.rest.x * .4f + shade.light.rest.y * .45f + shade.light.rest.z * .15f ) * 1.25f + .1f;
+    const auto light = [&]( float above, float sunny ) { return uint32_t( hold( .22f + .95f * rest * above + .38f * shade.light.sun * sunny + shade.more ) * 65536 ); };
+    const uint32_t same = light( 1, 1 );
+    const V3 sun = to_sun();
+    if ( seen_.size() < skin.corners.size() ) seen_.resize( skin.corners.size() );
+    for ( size_t i = 0; i < skin.corners.size(); ++i ) seen_[i].at = eye_.in( at.out( skin.corners[i].at * size ) );
+    for ( const Skin::Face& f : skin.faces ) {
+        const Skin::Corner *c[3]{ &skin.corners[f.a], &skin.corners[f.b], &skin.corners[f.c] };
+        const Point p[3]{ { seen_[f.a].at, c[0]->u, c[0]->v }, { seen_[f.b].at, c[1]->u, c[1]->v }, { seen_[f.c].at, c[2]->u, c[2]->v } };
+        if ( dot( cross( p[1].at - p[0].at, p[2].at - p[0].at ), p[0].at ) >= 0 ) continue;
+        if ( f.glows || !form ) polygon( p, 3, f.glows ? 65536 : same );
+        else {
+            const V3 way = unit( at.turn( c[0]->normal + c[1]->normal + c[2]->normal ) );
+            polygon( p, 3, light( .92f + .22f * way.y, .45f + 1.35f * hold( dot( way, sun ) ) ) );
+        }
     }
 }
 

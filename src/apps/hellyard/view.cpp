@@ -13,10 +13,16 @@ constexpr V3 GRIP{ .2f, 1.27f, .22f }; // Where a hero holds his weapon.
 constexpr V3 GLOWS[2]{ { .4f, .9f, 2.4f }, { 2.4f, 1.1f, .3f } };
 }
 
-void View::make( const Arena& arena ) {
+void View::make( const Arena& arena, const void* pictures, size_t size ) {
     arena_ = &arena;
-    canvas_.make( arena );
+    if ( !read_ ) pictures_.read( static_cast<const uint8_t*>( pictures ), size ), read_ = true;
+    canvas_.make( arena, !pictures_.there() );
     shapes_.make();
+}
+
+int View::more( const Arena& arena ) {
+    if ( !read_ ) return pictures_.read( reinterpret_cast<const uint8_t*>( PICTURE_BANK ), PICTURE_BANK_BYTES ), read_ = true, 0;
+    return canvas_.more( arena, !pictures_.there() );
 }
 
 void View::start( const Fight& fight, int me ) {
@@ -39,9 +45,9 @@ Frame View::weapon_in_hand( const Fighter& f, const Body& b, float yaw, float pi
     return look( eye, yaw, pitch ).sized( SMALL ) * look( at, -.055f + sway * .006f, .035f + b.kick * ( b.shown == Rattler ? .006f : .16f ) - b.change * .7f, b.side * -.03f );
 }
 
-void View::loosen( const Mesh& mesh, const Frame& at, V3 speed, float lasts, float size, bool burns ) {
+void View::loosen( const Thing& thing, const Frame& at, V3 speed, float lasts, float size, bool burns ) {
     if ( loose_.size() >= 90 ) loose_.erase( loose_.begin() );
-    loose_.push_back( { &mesh, at, speed, unit( V3{ dice() - .5f, dice() - .5f, dice() - .5f } ), ( dice() - .5f ) * 26, 0, lasts, size, std::max( .02f, mesh.reach * size * .4f ), burns } );
+    loose_.push_back( { thing, at, speed, unit( V3{ dice() - .5f, dice() - .5f, dice() - .5f } ), ( dice() - .5f ) * 26, 0, lasts, size, std::max( .02f, thing.reach() * size * .4f ), burns } );
 }
 
 void View::blast( V3 at, int size ) {
@@ -117,16 +123,16 @@ void View::step( const Fight& fight, const Event* events, int count ) {
             break;
         case What::Out: {
             // His armour flies apart. Nothing more than that.
-            const Hero& h = shapes_.hero[e.who & 1];
+            using P = Pictures;
             const V3 push = to * ( 60 * .35f );
-            const Mesh* parts[]{ &h.head, &h.chest, &h.hips, &h.boot, &h.boot, &h.lower_arm, &h.lower_arm, &h.lower_leg, &h.lower_leg, &h.hand };
+            static constexpr P::HeroPart PARTS[]{ P::Head, P::Chest, P::Hips, P::Boot, P::Boot, P::LowerArm, P::LowerArm, P::LowerLeg, P::LowerLeg, P::Hand };
             static constexpr float HIGH[]{ 1.7f, 1.1f, .9f, .1f, .1f, 1.2f, 1.2f, .5f, .5f, 1.2f };
             for ( int k = 0; k < 10; ++k ) {
                 Frame place = look( at + V3{ ( dice() - .5f ) * .4f, HIGH[k], ( dice() - .5f ) * .4f }, yaw );
                 if ( k > 4 && k < 9 ) place.ahead = place.ahead * .4f;
-                loosen( *parts[k], place, push + V3{ ( dice() - .5f ) * 9, 3.5f + 5 * dice(), ( dice() - .5f ) * 9 }, 3 + dice(), 1, k < 3 );
+                loosen( part_of( e.who & 1, PARTS[k] ), place, push + V3{ ( dice() - .5f ) * 9, 3.5f + 5 * dice(), ( dice() - .5f ) * 9 }, 3 + dice(), 1, k < 3 );
             }
-            loosen( shapes_.weapon[f.weapon], look( at + V3{ 0, 1.2f, 0 }, yaw ), push + V3{ ( dice() - .5f ) * 5, 5, ( dice() - .5f ) * 5 }, 3.5f, 1 );
+            loosen( weapon_of( f.weapon ), look( at + V3{ 0, 1.2f, 0 }, yaw ), push + V3{ ( dice() - .5f ) * 5, 5, ( dice() - .5f ) * 5 }, 3.5f, 1 );
             for ( int k = 0; k < 4; ++k ) fire_.hit( at + V3{ 0, .5f + .3f * float( k ), 0 }, GLOWS[e.who & 1] );
             fire_.light( at + V3{ 0, 1, 0 }, GLOWS[e.who & 1] * 1.5f, 7, 20 );
             break;
@@ -154,7 +160,7 @@ void View::step( const Fight& fight, const Event* events, int count ) {
     for ( int i = 0; i < arena_->barrel_count; ++i )
         if ( fight.barrels[size_t( i )].fuse > 0 ) fire_.burn( metres( arena_->barrels[i] ) + V3{ 0, 1, 0 }, { 0, 2, 0 }, .3f );
     if ( int( time_ * 60 ) % 3 == 0 )
-        for ( const V3& at : shapes_.flares ) fire_.flare( at );
+        for ( const V3& at : shapes_.flares ) fire_.flare( at + V3{ 0, pictures_.there() ? 1.1f : 0, 0 } ); // Those of the picture have a mouth.
     // Pieces fall, turn and lie still.
     for ( Loose& l : loose_ ) {
         l.age += T;
@@ -179,9 +185,25 @@ void View::step( const Fight& fight, const Event* events, int count ) {
     fire_.step();
 }
 
-void View::limb( const Mesh& mesh, V3 from, V3 to, V3 up, const Painter::Shade& shade ) {
+View::Thing View::part_of( int who, Pictures::HeroPart part ) const {
+    if ( pictures_.there() ) return { pictures_.heroes[size_t( who )], size_t( part ), true };
+    static constexpr Mesh Hero::*PARTS[Pictures::HERO_PARTS]{ &Hero::hips, &Hero::chest, &Hero::head, &Hero::upper_arm, &Hero::lower_arm, &Hero::hand, &Hero::upper_leg, &Hero::lower_leg, &Hero::boot };
+    return shapes_.hero[who].*PARTS[part];
+}
+
+View::Thing View::weapon_of( int kind ) const {
+    if ( pictures_.there() ) return { pictures_.weapons[size_t( kind )], 0, false };
+    return shapes_.weapon[kind];
+}
+
+void View::put( const Thing& thing, const Frame& at, const Painter::Shade& shade, float size ) {
+    if ( thing.mesh ) return painter_.put( *thing.mesh, at, shade, size );
+    painter_.put( *thing.skin, size_of( at.at - painter_.eye().at ) > ( thing.form ? 2.6f : 1.6f ) ? thing.model->small : thing.model->sheet, at, shade, size, thing.form );
+}
+
+void View::limb( const Thing& thing, V3 from, V3 to, V3 up, const Painter::Shade& shade ) {
     const V3 way = to - from, ahead = unit( way ), right = unit( cross( up, ahead ) );
-    painter_.put( mesh, { from, right, cross( ahead, right ), way }, shade );
+    put( thing, { from, right, cross( ahead, right ), way }, shade );
 }
 
 // The knee or elbow between two ends.
@@ -196,10 +218,11 @@ static V3 joint( V3 a, V3& b, float first, float second, V3 bends ) {
 }
 
 void View::weapon( const Frame& at, int kind, const Body& body, const Painter::Shade& shade, float pumped, float size ) {
-    painter_.put( shapes_.weapon[kind], at, shade, size );
-    if ( kind == Hailstorm ) painter_.put( shapes_.pump, at * Frame{ { 0, 0, -.11f * pumped } }, shade, size );
-    if ( kind == Rattler ) painter_.put( shapes_.barrels, at * look( { 0, .03f, 0 }, 0, 0, body.spin ), shade, size );
-    if ( kind == Rocket && pumped <= 0 ) painter_.put( shapes_.warhead, at, shade, size );
+    const Frame moved = at * ( kind == Hailstorm ? Frame{ { 0, 0, -.11f * pumped } } : kind == Rattler ? look( { 0, .03f, 0 }, 0, 0, body.spin ) : Frame{} );
+    put( weapon_of( kind ), at, shade, size );
+    if ( kind == Bolt || ( kind == Rocket && pumped > 0 ) ) return;
+    if ( pictures_.there() ) put( { pictures_.weapons[size_t( kind )], 1, false }, moved, shade, size );
+    else put( kind == Hailstorm ? shapes_.pump : kind == Rattler ? shapes_.barrels : shapes_.warhead, moved, shade, size );
 }
 
 // How far the pump is back, or for the Rocket whether it is still empty.
@@ -214,7 +237,8 @@ void View::hero( const Fight& fight, int who ) {
     const Fighter& f = fight.fighters[size_t( who )];
     if ( f.out > 0 ) return;
     const Body& b = bodies_[who];
-    const Hero& h = shapes_.hero[who];
+    using P = Pictures;
+    const auto part = [&]( P::HeroPart one ) { return part_of( who, one ); };
     const V3 at = metres( f.at );
     if ( !painter_.sees( at + V3{ 0, 1, 0 }, 1.7f ) ) return;
     const float yaw = float( f.yaw ) * RADIANS, pitch = float( f.pitch ) * RADIANS;
@@ -227,9 +251,9 @@ void View::hero( const Fight& fight, int who ) {
     const Frame root = look( at, yaw );
     const Frame hips = root * look( { 0, .93f - low + bounce, 0 }, b.side * .35f, 0, b.side * -.06f );
     const Frame chest = root * look( { 0, 1.02f - low + bounce, b.ahead * .03f }, std::sin( b.stride ) * walk * .09f, -b.ahead * .13f + pitch * .22f, b.side * -.09f );
-    painter_.put( h.hips, hips, shade );
-    painter_.put( h.chest, chest, shade );
-    painter_.put( h.head, { chest.out( { 0, .665f, .015f } ), look( {}, yaw, pitch * .75f ).right, look( {}, yaw, pitch * .75f ).up, look( {}, yaw, pitch * .75f ).ahead }, shade );
+    put( part( P::Hips ), hips, shade );
+    put( part( P::Chest ), chest, shade );
+    put( part( P::Head ), { chest.out( { 0, .665f, .015f } ), look( {}, yaw, pitch * .75f ).right, look( {}, yaw, pitch * .75f ).up, look( {}, yaw, pitch * .75f ).ahead }, shade );
     // Legs: each foot goes round, half a turn after the other.
     const V3 stride_way = V3{ b.side, 0, b.ahead };
     for ( const float x : { -1.f, 1.f } ) {
@@ -239,9 +263,9 @@ void View::hero( const Fight& fight, int who ) {
         if ( air > 0 ) foot = { x * .15f, .3f + ( x > 0 ? .14f : 0 ), x > 0 ? .12f : -.16f };
         V3 end = root.out( foot );
         const V3 hip = hips.out( { x * .105f, 0, 0 } ), knee = joint( hip, end, .43f, .425f, root.ahead + root.right * ( x * .15f ) );
-        limb( h.upper_leg, hip, knee, root.ahead, shade );
-        limb( h.lower_leg, knee, end, root.ahead, shade );
-        painter_.put( h.boot, { end, root.right, look( {}, yaw, -hold( -std::sin( t ) ) * .5f * walk - air * .4f ).up, look( {}, yaw, -hold( -std::sin( t ) ) * .5f * walk - air * .4f ).ahead }, shade );
+        limb( part( P::UpperLeg ), hip, knee, root.ahead, shade );
+        limb( part( P::LowerLeg ), knee, end, root.ahead, shade );
+        put( part( P::Boot ), { end, root.right, look( {}, yaw, -hold( -std::sin( t ) ) * .5f * walk - air * .4f ).up, look( {}, yaw, -hold( -std::sin( t ) ) * .5f * walk - air * .4f ).ahead }, shade );
     }
     // The weapon, and his arms to it.
     const float pump = pumped( f, b.shown );
@@ -252,9 +276,9 @@ void View::hero( const Fight& fight, int who ) {
     for ( const float x : { -1.f, 1.f } ) {
         V3 end = x > 0 ? right : left;
         const V3 shoulder = chest.out( { x * .235f, .4f, 0 } ), elbow = joint( shoulder, end, .3f, .3f, root.right * ( x * .8f ) - V3{ 0, 1, 0 } - root.ahead * .3f );
-        limb( h.upper_arm, shoulder, elbow, root.up, shade );
-        limb( h.lower_arm, elbow, end, root.up, shade );
-        painter_.put( h.hand, { end, w.right, w.up, w.ahead }, shade );
+        limb( part( P::UpperArm ), shoulder, elbow, root.up, shade );
+        limb( part( P::LowerArm ), elbow, end, root.up, shade );
+        put( part( P::Hand ), { end, w.right, w.up, w.ahead }, shade );
     }
 }
 
@@ -299,22 +323,26 @@ void View::hand( const Fight& fight, float yaw, float pitch ) {
     shade.more = b.kick * ( b.shown == Rattler ? .12f : .2f );
     const float pump = pumped( f, b.shown );
     weapon( w, b.shown, b, shade, pump );
-    const Hero& h = shapes_.hero[me_];
     const V3 left = shapes_.left_hand[b.shown] + V3{ -.012f, 0, b.shown == Hailstorm ? -.11f * pump : 0 };
     const auto arm = [&]( V3 hand_at, V3 elbow ) {
-        painter_.put( h.hand, w * Frame{ hand_at }, shade, 1.05f );
+        put( part_of( me_, Pictures::Hand ), w * Frame{ hand_at }, shade, 1.05f );
         const V3 a = w.out( elbow ), c = w.out( hand_at );
         const V3 way = c - a, ahead = unit( way ), right = unit( cross( w.up, ahead ) );
-        painter_.put( h.lower_arm, { a, right * SMALL, cross( ahead, right ) * SMALL, way }, shade );
+        put( part_of( me_, Pictures::LowerArm ), { a, right * SMALL, cross( ahead, right ) * SMALL, way }, shade );
     };
     arm( left, left + V3{ -.17f, -.22f, -.22f } );
     arm( { .0f, -.05f, -.035f }, { .10f, -.24f, -.26f } );
 }
 
+void View::sky() {
+    if ( !pictures_.there() ) return painter_.sky();
+    painter_.sky( pictures_.sky );
+    painter_.behind( pictures_.works_shape, pictures_.works );
+}
+
 void View::scene( const Fight& fight, bool first_person ) {
     painter_.arena();
-    const Painter::Shade day{ { .9f, { .42f, .34f, .46f } }, 0 };
-    painter_.put( shapes_.works, {}, day );
+    if ( !pictures_.there() ) painter_.put( shapes_.works, {}, { { .9f, { .42f, .34f, .46f } }, 0 } );
     for ( const Lamp& l : lamps() ) {
         // Against the nearest wall, shining away from it.
         painter_.put( shapes_.fixture, look( l.at, std::atan2( -l.at.x, -l.at.z ) ), shade_at( l.at ) );
@@ -346,7 +374,7 @@ void View::scene( const Fight& fight, bool first_person ) {
     }
     for ( const Loose& l : loose_ ) {
         const float left = l.lasts - l.age;
-        painter_.put( *l.mesh, l.at, shade_at( l.at.at ), l.size * std::min( 1.f, left * 3 ) );
+        put( l.thing, l.at, shade_at( l.at.at ), l.size * std::min( 1.f, left * 3 ) );
     }
     for ( int i = 0; i < 2; ++i )
         if ( !first_person ) hero( fight, i );
@@ -363,7 +391,7 @@ void View::draw( uint16_t* pixels, int w, int h, const Fight& fight, uint16_t ya
     depth_.resize( size_t( w ) * size_t( h ) );
     pixels_ = pixels, w_ = w, h_ = h;
     painter_.begin( pixels, depth_.data(), w, h, eye, w > h ? .72f : .62f, canvas_ );
-    painter_.sky(); // It has no depth, so it goes before all else.
+    sky(); // It has no depth, so it goes before all else.
     if ( !out ) hand( fight, yaw, pitch );
     painter_.flush();
     scene( fight, true );
@@ -374,7 +402,7 @@ void View::draw( uint16_t* pixels, int w, int h, const Fight& fight, uint16_t ya
 void View::draw_from( uint16_t* pixels, int w, int h, const Fight& fight, const Frame& eye, float zoom ) {
     depth_.resize( size_t( w ) * size_t( h ) );
     painter_.begin( pixels, depth_.data(), w, h, eye, zoom, canvas_ );
-    painter_.sky();
+    sky();
     scene( fight, false );
     painter_.flush();
     fire_.draw( pixels, depth_.data(), w, h, painter_ );

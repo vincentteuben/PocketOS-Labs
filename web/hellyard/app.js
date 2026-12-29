@@ -48,12 +48,24 @@
     // The yard is painted while PocketOS starts. A slow device begins earlier, and shows how far it is.
     let done = 0;
     // Or almost at once: a picture of the painted yard comes along. Only its upper 64 rows are left out.
+    // Those are 32 squares, light or dark: together the number of the arena that it is a picture of.
     const PAINTS = 64;
+    let yardGiven = false;
+    const layoutOf = picture => {
+        const small = document.createElement("canvas");
+        small.width = 32, small.height = 1;
+        const brush = small.getContext("2d", { alpha: false });
+        for (let i = 0; i < 32; i++) brush.drawImage(picture, i * PAINTS + 24, 24, 16, 16, i, 0, 1, 1);
+        const colours = brush.getImageData(0, 0, 32, 1).data;
+        let number = 0;
+        for (let i = 0; i < 32; i++) if (colours[i * 4] > 127) number += 2 ** i;
+        return number;
+    };
     const readYard = async () => {
         const picture = document.getElementById("yard");
         try {
             await picture.decode();
-            const w = picture.naturalWidth, h = picture.naturalHeight, room = engine._hellyard_take_yard(h) >> 1;
+            const w = picture.naturalWidth, h = picture.naturalHeight, room = engine._hellyard_take_yard(h, layoutOf(picture)) >> 1;
             if (!room) return;
             const sheet = document.createElement("canvas"), rows = 256;
             sheet.width = w, sheet.height = rows;
@@ -64,6 +76,7 @@
                 const from = new Uint32Array(brush.getImageData(0, 0, w, high).data.buffer), out = engine.HEAPU16;
                 for (let i = 0; i < from.length; i++) out[to++] = from[i] << 8 & 0xf800 | from[i] >> 5 & 0x7e0 | from[i] >> 19 & 31;
             }
+            yardGiven = true;
         } catch (error) { console.warn("The yard is painted here:", error); }
         picture.remove();
     };
@@ -440,5 +453,5 @@
     requestAnimationFrame(frame);
 
     // For the browser test.
-    window.hellyard = { engine, get audio() { return audio; }, get speaker() { return speaker; }, get link() { return link; } };
+    window.hellyard = { engine, yardGiven, get audio() { return audio; }, get speaker() { return speaker; }, get link() { return link; } };
 })();

@@ -1133,8 +1133,7 @@ PocketOSApp descriptor() {
 
 void connect( const Touch* t, Keyboard* k, const Gamepad* g, Outside* o ) { touch = t, keyboard = k, gamepad = g, outside = o; }
 
-uint16_t* take_yard( int high ) { return view.take( refinery(), high ); }
-int yard_differs() { return view.sheet_differs( refinery() ); }
+uint16_t* take_yard( int high, uint32_t layout ) { return view.take( refinery(), high, layout ); }
 int prepare() { return view.more( refinery() ); }
 
 void pause() {

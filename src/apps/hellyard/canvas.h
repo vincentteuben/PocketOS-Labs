@@ -38,20 +38,21 @@ struct Piece {
 
 class Canvas {
 public:
-    static constexpr int WIDE = 2048, SKY_HIGH = 384, TEXELS = 22; // Texels in a metre.
+    static constexpr int WIDE = 2048, SKY_HIGH = 384, TEXELS = 32; // Texels in a metre.
     static constexpr float SKY_LOW = -.12f, SKY_TOP = 1.45f; // Radians.
 
     Canvas();
     ~Canvas();
 
-    // Paints everything; takes about a second.
-    void make( const Arena& arena );
+    // Paints everything; takes about a second. The sky only when nothing better is there.
+    void make( const Arena& arena, bool with_sky = true );
     // The same, one small piece for each call. Tells how much is done, of 100.
-    int more( const Arena& arena );
-    // Or somebody else has a picture of it, this high: where its rows from SHADES on go, or null.
-    uint16_t* take( const Arena& arena, int high );
-    // How much it differs from a freshly painted one, in thousandths.
-    int differs( const Arena& arena ) const;
+    int more( const Arena& arena, bool with_sky = true );
+    // Or somebody else has a picture of it, this high and with this layout: where its rows from SHADES on go,
+    // or null when it is of another arena.
+    uint16_t* take( const Arena& arena, int high, uint32_t layout );
+    // A number for where every piece lies, in the yard and on the sheet. Known once the painting has begun.
+    uint32_t layout() const;
     bool made() const { return !first_.empty(); }
 
     const uint16_t* sheet() const { return sheet_.data(); }
@@ -81,7 +82,6 @@ private:
     std::unique_ptr<Rays> rays_; // Only while painting.
     std::vector<Order> orders_;
     size_t painted_ = 0;
-    bool given_ = false;
     std::vector<Light> air_;
     bool dirty_ = false;
 };

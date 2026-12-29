@@ -13,10 +13,11 @@ namespace hellyard {
 
 class View {
 public:
-    void make( const Arena& arena ); // About a second, once.
-    uint16_t* take( const Arena& arena, int high ) { return canvas_.take( arena, high ); }
-    int sheet_differs( const Arena& arena ) const { return canvas_.differs( arena ); }
-    int more( const Arena& arena ) { return canvas_.more( arena ); } // A small part of make(), of 100.
+    // About a second, once. Without good pictures it paints its own (rule P8).
+    void make( const Arena& arena, const void* pictures = PICTURE_BANK, size_t size = PICTURE_BANK_BYTES );
+    const Pictures& pictures() const { return pictures_; }
+    uint16_t* take( const Arena& arena, int high, uint32_t layout ) { return canvas_.take( arena, high, layout ); }
+    int more( const Arena& arena ); // A small part of make(), of 100.
     bool made() const { return canvas_.made(); }
     void start( const Fight& fight, int me ); // A new fight: clean walls.
 
@@ -38,15 +39,29 @@ private:
         uint8_t shown = 0;
         V3 at, muzzle;
     };
-    struct Loose { const Mesh* mesh; Frame at; V3 speed, axis; float turn, age, lasts, size, reach; bool burns; };
+    // One thing to draw: as Blender made it, or as the game makes it itself.
+    struct Thing {
+        Thing( const Mesh& m ) : mesh( &m ) {}
+        Thing( const Pictures::Model& m, size_t part, bool turns ) : skin( &m.parts[part] ), model( &m ), form( turns ) {}
+        float reach() const { return mesh ? mesh->reach : skin->reach; }
+        const Mesh* mesh = nullptr;
+        const Skin* skin = nullptr;
+        const Pictures::Model* model = nullptr;
+        bool form = false; // It turns around in the light.
+    };
+    struct Loose { Thing thing; Frame at; V3 speed, axis; float turn, age, lasts, size, reach; bool burns; };
 
+    void sky(); // And the refinery behind the wall.
     void scene( const Fight& fight, bool first_person );
     void outline( const Fight& fight, int who ); // Draws him with a line of light around him.
     void hero( const Fight& fight, int who );
     void weapon( const Frame& at, int kind, const Body& body, const Painter::Shade& shade, float pumped, float size = 1 );
     void hand( const Fight& fight, float yaw, float pitch );
-    void limb( const Mesh& mesh, V3 from, V3 to, V3 up, const Painter::Shade& shade );
-    void loosen( const Mesh& mesh, const Frame& at, V3 speed, float lasts, float size, bool burns = false );
+    Thing part_of( int who, Pictures::HeroPart part ) const;
+    Thing weapon_of( int kind ) const;
+    void put( const Thing& thing, const Frame& at, const Painter::Shade& shade, float size = 1 );
+    void limb( const Thing& thing, V3 from, V3 to, V3 up, const Painter::Shade& shade );
+    void loosen( const Thing& thing, const Frame& at, V3 speed, float lasts, float size, bool burns = false );
     void blast( V3 at, int size );
     Painter::Shade shade_at( V3 at ) const;
     Frame weapon_in_hand( const Fighter& f, const Body& body, float yaw, float pitch ) const;
@@ -55,6 +70,8 @@ private:
     const Arena* arena_ = nullptr;
     Canvas canvas_;
     Shapes shapes_;
+    Pictures pictures_;
+    bool read_ = false; // The pictures, good or not.
     Painter painter_;
     Flames fire_;
     std::vector<float> depth_, before_;

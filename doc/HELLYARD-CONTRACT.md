@@ -83,6 +83,12 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 | P7 | Thumbs get help: who only points roughly at the other one, and never touches the fire button, wins from "easy". It can be turned off in the pause |
 | P8 | Without a mouse everything works too: arrows aim and get the help of P7, Enter shoots. A shot can not press a button of the menu after the fight |
 | P6 | Sound never goes over its maximum, and stops when the game does |
+| P9 | The pictures that Blender made (the sky, the refinery behind the wall, the weapons, the heroes) are checked before they are used. When something in them is missing or damaged, the game paints its own as before, and never breaks |
+| P10 | Those pictures are at most 1500 kB in the game, the one of the yard at most 1000 kB. A frame has fewer triangles than without them: over the whole yard at most three quarters, and nowhere two hundred more |
+| P11 | The refinery behind the wall is closed: nowhere a fighter can stand, high or low, does he look under it or past an end of it. The gas burns on its chimneys |
+| P12 | Each weapon of Blender is as long as the painted one: it ends where its shots leave, and the left hand holds something. What moves (the pump, the barrels, the warhead) lies where it moves |
+| P13 | The heroes of Blender are as big as the painted ones, part for part: who aims at what he sees hits what the rules know |
+| P14 | The picture of the yard tells for which arena it was made. For any other arena it is refused, and the game paints the yard itself |
 
 ## Not promised
 

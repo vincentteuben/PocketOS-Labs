@@ -52,8 +52,7 @@ async function main() {
         const page = await open(context);
         pages.push(page);
         await picture(page, "title");
-        const differs = await ask(page, "yard_differs");
-        check(differs < 40, `the picture of the yard is that of this arena: ${differs} thousandths of difference`);
+        check(await page.evaluate(() => hellyard.yardGiven), "the picture of the yard is that of this arena");
         await press(page, "Enter");
         await until(page, LEVEL);
         await press(page, "ArrowUp");

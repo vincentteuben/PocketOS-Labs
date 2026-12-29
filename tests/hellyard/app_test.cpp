@@ -417,7 +417,7 @@ int main( int count, char** given ) {
         // A browser paints the yard before the app opens.
         int parts = 0;
         while ( prepare() < 100 ) ++parts;
-        CHECK( parts > 100 && !take_yard( 1693 ) );
+        CHECK( parts > 100 && !take_yard( 1693, 0 ) );
         open();
         press( ENTER ), press( ENTER );
         CHECK( screen() == Screen::Fight );
