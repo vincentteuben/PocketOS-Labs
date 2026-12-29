@@ -5,6 +5,7 @@
 #include "../../src/hekta_host/host.h"
 #include "../../src/apps/hekta/hekta.h"
 #include "../../src/apps/hekta/studio.h"
+#include "../../src/apps/hekta/examples.h"
 #include <cassert>
 #include <cstdio>
 #include <fstream>
@@ -60,20 +61,29 @@ int main(int argc,char** argv) {
         tap(1138,486);assert(st::document().bodies.size()==1&&st::mode()==1);
         tap(1142,299);assert(st::document().bodies[0].finish==cad::Bevel);
         tap(1230,299);assert(st::document().bodies[0].finish==cad::Round);
-        tap(1075,644);assert(st::document().bodies[0].material==cad::Gold);
+        tap(1075,615);assert(st::document().bodies[0].material==cad::Gold);
         hekta_host::keyboard(true);ticks(100);tap(1138,205);assert(hekta_host::editing());
         hekta_host::key(256);ticks(80);hekta_host::key(256);ticks(80);
         hekta_host::key('3');ticks(80);hekta_host::key('5');ticks(80);hekta_host::key(257);ticks(150);
         assert(st::document().bodies[0].depth==35);
-        tap(631,31);ticks(300);
-        assert(st::document().sketches.size()==27&&st::document().bodies.size()==27&&st::triangles()>2000);
+        auto drawing=hekta::export_document();
+        tap(631,31);ticks(300);image("build/hekta/gallery.ppm");
+        tap(1180,31);assert(hekta::export_document()==drawing); // Back preserves unsaved work.
+        for(int i=1;i<cad::examples::COUNT;++i){
+            tap(631,31);tap(16+(i%4)*312+150,72+(i/4)*230+90);
+            assert(hekta::export_document()==cad::save(cad::examples::catalog[i].make()));
+            assert(st::triangles()>0);
+        }
+        tap(1250,89);assert(hekta::export_document()==cad::save(cad::examples::catalog[9].make()));
+        tap(631,31);tap(166,162);ticks(300);
+        assert(st::document().sketches.size()==32&&st::document().bodies.size()==32&&st::triangles()>2000);
         image("build/hekta/studio-dummy.ppm");
         auto studio_save=hekta::export_document();
         assert(studio_save.rfind("HEKTA 2",0)==0&&hekta::import_document(studio_save));
-        ticks(300);assert(st::document().bodies.size()==27);
+        ticks(300);assert(st::document().bodies.size()==32);
         tap(1210,31);ticks(1500);tap(x,y);ticks(1000);
-        assert(st::active()&&st::document().bodies.size()==27);
-        std::cout<<"HEKTA STUDIO native touch, finish, palette, numeric edit, dummy, reload and HOME PASS\n";
+        assert(st::active()&&st::document().bodies.size()==32);
+        std::cout<<"HEKTA STUDIO native touch, finish, palette, numeric edit, gallery thumbnails, every example, Back/Undo, dummy, reload and HOME PASS\n";
         tap(744,31);ticks(300);assert(!st::active());
         image("build/hekta/sketch.ppm");
         tap(12+3*110+52,89); ticks(100);
