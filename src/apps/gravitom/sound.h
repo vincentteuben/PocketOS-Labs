@@ -114,8 +114,23 @@ private:
         case Cue::Charge:
             add(0,360,88,460,.48f*g,.14f,.5f);add(110,200,0,0,.35f*g,1,.3f);break;
         case Cue::Record:
-            add(0,190,293,293,.44f*g);add(115,210,440,440,.40f*g);
-            add(230,390,587,587,.46f*g);break;
+            // The record is a full-volume, original arcade jackpot stinger.
+            // Replace lingering impact voices; give the celebration the stage.
+            voices_={};
+            add(0,420,120,42,1.35f*g,.10f,.25f);
+            add(0,600,0,0,.95f*g,1,.65f);
+            add(0,260,392,392,.92f*g);
+            add(145,260,523,523,.92f*g);
+            add(290,280,659,659,.92f*g);
+            add(435,310,784,784,.98f*g);
+            add(620,1400,523,523,.84f*g);
+            add(620,1400,659,659,.82f*g);
+            add(620,1400,784,784,.90f*g);
+            add(620,1500,1047,1047,.68f*g);
+            add(620,620,130,38,1.30f*g,.12f);
+            add(620,720,0,0,.70f*g,1,.72f);
+            add(850,850,1568,1568,.45f*g);
+            add(1050,920,2093,2093,.35f*g);break;
         }
     }
     std::array<Voice,18> voices_{};

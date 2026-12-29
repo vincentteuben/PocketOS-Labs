@@ -18,4 +18,7 @@ float direction_yaw();
 float direction_pitch();
 int launch_force();
 int high_score();
+bool is_replay();
+int replay_score();
+unsigned record_celebrations();
 }

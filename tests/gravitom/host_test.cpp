@@ -1,6 +1,7 @@
 #include "../../src/gravitom_host/host.h"
 #include "../../src/apps/gravitom/gravitom.h"
 #include "../../src/apps/gravitom/render.h"
+#include "../../src/apps/gravitom/replay.h"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -34,6 +35,9 @@ void shot(const char* name){
 }
 }
 int main(){
+    const uint8_t old[]={ 'G','R','V','2',0x39,0x30,0,0 };
+    auto migrated=gravitom::decode_replay(old,sizeof(old));
+    assert(migrated.best==12345&&!migrated.playable());
     assert(start());ticks(8000);assert(home_state()==0&&frames()>0&&ready());
     assert(gravitom::mode()==0&&gravitom::camera()<.01f);
     // Before any tap, the native PocketOS stream must carry music, not silence.
@@ -93,7 +97,7 @@ int main(){
     std::cout<<"AIM force 10/100/75%, isolated drag and actual launch impulse PASS ("<<reference.score<<" points)\n";
     ticks(2300);
     assert(gravitom::mode()==4&&gravitom::result_camera()>.99f&&gravitom::camera_focus_error()<.01f);
-    assert(save_size()==8&&save_data()[3]=='2');
+    assert(save_size()==28&&save_data()[3]=='3'&&gravitom::record_celebrations()==1&&gravitom::replay_score()==reference.score);
     assert(gravitom::robot().ground_score<=gravitom::GROUND_SCORE_CAP&&gravitom::robot().stair_hits>0);
     shot("result");animated();
     tap(1210,31);ticks(400);shot("result-light");animated();
@@ -122,5 +126,31 @@ int main(){
     assert(gravitom::mode()==1&&gravitom::camera()>.99f&&gravitom::robot().ticks==0);
     assert(gravitom::launch_force()==75&&gravitom::aim_phase()==1&&gravitom::selected_target()==gravitom::TargetTorso);
     shot("retry-aim");animated();
+    // A complete second run without touching the screen.
+    auto key=[](Key k){press(k);ticks(100);};
+    for(int i=0;i<gravitom::TargetCount;++i){
+        int previous=gravitom::selected_target();
+        axes(1,0,0,0);ticks(70);axes(0,0,0,0);ticks(70);
+        assert(gravitom::selected_target()==(previous+1)%gravitom::TargetCount);
+    }
+    key(Key::Primary);ticks(600);assert(gravitom::aim_phase()==2);
+    axes(1,-1,0,-1);ticks(350);axes(0,0,0,0);ticks(100);
+    assert(gravitom::direction_yaw()<0&&gravitom::direction_pitch()<.12f&&gravitom::launch_force()<75);
+    key(Key::Reset);assert(gravitom::mode()==0);
+    const int tuned_force=gravitom::launch_force();
+    const unsigned revision=save_revision(),celebrations=gravitom::record_celebrations();
+    ticks(5300);assert(gravitom::is_replay()&&gravitom::mode()==3);
+    for(int i=0;i<480&&gravitom::mode()!=4;++i)ticks(34);
+    assert(gravitom::is_replay()&&gravitom::mode()==4&&gravitom::robot().score==reference.score&&gravitom::robot().ticks==reference.ticks);
+    assert(save_revision()==revision&&gravitom::record_celebrations()==celebrations);
+    shot("replay-result");
+    key(Key::Primary);assert(!gravitom::is_replay()&&gravitom::mode()==0&&gravitom::launch_force()==tuned_force);
+    key(Key::Primary);ticks(1200);assert(gravitom::aim_phase()==1);
+    key(Key::Primary);ticks(600);assert(gravitom::aim_phase()==2);
+    key(Key::Primary);ticks(600);assert(gravitom::mode()==3);
+    for(int i=0;i<480&&gravitom::mode()!=4;++i)ticks(34);
+    assert(gravitom::mode()==4);
+    key(Key::Primary);ticks(1500);assert(gravitom::mode()==0);
+    std::cout<<"Keyboard complete round, deterministic high-score replay, cancellation and V2 migration PASS\n";
     std::cout<<"GRAVITOM real PocketOS / soundtrack and SFX / silent HOME / resume / touch / camera / score / Silk HOME PASS\n";
 }

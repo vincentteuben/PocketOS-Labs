@@ -47,9 +47,9 @@ int main(){
     sample_ok(foley::AIR);sample_ok(foley::THUD);sample_ok(foley::CLANG);
     sample_ok(foley::SNAP);sample_ok(foley::GASP);sample_ok(foley::GRUNT);
     std::set<uint64_t> cue_hashes;
-    std::array<int16_t,44100*2> clip{};
+    std::array<int16_t,44100*3*2> clip{};
     for(auto cue:{Cue::Launch,Cue::Hit,Cue::Crack,Cue::Ooh,Cue::Ouch,Cue::Ah,Cue::Finale,Cue::Whoosh,Cue::Charge,Cue::Step,Cue::Record}){
-        Sound sound(false);sound.play(cue);sound.render(clip.data(),44100);
+        Sound sound(false);sound.play(cue);sound.render(clip.data(),44100*3);
         int peak=0;uint64_t hash=1469598103934665603ull;
         for(size_t i=0;i<clip.size();i+=2){
             assert(clip[i]==clip[i+1]);
@@ -58,6 +58,11 @@ int main(){
         }
         assert(peak>100&&peak<30000);
         for(size_t i=clip.size()-1000;i<clip.size();++i)assert(clip[i]==0);
+        if(cue==Cue::Record){
+            double energy=0;
+            for(size_t i=44100*2;i<44100*3;i+=2)energy+=double(clip[i])*clip[i];
+            assert(peak>17000&&std::sqrt(energy/22050)>1800);
+        }
         cue_hashes.insert(hash);
     }
     assert(cue_hashes.size()==11);
