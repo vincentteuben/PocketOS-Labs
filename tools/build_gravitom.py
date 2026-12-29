@@ -19,7 +19,9 @@ def main():
     core=checkout(ROOT/"vendor/pocketos")/"src"
     BUILD.mkdir(parents=True,exist_ok=True)
     compiler=os.environ.get("CXX","c++")
-    flags=["-std=c++17","-O2","-I",HOST,"-isystem",core]
+    # Keep fixed-step physics reproducible across compiler/CPU FMA defaults.
+    # Contracting multiply-add changes contact trajectories and the triple-flip gate.
+    flags=["-std=c++17","-O2","-ffp-contract=off","-I",HOST,"-isystem",core]
     if target=="fast":
         run(compiler,*flags,"-Wall","-Wextra","-Werror",ROOT/"tests/gravitom/fast.cpp",APP/"render.cpp",
             core/"graphics/fenix/fenix3d.cpp",core/"graphics/rasta/src/rasta.cpp","-o",BUILD/"fast")
