@@ -11,6 +11,7 @@
 #include "../../src/apps/riddim_live/app.h"
 #include "../../src/apps/yuana/yuana.h"
 #include "apps/launcher/catalogue.h"
+#include "pocketos/contracts/Gamepad.h"
 #include "apps/launcher/layout.h"
 #include <algorithm>
 #include <array>
@@ -221,6 +222,18 @@ int main() {
     for ( int i = 0; i < 4; ++i ) {
         tile( guests[i] );
         check( allinone_external_id() == i + 1, "active descriptor identifies its engine only" );
+        if ( i == 0 ) {
+            check( allinone_doom_mask() == 0, "DOOM controller starts neutral" );
+            allinone_gamepad( 1, Gamepad::R1 | Gamepad::X | Gamepad::A | Gamepad::Start, -32767, 32767, 32767, 0, 0, 0 );
+            check( allinone_doom_mask() == ( 1u | 8u | 16u | 32u | 64u | 128u | 256u ), "forward turn strafe and four action bits combine" );
+            allinone_gamepad( 1, 0, 32768, -32768, -32768, 0, -1, 65536 );
+            check( allinone_doom_mask() == ( 2u | 4u | 16u | 512u ), "axes and trigger clamp to valid Gamepad state" );
+            allinone_gamepad( 1, Gamepad::Up | Gamepad::Left, 0, 0, 0, 0, 0, 0 );
+            check( allinone_doom_mask() == 5u, "physical D-pad controls DOOM" );
+            allinone_gamepad( 0, Gamepad::R1, 0, 32767, 0, 0, 0, 0 );
+            check( allinone_doom_mask() == 0, "disconnected pad is neutral" );
+            allinone_gamepad( 1, Gamepad::R1, 0, 32767, 0, 0, 0, 0 );
+        } else check( allinone_doom_mask() == 0, "no DOOM input leaks into other guests" );
         check( !allinone_external_frame( ( i + 1 ) % 4 + 1, diagnostic.data(), 2, 2 ), "rejects frame from inactive guest" );
         check( !allinone_external_frame( i + 1, diagnostic.data(), 1921, 2 ), "rejects oversized frame before reading it" );
         check( allinone_external_frame( i + 1, diagnostic.data(), 2, 2 ), "active guest frame accepted" ); ticks( 250 );
@@ -229,9 +242,11 @@ int main() {
                surface[540 * 1280 + 460] == diagnostic[2] && surface[540 * 1280 + 820] == diagnostic[3], "diagnostic guest frame really composed into central RGB565 surface" );
         pulse( true );
         check( allinone_external_id() == 0 && active( guests[i] ), "PULSE pauses guest without relaunching Core" );
+        check( allinone_doom_mask() == 0, "PULSE releases gamepad" );
         check( !allinone_external_frame( i + 1, diagnostic.data(), 2, 2 ), "paused guest cannot submit stale frames" );
         pulse( false );
         check( allinone_external_id() == i + 1, "same guest resumes when PULSE closes" );
+        check( allinone_doom_mask() == 0, "resumed gamepad is neutral" );
         home();
     }
 

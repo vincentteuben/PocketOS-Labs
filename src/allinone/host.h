@@ -35,6 +35,8 @@ void allinone_press( int key );
 void allinone_key( int code );
 void allinone_hid( int code, int down );
 void allinone_pad( int there, uint32_t buttons, int x, int y );
+void allinone_gamepad( int there, uint32_t buttons, int lx, int ly, int rx, int ry, int lt, int rt );
+uint32_t allinone_doom_mask();
 void allinone_nav( int code );
 void allinone_keyboard( int available );
 int allinone_editing();

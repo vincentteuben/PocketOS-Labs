@@ -18,6 +18,57 @@
     let guestPointer=0, guestCapacity=0, pendingFileId=0;
     let selectedActive="", nativeFrames=0;
     const revisions=new Map();
+    const deck=new PocketOSTouchDeck.State(), deckButtons=[...document.querySelectorAll("[data-pad]")];
+    let deckVisible=true, deckImmersive=false, deckState=PocketOSTouchDeck.zero();
+    try{deckVisible=localStorage.getItem(Store+"touch-deck")!=="off";}catch(_){}
+    function deckShowMenu(show) {
+        $("deckMenu").hidden=!show;$("deckMore").setAttribute("aria-expanded",String(show));
+    }
+    function deckReset() {
+        deck.clear();deckButtons.forEach(b=>b.classList.remove("pressed"));deckState=PocketOSTouchDeck.zero();
+        core?._allinone_gamepad(0,0,0,0,0,0,0,0);guests.get(1)?.gamepad(0);
+    }
+    function deckPresentation() {
+        const enabled=foreground===1&&guests.has(1)&&!guests.get(1).failed?.()&&!document.hidden;
+        $("touchDeck").hidden=!enabled;
+        $("touchDeckControls").hidden=!deckVisible;
+        $("deckToggle").textContent=deckVisible?"Touch on":"Touch off";
+        $("deckToggle").setAttribute("aria-pressed",String(deckVisible));
+        document.body.classList.toggle("deck-immersive",enabled&&deckImmersive);
+        $("deckFullscreen").textContent=deckImmersive?"Exit fullscreen":"Fullscreen";
+        if(core)$("touchDeck").dataset.theme=core._allinone_theme_dark()?"dark":"light";
+    }
+    function deckUpdate(now) {
+        if($("touchDeck").hidden)return;
+        let physical=null;
+        if(document.hasFocus())try{physical=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected&&p.mapping==="standard");}catch(_){}
+        const state=deck.sample(now,PocketOSTouchDeck.physical(physical));deckState=state;
+        for(const b of deckButtons)b.classList.toggle("pressed",deck.held(b.dataset.pad));
+        core._allinone_gamepad(deckVisible||physical?1:0,state.buttons,state.left_x,state.left_y,state.right_x,state.right_y,state.left_trigger,state.right_trigger);
+        guests.get(1)?.gamepad(core._allinone_doom_mask());
+    }
+    for(const b of deckButtons){
+        b.addEventListener("pointerdown",e=>{
+            if(foreground!==1||!deckVisible||e.button>0)return;
+            e.preventDefault();wakeAudio();try{b.setPointerCapture(e.pointerId);}catch(_){}
+            deck.down(e.pointerId,b.dataset.pad,performance.now());deckUpdate(performance.now());
+        });
+        for(const name of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(name,e=>{
+            // A normal implicit lostpointercapture must not truncate a short tap.
+            const contact=deck.contacts.get(e.pointerId);
+            if(name==="lostpointercapture"&&contact?.until!==Infinity)return;
+            deck.up(e.pointerId,performance.now(),name!=="pointerup");deckUpdate(performance.now());
+        });
+    }
+    $("deckToggle").onclick=()=>{
+        deckVisible=!deckVisible;deckReset();deckPresentation();
+        try{localStorage.setItem(Store+"touch-deck",deckVisible?"on":"off");}catch(_){}
+    };
+    $("deckMore").onclick=()=>deckShowMenu($("deckMenu").hidden);
+    $("deckHome").onclick=()=>{deckShowMenu(false);home();};
+    $("deckPulse").onclick=()=>{deckShowMenu(false);togglePulse();};
+    $("deckFullscreen").onclick=()=>{$("fullscreen").click();deckShowMenu(false);};
+    document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&deckImmersive){deckImmersive=false;deckPresentation();}});
     const say=message=>{$("status").textContent=message;};
     const str=ptr=>ptr?core.UTF8ToString(ptr):"";
     const active=()=>core?str(core._allinone_active()):"";
@@ -115,13 +166,19 @@
     function release() {
         const guest=guests.get(foreground);
         for(const code of held)guest?.key(code,false);
-        held.clear();fingers.clear();core?._allinone_cancel();
+        held.clear();fingers.clear();deckReset();core?._allinone_cancel();
     }
     function home() {if(!isBooted())return;release();stopGuest();core._allinone_home();}
     function togglePulse() {if(!isBooted())return;release();stopGuest();core._allinone_pulse();}
     $("home").onclick=()=>{wakeAudio();home();};
     $("pulse").onclick=()=>{wakeAudio();togglePulse();};
     $("fullscreen").onclick=async()=>{
+        if(foreground===1&&guests.has(1)){
+            deckImmersive=!deckImmersive;deckPresentation();
+            try{if(deckImmersive&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
+                else if(!deckImmersive&&document.fullscreenElement)await document.exitFullscreen();}catch(_){}
+            return;
+        }
         try {
             if(document.fullscreenElement)await document.exitFullscreen();
             else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
@@ -226,6 +283,7 @@
     // descriptor is the lifecycle authority and receives their RGB565 pixels.
     function controls(id) {
         const bar=$("guestControls");bar.replaceChildren();
+        if(id===1){bar.hidden=true;deckPresentation();return;}
         const buttons=id===4?[["◀","ArrowLeft"],["▶","ArrowRight"],["Accelerate","ArrowUp"],["Brake","ArrowDown"]]
             :id===3?[]:[["▲","ArrowUp"],["◀","ArrowLeft"],["▼","ArrowDown"],["▶","ArrowRight"],
                 ["Fire","Space"],["Use","KeyE"],["OK","Enter"],["Menu","Escape"]];
@@ -246,9 +304,10 @@
     function stopGuest() {
         if(!foreground)return;
         const e=guests.get(foreground);
+        deckReset();deckShowMenu(false);
         e?.pause();
         if(e?.canvas){e.canvas.hidden=true;e.canvas.id="engine-"+foreground;}
-        foreground=0;
+        foreground=0;deckPresentation();
         $("guestPanel").hidden=true;$("guestControls").hidden=true;
         $("topEdge").hidden=$("bottomEdge").hidden=true;
         release();
@@ -472,6 +531,11 @@
             if(wanted!==foreground)enterGuest(wanted);
             const e=guests.get(foreground);
             if(e&&!document.hidden){
+                if(foreground===1){
+                    const theme=core._allinone_theme_dark()?"dark":"light";
+                    if($("touchDeck").dataset.theme!==theme||e.failed?.())deckPresentation();
+                    deckUpdate(now);
+                }
                 e.volume?.(core._allinone_volume());
                 void e.step(now-epoch);
                 pushFrame(foreground,e);
@@ -511,6 +575,7 @@
             return !foreground?"inactive":guests.get(foreground)?.failed?.()?"failed":guests.has(foreground)?"active":lifetime.has(foreground)?"loading":"needs-file-or-retry";
         },
         get guestFrames(){return guests.get(foreground)?.frames||0;},
+        get gamepad(){return {...deckState};},get doomInputMask(){return guests.get(1)?.inputMask||0;},
         get guestCopiedFrameCounts(){return Object.fromEntries([...copied]);},
         get guestFrameCounts(){return Object.fromEntries([...guests].flatMap(([id,e])=>[[id,e.frames||0],[names[id],e.frames||0]]));},
         get width(){return w;},get height(){return h;},get pulse(){return pulse();},

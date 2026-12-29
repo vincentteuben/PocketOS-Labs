@@ -198,6 +198,7 @@
         let frame = null, level = 100, saveStamp = "", frames = 0;
         const keys = new Map();
         const applied = new Set();
+        let padMask = 0;
         const call = (name, type) => doom ? engine.ccall(name, type, [], [], {async: true}) : Promise.resolve(engine["_" + name]());
         function volume(value) {
             level = value;
@@ -210,10 +211,12 @@
                 engine._arcade_foreground(active ? 1 : 0);
                 foreground = active;
             }
-            for (const code of applied) if (!active || ![...keys.values()].includes(code)) {
+            const desired = new Set(keys.values());
+            if (doom) for (let i=0;i<10;i++) if (padMask & (1<<i)) desired.add(i);
+            for (const code of applied) if (!active || !desired.has(code)) {
                 engine._arcade_key(code, 0); applied.delete(code);
             }
-            if (active) for (const code of keys.values()) if (!applied.has(code)) {
+            if (active) for (const code of desired) if (!applied.has(code)) {
                 engine._arcade_key(code, 1); applied.add(code);
             }
         }
@@ -227,7 +230,7 @@
             } catch (_) {}
         }
         function pause() {
-            active = false; keys.clear(); apply(); volume(level);
+            active = false; keys.clear(); padMask = 0; apply(); volume(level);
             if (doom) audio.setGameForeground(false); else { audio.pause(); if (!busy) persist(); }
         }
         return {
@@ -261,6 +264,8 @@
                 apply();
                 return true;
             },
+            gamepad(mask) { if (doom) { padMask = active ? mask & 0x3ff : 0; apply(); } },
+            get inputMask() { return [...applied].reduce((mask,code)=>mask|(1<<code),0); },
             pause,
             resume() {
                 if (failed) return;

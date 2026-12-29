@@ -437,7 +437,7 @@ EXPORT void allinone_finger( uint32_t id, int x, int y, int down ) {
 }
 EXPORT void allinone_cancel() {
     touches.clear(); queue_finger( { finger.x, finger.y, false } ); shell_busy = false;
-    game_fingers.clear(); game_keys.clear(); gamepad.state = {};
+    game_fingers.clear(); game_keys.clear(); gamepad.state = {}; gamepad.available = false;
     axes[0] = axes[1] = axes[2] = axes[3] = 0;
 }
 EXPORT void allinone_axes( float x, float y, float lx, float ly ) {
@@ -448,9 +448,32 @@ EXPORT void allinone_press( int key ) { if ( key >= 0 && key < 3 ) ++presses[key
 EXPORT void allinone_key( int code ) { if ( code > 0 && code <= 260 && keys.size() < 128 ) keys.push_back( uint16_t( code ) ); }
 EXPORT void allinone_hid( int code, int down ) { if ( is_yuana() && code > 0 && code < 232 ) game_keys.set( uint16_t( code ), down != 0 ); }
 EXPORT void allinone_pad( int there, uint32_t buttons, int x, int y ) {
-    gamepad.available = there != 0; gamepad.state.buttons = buttons;
-    gamepad.state.left_x = int16_t( std::clamp( x, -32768, 32767 ) );
-    gamepad.state.left_y = int16_t( std::clamp( y, -32768, 32767 ) );
+    allinone_gamepad( there, buttons, x, y, 0, 0, 0, 0 );
+}
+EXPORT void allinone_gamepad( int there, uint32_t buttons, int lx, int ly, int rx, int ry, int lt, int rt ) {
+    gamepad.available = there != 0;
+    if ( !gamepad.available ) { gamepad.state = {}; return; }
+    const auto axis = []( int v ) { return int16_t( std::clamp( v, -32767, 32767 ) ); };
+    const auto trigger = []( int v ) { return uint16_t( std::clamp( v, 0, 65535 ) ); };
+    gamepad.state = { buttons & 0x3fffu, axis( lx ), axis( ly ), axis( rx ), axis( ry ), trigger( lt ), trigger( rt ) };
+}
+EXPORT uint32_t allinone_doom_mask() {
+    Gamepad::State pad{};
+    if ( allinone_external_id() != 1 || !gamepad.get( pad ) ) return 0;
+    constexpr int DEAD = 12000;
+    const auto has = [&]( uint32_t bit ) { return bool( pad.buttons & bit ); };
+    // DOOM's legacy engine has digital keys. Its adapter consumes the
+    // standard Gamepad state, not platform or Touch Deck-specific events.
+    return uint32_t( pad.left_y > DEAD || has( Gamepad::Up ) )
+        | uint32_t( pad.left_y < -DEAD || has( Gamepad::Down ) ) << 1
+        | uint32_t( pad.right_x < -DEAD || has( Gamepad::Left ) ) << 2
+        | uint32_t( pad.right_x > DEAD || has( Gamepad::Right ) ) << 3
+        | uint32_t( has( Gamepad::R1 ) || pad.right_trigger > 32767 ) << 4
+        | uint32_t( has( Gamepad::X ) ) << 5
+        | uint32_t( has( Gamepad::A ) ) << 6
+        | uint32_t( has( Gamepad::Start ) ) << 7
+        | uint32_t( pad.left_x < -DEAD ) << 8
+        | uint32_t( pad.left_x > DEAD ) << 9;
 }
 EXPORT void allinone_nav( int code ) { if ( code >= 8 && code <= 15 && navigation.size() < 16 ) navigation.push_back( uint8_t( code ) ); }
 EXPORT void allinone_keyboard( int available ) { keyboard = available != 0; }
