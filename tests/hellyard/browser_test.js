@@ -36,6 +36,8 @@ async function open(context) {
 
 const ask = (page, name, ...given) => page.evaluate(([name, given]) => hellyard.engine["_hellyard_" + name](...given), [name, given]);
 const until = (page, wanted) => page.waitForFunction(wanted => hellyard.engine._hellyard_screen() === wanted, wanted, { timeout: 20000 });
+// A slow computer does the same, only later: wait for it, not for a fixed time.
+const soon = async (page, good) => { for (let i = 0; i < 80; ++i) { if (await good()) return true; await page.waitForTimeout(100); } return false; };
 const press = async (page, key) => { await page.keyboard.press(key, { delay: 80 }); await page.waitForTimeout(120); };
 const place = async page => [await ask(page, "fighter", await ask(page, "me"), X), await ask(page, "fighter", await ask(page, "me"), Z)];
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -69,9 +71,9 @@ async function main() {
         await until(page, FIGHT);
         const start = await place(page);
         await page.keyboard.down("KeyW");
-        await page.waitForTimeout(500);
+        const walked = await soon(page, async () => far(start, await place(page)) > 800);
         await page.keyboard.up("KeyW");
-        check(far(start, await place(page)) > 800, "W walks");
+        check(walked, "W walks");
         await page.mouse.move(640, 400);
         await page.mouse.down();
         await page.mouse.up();
@@ -82,24 +84,24 @@ async function main() {
             for (let i = 0; i < 6; ++i)
                 document.querySelector("canvas").dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", movementX: 20, bubbles: true }));
         });
-        await page.waitForTimeout(150);
-        check(turned(yaw, await ask(page, "yaw")) > 1000, "the mouse aims");
+        check(await soon(page, async () => turned(yaw, await ask(page, "yaw")) > 1000), "the mouse aims");
         await press(page, "Digit2");
-        await page.waitForTimeout(400);
+        await soon(page, async () => await ask(page, "fighter", 0, WEAPON) === 1);
         const full = await ask(page, "fighter", 0, BULLETS);
         await page.mouse.down();
-        await page.waitForTimeout(700);
+        const shot = await soon(page, async () => await ask(page, "fighter", 0, BULLETS) < full - 3);
         await picture(page, "shooting");
         await page.mouse.up();
-        check(await ask(page, "fighter", 0, BULLETS) < full - 3, "the mouse button shoots");
+        if (!shot) console.log("     " + JSON.stringify(await page.evaluate(() => [0, 1, 2, 3, 4, 5, 6, 7].map(n => hellyard.engine._hellyard_fighter(0, n)))) + " after " + await ask(page, "steps") + " steps, bullets were " + full);
+        check(shot, "the mouse button shoots");
 
         const before = await ask(page, "fighter", 0, BULLETS), looked = await ask(page, "yaw");
         await page.keyboard.down("Enter");
         await page.keyboard.down("ArrowRight");
-        await page.waitForTimeout(700);
+        const both = await soon(page, async () => await ask(page, "fighter", 0, BULLETS) < before - 3 && await ask(page, "yaw") !== looked);
         await page.keyboard.up("ArrowRight");
         await page.keyboard.up("Enter");
-        check(await ask(page, "fighter", 0, BULLETS) < before - 3 && await ask(page, "yaw") !== looked, "without a mouse: arrows aim, Enter shoots");
+        check(both, "without a mouse: arrows aim, Enter shoots");
 
         const sound = await page.evaluate(async () => {
             const ear = hellyard.audio.createAnalyser(), heard = new Float32Array(ear.fftSize);
@@ -194,10 +196,10 @@ async function main() {
         await touch("touchMove", [1, 120, -180]);
         await touch("touchStart", [1, 120, -180], [2, middle + 100, 250]);
         await touch("touchMove", [1, 120, -180], [2, middle + 200, 250]);
-        await page.waitForTimeout(500);
+        const moves = await soon(page, async () => far(start, await place(page)) > 800 && turned(yaw, await ask(page, "yaw")) > 1500);
         await picture(page, "phone");
         await touch("touchEnd");
-        check(far(start, await place(page)) > 800 && turned(yaw, await ask(page, "yaw")) > 1500, "one thumb walks while the other aims");
+        check(moves, "one thumb walks while the other aims");
         check(await page.locator("#arcade-controls").isHidden(), "a phone gets its whole screen in a fight");
         await tap(-41, 41);
         await until(page, PAUSED);
@@ -253,16 +255,14 @@ async function main() {
         await one.waitForFunction(() => hellyard.engine._hellyard_link_state() === 2, null, { timeout: 10000 });
         const steps = [await ask(one, "steps"), await ask(other, "steps")];
         await one.waitForTimeout(2000);
-        const later = [await ask(one, "steps"), await ask(other, "steps")];
-        console.log(`     Two seconds of fighting: ${later[0] - steps[0]} and ${later[1] - steps[1]} steps`);
-        check(later[0] - steps[0] > 80 && later[1] - steps[1] > 80, "both pages fight on");
+        const later = async () => [await ask(one, "steps") - steps[0], await ask(other, "steps") - steps[1]];
+        console.log(`     Two seconds of fighting: ${(await later()).join(" and ")} steps`);
+        check(await soon(one, async () => Math.min(...await later()) > 80), "both pages fight on");
         const start = await place(one);
         await one.keyboard.down("KeyW");
-        await one.waitForTimeout(600);
+        const went = await soon(one, async () => far(start, await place(one)) > 800);
         await one.keyboard.up("KeyW");
-        await one.waitForTimeout(500);
-        const seen = await ask(other, "fighter", 0, X), real = await ask(one, "fighter", 0, X);
-        check(far(start, await place(one)) > 800 && Math.abs(seen - real) < 50, "the other page sees the walk");
+        check(went && await soon(one, async () => Math.abs(await ask(other, "fighter", 0, X) - await ask(one, "fighter", 0, X)) < 50), "the other page sees the walk");
         await picture(one, "together");
         await other.close();
         await until(one, ALONE);
