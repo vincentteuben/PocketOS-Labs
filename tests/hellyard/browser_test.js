@@ -76,12 +76,14 @@ async function main() {
         await page.mouse.down();
         await page.mouse.up();
         const yaw = await ask(page, "yaw");
-        await page.evaluate(() => { window.moved = []; addEventListener("pointermove", event => moved.push(event.movementX), true); });
-        await page.mouse.move(760, 400, { steps: 6 });
+        check(await page.evaluate(() => document.pointerLockElement === document.querySelector("canvas")), "the game holds the mouse");
+        // Moves are sent as events: Chromium 131 without a screen makes a held mouse jump 700 pixels there and back at every move.
+        await page.evaluate(() => {
+            for (let i = 0; i < 6; ++i)
+                document.querySelector("canvas").dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", movementX: 20, bubbles: true }));
+        });
         await page.waitForTimeout(150);
-        const aimed = turned(yaw, await ask(page, "yaw"));
-        if (aimed <= 1000) console.log("     It turned " + aimed + ": " + JSON.stringify(await page.evaluate(() => ({ moved, locked: !!document.pointerLockElement, screen: hellyard.engine._hellyard_screen() }))));
-        check(aimed > 1000, "the mouse aims");
+        check(turned(yaw, await ask(page, "yaw")) > 1000, "the mouse aims");
         await press(page, "Digit2");
         await page.waitForTimeout(400);
         const full = await ask(page, "fighter", 0, BULLETS);
