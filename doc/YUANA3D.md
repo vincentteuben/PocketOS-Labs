@@ -42,10 +42,26 @@ checkout as for YUANA, and a Mac needs the same case-sensitive disk.
 | `src/apps/yuana3d/shapes` | Every figure, built from triangles in code |
 | `src/apps/yuana3d/painter` | Prepares triangles for FENIX |
 | `src/apps/yuana3d/view`, `land.cpp` | The camera and the picture, for the run and for the levels |
+| `src/apps/yuana3d/songs`, `music` | The songs, and the player that mixes them with the effects |
 | `src/apps/yuana3d/yuana3d` | The PocketOS app: hands, menus and progress |
 | `src/yuana3d_host`, `web/yuana3d` | A PocketOS device made of memory, and the page around it |
 
-The music and the effects come from `src/apps/yuana/sound.cpp`.
+## Music
+
+| Level | Song | Beats per minute |
+| --- | --- | --- |
+| Beach | Bon Bini | 108 |
+| Slide | Roetsj | 138 |
+| Lianas | Liaan | 100 |
+| Run | Naar de Vuurtoren | 152 |
+
+The songs are text in `songs.cpp`: one character for each sixteenth of a drum, a
+bass or a pluck, and note names for the melody. `music.cpp` lets RIDDIM's own player
+and synths play them while the game runs. The effects, and the steel band in the
+menus, come from `src/apps/yuana/sound.cpp`.
+
+`build/yuana3d/music_test <folder>` writes each song there as a `.project` that
+RIDDIM Studio can import, and its first 100 seconds as raw stereo PCM16.
 
 ## Speed
 

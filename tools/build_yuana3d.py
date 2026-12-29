@@ -20,21 +20,27 @@ APP = ROOT / "src/apps/yuana3d"
 HOST = ROOT / "src/yuana3d_host"
 TESTS = ROOT / "tests/yuana3d"
 CONTRACT = ROOT / "doc/YUANA3D-CONTRACT.md"
-BAND = ROOT / "src/apps/yuana/sound.cpp"  # The music comes from the first game.
+BAND = ROOT / "src/apps/yuana/sound.cpp"  # The band and the effects come from the first game.
 SIZES = [(1280, 720), (1112, 800), (560, 1200), (320, 270), (1280, 300), (240, 320)]
 PROGRAM = ".exe" if os.name == "nt" else ""
 
 
 def coverage(output):
     """Each rule in the contract needs a passed test with its number."""
-    rules = set(re.findall(r"^\| ([RTAGWLV]\d+) \|", CONTRACT.read_text(encoding="utf-8"), re.M))
-    passed = set(re.findall(r"^PASS ([RTAGWLV]\d+):", output, re.M))
+    rules = set(re.findall(r"^\| ([RTAGWLVM]\d+) \|", CONTRACT.read_text(encoding="utf-8"), re.M))
+    passed = set(re.findall(r"^PASS ([RTAGWLVM]\d+):", output, re.M))
     missing, unknown = sorted(rules - passed), sorted(passed - rules)
     if "PASS before: the screen size" not in output:
         raise SystemExit("Contract: no test for the screen size")
     if not rules or missing or unknown:
         raise SystemExit(f"Contract: no test for {missing}, unknown rules {unknown}")
     print(f"Contract: {len(rules)} of {len(rules)} rules have a passed test")
+
+
+def riddim():
+    """The synth of RIDDIM needs its table of instruments. Gives the flag to find it."""
+    run("node", ROOT / "tools/riddim_bank.cjs", BUILD / "riddim/fm_bank.h")
+    return ["-I", BUILD / "riddim"]
 
 
 def design(compiler, drawing):
@@ -49,8 +55,8 @@ def test(core, compiler, sanitize):
     if (BUILD / "design.svg").read_text(encoding="utf-8") != (APP / "design.svg").read_text(encoding="utf-8"):
         raise SystemExit("design.svg is out of date: run python3 tools/build_yuana3d.py design")
     extra = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if sanitize else []
-    flags = ["-std=c++17", "-O2", *extra, "-I", HOST, "-isystem", core]
-    names = ("rules_test", "drawings_test", "walk_drawings_test", "walk_test", "view_test", "app_test")
+    flags = ["-std=c++17", "-O2", *extra, "-I", HOST, *riddim(), "-isystem", core]
+    names = ("rules_test", "drawings_test", "walk_drawings_test", "walk_test", "view_test", "music_test", "app_test")
     own = [*sorted(APP.glob("*.cpp")), BAND, HOST / "host.cpp", *(TESTS / (n + ".cpp") for n in names)]
     objects = compile_all(compiler, flags, core_sources(core) + own, BUILD / ("sanitize" if sanitize else "native"), core)
     shared = [o for o in objects if not o.name.startswith(names)]
@@ -76,7 +82,7 @@ def test(core, compiler, sanitize):
 
 def web(core):
     compiler = shutil.which("em++") or "em++"
-    flags = ["-std=c++17", "-O3", "-I", HOST, "-isystem", core]
+    flags = ["-std=c++17", "-O3", "-I", HOST, *riddim(), "-isystem", core]
     sources = core_sources(core) + sorted(APP.glob("*.cpp")) + [BAND, HOST / "host.cpp", HOST / "browser.cpp"]
     objects = compile_all(compiler, flags, sources, BUILD / "web-objects", core)
     engine = BUILD / "engine.js"

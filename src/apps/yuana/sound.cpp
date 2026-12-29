@@ -177,7 +177,8 @@ void Sound::fill( int16_t* out, size_t frames ) {
         step_ = left_ = 0;
     }
     play_effects( events_.exchange( 0 ) );
-    const bool silent = paused_.load() || muted_.load();
+    const bool silent = paused_.load() || muted_.load(), band = band_.load();
+    if ( !band ) step_ = left_ = 0;
 
     for ( size_t i = 0; i < frames; ++i ) {
         // Fade in a few milliseconds, so that it never cracks. Then stand still.
@@ -188,7 +189,7 @@ void Sound::fill( int16_t* out, size_t frames ) {
             continue;
         }
 
-        if ( left_-- <= 0 ) {
+        if ( band && left_-- <= 0 ) {
             left_ = int( RATE * 30 / float( TUNES[now_].beats ) );
             play_step();
             ++step_;

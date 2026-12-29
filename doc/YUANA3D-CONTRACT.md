@@ -97,6 +97,21 @@ of them may be missing. The picture is made by FENIX of the pinned PocketOS Core
 | A8 | In a level the left thumb is a stick wherever it lands, and forward is where the camera looks. A second finger on the right jumps meanwhile: at once on the button, elsewhere with a tap. Arrows with the space bar and a gamepad do the same |
 | A9 | The best of each level is kept: most mangoes and least time. Records of the first versions, without all levels, are still read |
 
+## The music (`songs.h`, `music.h`)
+
+**Before:** `update` is called for every picture, and `fill` by one audio thread.
+
+| Rule | Promise |
+| --- | --- |
+| M1 | Each of the four levels has a song of its own that begins when the level begins. The title and the choice have the steel band of the first YUANA |
+| M2 | A song uses the notes of its key only, and where its melody sounds on the first beat of a bar, that note belongs to the chord |
+| M3 | Every part of a song can be heard, no sample reaches the limit, not even with all effects at once, and the songs differ at most 3 dB in loudness |
+| M4 | A song that has ended begins again by itself, within 6 seconds |
+| M5 | While paused or switched off a song stands still. After that it goes on where it was |
+| M6 | A song is a project of RIDDIM with synths only and no recordings: RIDDIM's own file format keeps it unchanged |
+
+Whether a song is nice, a person judges by ear.
+
 ## The graphic contract
 
 `src/apps/yuana3d/design.svg` shows the maps of the levels, the screens and the

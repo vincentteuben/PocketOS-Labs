@@ -5,6 +5,8 @@ on:
     paths: &paths
       - 'src/apps/yuana3d/**'
       - 'src/apps/yuana/sound.*'
+      - 'src/apps/riddim_live/**'
+      - 'tools/riddim_bank.cjs'
       - 'src/yuana3d_host/**'
       - 'web/yuana3d/**'
       - 'web/riddim-native/pcm-direct.js'

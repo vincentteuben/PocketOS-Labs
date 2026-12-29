@@ -11,7 +11,7 @@
 // Includes
 #include "yuana3d.h"
 #include "../yuana/game.h"
-#include "../yuana/sound.h"
+#include "music.h"
 #include "apps/app_support.h"
 #include "view.h"
 #include <algorithm>
@@ -43,7 +43,7 @@ const Gamepad* gamepad = nullptr;
 View view;
 Game play;
 Walk stroll;
-yuana::Sound sound; // The steel band of the first game.
+Music sound;
 
 Screen now = Screen::Title;
 Record best;
@@ -124,12 +124,13 @@ void show( Screen next ) {
 void open_title() {
     roams = false;
     play.start( 0 );
-    sound.tune( 6 );
+    sound.band();
     show( Screen::Title );
 }
 
 void open_choice() {
     if ( roams ) open_title(); // For the beach behind the choices.
+    sound.band();
     show( Screen::Choose );
 }
 
@@ -140,8 +141,7 @@ void begin_level( int number ) {
     all_mangoes = int( std::count_if( stroll.items.begin(), stroll.items.end(), []( const Item& i ) { return i.kind == 'm'; } ) );
     opened = 0;
     view.open_level( stroll );
-    static constexpr int TUNES[LEVEL_COUNT]{ 0, 1, 3 };
-    sound.tune( TUNES[number] );
+    sound.song( number );
     show( Screen::Walk );
 }
 
@@ -150,6 +150,7 @@ void begin() {
     chosen = LEVEL_COUNT;
     play.start( best.runs + 1 );
     ++best.runs;
+    sound.song( LEVEL_COUNT );
     new_metres = new_mangoes = false;
     shown_place = -1, place_steps = 0; // No name of a place until the first step.
     show( Screen::Play );
@@ -651,11 +652,8 @@ void step_play( PocketOSAppContext& c, const Hands& hands, int steps ) {
         if ( place_steps ) --place_steps;
         const int place = place_at( play.metres() );
         if ( place != shown_place ) {
-            // The tunes of the beach, the cunucu, the coast and the clouds.
-            static constexpr int TUNES[PLACES]{ 0, 1, 3, 5 };
             shown_place = place;
             place_steps = 130;
-            sound.tune( TUNES[place] );
         }
         const bool finished = ( play.events & Finished ) && !play.over;
         if ( !play.over && !finished ) continue;
@@ -820,6 +818,8 @@ void update( PocketOSAppContext& c ) {
     if ( !streaming && c.supports_stream_pcm() )
         streaming = c.stream_pcm( []( void*, int16_t* out, size_t frames ) { sound.fill( out, frames ); }, nullptr );
 
+    sound.update();
+
     // PULSE lies over the game: its taps and keys are not for us.
     if ( c.hidden() ) {
         pause();
@@ -891,5 +891,6 @@ int level() { return level_now; }
 bool roaming() { return roams; }
 const Record& record() { return best; }
 bool save_failed() { return failed_to_save; }
+int sounding_song() { return sound.playing(); }
 
 } // namespace yuana3d

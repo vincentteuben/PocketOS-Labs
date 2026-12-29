@@ -52,6 +52,7 @@ int level(); // Counts from 0.
 bool roaming(); // In a free level, also while it is paused or over.
 const Record& record();
 bool save_failed();
+int sounding_song(); // The number of the level whose song plays, or -1 for the band.
 
 constexpr const char* SAVE_FILE = "apps/yuana3d.save";
 constexpr size_t SAVE_BYTES = 16 + 3 * GAMES;

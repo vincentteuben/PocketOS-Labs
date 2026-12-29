@@ -84,6 +84,12 @@ int loudest( int blocks ) {
     return most;
 }
 
+// The song that plays after a third of a second of pictures and sound.
+int song() {
+    for ( int i = 0; i < 20; ++i ) tick(), loudest( 3 );
+    return sounding_song();
+}
+
 // Moves a finger that is down, in six pictures.
 void slide( uint32_t id, int x0, int y0, int x1, int y1 ) {
     for ( int i = 1; i <= 6; ++i ) {
@@ -407,9 +413,10 @@ void choices() {
     yuana3d_host::finger( 91, W / 2 - H / 5, H / 2 + H / 4, false );
     tick( 4 );
     CHECK( screen() == Screen::Choose );
+    CHECK( song() == -1 );
     for ( int i = 0; i < LEVEL_COUNT; ++i ) {
         choose( i );
-        CHECK( screen() == Screen::Walk && level() == i );
+        CHECK( screen() == Screen::Walk && level() == i && song() == i );
         // Without hearts: once more, or back to the choice.
         walk().hearts = 1;
         walk().at = { 1000, -290, 1000 }; // In the sea.
@@ -428,7 +435,8 @@ void choices() {
         press( ESCAPE );
     }
     choose( LEVEL_COUNT );
-    CHECK( screen() == Screen::Play && !roaming() );
+    CHECK( screen() == Screen::Play && !roaming() && song() == LEVEL_COUNT );
+    pass( "M1: the game plays the song of the chosen level" );
     pass( "A7: every level and the run can be chosen, and the next level follows" );
 }
 

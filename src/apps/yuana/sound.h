@@ -25,6 +25,9 @@ public:
     void notice( uint32_t events );
     void click();
 
+    // Without the band only the sounds of the events are left. It comes back at its first note.
+    void band( bool on ) { band_.store( on ); }
+
     void pause( bool on ) { paused_.store( on ); }
     void mute( bool on ) { muted_.store( on ); }
     bool muted() const { return muted_.load(); }
@@ -46,7 +49,7 @@ private:
     void play_effects( uint32_t events );
 
     std::atomic<int> tune_{ 6 };
-    std::atomic<bool> paused_{ true }, muted_{ false };
+    std::atomic<bool> paused_{ true }, muted_{ false }, band_{ true };
     std::atomic<uint32_t> events_{ 0 };
 
     // Only fill() uses these.
