@@ -38,6 +38,23 @@ sandbox.window = sandbox;
 vm.runInNewContext(source, sandbox);
 
 async function run() {
+    // Simulate the iPad native file dialog losing page visibility, then
+    // delivering change while the foreground is zero but the Core is on DOOM.
+    const selection=new sandbox.AllInOneClassic.FileSelection(),chosen={name:"DOOM.WAD"};
+    selection.request(1,"Choose IWAD");selection.open(1);
+    assert.equal(selection.message(1),"Choose IWAD");
+    assert.equal(selection.capture(chosen,1),1);
+    assert.equal(selection.message(1),undefined);
+    assert.equal(selection.has(1),true);
+    assert.equal(selection.take(1),chosen);
+    assert.equal(selection.take(1),undefined);
+    selection.request(1,"Invalid IWAD");selection.open(1);
+    assert.equal(selection.capture(chosen,2),0,"late event for different Core app is ignored");
+    assert.equal(selection.message(1),"Invalid IWAD");
+    assert.equal(selection.capture(chosen,1),1,"same file can be selected again");
+    assert.equal(selection.take(1),chosen);
+    selection.request(1,"Choose IWAD");selection.open(1);selection.cancel();
+    assert.equal(selection.capture(chosen,1),0,"explicit HOME/PULSE invalidates the old picker");
     // Synthetic container only, one zero-length lump; fake engine never reads game content.
     const wad = new Uint8Array(28), view = new DataView(wad.buffer);
     wad.set([73, 87, 65, 68]); view.setUint32(4, 1, true); view.setUint32(8, 12, true);
@@ -45,6 +62,7 @@ async function run() {
     await assert.rejects(() => sandbox.AllInOneClassic.create("DOOM", null), /IWAD/);
     await assert.rejects(() => sandbox.AllInOneClassic.create("WOLF3D", null), /1wolf14/);
     assert.deepEqual(scripts, []);
+    await assert.rejects(() => sandbox.AllInOneClassic.create("DOOM",{size:28,arrayBuffer:async()=>new ArrayBuffer(12)}),/lokale bestand/);
     const player = await sandbox.AllInOneClassic.create("DOOM", file);
     assert.equal(player.width, 320);
     assert.equal(player.height, 200);

@@ -15,7 +15,8 @@
     }
     let core=null,w=1280,h=720,epoch=0,image=null,rgba=null,last=-1,booting=false,foreground=0;
     let ctx=null,speaker=null,mic=null,micNode=null,micSink=null,micSource=null;
-    let guestPointer=0, guestCapacity=0, pendingFileId=0;
+    let guestPointer=0, guestCapacity=0;
+    const gameFiles=new AllInOneClassic.FileSelection();
     let selectedActive="", nativeFrames=0;
     const revisions=new Map();
     const deck=new PocketOSTouchDeck.State(), deckButtons=[];
@@ -203,8 +204,8 @@
         for(const code of held)guest?.key(code,false);
         held.clear();fingers.clear();deckReset();core?._allinone_cancel();
     }
-    function home() {if(!isBooted())return;release();stopGuest();core._allinone_home();}
-    function togglePulse() {if(!isBooted())return;release();stopGuest();core._allinone_pulse();}
+    function home() {if(!isBooted())return;gameFiles.cancel();release();stopGuest();core._allinone_home();}
+    function togglePulse() {if(!isBooted())return;gameFiles.cancel();release();stopGuest();core._allinone_pulse();}
     $("home").onclick=()=>{wakeAudio();home();};
     $("pulse").onclick=()=>{wakeAudio();togglePulse();};
     $("fullscreen").onclick=async()=>{
@@ -338,19 +339,31 @@
         release();
     }
     function showFile(id,message) {
-        if(foreground!==id)return;
+        gameFiles.request(id,message);
+        if(foreground!==id||document.hidden)return;
         $("guestPanel").hidden=false;$("gamePicker").hidden=false;$("guestRetry").hidden=true;
         $("guestPrompt").textContent=message;
-        pendingFileId=id;
-        $("gameFile").accept=id===1?".wad,application/octet-stream":".zip,application/zip";
-        $("gameFile").value="";
+        gameFiles.open(id);
+        // WADs often have an unknown MIME type in iPad Files. Validate
+        // bytes in readDoom instead of disabling legitimate file choices.
+        if(id===1)$("gameFile").removeAttribute("accept");
+        else $("gameFile").accept=".zip,application/zip";
+        $("gamePickerLabel").textContent=id===1?"Choose DOOM.WAD / DOOM1.WAD":"Choose 1wolf14.zip";
         statusGuest(id,message);
     }
     function showError(id,error) {
+        if(id<=2){showFile(id,error.message||String(error));return;}
         if(foreground!==id)return;
         statusGuest(id,error.message||String(error));
-        $("guestPanel").hidden=false;$("gamePicker").hidden=id>2;$("guestRetry").hidden=id<=2;
-        if(id<=2)pendingFileId=id;
+        $("guestPanel").hidden=false;$("gamePicker").hidden=true;$("guestRetry").hidden=false;
+    }
+    function loadSelectedFile(id) {
+        if(foreground!==id||document.hidden||lifetime.has(id)||!gameFiles.has(id))return false;
+        const previous=guests.get(id);
+        if(previous){previous.pause();guests.delete(id);}
+        const file=gameFiles.take(id);
+        void loadGuest(id,file);
+        return true;
     }
     async function loadGuest(id,file=null) {
         if(lifetime.has(id))return lifetime.get(id);
@@ -376,7 +389,7 @@
                 canvas?.remove();
                 if(id<=2&&!file){showFile(id,id===1?"Choose your authorized local DOOM IWAD.":"Choose your local 1wolf14.zip to start Wolfenstein.");}
                 else showError(id,error);
-            }finally{lifetime.delete(id);}
+            }finally{lifetime.delete(id);loadSelectedFile(id);}
         })();
         lifetime.set(id,task);
         return task;
@@ -396,14 +409,21 @@
         stopGuest();if(!id||document.hidden)return;
         foreground=id;
         $("topEdge").hidden=$("bottomEdge").hidden=false;
-        if(guests.has(id)){resumeGuest(id);return;}
         if(lifetime.has(id)){$("guestPanel").hidden=false;return;}
+        if(loadSelectedFile(id))return;
+        if(guests.has(id)){resumeGuest(id);return;}
+        const prompt=gameFiles.message(id);
+        if(prompt){showFile(id,prompt);return;}
         $("guestPanel").hidden=false;$("gamePicker").hidden=true;
         void loadGuest(id);
     }
     $("gameFile").onchange=()=>{
-        const file=$("gameFile").files[0],id=pendingFileId;
-        if(file&&foreground===id){wakeAudio();void loadGuest(id,file);}
+        // The Core still owns DOOM while iPad Files temporarily hides Safari.
+        // Capture first, even with no visible foreground, and start once active.
+        const input=$("gameFile"),file=input.files[0];
+        input.value=""; // also allow choosing the exact same file after an error
+        const id=gameFiles.capture(file,core?core._allinone_external_id():0);
+        if(id){wakeAudio();loadSelectedFile(id);}
     };
     $("guestRetry").onclick=()=>{if(foreground&&!guests.has(foreground))void loadGuest(foreground);};
     function pushFrame(id,engine) {

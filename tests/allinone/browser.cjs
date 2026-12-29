@@ -215,7 +215,31 @@ const staged = {
                 if (localFile) {
                     assert.ok(fs.existsSync(localFile), `${id} user-owned data path missing`);
                     await page.locator("#gameFile").waitFor({ state: "visible", timeout: 10000 });
-                    await page.locator("#gameFile").setInputFiles(localFile);
+                    if(id==="DOOM"){
+                        // Files on iPad may return a change event with the page
+                        // hidden, or before the next animation frame restores
+                        // the foreground. Test a retry and that exact ordering.
+                        const input=page.locator("#gameFile");
+                        assert.equal(await input.getAttribute("accept"),null,"unknown MIME WAD remains selectable");
+                        const invalid={name:"bad.wad",mimeType:"application/octet-stream",buffer:Buffer.from("invalid IWAD")};
+                        for(let attempt=0;attempt<2;attempt++){
+                            await input.setInputFiles(invalid);
+                            await wait(()=>!document.querySelector("#gamePicker").hidden &&
+                                document.querySelector("#guestPrompt").textContent.includes("IWAD, geen patch"));
+                            assert.equal(await input.inputValue(),"","same file must be selectable again");
+                        }
+                        await page.evaluate(()=>{
+                            Object.defineProperty(document,"hidden",{configurable:true,value:true});
+                            document.dispatchEvent(new Event("visibilitychange"));
+                        });
+                        await wait(()=>allInOne.externalId===0&&allInOne.active==="DOOM");
+                        await input.setInputFiles(localFile);
+                        await page.evaluate(()=>{
+                            delete document.hidden;
+                            document.dispatchEvent(new Event("visibilitychange"));
+                        });
+                        console.log("PASS iPad Files selection survives visibility change, same-file retries and untyped WAD");
+                    }else await page.locator("#gameFile").setInputFiles(localFile);
                     await wait(() => allInOne.guestState === "active" && allInOne.guestFrames > 0);
                     await waitGamePixels(id, before);
                     executed.add(id);
@@ -229,7 +253,7 @@ const staged = {
                 } else if (id === "DOOM" || id === "WOLF3D") {
                     await page.locator("#gameFile").waitFor({ state: "visible", timeout: 10000 });
                     const accept = await page.locator("#gameFile").getAttribute("accept");
-                    assert.ok(accept.includes(id === "DOOM" ? ".wad" : ".zip"), "correct user-file route");
+                    assert.ok(id==="DOOM"?accept===null:accept?.includes(".zip"), "correct user-file route");
                     if (id === "WOLF3D" && requiredGuests.length) {
                         assert.ok(haveAsset("allinone/engines/wolf.js") && haveAsset("allinone/engines/wolf.wasm"),
                             "Wolf engine binary must be built even when authorized game archive is unavailable");

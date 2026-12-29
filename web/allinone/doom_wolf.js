@@ -33,12 +33,48 @@
         return loadedScripts.get(name);
     }
 
+    // A native Files dialog can hide Safari without changing the Core app.
+    // Keep requests and completed selections independent of the visible panel.
+    class FileSelection {
+        constructor() { this.owner=0; this.prompts=new Map(); this.files=new Map(); }
+        request(id,message) { this.prompts.set(id,message); }
+        open(id) { this.owner=id; }
+        message(id) { return this.prompts.get(id); }
+        capture(file,activeId) {
+            const id=this.owner;
+            if(!file||!id||id!==activeId)return 0;
+            this.owner=0;this.prompts.delete(id);this.files.set(id,file);
+            return id;
+        }
+        take(id) {
+            const file=this.files.get(id);
+            this.files.delete(id);
+            return file;
+        }
+        has(id) { return this.files.has(id); }
+        cancel() { this.owner=0; }
+    }
+
+    async function readLocalFile(file) {
+        try {
+            const data=typeof file.arrayBuffer==="function"?await file.arrayBuffer():await new Promise((resolve,reject)=>{
+                const reader=new FileReader();
+                reader.onload=()=>resolve(reader.result);
+                reader.onerror=()=>reject(reader.error);
+                reader.onabort=()=>reject(Error("File read cancelled"));
+                reader.readAsArrayBuffer(file);
+            });
+            if(!(data instanceof ArrayBuffer)||data.byteLength!==file.size)throw Error("Incomplete local file");
+            return data;
+        }catch(error){throw Error("Kan het lokale bestand niet lezen. Download het eerst in Bestanden en kies het opnieuw. "+(error?.message||""));}
+    }
+
     async function readDoom(file) {
         let data;
         if (file) {
             if (file.size < 12 || file.size > 128 * 1024 * 1024)
                 throw Error("Kies je eigen geldige DOOM IWAD (max. 128 MB).");
-            data = await file.arrayBuffer();
+            data = await readLocalFile(file);
         } else {
             // Reuse only the root deployment's already downloaded, pinned record.
             // Never discover the network manifest or fetch a WAD from here.
@@ -95,7 +131,8 @@
     const cachedWolf = (mode, value) => cachedRecord("pocketos-labs-wolf-archive", "archives", "episode1-v1.4", mode, value);
 
     async function readWolf(file) {
-        const zip = file ? await file.arrayBuffer() : await cachedWolf("readonly");
+        if(file&&file.size!==wolfSize)throw Error("Kies de originele 1wolf14.zip van je eigen apparaat.");
+        const zip = file ? await readLocalFile(file) : await cachedWolf("readonly");
         if (!zip || zip.byteLength !== wolfSize) throw Error("Kies de originele 1wolf14.zip van je eigen apparaat.");
         const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", zip)), b => b.toString(16).padStart(2, "0")).join("");
         if (digest !== wolfHash) throw Error("1wolf14.zip SHA-256 klopt niet.");
@@ -277,5 +314,5 @@
             failed: () => failed
         };
     }
-    root.AllInOneClassic = {create};
+    root.AllInOneClassic = {create,FileSelection};
 })(window);
