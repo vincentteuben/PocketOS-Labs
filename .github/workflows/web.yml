@@ -10,7 +10,7 @@ on:
         description: Explicit app or full affected-app integration
         required: true
         type: choice
-        options: [gravitom, hekta, riddim, rizzista, casibari, yuana, wolf, doom, neverball, stk-probe, stk-race, allinone, all]
+        options: [gravitom, hekta, riddim, rizzista, casibari, yuana, hellyard, wolf, doom, neverball, stk-probe, stk-race, allinone, all]
 
 permissions:
   contents: read

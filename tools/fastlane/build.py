@@ -80,6 +80,12 @@ def build(app, dest):
         copy("build/"+app+"/web",dest/app)
     elif app in ("casibari","yuana"):
         arcade(app,dest)
+    elif app=="hellyard":
+        run("sh","build.sh","hellyard-fast")
+        run("sh","build.sh","hellyard-web")
+        node("tests/hellyard/browser_test.js")
+        for webkit in (False,True): node("tests/hellyard/smoke_test.js",webkit)
+        copy("build/hellyard/web",dest/app)
     elif app=="wolf":
         run("python3","tools/build_wolf.py")
         for webkit in (False,True): node("tests/wolf/loader.cjs",webkit)

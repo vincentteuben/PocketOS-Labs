@@ -54,6 +54,10 @@ APPS = {
         PIN+ARCADE+("src/apps/yuana/*", "src/yuana_host/*", "web/yuana/*", "tests/yuana/*",
                 "tools/build_yuana.py", "doc/YUANA-CONTRACT.md"),
         ("yuana",), ("yuana/index.html", "yuana/engine.js"), (("yuana/", "YUANA"),)),
+    "hellyard": App(
+        PIN+PCM+("src/apps/hellyard/*", "src/hellyard_host/*", "web/hellyard/*", "tests/hellyard/*",
+                 "tools/build_hellyard.py", "tools/build_yuana.py", "doc/HELLYARD-CONTRACT.md"),
+        ("hellyard",), ("hellyard/index.html",), (("hellyard/", "HELLYARD"),)),
     "wolf": App(
         ("src/wolf/*", "src/web/pocket_os_settings.h", "src/runtime/boot_identity.h",
          "src/runtime/euid.h", "web/wolf/*", "web/style.css", "tests/wolf/*",

@@ -42,6 +42,10 @@
   Team Dushi; the apps use the MIT-licensed pinned PocketOS Core and the
   original Labs MIT license. No third-party game assets are included.
 
+- **HELLYARD**: an original Team Dushi game. Its pictures are made in Blender by
+  the scripts in `tools/blender`; music, voices and sound effects are made with
+  ElevenLabs. No third-party game assets are included.
+
 - **Wolf3D adapter**: Team Dushi PR #7. The existing pinned Intenseflow engine,
   adapter and browser shell are distributed as source and WASM; see
   [notices](assets/wolf3d-shareware/NOTICE.md). No Wolfenstein game data is bundled,

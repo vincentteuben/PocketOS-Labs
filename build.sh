@@ -144,8 +144,15 @@ case "${1:-fast}" in
         cd build/pocketos
         exec pio run -e raith_linux -t pocketos_run
         ;;
+    hellyard-fast)
+        shift
+        CXX="${CXX:-c++}" python3 tools/build_hellyard.py test "$@"
+        ;;
+    hellyard-web)
+        python3 tools/build_hellyard.py web
+        ;;
     *)
-        echo "Usage: sh build.sh {fast|gravitom-fast|gravitom-native|gravitom-web|hekta-fast|hekta-native|hekta-web|neverball-web|neverball-fenix-web|supertuxkart-fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|casibari-fast|casibari-web|yuana-fast|yuana-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
+        echo "Usage: sh build.sh {fast|gravitom-fast|gravitom-native|gravitom-web|hekta-fast|hekta-native|hekta-web|neverball-web|neverball-fenix-web|supertuxkart-fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|casibari-fast|casibari-web|yuana-fast|yuana-web|hellyard-fast|hellyard-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
         exit 2
         ;;
 esac

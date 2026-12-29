@@ -24,7 +24,8 @@ class Paths(unittest.TestCase):
                          ("hekta","tests/hekta/browser.cjs"),
                          ("wolf","web/wolf/app.js"),("riddim","web/riddim/prototype.js"),
                          ("rizzista","src/apps/koper/editor.cpp"),
-                         ("casibari","web/casibari/index.html"),("yuana","src/apps/yuana/game.cpp")):
+                         ("casibari","web/casibari/index.html"),("yuana","src/apps/yuana/game.cpp"),
+                         ("hellyard","web/hellyard/app.js")):
             self.assertEqual(affected([path]),[app,"allinone"] if path.startswith("src/apps/") else [app])
     def test_shared(self):
         self.assertIn("gravitom",affected(["src/apps/casibari/sound.h"]))
