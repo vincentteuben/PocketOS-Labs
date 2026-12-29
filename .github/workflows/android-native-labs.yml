@@ -74,14 +74,47 @@ jobs:
           mkdir -p dist-android
           cp "$APK" dist-android/PocketOS-Labs-Native-candidate.apk
           (cd dist-android && sha256sum PocketOS-Labs-Native-candidate.apk > SHA256SUMS)
+      # A debug phone-test artifact is not emulator acceptance or a release.
+      - name: Upload signed physical First Light candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PocketOS-Labs-Native-phone-test
+          path: |
+            dist-android/PocketOS-Labs-Native-candidate.apk
+            dist-android/SHA256SUMS
+          if-no-files-found: error
       - name: Emulator first light
         run: |
           sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'system-images;android-34;google_apis;x86_64'
           echo no | avdmanager create avd --force --name labs-native --package 'system-images;android-34;google_apis;x86_64'
           if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
-          emulator -avd labs-native -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/labs-emulator.log 2>&1 &
-          trap 'adb emu kill || true' EXIT
-          timeout 240 adb wait-for-device
+          EMU="$ANDROID_HOME/emulator/emulator"
+          test -x "$EMU"
+          "$EMU" -accel-check
+          "$EMU" -avd labs-native -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/labs-emulator.log 2>&1 &
+          pid=$!
+          trap 'cat /tmp/labs-emulator.log || true; adb emu kill || true; kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 120); do
+            kill -0 "$pid" || { echo "Emulator exited before adb appeared"; exit 1; }
+            if adb devices | grep -q '^emulator-.*[[:space:]]device
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+          adb install dist-android/PocketOS-Labs-Native-candidate.apk
+          adb logcat -c
+          adb shell am start -n org.pocketos.labs.nativeapp/.MainActivity
+          timeout 75 bash -c 'until adb logcat -d -s PocketOSLabsNative | grep -F "SILK READY: LAUNCHER apps=12 boot=1"; do sleep 2; done'
+          adb shell pidof org.pocketos.labs.nativeapp
+          adb exec-out screencap -p > dist-android/first-light.png
+          adb logcat -d -s PocketOSLabsNative > dist-android/first-light.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PocketOS-Labs-Native-candidate
+          path: dist-android/
+          if-no-files-found: error
+; then break; fi
+            sleep 2
+          done
+          timeout 20 adb wait-for-device
           timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell input keyevent 82
           adb install dist-android/PocketOS-Labs-Native-candidate.apk
