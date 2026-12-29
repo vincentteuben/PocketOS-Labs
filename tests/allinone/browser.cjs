@@ -23,7 +23,7 @@ const server = http.createServer((req, res) => {
     res.setHeader("Content-Type", types[path.extname(file)] || "application/octet-stream");
     fs.createReadStream(file).pipe(res);
 });
-const native = new Set(["RIDDIM", "HEKTA", "RIZZISTA", "GRAVITOM", "CASIBARI", "YUANA"]);
+const native = new Set(["RIDDIM", "HEKTA", "RIZZISTA", "GRAVITOM", "CASIBARI", "YUANA", "HELLYARD"]);
 const guests = new Map([["DOOM", 1], ["WOLF3D", 2], ["NEVERBALL", 3], ["STK", 4]]);
 const counter = (s, id) => s.guestFrameCounts?.[guests.get(id)] ?? s.guestFrameCounts?.[id];
 const copied = (s, id) => s.guestCopiedFrameCounts?.[guests.get(id)] ?? s.guestCopiedFrameCounts?.[id];
@@ -50,9 +50,10 @@ const staged = {
     try {
         browser = await (process.env.BROWSER === "chromium" ? chromium : webkit).launch(process.env.BROWSER_EXECUTABLE ? {executablePath:process.env.BROWSER_EXECUTABLE} : {});
         const page = await browser.newPage({ viewport: { width: 1194, height: 834 }, hasTouch: true });
-        const errors = [], requests = [], topNavigations = [];
+        const errors = [], requests = [], topNavigations = [], websockets = [];
         page.on("pageerror", error => errors.push(error.message));
         page.on("request", request => requests.push(request.url()));
+        page.on("websocket", socket => websockets.push(socket.url()));
         page.on("framenavigated", frame => { if (frame === page.mainFrame()) topNavigations.push(frame.url()); });
         const url = `http://127.0.0.1:${server.address().port}/allinone/`;
         await page.goto(url);
@@ -73,7 +74,7 @@ const staged = {
         assert.equal(boot.width, 1280); assert.equal(boot.height, 720);
         assert.ok(typeof boot.euid === "string" && boot.euid.length > 0);
         assert.equal(boot.engineCount, 0, "external engines are lazy at startup");
-        assert.equal(boot.appCount, 11, "Core has launcher plus all ten registered experiments");
+        assert.equal(boot.appCount, 12, "Core has launcher plus all eleven registered experiments");
         assert.deepEqual([...boot.appIds].sort(), ["LAUNCHER", ...native, ...guests.keys()].sort());
         assert.ok(!requests.some(u => /\/(?:engines\/|neverball-fenix\/|supertuxkart-fenix-race\/)/.test(u)), "heavy engine bytes fetched before app launch");
         await page.evaluate(() => { window.fastCoreCanvas = document.querySelector("#screen"); });
@@ -92,6 +93,12 @@ const staged = {
             const px = box.x + x * box.width / boot.width, py = box.y + y * box.height / boot.height;
             await page.mouse.move(px, py); await page.mouse.down();
             await page.waitForTimeout(140); await page.mouse.up(); await page.waitForTimeout(180);
+        }
+        async function touch(x, y) {
+            const box = await page.locator("#screen").boundingBox();
+            assert.ok(box && box.width > 0 && box.height > 0, "visible touch surface");
+            await page.touchscreen.tap(box.x + x * box.width / boot.width, box.y + y * box.height / boot.height);
+            await page.waitForTimeout(220);
         }
         async function home() {
             await page.locator("#home").tap();
@@ -165,12 +172,12 @@ const staged = {
         // Prefer exported read-only geometry if available for future profiles.
         const tileGeometry = await page.evaluate(() => {
             if (typeof allInOne.tile !== "function") return null;
-            return [...Array(10)].map((_, i) => allInOne.tile(i + 1)).filter(Boolean);
+            return [...Array(allInOne.appCount - 1)].map((_, i) => allInOne.tile(i + 1)).filter(Boolean);
         });
-        const points = tileGeometry?.length >= 10 && tileGeometry.every(p => Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.y >= 0)
+        const points = tileGeometry?.length >= native.size + guests.size && tileGeometry.every(p => Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.y >= 0)
             ? tileGeometry : [...Array(12)].map((_, i) => ({ x: 160 + i % 6 * 192, y: 168 + Math.floor(i / 6) * 234 }));
         // This profile holds up to twelve apps on page 1. The Labs target
-        // intentionally registers ten experiments (plus the launcher itself).
+        // intentionally registers eleven experiments (plus the launcher itself).
         for (const point of points) {
             if (observed.size === native.size + guests.size) break;
             const before = await capture();
@@ -196,6 +203,59 @@ const staged = {
                         "actual native Save Project reached browser storage via common device");
                 }
                 if (id === "HEKTA") { await tap(158, 89); await tap(340, 200); }
+                if (id === "HELLYARD") {
+                    const TITLE=0, LEVEL=1, INVITE=2, FIGHT=3, PAUSED=4, HERO=8, FIELD=9;
+                    const screenIs = wanted => wait(n => allInOne.hellyardScreen === n, wanted);
+                    await screenIs(TITLE);
+                    // Show and cancel the peer invitation without creating a
+                    // connection or contacting any signaling/STUN provider.
+                    const inviteRequests = requests.length, inviteSockets = websockets.length;
+                    await touch(640, 481); await screenIs(HERO);
+                    await touch(268, 557); await screenIs(FIELD);
+                    await touch(268, 577); await screenIs(INVITE);
+                    await page.locator("#invite").waitFor({state:"visible"});
+                    await page.locator("#link-back").tap(); await screenIs(FIELD);
+                    await page.locator("#invite").waitFor({state:"hidden"});
+                    await touch(268, 657); await screenIs(HERO);
+                    await touch(268, 651); await screenIs(TITLE);
+                    assert.ok(requests.slice(inviteRequests).every(u => !/^https?:/.test(u) || new URL(u).origin === new URL(url).origin),
+                        "opening/canceling HELLYARD invitation must not contact external servers");
+                    assert.equal(websockets.length, inviteSockets, "opening/canceling invitation must not connect signaling socket");
+                    await sameCore();
+                    // Real iPad-like touchscreen events over the native compositor.
+                    await touch(640, 388); await screenIs(HERO);
+                    await touch(268, 557); await screenIs(FIELD);
+                    await touch(268, 577); await screenIs(LEVEL);
+                    await touch(640, 348); await screenIs(FIGHT);
+                    const first = await page.evaluate(() => allInOne.hellyardSteps);
+                    await wait(n => allInOne.hellyardSteps > n + 20, first);
+                    const fight = await capture();
+                    assert.ok(fight.colors > 3 && fight.hash !== shown.hash, "HELLYARD actual fight pixels on shared Core canvas");
+                    await touch(1225, 55); await screenIs(PAUSED);
+                    const stopped = await page.evaluate(() => allInOne.hellyardSteps);
+                    await page.waitForTimeout(400);
+                    assert.equal(await page.evaluate(() => allInOne.hellyardSteps), stopped, "native touch pause stops solo simulation");
+                    await touch(640, 334); await screenIs(FIGHT);
+                    await wait(n => allInOne.hellyardSteps > n, stopped);
+                    await page.locator("#pulse").tap();
+                    await wait(() => allInOne.pulse); await screenIs(PAUSED);
+                    const pulseSteps = await page.evaluate(() => allInOne.hellyardSteps);
+                    await page.waitForTimeout(400);
+                    assert.equal(await page.evaluate(() => allInOne.hellyardSteps), pulseSteps, "HELLYARD solo simulation frozen by PULSE");
+                    await page.locator("#pulse").tap();
+                    await wait(() => !allInOne.pulse); await screenIs(PAUSED);
+                    await sameCore();
+                    await touch(640, 334); await screenIs(FIGHT);
+                    await wait(n => allInOne.hellyardSteps > n, pulseSteps);
+                    await home();
+                    const homeSteps = await page.evaluate(() => allInOne.hellyardSteps);
+                    await page.waitForTimeout(400);
+                    assert.equal(await page.evaluate(() => allInOne.hellyardSteps), homeSteps, "HELLYARD solo simulation frozen by HOME");
+                    await tap(point.x, point.y);
+                    await wait(() => allInOne.active === "HELLYARD"); await screenIs(PAUSED);
+                    assert.equal(await page.evaluate(() => allInOne.hellyardSteps), homeSteps, "relaunch retains paused fight, not a second Core");
+                    await sameCore();
+                }
                 if (["CASIBARI","GRAVITOM","YUANA"].includes(id)){
                     await page.locator("#touchDeckControls").waitFor({state:"visible"});
                     assert.equal(await page.locator("#touchDeck").getAttribute("data-profile"),id);
@@ -345,7 +405,7 @@ const staged = {
                 assert.equal(counter(await sameCore(), id), paused, `${id} continued running behind HOME`);
             }
         }
-        assert.deepEqual([...observed].sort(), [...native, ...guests.keys()].sort(), "all ten Labs app tiles reachable via real Silk input");
+        assert.deepEqual([...observed].sort(), [...native, ...guests.keys()].sort(), "all eleven Labs app tiles reachable via real Silk input");
         // Enter each loaded guest after leaving it at HOME and visiting other
         // real apps. Its existing instance must continue and never download a
         // fresh module or start another PocketOS node.
@@ -373,6 +433,6 @@ const staged = {
                 `${id} ${name} requested on demand exactly once, not again on PULSE/HOME`);
         }
         assert.deepEqual(errors, [], "uncaught browser errors");
-        console.log(`ALL IN ONE ${process.env.BROWSER || "webkit"} PASS: ten real Silk tiles, six native apps, one boot EUID ${boot.euid}, shared HOME/PULSE. Actual guest engine runs: ${executed.size}/4. Not physical iPad acceptance.`);
+        console.log(`ALL IN ONE ${process.env.BROWSER || "webkit"} PASS: eleven real Silk tiles, seven native apps, one boot EUID ${boot.euid}, shared HOME/PULSE. Actual guest engine runs: ${executed.size}/4. Not physical iPad acceptance.`);
     } finally { if (browser) await browser.close(); server.close(); }
 })().catch(err => { console.error(err); server.close(); process.exitCode = 1; });

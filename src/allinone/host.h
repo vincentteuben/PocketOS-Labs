@@ -39,6 +39,8 @@ void allinone_gamepad( int there, uint32_t buttons, int lx, int ly, int rx, int 
 uint32_t allinone_doom_mask();
 uint32_t allinone_guest_mask();
 int allinone_game_ready();
+int allinone_hellyard_screen();
+uint32_t allinone_hellyard_steps();
 void allinone_nav( int code );
 void allinone_keyboard( int available );
 int allinone_editing();

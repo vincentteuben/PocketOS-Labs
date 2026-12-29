@@ -9,11 +9,12 @@ import shutil
 import subprocess
 import zipfile
 from build_koper import checkout, CORE_DIRS, CORE_PIN, example_header
+from build_hellyard import banks as hellyard_banks, BUILD as HELLYARD_BUILD
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build/allinone"
 HOST = ROOT / "src/allinone"
-APPS = ("casibari", "gravitom", "hekta", "koper", "riddim_live", "yuana")
+APPS = ("casibari", "gravitom", "hekta", "koper", "riddim_live", "yuana", "hellyard")
 
 
 def run(*args):
@@ -55,9 +56,10 @@ def package_source( core, dest ):
         tree(ROOT / "src/apps" / app, "src/apps/" + app)
     tree(HOST, "src/allinone")
     tree(ROOT / "web/allinone", "web/allinone")
+    tree(ROOT / "web/hellyard", "web/hellyard")
     tree(ROOT / "examples/koper", "examples/koper")
     tree(ROOT / "tests/allinone", "tests/allinone")
-    for name in ("LICENSE", "NOTICE.md", "tools/build_allinone.py", "tools/build_koper.py", "tools/riddim_bank.cjs",
+    for name in ("LICENSE", "NOTICE.md", "tools/build_allinone.py", "tools/build_koper.py", "tools/build_hellyard.py", "tools/build_yuana.py", "tools/riddim_bank.cjs",
                  "web/audio.js", "web/riddim/app.js", "web/riddim-native/pcm-direct.js",
                  "src/runtime/euid.h", "src/runtime/boot_identity.h"):
         add(ROOT / name, name)
@@ -98,6 +100,8 @@ def main():
     sources = sorted(p for directory in CORE_DIRS for p in (core / directory).rglob("*.cpp"))
     sources += [core / "apps/launcher/launcher.cpp"]
     sources += [p for app in APPS for p in sorted((ROOT / "src/apps" / app).glob("*.cpp"))]
+    HELLYARD_BUILD.mkdir(parents=True, exist_ok=True)
+    sources += hellyard_banks()
     sources += [HOST / "host.cpp"]
     flags = ["-std=c++17", "-O2", "-DPOCKETOS_LABS_ALLINONE", "-I", HOST, "-I", BUILD, "-isystem", core]
     web = args.target == "web"
@@ -124,6 +128,12 @@ def main():
     for path in (ROOT / "web/allinone").iterdir():
         if path.is_file(): shutil.copyfile(path, dest / path.name)
     shutil.copyfile(ROOT / "web/riddim-native/pcm-direct.js", dest / "pcm-direct.js")
+    hellyard_assets = dest / "hellyard-assets"
+    hellyard_assets.mkdir(exist_ok=True)
+    for path in (ROOT / "web/hellyard").glob("*.webp"):
+        shutil.copyfile(path, hellyard_assets / path.name)
+    for name in ("link.js", "meet.js"):
+        shutil.copyfile(ROOT / "web/hellyard" / name, hellyard_assets / name)
     for name in ("LICENSE", "NOTICE.md"):
         shutil.copyfile(ROOT / name, dest / name)
     shutil.copyfile(core.parent / "LICENSE", dest / "Core-LICENSE.txt")

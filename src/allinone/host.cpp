@@ -13,6 +13,7 @@
 #include "../apps/koper/studio.h"
 #include "../apps/riddim_live/app.h"
 #include "../apps/yuana/yuana.h"
+#include "../apps/hellyard/hellyard.h"
 #include "apps/launcher/runtime.h"
 #include "apps/launcher/catalogue.h"
 #include "apps/launcher/layout.h"
@@ -68,7 +69,8 @@ StoreFile files[] = {
     { "apps/riddim-slot6.project", MAX_PROJECT, {} },
     { casibari::SAVE_PATH, 512, {} },
     { gravitom::SAVE_PATH, 512, {} },
-    { yuana::SAVE_FILE, 64, {} }
+    { yuana::SAVE_FILE, 64, {} },
+    { hellyard::SAVE_FILE, hellyard::SAVE_BYTES, {} }
 };
 constexpr int FILE_COUNT = sizeof( files ) / sizeof( files[0] );
 
@@ -206,6 +208,52 @@ GameFingers game_fingers;
 GameKeys game_keys;
 GamePad gamepad;
 
+// HELLYARD uses the same device input contracts; the browser supplies only
+// relative mouse motion and bounded peer packets, never a second Core.
+class HellyardOutside : public hellyard::Outside {
+public:
+    Moved mouse() override {
+        const Moved out = motion;
+        motion.x = motion.y = motion.wheel = 0;
+        motion.left = left; motion.right = right;
+        return out;
+    }
+    void move( int x, int y, int wheel, bool l, bool r ) {
+        motion.there = true;
+        motion.x = std::clamp( motion.x + std::clamp(x,-4096,4096), -8192, 8192 );
+        motion.y = std::clamp( motion.y + std::clamp(y,-4096,4096), -8192, 8192 );
+        motion.wheel = std::clamp( motion.wheel + std::clamp(wheel,-16,16), -32, 32 );
+        left = l; right = r;
+        motion.left = motion.left || l; motion.right = motion.right || r;
+    }
+    void clear_mouse() { motion = {}; left = right = false; }
+    bool can_link() const override { return capable; }
+    void want_link( bool w ) override {
+        wanted = w;
+        if ( !w ) { number = -1; inbox.clear(); outbox.clear(); }
+    }
+    int linked() const override { return number; }
+    void send( const uint8_t* data, size_t size ) override {
+        if ( number >= 0 && data && size && size <= 512 && outbox.size() < 256 ) outbox.emplace_back(data,data+size);
+    }
+    size_t receive( uint8_t* data, size_t capacity ) override {
+        return pop(inbox,data,capacity);
+    }
+    static size_t pop(std::deque<std::vector<uint8_t>>& queue, uint8_t* data, size_t capacity) {
+        if (!data || queue.empty()) return 0;
+        auto one = std::move(queue.front()); queue.pop_front();
+        if (one.size() > capacity) return 0;
+        std::memcpy(data,one.data(),one.size()); return one.size();
+    }
+    void link(int n) { number = wanted && (n==0 || n==1) ? n : -1; if(number<0){inbox.clear();outbox.clear();} }
+    Moved motion{};
+    bool left=false, right=false, wanted=false, capable=false;
+    int number=-1;
+    std::deque<std::vector<uint8_t>> inbox,outbox;
+};
+HellyardOutside hellyard_world;
+uint8_t hellyard_packet[512]{};
+
 struct Finger { int x = 0, y = 0; bool down = false; };
 Finger finger;
 std::deque<Finger> touches;
@@ -236,6 +284,7 @@ bool pulse_open() {
 }
 
 bool is_yuana() { return !pulse_open() && std::strcmp( active(), "YUANA" ) == 0; }
+bool is_hellyard() { return !pulse_open() && std::strcmp( active(), "HELLYARD" ) == 0; }
 
 bool platform_init( void*, PocketOSPlatformState* state ) {
     state->video_ready = state->touch_ready = state->buttons_ready = true;
@@ -329,7 +378,7 @@ PocketOSApp* pocket_os_default_apps( size_t& count ) {
         external_app<3>( "Neverball", "FENIX external engine", 0x4d9e ),
         external_app<4>( "SuperTuxKart", "FENIX external engine", 0x54f8 ),
         pocket_os_hekta_app(), pocket_os_koper_app(), riddim_live::descriptor(),
-        gravitom::descriptor(), casibari::descriptor(), yuana::descriptor()
+        gravitom::descriptor(), casibari::descriptor(), yuana::descriptor(), hellyard::descriptor()
     };
     count = sizeof( apps ) / sizeof( apps[0] );
     return apps;
@@ -380,6 +429,7 @@ EXPORT int allinone_start( uint32_t low, uint32_t high ) {
     pocketos::koper::enable_studio( true );
     yuana::connect( &game_fingers, &game_keys, &gamepad );
     yuana::external_touch_deck( true );
+    hellyard::connect( &game_fingers, &game_keys, &gamepad, &hellyard_world );
     os = std::make_unique<PocketOS>( p );
     if ( !os->init() || !rod::publish_boot_identity( *os, euid ) ) { os.reset(); return 0; }
     ++boots;
@@ -415,6 +465,7 @@ EXPORT void allinone_home() {
 }
 EXPORT void allinone_pulse() {
     if ( !allinone_booted() ) return;
+    if (is_hellyard()) hellyard::pause();
     allinone_cancel(); pocketos::S( os.get() )->silk.toggle_pulse( *os );
 }
 EXPORT int allinone_pulse_open() { return pulse_open(); }
@@ -443,9 +494,10 @@ EXPORT uint32_t allinone_frames() { return frames; }
 EXPORT void allinone_touch( int x, int y, int down ) { allinone_finger( 1, x, y, down ); }
 EXPORT void allinone_finger( uint32_t id, int x, int y, int down ) {
     x = std::clamp( x, 0, WIDTH - 1 ); y = std::clamp( y, 0, HEIGHT - 1 );
-    const bool game = is_yuana();
-    if ( game ) game_fingers.set( id, x, y, down != 0 );
-    if ( !shell_busy && down && ( !game || !yuana::is_control( x, y ) ) ) { shell_busy = true; shell_id = id; }
+    const bool yuana_game = is_yuana(), hellyard_game = is_hellyard();
+    if ( yuana_game || hellyard_game ) game_fingers.set( id, x, y, down != 0 );
+    const bool game_control = (yuana_game && yuana::is_control(x,y)) || (hellyard_game && hellyard::is_control(x,y));
+    if ( !shell_busy && down && !game_control ) { shell_busy = true; shell_id = id; }
     if ( shell_busy && id == shell_id ) {
         queue_finger( { x, y, down != 0 } );
         if ( !down ) shell_busy = false;
@@ -454,6 +506,7 @@ EXPORT void allinone_finger( uint32_t id, int x, int y, int down ) {
 EXPORT void allinone_cancel() {
     touches.clear(); queue_finger( { finger.x, finger.y, false } ); shell_busy = false;
     game_fingers.clear(); game_keys.clear(); gamepad.state = {}; gamepad.available = false; pad_previous = 0;
+    hellyard_world.clear_mouse();
     axes[0] = axes[1] = axes[2] = axes[3] = 0;
 }
 EXPORT void allinone_axes( float x, float y, float lx, float ly ) {
@@ -462,7 +515,30 @@ EXPORT void allinone_axes( float x, float y, float lx, float ly ) {
 }
 EXPORT void allinone_press( int key ) { if ( key >= 0 && key < 3 ) ++presses[key]; }
 EXPORT void allinone_key( int code ) { if ( code > 0 && code <= 260 && keys.size() < 128 ) keys.push_back( uint16_t( code ) ); }
-EXPORT void allinone_hid( int code, int down ) { if ( is_yuana() && code > 0 && code < 232 ) game_keys.set( uint16_t( code ), down != 0 ); }
+EXPORT void allinone_hid( int code, int down ) { if ( (is_yuana() || is_hellyard()) && code > 0 && code < 232 ) game_keys.set( uint16_t( code ), down != 0 ); }
+EXPORT int allinone_hellyard_screen() { return int(hellyard::screen()); }
+EXPORT uint32_t allinone_hellyard_steps() { return hellyard::fight().steps; }
+EXPORT int allinone_hellyard_together() { return hellyard::together(); }
+EXPORT void allinone_hellyard_pause() { if (is_hellyard()) hellyard::pause(); }
+EXPORT void allinone_hellyard_mouse(int x,int y,int wheel,int left,int right) {
+    if(is_hellyard()) hellyard_world.move(x,y,wheel,left!=0,right!=0);
+}
+EXPORT uint16_t* allinone_hellyard_take_yard(int high,uint32_t layout) { return hellyard::take_yard(high,layout); }
+EXPORT uint16_t* allinone_hellyard_take_sky(int wide,int high) { return hellyard::take_sky(wide,high); }
+EXPORT void allinone_hellyard_expect_fields(int yes) { hellyard::expect_fields(yes!=0); }
+EXPORT int allinone_hellyard_wanted_field() { return hellyard::wanted_field(); }
+EXPORT void allinone_hellyard_gives_field(int good) { hellyard::gives_field(good!=0); }
+EXPORT void allinone_hellyard_link_capable(int yes) { hellyard_world.capable=yes!=0; }
+EXPORT int allinone_hellyard_wants_link() { return hellyard_world.wanted; }
+EXPORT void allinone_hellyard_linked(int n) { hellyard_world.link(n); }
+EXPORT uint8_t* allinone_hellyard_packet_buffer() { return hellyard_packet; }
+EXPORT void allinone_hellyard_packet(int size) {
+    if(hellyard_world.number>=0 && size>0 && size<=512 && hellyard_world.inbox.size()<256)
+        hellyard_world.inbox.emplace_back(hellyard_packet,hellyard_packet+size);
+}
+EXPORT int allinone_hellyard_outgoing() {
+    return int(HellyardOutside::pop(hellyard_world.outbox,hellyard_packet,sizeof(hellyard_packet)));
+}
 EXPORT void allinone_pad( int there, uint32_t buttons, int x, int y ) {
     allinone_gamepad( there, buttons, x, y, 0, 0, 0, 0 );
 }

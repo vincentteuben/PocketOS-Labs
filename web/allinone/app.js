@@ -13,6 +13,7 @@
         const r=i>>11,g=i>>5&63,b=i&31;
         palette[i]=(0xff000000|(b<<3|b>>2)<<16|(g<<2|g>>4)<<8|r<<3|r>>2)>>>0;
     }
+    let hellyard=null;
     let core=null,w=1280,h=720,epoch=0,image=null,rgba=null,last=-1,booting=false,foreground=0;
     let ctx=null,speaker=null,mic=null,micNode=null,micSink=null,micSource=null;
     let guestPointer=0, guestCapacity=0;
@@ -230,7 +231,13 @@
     let nextFinger=2,pinch=null;
     function contacts(){return [...fingers.values()];}
     screen.addEventListener("pointerdown",e=>{
-        if(!core||!isBooted()||e.button>0)return;
+        if(!core||!isBooted())return;
+        if(e.pointerType==="mouse"&&hellyard?.fights()){
+            e.preventDefault();wakeAudio();screen.focus({preventScroll:true});hellyard.mouse(e);
+            if(!document.pointerLockElement&&screen.requestPointerLock)try{Promise.resolve(screen.requestPointerLock()).catch(()=>{});}catch(_){}
+            return;
+        }
+        if(e.button>0)return;
         e.preventDefault();wakeAudio();screen.focus({preventScroll:true});
         try{screen.setPointerCapture(e.pointerId);}catch(_){}
         const p=point(e),id=nextFinger++;
@@ -244,6 +251,7 @@
         }else core._allinone_finger(id,...p,1);
     });
     screen.addEventListener("pointermove",e=>{
+        if(e.pointerType==="mouse"&&hellyard?.mouse(e)&&!fingers.has(e.pointerId))return;
         const f=fingers.get(e.pointerId);if(!f||!core)return;
         f.p=point(e);
         if(pinch&&contacts().length===2){
@@ -255,6 +263,7 @@
         }else if(!pinch)core._allinone_finger(f.id,...f.p,1);
     });
     for(const event of ["pointerup","pointercancel","lostpointercapture"])screen.addEventListener(event,e=>{
+        if(e.pointerType==="mouse")hellyard?.mouse(e);
         const f=fingers.get(e.pointerId);if(!f||!core)return;
         fingers.delete(e.pointerId);
         if(!pinch)core._allinone_finger(f.id,...point(e),0);
@@ -262,14 +271,16 @@
         if(event==="pointerup")wakeAudio();
     });
     screen.addEventListener("wheel",e=>{
+        if(hellyard?.mouse(e,Math.sign(e.deltaY))){e.preventDefault();return;}
         if(active()==="RIZZISTA"&&!pulse()){e.preventDefault();core._allinone_koper_pinch(e.deltaY<0?1.12:1/1.12,...point(e));}
     },{passive:false});
     const hid={ArrowRight:79,ArrowLeft:80,ArrowDown:81,ArrowUp:82,Space:44,Enter:40,Escape:41,KeyA:4,KeyD:7,
-        KeyM:16,KeyP:19,KeyW:26,KeyZ:29,KeyS:22,KeyX:27,KeyC:6,ShiftLeft:225,ShiftRight:229};
+        KeyM:16,KeyP:19,KeyW:26,KeyZ:29,KeyS:22,KeyX:27,KeyC:6,KeyE:8,KeyF:9,KeyG:10,KeyQ:20,KeyR:21,
+        Digit1:30,Digit2:31,Digit3:32,Digit4:33,ControlLeft:224,ControlRight:224,ShiftLeft:225,ShiftRight:229};
     const nav={ArrowLeft:8,ArrowRight:9,ArrowUp:10,ArrowDown:11,Enter:12,Space:12,PageDown:13,PageUp:14,Escape:15};
     const edit={Backspace:256,Enter:257,Escape:258,ArrowLeft:259,ArrowRight:260};
     function key(e,down) {
-        if(!isBooted()||e.metaKey||e.altKey||(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement))return;
+        if(!isBooted()||e.metaKey||e.altKey||(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement||$("invite").contains(e.target)))return;
         // Guest SDL receives trusted keyboard events when active. Buttons
         // below use synthetic SDL events, not a second app launcher.
         if(e.code==="F1"||e.code==="Home"){e.preventDefault();e.stopImmediatePropagation();if(down)home();return;}
@@ -286,6 +297,10 @@
             return;
         }
         if(guest){e.preventDefault();e.stopImmediatePropagation();guest.key(e.code,down);return;}
+        if(active()==="HELLYARD"&&!pulse()&&hid[e.code]){
+            e.preventDefault();e.stopImmediatePropagation();if(down)wakeAudio();
+            if(!e.repeat)core._allinone_hid(hid[e.code],down);return;
+        }
         if(e.ctrlKey)return;
         if(down)wakeAudio();
         if(core._allinone_editing()) {
@@ -317,7 +332,8 @@
     }
     addEventListener("keydown",e=>key(e,true),true);
     addEventListener("keyup",e=>key(e,false),true);
-    addEventListener("blur",()=>{release();pauseActive();});
+    addEventListener("blur",()=>{release();pauseActive();core?._allinone_hellyard_pause();});
+    document.addEventListener("pointerlockchange",()=>{if(!document.pointerLockElement&&hellyard?.fights())core._allinone_hellyard_pause();});
     function edge(id,action,dir) {
         const el=$(id);let y=null;
         el.addEventListener("pointerdown",e=>{y=e.clientY;el.setPointerCapture(e.pointerId);});
@@ -445,7 +461,7 @@
     }
     document.addEventListener("visibilitychange",()=>{
         release();
-        if(document.hidden){stopGuest();speaker?.close();stopMic();}
+        if(document.hidden){stopGuest();speaker?.close();stopMic();core?._allinone_hellyard_pause();}
         else if(ctx){speaker?.prime();wakeAudio();}
     });
     addEventListener("focus",()=>{if(foreground&&!document.hidden)resumeGuest(foreground);});
@@ -579,6 +595,7 @@
             if(wanted!==foreground)enterGuest(wanted);
             if(currentDeck()!==deckProfile||$("touchDeck").dataset.theme!==(core._allinone_theme_dark()?"dark":"light"))deckPresentation();
             deckUpdate(now);
+            if(active()==="HELLYARD"&&!pulse()&&core._allinone_game_ready())hellyard?.pad();
             const e=guests.get(foreground);
             if(e&&!document.hidden){
                 e.volume?.(core._allinone_volume());
@@ -589,6 +606,8 @@
             const after=document.hidden?0:core._allinone_external_id();
             if(after!==foreground)enterGuest(after);
             const app=active();
+            hellyard?.step(app==="HELLYARD"&&!pulse()&&!!core._allinone_game_ready());
+            if(!hellyard?.fights()&&document.pointerLockElement===screen)document.exitPointerLock();
             if(app!==selectedActive){
                 if(mic&&app!=="RIDDIM")stopMic();
                 selectedActive=app;
@@ -624,6 +643,8 @@
         get guestCopiedFrameCounts(){return Object.fromEntries([...copied]);},
         get guestFrameCounts(){return Object.fromEntries([...guests].flatMap(([id,e])=>[[id,e.frames||0],[names[id],e.frames||0]]));},
         get width(){return w;},get height(){return h;},get pulse(){return pulse();},
+        get hellyardScreen(){return core?core._allinone_hellyard_screen():-1;},
+        get hellyardSteps(){return core?core._allinone_hellyard_steps():0;},
         get appCount(){return core?core._allinone_app_count():0;},
         get appIds(){return core?Array.from({length:core._allinone_app_count()},(_,i)=>str(core._allinone_app_id(i))):[];},
         get theme(){return core?core._allinone_theme_dark():0;},
@@ -636,6 +657,8 @@
         try{
             const module=await createAllInOne();
             core=module;
+            hellyard=AllInOneHellyard(core,screen);
+            await hellyard.prepare();
             restoreFiles();
             const seed=crypto.getRandomValues(new Uint32Array(2));
             if(!seed[0]&&!seed[1])seed[0]=1;
