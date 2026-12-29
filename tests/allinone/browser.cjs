@@ -211,7 +211,10 @@ const staged = {
                     await waitGamePixels(id, before);
                     executed.add(id);
                 } else if (staged[id]) {
-                    await wait(() => allInOne.guestState === "active" && allInOne.guestFrames > 0);
+                    // Fail with the actual adapter error, not a 90-second blind wait.
+                    await wait(() => (allInOne.guestState === "active" && allInOne.guestFrames > 0) ||
+                        !document.querySelector("#guestRetry").hidden);
+                    assert.ok(await page.locator("#guestRetry").isHidden(), `${id}: ${await page.locator("#guestPrompt").textContent()}`);
                     await waitGamePixels(id, before);
                     executed.add(id);
                 } else if (id === "DOOM" || id === "WOLF3D") {
