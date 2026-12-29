@@ -214,6 +214,7 @@ const staged = {
                     await touch(268, 557); await screenIs(FIELD);
                     await touch(268, 577); await screenIs(INVITE);
                     await page.locator("#invite").waitFor({state:"visible"});
+                    await page.waitForTimeout(600); // Native modal ignores the opening tap for 500 ms.
                     await page.locator("#link-back").tap(); await screenIs(FIELD);
                     await page.locator("#invite").waitFor({state:"hidden"});
                     await touch(268, 657); await screenIs(HERO);
