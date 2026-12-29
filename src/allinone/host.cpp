@@ -262,13 +262,14 @@ void platform_update( void*, PocketOSPlatformState* state ) {
         const auto held = [&]( uint32_t bit ) { return bool( pad.buttons & bit ); };
         const float x = std::clamp( axis(pad.left_x) + int(held(Gamepad::Right)) - int(held(Gamepad::Left)), -1.f, 1.f );
         const float y = std::clamp( -axis(pad.left_y) + int(held(Gamepad::Down)) - int(held(Gamepad::Up)), -1.f, 1.f );
-        const bool bite = !std::strcmp( active(), "CASIBARI" ) && held(Gamepad::X);
+        const bool grav = !std::strcmp( active(), "GRAVITOM" );
+        const bool bite = !grav && held(Gamepad::X);
         if (!bite) {
             state->move_x = std::clamp( state->move_x + x, -1.f, 1.f );
             state->move_y = std::clamp( state->move_y + y, -1.f, 1.f );
         }
         state->look_x = std::clamp( state->look_x + axis(pad.right_x) + (bite ? x : 0), -1.f, 1.f );
-        state->look_y = std::clamp( state->look_y - axis(pad.right_y) + (bite ? y : 0), -1.f, 1.f );
+        state->look_y = std::clamp( state->look_y + (grav ? axis(pad.right_y) : -axis(pad.right_y)) + (bite ? y : 0), -1.f, 1.f );
     }
     state->primary_count = presses[0]; state->secondary_count = presses[1]; state->reset_count = presses[2];
     while ( !navigation.empty() && state->navigation_count < sizeof( state->navigation_keys ) ) {
@@ -597,3 +598,4 @@ EXPORT void allinone_koper_finish_save( int saved, const char* message ) {
 EXPORT void allinone_koper_pinch( float factor, float x, float y ) { if ( std::strcmp( active(), "RIZZISTA" ) == 0 ) pocketos::koper::pinch( factor, x, y ); }
 EXPORT void allinone_koper_pan( float dx, float dy ) { if ( std::strcmp( active(), "RIZZISTA" ) == 0 ) pocketos::koper::pan( dx, dy ); }
 } // extern "C"
+

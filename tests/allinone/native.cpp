@@ -192,6 +192,10 @@ int main() {
     const float yaw_before=gravitom::direction_yaw();
     allinone_gamepad(1,0,32767,0,0,-32767,0,0); ticks(200); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
     check( gravitom::direction_yaw()!=yaw_before && gravitom::launch_force()<100, "GRAVITOM angle and force through deck" );
+    const int lower_force=gravitom::launch_force();
+    allinone_gamepad(1,0,0,0,0,32767,0,0); ticks(200); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
+    check( gravitom::launch_force()>lower_force, "GRAVITOM Force + matches keyboard force direction" );
+
     home();
 
     tile( "CASIBARI" );
@@ -288,3 +292,4 @@ int main() {
     check( active( "LAUNCHER" ), "second start cannot replace original Core" );
     std::cout << "ALL IN ONE native FAST PASS: " << checks << " checks; six real native apps, four external descriptor handoffs, one Core EUID " << identity << '\n';
 }
+

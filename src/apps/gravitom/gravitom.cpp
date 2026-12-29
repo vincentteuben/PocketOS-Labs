@@ -2,6 +2,7 @@
 #include "gravitom.h"
 #include "render.h"
 #include "sound.h"
+#include "replay.h"
 #include "pocketos/resource.h"
 #include <cstdio>
 #include <cstring>
@@ -33,12 +34,25 @@ View flight_from=overview_view(),running_view=overview_view(),result_from=overvi
 uint32_t last=0;
 unsigned particle_cursor=0;
 int best=0;
-uint32_t primary=0;
-bool direction_neutral=true;
-float force_fraction=0;
 bool initialized=false,streaming=false,drag=false,slider=false,orbit_drag=false,theme_dark=false;
 const char* reaction="";
-struct Save { char tag[4]; uint32_t score; };
+ReplaySave tape;
+bool replaying=false,replay_touch=false;
+int previous_force=MAX_FORCE;
+unsigned record_count=0;
+float overview_idle=0,key_repeat=0,power_repeat=0;
+int target_axis=0,power_axis=0;
+uint32_t keys[3]{};
+constexpr float ATTRACT_SECONDS=5.f;
+constexpr const char* KEY_NAMES[]={"primary_count","secondary_count","reset_count"};
+
+View idle_view(){
+    OverviewOrbit o=orbit;
+    o.yaw+=TAU*ease(std::min(1.f,overview_idle/ATTRACT_SECONDS));
+    return o.view();
+}
+void activity(){overview_idle=0;}
+
 
 int foot(PocketOSAppContext& c){return c.height()-76;}
 int power_x(PocketOSAppContext& c){return c.width()>=1000?318:24;}
@@ -70,9 +84,11 @@ View current_view(){
     if(state==Aiming&&aim_step==1)return aim_flight(blend,overview,target_view());
     if(state==Aiming&&aim_step==2&&angle_blend<1.f)return view_between(target_view(),angle_destination,angle_blend);
     if(state==Aiming||state==Launching)return aim_flight(blend,overview,angle_destination);
-    return overview;
+    return state==Overview?idle_view():overview;
 }
 void reset_round(){
+    if(replaying)force=previous_force;
+    replaying=false;activity();overview=orbit.view();
     body.reset();state=Overview;blend=0;closeup=flight=accum=0;
     yaw=0;pitch=.12f;aim_step=0;target=TargetTorso;angle_blend=0;clear_effects();drag=slider=orbit_drag=false;
 }
@@ -88,17 +104,65 @@ void confirm_target(){
 }
 void enter_aim(){
     if(state!=Overview)return;
-    state=Aiming;aim_step=1;angle_blend=0;drag=slider=orbit_drag=false;sfx(Cue::Whoosh);
+    overview=current_view();activity();state=Aiming;aim_step=1;angle_blend=0;drag=slider=orbit_drag=false;sfx(Cue::Whoosh);
 }
 void return_to_overview(){
     if(state!=Result)return;
-    flight_from=current_view();
+    flight_from=current_view();overview=orbit.view();
     state=Returning;flight=0;drag=slider=orbit_drag=false;clear_effects();
     sfx(Cue::Whoosh);
 }
 void launch(){
     if(!can_aim())return;
     state=Launching;drag=slider=orbit_drag=false;sfx(Cue::Charge,force*.01f);
+}
+void primary(){
+    if(replaying){reset_round();return;}
+    if(state==Overview)enter_aim();
+    else if(state==Result)return_to_overview();
+    else if(can_select())confirm_target();
+    else launch();
+}
+void replay_start(){
+    previous_force=force;reset_round();replaying=true;
+    yaw=tape.yaw;pitch=tape.pitch;force=int(tape.force);target=Target(tape.target);
+    state=Launching;blend=0;
+}
+void read_keys(PocketOSAppContext& c){
+    for(int i=0;i<3;++i)keys[i]=uint32_t(c.service_int("INPUT",KEY_NAMES[i]));
+}
+void keyboard(PocketOSAppContext& c,float dt){
+    bool pressed[3]{};
+    for(int i=0;i<3;++i){
+        auto count=uint32_t(c.service_int("INPUT",KEY_NAMES[i]));
+        pressed[i]=count!=keys[i];keys[i]=count;
+    }
+    float x=c.service_float("INPUT","move_x"),y=c.service_float("INPUT","move_y");
+    float power=c.service_float("INPUT","look_y");
+    bool moving=std::abs(x)>.2f||std::abs(y)>.2f||std::abs(power)>.2f;
+    if(replaying&&(moving||pressed[0]||pressed[1]||pressed[2])){reset_round();return;}
+    if(pressed[2]){reset_round();return;}
+    if(pressed[1])c.service_set_bool("THEME","toggle",true);
+    if(pressed[0]){primary();activity();return;}
+    if(moving||pressed[1])activity();
+    if(state==Overview&&moving){orbit.drag(x*dt*240,y*dt*180);overview=orbit.view();}
+    if(can_select()){
+        int axis=std::abs(x)>.2f?(x>0?1:-1):std::abs(y)>.2f?(y>0?1:-1):0;
+        key_repeat-=dt;
+        if(axis&&(axis!=target_axis||key_repeat<=0)){
+            target=Target((int(target)+axis+TargetCount)%TargetCount);key_repeat=.24f;
+        }
+        target_axis=axis;
+    }else target_axis=0;
+    if(can_aim()){
+        drag_arrow(yaw,pitch,x*dt*150,y*dt*150);
+        int axis=power>.2f?1:power<-.2f?-1:0;
+        power_repeat-=dt;
+        if(axis&&(axis!=power_axis||power_repeat<=0)){
+            force=std::clamp(force+axis*5,MIN_FORCE,MAX_FORCE);power_repeat=.11f;
+        }
+        power_axis=axis;
+    }else power_axis=0;
 }
 void impact(){
     const auto& hit=body.impact;
@@ -140,6 +204,14 @@ void centered(PocketOSAppContext& c,int y,int height,uint16_t color,const char* 
     int tw=c.text_width_at_height(text,Size::Normal,height);
     c.text_at_height((c.width()-tw)/2,y,Size::Normal,height,color,text);
 }
+void headline(PocketOSAppContext& c,int x,int y,int height,uint16_t color,const char* text){
+    while(height>18&&c.text_width_at_height(text,Size::Normal,height)>c.width()-24)--height;
+    int tw=c.text_width_at_height(text,Size::Normal,height);
+    x=std::clamp(x-tw/2,8,int(c.width())-tw-8);
+    const uint16_t outline=theme_dark||color==0xfd40||color==0xff00?0x0000:0xffff;
+    for(int dx:{-2,2})for(int dy:{-2,2})c.text_at_height(x+dx,y+dy,Size::Normal,height,outline,text);
+    c.text_at_height(x,y,Size::Normal,height,color,text);
+}
 void draw(PocketOSAppContext& c){
     if(c.hidden())return;
     c.draw_rgb565_frame(c.width(),c.height(),scene,&c,true);
@@ -154,24 +226,25 @@ void draw(PocketOSAppContext& c){
     std::snprintf(record,sizeof(record),show.record&&state==Result?"NEW BEST  %05d":"BEST  %05d",best);
     uint16_t overlay=theme_dark?0xffff:0x0010;
     if(state==Result){
-        // Original arcade reveal: letterbox, title slam and animated score.
-        // Leave the actual 3D dummy centre-frame and the sole action below.
-        const char* title=body.stair_steps==0?"MISSED THE STAIRS!":body.stair_steps==1?"GLANCING BLOW!":body.stair_breaks>=3?"STAIR SLAM!":"WIPEOUT!";
-        c.fill_rect(0,62,w,70,0,0x1082);
-        centered(c,73,42+int(14*(1-ease(std::min(1.f,closeup*3)))),0xffff,title);
-        const int panel_w=std::min(350,w/3);
-        c.fill_rect(12,145,panel_w,178,12,c.theme_color(Theme::Surface));
-        c.text_at_height(25,154,Size::Small,22,ink(c),"FINAL SCORE");
-        const int shown=int(body.score*ease(std::min(1.f,closeup*1.7f))+.5f);
+        // Floating typography, not a HUD window. Follow the dummy's
+        // projected centre and leave the body visible beneath the score.
+        const char* title=show.record?"NEW HIGH SCORE!":body.stair_steps==0?"MISSED THE STAIRS!":body.stair_steps==1?"GLANCING BLOW!":body.stair_breaks>=3?"STAIR SLAM!":"WIPEOUT!";
+        const View view=current_view();
+        const V p=screen_point(view,result_view(body).at,w,y-62);
+        int cx=int(p.x),top=y;
+        for(const auto& n:body.nodes){
+            V q=screen_point(view,n.p,w,y-62);
+            top=std::min(top,int(q.y+62-n.radius*(y-62)*view.focal/(72*q.z)));
+        }
+        int score_h=std::clamp((top-130),62,120);
+        int sy=std::clamp(top-score_h-45,112,std::max(112,y-score_h-44));
+        int shown=int(body.score*ease(std::min(1.f,closeup*1.7f))+.5f);
         std::snprintf(score,sizeof(score),"%05d",shown);
-        int score_h=64+int(10*std::sin(3.14159265f*std::min(1.f,closeup*1.6f)));
-        while(score_h>26&&c.text_width_at_height(score,Size::Normal,score_h)>panel_w-26)--score_h;
-        c.text_at_height(25,182,Size::Normal,score_h,ink(c),score);
+        headline(c,cx,sy-43,34,show.record?0xfd40:overlay,title);
+        headline(c,cx,sy,score_h,show.record?0xff00:overlay,score);
         std::snprintf(status,sizeof(status),"%d steps / %d flips / %d damage",body.stair_steps,body.flips,body.damaged);
-        int status_h=21;
-        while(status_h>12&&c.text_width_at_height(status,Size::Small,status_h)>panel_w-26)--status_h;
-        c.text_at_height(25,256,Size::Small,status_h,ink(c),status);
-        c.text_at_height(25,285,Size::Small,20,ink(c),record);
+        headline(c,cx,sy+score_h+5,22,overlay,status);
+        if(!show.record)c.text_at_height(w-c.text_width_at_height(record,Size::Normal,24)-18,76,Size::Normal,24,overlay,record);
     }else if(state==Running){
         std::snprintf(score,sizeof(score),"%05d",body.score);
         c.text_at_height(18,76,Size::Normal,38,overlay,score);
@@ -196,37 +269,37 @@ void draw(PocketOSAppContext& c){
                 c.fill_rect(px-radius,py-radius,radius*2,radius*2,radius,selected?0xffff:0x1082);
                 c.fill_rect(px-radius+3,py-radius+3,radius*2-6,radius*2-6,radius-3,selected?c.theme_color(Theme::AccentBright):0xffff);
             }
-            c.text_at_height(20,y+8,Size::Small,22,ink(c),"1/2   TAP THE BODY");
+            c.text_at_height(20,y+8,Size::Small,22,ink(c),"1/2   TAP / ARROWS");
             c.text_at_height(20,y+37,Size::Normal,26,c.theme_color(Theme::AccentBright),target_name(target));
         }else if(can_aim()){
             const int x=power_x(c),width=power_width(c);
             if(w>=1000){
-                c.text_at_height(20,y+10,Size::Small,19,ink(c),"2/2   DRAG ARROW");
+                c.text_at_height(20,y+10,Size::Small,19,ink(c),"2/2   DRAG / ARROWS");
                 c.text_at_height(20,y+38,Size::Small,20,c.theme_color(Theme::AccentBright),target_name(target));
             }
-            c.text_at_height(x,y+6,Size::Small,18,ink(c),"FORCE");
+            c.text_at_height(x,y+6,Size::Small,18,ink(c),"FORCE  - / +");
             c.fill_rect(x-5,y+32,width+10,26,12,c.theme_color(Theme::Background));
             c.gui_progress(x,y+38,width,float(force-MIN_FORCE)/(MAX_FORCE-MIN_FORCE),c.theme_color(Theme::AccentBright),true);
             char percent[16];std::snprintf(percent,sizeof(percent),"%d%%",force);
             c.text_at_height(x+width+12,y+30,Size::Small,21,ink(c),percent);
         }
     }
-    const char* action=state==Overview?"AIM":state==Result?"TRY AGAIN":state==Returning?"RETURNING":
+    if(replaying)headline(c,w/2,y-36,24,overlay,tape.score==tape.best?"HIGH SCORE REPLAY":"BEST RECORDED REPLAY");
+    const char* action=replaying?"PLAY":state==Overview?"AIM":state==Result?"TRY AGAIN":state==Returning?"RETURNING":
         state==Running?"IMPACT":state==Launching?"DISMOUNTING":can_select()?"ANGLE":can_aim()?"DISMOUNT":"AIMING";
-    button(c,w-244,y+9,232,58,action,state==Overview||can_select()||can_aim()||state==Result);
+    button(c,w-244,y+9,232,58,action,replaying||state==Overview||can_select()||can_aim()||state==Result);
 }
 
 void init(PocketOSAppContext& c){
     if(!initialized){
         reset_round();initialized=true;
-        Save s{};size_t bytes=0;
-        // Scoring changed: never compare a V1 record earned by a floor exploit.
-        if(c.read_file(SAVE_PATH,&s,sizeof(s),bytes)&&bytes==sizeof(s)&&!std::memcmp(s.tag,"GRV2",4)&&s.score<=10000000)best=int(s.score);
+        ReplaySave s;size_t bytes=0;
+        if(c.read_file(SAVE_PATH,&s,sizeof(s),bytes))tape=decode_replay(&s,bytes);
+        best=int(tape.best);
     }
     streaming=c.stream_pcm([](void*,int16_t* out,size_t frames){sound.render(out,frames);},nullptr);
     c.set_core_mode(PocketOSCoreMode::NoBrakes);
-    last=c.millis();accum=0;
-    primary=uint32_t(c.service_int("INPUT","primary_count"));direction_neutral=true;force_fraction=0;
+    last=c.millis();accum=0;activity();read_keys(c);
 }
 void exit(PocketOSAppContext& c){
     if(streaming)c.stream_pcm(nullptr,nullptr);
@@ -237,35 +310,16 @@ void update(PocketOSAppContext& c){
     const auto now=c.millis();
     float dt=std::min(.10f,float(now-last)/1000);last=now;
     theme_dark=c.service_bool("THEME","dark");cinema_time+=dt;arena_phase=advance_arena_phase(arena_phase,dt);
-    // PocketOS INPUT: gamepad and keys follow the same two-stage state machine
-    // as direct touch, including the deliberate camera transitions.
-    const float mx=c.service_float("INPUT","move_x"),my=c.service_float("INPUT","move_y");
-    const auto action=uint32_t(c.service_int("INPUT","primary_count"));
-    const bool next=action!=primary;primary=action;
-    const bool direction=std::abs(mx)>.5f||std::abs(my)>.5f;
-    if(state==Overview&&direction){orbit.drag(mx*170*dt,my*170*dt);overview=orbit.view();}
-    if(can_select()&&direction&&direction_neutral){
-        const int offset=std::abs(mx)>std::abs(my)?(mx>0?1:-1):(my>0?1:-1);
-        target=Target((int(target)+offset+TargetCount)%TargetCount);
-    }
-    direction_neutral=!direction;
-    if(can_aim()){
-        drag_arrow(yaw,pitch,mx*170*dt,my*170*dt);
-        force_fraction-=c.service_float("INPUT","look_y")*60*dt;
-        const int delta=int(force_fraction);force_fraction-=delta;force=std::clamp(force+delta,MIN_FORCE,MAX_FORCE);
-    }
-    if(next){
-        if(state==Overview)enter_aim();
-        else if(state==Result)return_to_overview();
-        else if(can_select())confirm_target();
-        else if(can_aim())launch();
-    }
+    overview_idle=state==Overview&&!orbit_drag?std::min(ATTRACT_SECONDS,overview_idle+dt):0;
+    keyboard(c,dt);
+    if(state==Overview&&overview_idle>=ATTRACT_SECONDS&&tape.playable())replay_start();
     show.advance(dt);
     if(state==Returning){
         flight=std::min(1.f,flight+dt/1.35f);blend=flight;
         if(flight>=1.f)reset_round();
     }else if(state==Result){
         closeup=std::min(1.f,closeup+dt/1.75f);if(closeup>=1.f)result_age+=dt;
+        if(replaying&&result_age>=3.5f)return_to_overview();
     }else{
         const float target=state==Aiming?1.f:0.f;
         // The overview waits for a new press; the aim flight is deliberate.
@@ -291,10 +345,13 @@ void update(PocketOSAppContext& c){
             running_view.focal+(target.focal-running_view.focal)*follow};
         if(body.finished){
             result_from=current_view();state=Result;closeup=0;flash=slow=0;
-            sfx(Cue::Finale);
-            if(body.score>best){
-                show.record=true;sfx(Cue::Record);best=body.score;Save s{{'G','R','V','2'},uint32_t(best)};
-                c.write_file(SAVE_PATH,&s,sizeof(s));
+            const bool record=!replaying&&body.score>best;
+            sfx(record?Cue::Record:Cue::Finale,1.f);
+            if(record){show.record=true;best=body.score;++record_count;}
+            if(!replaying&&(record||body.score>int(tape.score))){
+                tape.best=uint32_t(best);tape.score=uint32_t(body.score);
+                tape.yaw=yaw;tape.pitch=pitch;tape.force=uint32_t(force);tape.target=uint32_t(body.launched_target);
+                c.write_file(SAVE_PATH,&tape,sizeof(tape));
             }
         }
     }
@@ -317,6 +374,17 @@ void update(PocketOSAppContext& c){
 }
 bool event(PocketOSAppContext& c,const PocketOSEvent& e){
     int y=foot(c),w=c.width();
+    // A replay consumes the first interaction; never launch a new attempt
+    // from the same finger release that interrupted the attract loop.
+    if(replay_touch){
+        if(e.type==PocketOSEventType::DragEnd)replay_touch=false;
+        return true;
+    }
+    if(replaying&&(e.type==PocketOSEventType::Tap||e.type==PocketOSEventType::DragStart)){
+        replay_touch=e.type==PocketOSEventType::DragStart;reset_round();c.invalidate();return true;
+    }
+    const bool overview_action=state==Overview&&e.type==PocketOSEventType::Tap&&e.y>=y&&e.x>=w-244;
+    if(!overview_action&&(e.type==PocketOSEventType::Tap||e.type==PocketOSEventType::DragStart||e.type==PocketOSEventType::Drag))activity();
     switch(e.type){
     case PocketOSEventType::Tap:
         // Silk sends Tap before DragEnd. A captured slider finger can never
@@ -327,10 +395,7 @@ bool event(PocketOSAppContext& c,const PocketOSEvent& e){
             if(e.x<100)c.launch_app("LAUNCHER");
             else if(e.x>w-126)c.service_set_bool("THEME","toggle",true);
         }else if(e.y>=y&&e.x>=w-244){
-            if(state==Overview)enter_aim();
-            else if(state==Result)return_to_overview();
-            else if(can_select())confirm_target();
-            else launch();
+            primary();
         }else if(can_select()&&e.y>62&&e.y<y)select_target(c,e.x,e.y);
         else if(can_aim()&&power_hit(c,e.x,e.y))set_power(c,e.x);
         break;
@@ -370,6 +435,9 @@ float direction_yaw(){return yaw;}
 float direction_pitch(){return pitch;}
 int launch_force(){return force;}
 int high_score(){return best;}
+bool is_replay(){return replaying;}
+int replay_score(){return int(tape.score);}
+unsigned record_celebrations(){return record_count;}
 PocketOSApp descriptor(){
     PocketOSApp app{};
     std::memcpy(app.id,"GRAVITOM",9);app.description="Articulated FENIX impact test";
