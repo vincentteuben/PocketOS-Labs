@@ -1,0 +1,2138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1780" height="4168" viewBox="0 0 1780 4168">
+<title>YUANA 3D, het grafische contract</title>
+<desc>Gemaakt door tests/yuana3d/design.cpp. Elke tekening bij een belofte wordt door tests/yuana3d/drawings_test.cpp met de echte spelregels nagespeeld.</desc>
+<defs>
+<style>text{font-family:PocketOS-SemiBold,Helvetica,Arial,sans-serif;font-weight:600;fill:#f3f8f4}.title{font-size:44px;fill:#ffcf4a}.head{font-size:28px}.name{font-size:19px}.small{font-size:15px;fill:#b5cdd0}.mid{font-size:15px;text-anchor:middle}.big{font-size:30px;text-anchor:middle}.nr{font-size:15px;fill:#12303a;text-anchor:middle}</style>
+<g id="body"><path d="M13 26Q3 27 1 18Q7 23 14 20z" fill="#2f8f3c"/><path d="M12 17l-5-2l5-3l-3-4l6 1l0-6l5 5z" fill="#ff7a2e"/><ellipse cx="17" cy="23" rx="7" ry="8" fill="#3fae4d"/><ellipse cx="20" cy="24" rx="4" ry="6" fill="#d9d29a"/><ellipse cx="24" cy="12" rx="10" ry="8" fill="#3fae4d"/><ellipse cx="32" cy="14" rx="5" ry="4" fill="#7fd05a"/><circle cx="25" cy="8" r="4.5" fill="#fff"/><circle cx="26.500" cy="8" r="2.200" fill="#111"/><circle cx="16" cy="7" r="3.500" fill="#ec3f7a"/></g>
+<g id="run"><path d="M14 29L9 37h5l5-7zM19 29l5 8h6v-3h-4l-3-6z" fill="#2f8f3c"/><use href="#body"/></g>
+<g id="jump"><path d="M13 28l-7 4l2 3l9-4zM20 28l8 2l0 4l-9-2z" fill="#2f8f3c"/><use href="#body" transform="rotate(-10 20 20)"/></g>
+<g id="duck"><use href="#body" transform="translate(0 21) scale(1 .5)"/><path d="M8 35h24v3H8z" fill="#2f8f3c"/></g>
+<g id="hurt"><path d="M20 0l4 8l9-4l-3 9l10 4l-9 5l5 9l-10-2l-3 11l-6-9l-9 6l1-10l-9-2l7-7l-6-8l10 1z" fill="#ff5a4a"/><use href="#run" transform="translate(4 4) scale(.8)"/></g>
+<g id="over"><use href="#body" transform="translate(0 38) rotate(-90) scale(.9)" opacity=".9"/><path d="M30 6l2 4l4 1l-3 3l1 4l-4-2l-4 2l1-4l-3-3l4-1z" fill="#ffcf4a"/></g>
+<g id="crab"><path d="M7 30l-4 7M13 32l-3 6M33 30l4 7M27 32l3 6M9 24L5 17M31 24l4-7" stroke="#a8240f" stroke-width="3" fill="none"/><ellipse cx="20" cy="27" rx="13" ry="8" fill="#e2401c"/><circle cx="5" cy="14" r="4.500" fill="#ff6a3a"/><circle cx="35" cy="14" r="4.500" fill="#ff6a3a"/><circle cx="15" cy="17" r="3.500" fill="#fff"/><circle cx="25" cy="17" r="3.500" fill="#fff"/><circle cx="15" cy="17" r="1.600" fill="#111"/><circle cx="25" cy="17" r="1.600" fill="#111"/></g>
+<g id="rock"><path d="M5 40L2 20L9 3L27 0L37 12L38 40z" fill="#7d7988"/><path d="M9 3L27 0L24 14L12 17z" fill="#a5a1b0"/><path d="M24 14L37 12L38 40H26z" fill="#5c5868"/></g>
+<g id="log"><circle cx="20" cy="26" r="13" fill="#8a5a2e"/><circle cx="20" cy="26" r="9.500" fill="#d9a866"/><circle cx="20" cy="26" r="5" fill="none" stroke="#a8743a" stroke-width="2"/></g>
+<g id="net"><path d="M8 0h24v38H8z" fill="#ffffff" opacity=".18"/><path d="M8 38L32 14M8 24L32 0M8 14L22 0M18 38L32 26M8 0L32 24M8 14L32 38M8 28L18 38M20 0L32 12" stroke="#fff" stroke-width="2" fill="none"/><path d="M6 0h28v4H6z" fill="#ff5a4a"/></g>
+<g id="mango"><path d="M20 8Q34 10 32 24Q28 36 17 33Q6 28 10 17Q14 9 20 8z" fill="#ffb52e"/><path d="M20 8Q34 10 32 24Q28 12 20 8z" fill="#ff7a2e"/><path d="M20 9Q22 1 31 3Q28 10 20 9z" fill="#4fb04a"/></g>
+<g id="heart"><path d="M20 36L5 20Q1 8 11 6Q17 6 20 12Q23 6 29 6Q39 8 35 20z" fill="#ff4f6d"/></g>
+<g id="lost"><path d="M20 36L5 20Q1 8 11 6Q17 6 20 12Q23 6 29 6Q39 8 35 20z" fill="#3d5a64"/></g>
+<g id="palm"><path d="M18 40q4-14 1-24h4q3 12 0 24z" fill="#8a5a2e"/><path d="M21 15Q10 6 2 14Q12 11 21 17Q8 16 6 26Q14 18 21 17Q34 16 36 26Q32 12 21 15Q32 6 39 13Q30 3 21 14Q20 4 11 3Q18 7 21 15z" fill="#2f8f3c"/></g>
+<g id="cactus"><path d="M16 40V6q4-6 8 0V40zM6 14h4v9h7v5H6zM34 11h-4v12h-7v5h11z" fill="#3f9a58"/><circle cx="20" cy="3" r="3" fill="#ec3f7a"/></g>
+<g id="divi"><path d="M22 40l2-14l-9-9l3-2l11 10l-2 15z" fill="#8a5a2e"/><ellipse cx="14" cy="14" rx="13" ry="6" fill="#3f9a48"/></g>
+<g id="bush"><circle cx="14" cy="28" r="10" fill="#2f8f3c"/><circle cx="27" cy="29" r="9" fill="#4fae4f"/></g>
+<g id="parasol"><path d="M19 14h2v26h-2z" fill="#a87b4f"/><path d="M2 18Q20-6 38 18z" fill="#ef4b4b"/><path d="M13 18Q20-10 27 18z" fill="#fff"/></g>
+<g id="tower"><path d="M12 40L15 12h10l3 28z" fill="#faf6ea"/><path d="M13.500 26h13l.8 7H12.700zM14.700 15h10.600l.5 5H14.200z" fill="#e2574b"/><path d="M15 5h10v7H15z" fill="#fff6a0"/><path d="M13 5L20 0L27 5z" fill="#e2574b"/><path d="M17 33h6v7h-6z" fill="#3f7f92"/></g>
+<g id="liana"><circle cx="20" cy="20" r="17" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5"/><path d="M20 4q-7 8 0 16t0 16" stroke="#4fae4f" stroke-width="5" fill="none"/></g>
+<g id="hang"><path d="M22 12L20-6h4l2 18z" fill="#2f8f3c"/><use href="#jump"/></g>
+<g id="back"><path d="M13 28v10h5v-8zM27 28v10h-5v-8zM11 20l-4 8l3 1l4-6zM29 20l4 8l-3 1l-4-6z" fill="#2f8f3c"/><ellipse cx="20" cy="24" rx="8" ry="8" fill="#3fae4d"/><ellipse cx="20" cy="11" rx="10" ry="8" fill="#3fae4d"/><circle cx="10" cy="8" r="3.500" fill="#fff"/><circle cx="30" cy="7" r="3.500" fill="#ec3f7a"/><path d="M20 0l3 7h-6zM20 7l3 7h-6zM20 14l3 7h-6zM20 21l2 6h-4z" fill="#ff7a2e"/></g>
+<g id="beach"><rect width="560" height="130" fill="#58b7f2"/><circle cx="446" cy="34" r="20" fill="#fff0a8"/><path d="M0 130h560v185H0z" fill="#f3d793"/><path d="M0 130h250L0 260z" fill="#35c9cf"/><path d="M250 130h8L0 272v-12z" fill="#fff"/><path d="M400 130h160v90z" fill="#7fb54a"/><path d="M262 130h36l150 185H112z" fill="#dcbd80"/><path d="M424 150l6 0l8-60l-6-1z" fill="#8a5a2e"/><path d="M436 90q-26-14-36 6q18-8 36-4q-8-22-26-22q18 4 26 20q8-20 28-18q-20 4-26 20q22-4 34 12q-6-22-36-16z" fill="#2f8f3c"/></g>
+</defs>
+<rect x="0" y="0" width="1780" height="4168" rx="0" fill="#12303a"/>
+<use href="#run" transform="translate(30 22) scale(1.800)"/>
+<text x="112" y="62" class="title">YUANA 3D</text>
+<text x="112" y="90" class="small">Het grafische contract. Ren langs de kust, spring over krabben, duik onder netten en pak de mango's. PocketOS Labs, liggend en staand.</text>
+<text x="30" y="146" class="head">De schermen</text>
+<g id="scherm-titel">
+<text x="30" y="180" class="name">Begin: spatie, Enter of tikken</text>
+<use href="#beach" transform="translate(30 192)"/>
+<text x="310" y="262" class="big" style="font-size:56px;fill:#ffcf4a">YUANA 3D</text>
+<use href="#run" transform="translate(260 330) scale(2.750)"/>
+<text x="310" y="484" class="mid">Druk op spatie of tik</text>
+<rect x="542" y="202" width="38" height="38" rx="8" fill="#1d4a5a"/>
+<path d="M550 217h6l8-8v24l-8-8h-6zM568 215v12M573 211v20" fill="#fff" stroke="#fff" stroke-width="2"/>
+</g>
+<g id="scherm-spel">
+<text x="610" y="180" class="name">Spelen: vegen of pijltjes, tikken springt</text>
+<use href="#beach" transform="translate(610 192)"/>
+<use href="#crab" transform="translate(872 330) scale(0.850)"/>
+<use href="#back" transform="translate(845 376) scale(2.250)"/>
+<use href="#heart" transform="translate(622 202) scale(0.650)"/>
+<use href="#heart" transform="translate(650 202) scale(0.650)"/>
+<use href="#heart" transform="translate(678 202) scale(0.650)"/>
+<use href="#mango" transform="translate(620 230) scale(0.650)"/>
+<text x="652" y="250" class="name">mango's</text>
+<text x="890" y="228" class="big">meters</text>
+<rect x="1122" y="202" width="38" height="38" rx="8" fill="#1d4a5a"/>
+<rect x="1133" y="211" width="5" height="20" rx="1" fill="#fff"/>
+<rect x="1144" y="211" width="5" height="20" rx="1" fill="#fff"/>
+<g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M836 430h-50l12-10M786 430l12 10M944 430h50l-12-10M994 430l-12 10"/></g>
+</g>
+<g id="scherm-pauze">
+<text x="1190" y="180" class="name">Pauze: ook bij HOME, PULSE of een ander venster</text>
+<use href="#beach" transform="translate(1190 192)"/>
+<use href="#heart" transform="translate(1202 202) scale(0.650)"/>
+<use href="#heart" transform="translate(1230 202) scale(0.650)"/>
+<use href="#lost" transform="translate(1258 202) scale(0.650)"/>
+<use href="#mango" transform="translate(1200 230) scale(0.650)"/>
+<text x="1232" y="250" class="name">mango's</text>
+<text x="1470" y="228" class="big">meters</text>
+<rect x="1317" y="249" width="306" height="206" rx="16" fill="#ffcf4a"/>
+<rect x="1320" y="252" width="300" height="200" rx="14" fill="#173d4b"/>
+<text x="1470" y="294" class="big">Even pauze</text>
+<text x="1470" y="330" class="mid">alle bewegingen staan hier</text><text x="1470" y="356" class="mid">het spel staat helemaal stil</text>
+<rect x="1336" y="396" width="126" height="38" rx="9" fill="#3f7f92"/>
+<rect x="1478" y="396" width="126" height="38" rx="9" fill="#ffcf4a"/>
+<text x="1399" y="420" class="mid">Stoppen</text><text x="1541" y="420" class="mid" style="fill:#3a2408">Verder</text>
+</g>
+<g id="scherm-af">
+<text x="30" y="560" class="name">Af: het spel zegt eerlijk of bewaren lukte</text>
+<use href="#beach" transform="translate(30 572)"/>
+<use href="#lost" transform="translate(42 582) scale(0.650)"/>
+<use href="#lost" transform="translate(70 582) scale(0.650)"/>
+<use href="#lost" transform="translate(98 582) scale(0.650)"/>
+<use href="#mango" transform="translate(40 610) scale(0.650)"/>
+<text x="72" y="630" class="name">mango's</text>
+<text x="310" y="608" class="big">meters</text>
+<rect x="157" y="629" width="306" height="206" rx="16" fill="#ffcf4a"/>
+<rect x="160" y="632" width="300" height="200" rx="14" fill="#173d4b"/>
+<text x="310" y="674" class="big">Oei!</text>
+<text x="310" y="710" class="mid">hoe ver je kwam, en je record</text><text x="310" y="736" class="mid">Bewaard, of: Bewaren lukte niet</text>
+<rect x="176" y="776" width="126" height="38" rx="9" fill="#3f7f92"/>
+<rect x="318" y="776" width="126" height="38" rx="9" fill="#ffcf4a"/>
+<text x="239" y="800" class="mid">Stoppen</text><text x="381" y="800" class="mid" style="fill:#3a2408">Nog een keer</text>
+</g>
+<g id="plekken">
+<text x="610" y="560" class="name">Elke 400 meter een andere plek, daarna weer van voren af aan</text>
+<rect x="610" y="572" width="270" height="60" rx="4" fill="#58b7f2"/>
+<rect x="610" y="632" width="270" height="93" rx="4" fill="#f3d793"/>
+<path d="M610 632h120l-120 60z" fill="#35c9cf"/>
+<circle cx="676" cy="596" r="12" fill="#fff0a8"/>
+<use href="#back" transform="translate(728 656) scale(1.100)"/>
+<text x="788" y="600" class="mid">Het strand</text>
+<rect x="900" y="572" width="270" height="60" rx="4" fill="#6cc0e8"/>
+<rect x="900" y="632" width="270" height="93" rx="4" fill="#eeb876"/>
+<path d="M900 632h120l-120 60z" fill="#52c9b4"/>
+<circle cx="966" cy="596" r="12" fill="#fff0a8"/>
+<use href="#back" transform="translate(1018 656) scale(1.100)"/>
+<text x="1078" y="600" class="mid">De cunucu</text>
+<rect x="610" y="734" width="270" height="60" rx="4" fill="#8a4a9c"/>
+<rect x="610" y="794" width="270" height="93" rx="4" fill="#ffae78"/>
+<path d="M610 794h120l-120 60z" fill="#4fa38c"/>
+<circle cx="676" cy="776" r="18" fill="#fff0a8"/>
+<use href="#back" transform="translate(728 818) scale(1.100)"/>
+<text x="788" y="762" class="mid">De zon gaat onder</text>
+<rect x="900" y="734" width="270" height="60" rx="4" fill="#0f1c4a"/>
+<rect x="900" y="794" width="270" height="93" rx="4" fill="#857d74"/>
+<path d="M900 794h120l-120 60z" fill="#2352b0"/>
+<circle cx="966" cy="758" r="12" fill="#fff0a8"/>
+<use href="#back" transform="translate(1018 818) scale(1.100)"/>
+<text x="1078" y="762" class="mid">Nacht bij de vuurtoren</text>
+</g>
+<g id="bediening">
+<text x="1190" y="560" class="name">Bediening: vinger, toetsen of controller</text>
+<rect x="1190" y="572" width="560" height="315" rx="14" fill="#1d4552"/>
+<text x="1214" y="618" class="name">Opzij</text>
+<text x="1324" y="618" class="small">veeg opzij</text>
+<text x="1544" y="618" class="small">pijltje links of rechts</text>
+<rect x="1214" y="638" width="512" height="1" rx="0" fill="#3f6a78"/>
+<text x="1214" y="674" class="name">Springen</text>
+<text x="1324" y="674" class="small">tik of veeg omhoog</text>
+<text x="1544" y="674" class="small">pijltje omhoog of spatie</text>
+<rect x="1214" y="694" width="512" height="1" rx="0" fill="#3f6a78"/>
+<text x="1214" y="730" class="name">Duiken</text>
+<text x="1324" y="730" class="small">veeg omlaag</text>
+<text x="1544" y="730" class="small">pijltje omlaag</text>
+<rect x="1214" y="750" width="512" height="1" rx="0" fill="#3f6a78"/>
+<text x="1214" y="786" class="name">Pauze</text>
+<text x="1324" y="786" class="small">de knop rechtsboven</text>
+<text x="1544" y="786" class="small">Escape of P</text>
+<rect x="1214" y="806" width="512" height="1" rx="0" fill="#3f6a78"/>
+<text x="1214" y="842" class="name">Geluid</text>
+<text x="1324" y="842" class="small">de knop op begin en pauze</text>
+<text x="1544" y="842" class="small">M</text>
+</g>
+<text x="30" y="944" class="head">De levels: vrij rondlopen</text>
+<text x="30" y="970" class="small">Van boven gezien. Hoe lichter het zand, hoe hoger. Rood met geel is de glijbaan, een groene sliert is een liaan. Bij de rode parasol ga je verder als je in het water valt.</text>
+<text x="30" y="1006" class="name">1. Het strand</text>
+<text x="30" y="1028" class="small">Zoek mango's en ga naar de vuurtoren</text>
+<text x="590" y="1006" class="small" text-anchor="end">open met 9 mango's</text>
+<g id="level-1">
+<rect x="34" y="1040" width="552" height="322" rx="8" fill="#2fb8c4"/>
+<rect x="103" y="1063" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="126" y="1063" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="149" y="1063" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="172" y="1063" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="195" y="1063" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="218" y="1063" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="241" y="1063" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="425" y="1063" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="448" y="1063" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="471" y="1063" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="494" y="1063" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="517" y="1063" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="80" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="103" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="126" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="149" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="172" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="195" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="218" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="241" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="264" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="402" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="425" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="448" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="471" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="494" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="517" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="540" y="1086" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="57" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="80" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="103" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="126" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="149" y="1109" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="172" y="1109" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="195" y="1109" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="218" y="1109" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="241" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="264" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="287" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="379" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="402" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="425" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="448" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="471" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="494" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="517" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="540" y="1109" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="57" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="80" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="103" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="126" y="1132" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="149" y="1132" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="172" y="1132" width="23" height="23" rx="0" fill="#e2c288"/>
+<rect x="195" y="1132" width="23" height="23" rx="0" fill="#e2c288"/>
+<rect x="218" y="1132" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="241" y="1132" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="264" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="287" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="379" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="402" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="425" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="448" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="471" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="494" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="517" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="540" y="1132" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="57" y="1155" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="80" y="1155" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="103" y="1155" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="126" y="1155" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="149" y="1155" width="23" height="23" rx="0" fill="#e2c288"/>
+<rect x="172" y="1155" width="23" height="23" rx="0" fill="#e4c690"/>
+<rect x="195" y="1155" width="23" height="23" rx="0" fill="#e4c690"/>
+<rect x="218" y="1155" width="23" height="23" rx="0" fill="#e2c288"/>
+<rect x="241" y="1155" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="264" y="1155" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="287" y="1155" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="379" y="1155" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="402" y="1155" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="425" y="1155" width="23" height="23" rx="0" fill="#e4c690"/>
+<rect x="448" y="1155" width="23" height="23" rx="0" fill="#e4c690"/>
+<rect x="471" y="1155" width="23" height="23" rx="0" fill="#e4c690"/>
+<rect x="494" y="1155" width="23" height="23" rx="0" fill="#e4c690"/>
+<rect x="517" y="1155" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="540" y="1155" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="57" y="1178" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="80" y="1178" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="103" y="1178" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="126" y="1178" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="149" y="1178" width="23" height="23" rx="0" fill="#e2c288"/>
+<rect x="149" y="1198" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="172" y="1178" width="23" height="23" rx="0" fill="#e4c690"/>
+<rect x="172" y="1198" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="195" y="1178" width="23" height="23" rx="0" fill="#e4c690"/>
+<rect x="195" y="1198" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="218" y="1178" width="23" height="23" rx="0" fill="#e2c288"/>
+<rect x="218" y="1198" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="241" y="1178" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="264" y="1178" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="287" y="1178" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="333" y="1178" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="333" y="1198" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="379" y="1178" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="402" y="1178" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="425" y="1178" width="23" height="23" rx="0" fill="#e4c690"/>
+<rect x="425" y="1196" width="23" height="5" rx="0" fill="#a8763a"/>
+<rect x="448" y="1178" width="23" height="23" rx="0" fill="#e4c690"/>
+<rect x="448" y="1196" width="23" height="5" rx="0" fill="#a8763a"/>
+<rect x="471" y="1178" width="23" height="23" rx="0" fill="#e4c690"/>
+<rect x="471" y="1196" width="23" height="5" rx="0" fill="#a8763a"/>
+<rect x="494" y="1178" width="23" height="23" rx="0" fill="#e4c690"/>
+<rect x="494" y="1196" width="23" height="5" rx="0" fill="#a8763a"/>
+<rect x="517" y="1178" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="540" y="1178" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="57" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="80" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="103" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="126" y="1201" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="126" y="1221" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="149" y="1201" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="172" y="1201" width="23" height="23" rx="0" fill="#e2c288"/>
+<rect x="172" y="1221" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="195" y="1201" width="23" height="23" rx="0" fill="#e2c288"/>
+<rect x="195" y="1221" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="218" y="1201" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="241" y="1201" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="241" y="1221" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="264" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="287" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="379" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="379" y="1221" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="402" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="425" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="448" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="471" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="494" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="517" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="540" y="1201" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="540" y="1221" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="57" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="80" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="103" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="126" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="149" y="1224" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="149" y="1244" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="172" y="1224" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="172" y="1244" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="195" y="1224" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="195" y="1244" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="218" y="1224" width="23" height="23" rx="0" fill="#e0be80"/>
+<rect x="218" y="1244" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="241" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="264" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="287" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="402" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="425" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="448" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="471" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="494" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="494" y="1244" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="517" y="1224" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="517" y="1244" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="57" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="80" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="103" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="126" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="149" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="172" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="195" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="218" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="241" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="264" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="287" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="310" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="333" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="356" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="379" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="402" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="425" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="448" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="471" y="1247" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="57" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="57" y="1290" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="80" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="103" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="126" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="149" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="172" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="195" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="218" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="241" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="264" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="287" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="287" y="1290" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="310" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="310" y="1290" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="333" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="356" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="379" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="402" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="425" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="448" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="471" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="494" y="1270" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="80" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="80" y="1313" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="103" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="126" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="149" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="172" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="195" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="218" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="241" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="264" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="264" y="1313" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="333" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="333" y="1313" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="356" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="356" y="1313" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="379" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="402" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="425" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="448" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="471" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="494" y="1293" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="494" y="1313" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="103" y="1316" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="103" y="1336" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="126" y="1316" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="126" y="1336" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="149" y="1316" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="149" y="1336" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="172" y="1316" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="172" y="1336" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="195" y="1316" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="195" y="1336" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="218" y="1316" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="218" y="1336" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="241" y="1316" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="241" y="1336" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="379" y="1316" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="379" y="1336" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="402" y="1316" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="402" y="1336" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="425" y="1316" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="425" y="1336" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="448" y="1316" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="448" y="1336" width="23" height="3" rx="0" fill="#a8763a"/>
+<rect x="471" y="1316" width="23" height="23" rx="0" fill="#deba78"/>
+<rect x="471" y="1336" width="23" height="3" rx="0" fill="#a8763a"/>
+<use href="#bush" transform="translate(125 1060) scale(0.650)"/>
+<use href="#palm" transform="translate(217 1060) scale(0.650)"/>
+<use href="#mango" transform="translate(106 1089) scale(0.425)"/>
+<use href="#mango" transform="translate(221 1089) scale(0.425)"/>
+<use href="#palm" transform="translate(424 1083) scale(0.650)"/>
+<use href="#tower" transform="translate(461 1065) scale(1.100)"/>
+<use href="#palm" transform="translate(516 1083) scale(0.650)"/>
+<use href="#palm" transform="translate(79 1106) scale(0.650)"/>
+<use href="#mango" transform="translate(451 1135) scale(0.425)"/>
+<use href="#mango" transform="translate(175 1158) scale(0.425)"/>
+<use href="#mango" transform="translate(474 1158) scale(0.425)"/>
+<use href="#bush" transform="translate(516 1152) scale(0.650)"/>
+<use href="#mango" transform="translate(198 1181) scale(0.425)"/>
+<use href="#mango" transform="translate(336 1181) scale(0.425)"/>
+<use href="#mango" transform="translate(428 1181) scale(0.425)"/>
+<use href="#bush" transform="translate(79 1198) scale(0.650)"/>
+<use href="#parasol" transform="translate(286 1221) scale(0.650)"/>
+<use href="#crab" transform="translate(424 1221) scale(0.650)"/>
+<use href="#palm" transform="translate(79 1244) scale(0.650)"/>
+<use href="#crab" transform="translate(194 1244) scale(0.650)"/>
+<use href="#mango" transform="translate(359 1250) scale(0.425)"/>
+<use href="#bush" transform="translate(447 1244) scale(0.650)"/>
+<use href="#mango" transform="translate(129 1273) scale(0.425)"/>
+<use href="#mango" transform="translate(290 1273) scale(0.425)"/>
+<use href="#mango" transform="translate(428 1273) scale(0.425)"/>
+<use href="#run" transform="translate(122 1284) scale(0.800)"/>
+<use href="#palm" transform="translate(217 1290) scale(0.650)"/>
+<use href="#palm" transform="translate(424 1290) scale(0.650)"/>
+<use href="#bush" transform="translate(148 1313) scale(0.650)"/>
+</g>
+<text x="610" y="1006" class="name">2. De glijbaan</text>
+<text x="610" y="1028" class="small">Klim naar boven en glij naar de overkant</text>
+<text x="1170" y="1006" class="small" text-anchor="end">open met 10 mango's</text>
+<g id="level-2">
+<rect x="614" y="1040" width="551" height="304" rx="8" fill="#2fb8c4"/>
+<rect x="652" y="1059" width="19" height="19" rx="0" fill="#faf2e8"/>
+<rect x="671" y="1059" width="19" height="19" rx="0" fill="#faf2e8"/>
+<rect x="690" y="1059" width="19" height="19" rx="0" fill="#faf2e8"/>
+<rect x="709" y="1059" width="19" height="19" rx="0" fill="#faf2e8"/>
+<rect x="728" y="1059" width="19" height="19" rx="0" fill="#faf2e8"/>
+<rect x="747" y="1059" width="19" height="19" rx="0" fill="#faf2e8"/>
+<rect x="633" y="1078" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="652" y="1078" width="19" height="19" rx="0" fill="#faf2e8"/>
+<rect x="652" y="1093" width="19" height="4" rx="0" fill="#a8763a"/>
+<rect x="671" y="1078" width="19" height="19" rx="0" fill="#faf2e8"/>
+<rect x="671" y="1093" width="19" height="4" rx="0" fill="#a8763a"/>
+<rect x="690" y="1078" width="19" height="19" rx="0" fill="#faf2e8"/>
+<rect x="690" y="1093" width="19" height="4" rx="0" fill="#a8763a"/>
+<rect x="709" y="1078" width="19" height="19" rx="0" fill="#faf2e8"/>
+<rect x="709" y="1093" width="19" height="4" rx="0" fill="#a8763a"/>
+<rect x="728" y="1078" width="19" height="19" rx="0" fill="#faf2e8"/>
+<rect x="728" y="1093" width="19" height="4" rx="0" fill="#a8763a"/>
+<rect x="747" y="1078" width="19" height="19" rx="0" fill="#faf2e8"/>
+<rect x="747" y="1093" width="19" height="4" rx="0" fill="#a8763a"/>
+<rect x="766" y="1078" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="633" y="1097" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="652" y="1097" width="19" height="19" rx="0" fill="#f6ead8"/>
+<rect x="671" y="1097" width="19" height="19" rx="0" fill="#f6ead8"/>
+<rect x="690" y="1097" width="19" height="19" rx="0" fill="#f6ead8"/>
+<rect x="709" y="1097" width="19" height="19" rx="0" fill="#f6ead8"/>
+<rect x="728" y="1097" width="19" height="19" rx="0" fill="#f6ead8"/>
+<rect x="747" y="1097" width="19" height="19" rx="0" fill="#f6ead8"/>
+<rect x="766" y="1097" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="785" y="1097" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="633" y="1116" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="652" y="1116" width="19" height="19" rx="0" fill="#f6ead8"/>
+<rect x="652" y="1130" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="671" y="1116" width="19" height="19" rx="0" fill="#f6ead8"/>
+<rect x="671" y="1130" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="690" y="1116" width="19" height="19" rx="0" fill="#f6ead8"/>
+<rect x="690" y="1130" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="709" y="1116" width="19" height="19" rx="0" fill="#f6ead8"/>
+<rect x="709" y="1130" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="728" y="1116" width="19" height="19" rx="0" fill="#f6ead8"/>
+<rect x="728" y="1130" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="747" y="1116" width="19" height="19" rx="0" fill="#f6ead8"/>
+<rect x="747" y="1130" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="766" y="1116" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="785" y="1116" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="804" y="1116" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="633" y="1135" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="652" y="1135" width="19" height="19" rx="0" fill="#f0dec0"/>
+<rect x="671" y="1135" width="19" height="19" rx="0" fill="#f0dec0"/>
+<rect x="690" y="1135" width="19" height="19" rx="0" fill="#f0dec0"/>
+<rect x="709" y="1135" width="19" height="19" rx="0" fill="#f0dec0"/>
+<rect x="728" y="1135" width="19" height="19" rx="0" fill="#f0dec0"/>
+<rect x="747" y="1135" width="19" height="19" rx="0" fill="#f0dec0"/>
+<rect x="766" y="1135" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="785" y="1135" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="804" y="1135" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="823" y="1135" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="842" y="1135" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="633" y="1154" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="652" y="1154" width="19" height="19" rx="0" fill="#f0dec0"/>
+<rect x="652" y="1168" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="671" y="1154" width="19" height="19" rx="0" fill="#f0dec0"/>
+<rect x="671" y="1168" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="690" y="1154" width="19" height="19" rx="0" fill="#f0dec0"/>
+<rect x="690" y="1168" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="709" y="1154" width="19" height="19" rx="0" fill="#f0dec0"/>
+<rect x="709" y="1168" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="728" y="1154" width="19" height="19" rx="0" fill="#f0dec0"/>
+<rect x="728" y="1168" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="747" y="1154" width="19" height="19" rx="0" fill="#f0dec0"/>
+<rect x="747" y="1168" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="766" y="1154" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="785" y="1154" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="804" y="1154" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="823" y="1154" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="842" y="1154" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="861" y="1154" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="633" y="1173" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="652" y="1173" width="19" height="19" rx="0" fill="#ead2a8"/>
+<rect x="671" y="1173" width="19" height="19" rx="0" fill="#ead2a8"/>
+<rect x="690" y="1173" width="19" height="19" rx="0" fill="#ead2a8"/>
+<rect x="709" y="1173" width="19" height="19" rx="0" fill="#ead2a8"/>
+<rect x="728" y="1173" width="19" height="19" rx="0" fill="#ead2a8"/>
+<rect x="747" y="1173" width="19" height="19" rx="0" fill="#ead2a8"/>
+<rect x="766" y="1173" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="785" y="1173" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="804" y="1173" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="823" y="1173" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="842" y="1173" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="861" y="1173" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="880" y="1173" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="633" y="1192" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="652" y="1192" width="19" height="19" rx="0" fill="#ead2a8"/>
+<rect x="652" y="1206" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="671" y="1192" width="19" height="19" rx="0" fill="#ead2a8"/>
+<rect x="671" y="1206" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="690" y="1192" width="19" height="19" rx="0" fill="#ead2a8"/>
+<rect x="690" y="1206" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="709" y="1192" width="19" height="19" rx="0" fill="#ead2a8"/>
+<rect x="709" y="1206" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="728" y="1192" width="19" height="19" rx="0" fill="#ead2a8"/>
+<rect x="728" y="1206" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="747" y="1192" width="19" height="19" rx="0" fill="#ead2a8"/>
+<rect x="747" y="1206" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="766" y="1192" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="785" y="1192" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="804" y="1192" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="823" y="1192" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="842" y="1192" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="861" y="1192" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="880" y="1192" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="633" y="1211" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="652" y="1211" width="19" height="19" rx="0" fill="#e4c690"/>
+<rect x="671" y="1211" width="19" height="19" rx="0" fill="#e4c690"/>
+<rect x="690" y="1211" width="19" height="19" rx="0" fill="#e4c690"/>
+<rect x="709" y="1211" width="19" height="19" rx="0" fill="#e4c690"/>
+<rect x="728" y="1211" width="19" height="19" rx="0" fill="#e4c690"/>
+<rect x="747" y="1211" width="19" height="19" rx="0" fill="#e4c690"/>
+<rect x="766" y="1211" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="785" y="1211" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="804" y="1211" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="823" y="1211" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="842" y="1211" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="861" y="1211" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="880" y="1211" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1070" y="1211" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1089" y="1211" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1108" y="1211" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="633" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="652" y="1230" width="19" height="19" rx="0" fill="#e4c690"/>
+<rect x="652" y="1244" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="671" y="1230" width="19" height="19" rx="0" fill="#e4c690"/>
+<rect x="671" y="1244" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="690" y="1230" width="19" height="19" rx="0" fill="#e4c690"/>
+<rect x="690" y="1244" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="709" y="1230" width="19" height="19" rx="0" fill="#e4c690"/>
+<rect x="709" y="1244" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="728" y="1230" width="19" height="19" rx="0" fill="#e4c690"/>
+<rect x="728" y="1244" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="747" y="1230" width="19" height="19" rx="0" fill="#e4c690"/>
+<rect x="747" y="1244" width="19" height="5" rx="0" fill="#a8763a"/>
+<rect x="766" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="785" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="804" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="823" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="842" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="861" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="880" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="899" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1051" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1070" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1089" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1108" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1127" y="1230" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="633" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="652" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="671" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="690" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="709" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="728" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="747" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="766" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="785" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="804" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="823" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="842" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="861" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="880" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="899" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1032" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1051" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1070" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1089" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1108" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1127" y="1249" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="633" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="652" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="671" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="690" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="709" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="728" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="747" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="766" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="785" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="804" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="823" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="842" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="861" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="880" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="899" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="899" y="1284" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="1032" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1051" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1070" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1089" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1108" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1127" y="1268" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="633" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="633" y="1303" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="652" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="671" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="690" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="709" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="728" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="747" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="766" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="785" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="804" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="823" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="842" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="861" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="880" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="880" y="1303" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="1032" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1051" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1070" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1089" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1108" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1127" y="1287" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1127" y="1303" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="652" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="652" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="671" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="671" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="690" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="690" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="709" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="709" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="728" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="728" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="747" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="747" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="766" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="766" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="785" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="785" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="804" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="804" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="823" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="823" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="842" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="842" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="861" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="861" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="899" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="899" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="937" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="937" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="975" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="975" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="1013" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1013" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="1032" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1032" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="1051" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1051" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="1070" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1070" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="1089" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1089" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<rect x="1108" y="1306" width="19" height="19" rx="0" fill="#deba78"/>
+<rect x="1108" y="1322" width="19" height="3" rx="0" fill="#a8763a"/>
+<polyline fill="none" stroke="#d93f24" stroke-width="15" stroke-linejoin="round" stroke-linecap="round" points="756,1068 851,1068 927,1125 851,1201 908,1258 984,1258 "/>
+<polyline fill="none" stroke="#ffd23f" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" points="756,1068 851,1068 927,1125 851,1201 908,1258 984,1258 "/>
+<use href="#mango" transform="translate(672 1060) scale(0.425)"/>
+<use href="#divi" transform="translate(725 1052) scale(0.650)"/>
+<use href="#mango" transform="translate(672 1098) scale(0.425)"/>
+<use href="#mango" transform="translate(729 1098) scale(0.425)"/>
+<use href="#cactus" transform="translate(649 1109) scale(0.650)"/>
+<use href="#mango" transform="translate(729 1136) scale(0.425)"/>
+<use href="#mango" transform="translate(672 1155) scale(0.425)"/>
+<use href="#bush" transform="translate(763 1147) scale(0.650)"/>
+<use href="#mango" transform="translate(729 1174) scale(0.425)"/>
+<use href="#cactus" transform="translate(839 1166) scale(0.650)"/>
+<use href="#crab" transform="translate(687 1185) scale(0.650)"/>
+<use href="#mango" transform="translate(805 1193) scale(0.425)"/>
+<use href="#mango" transform="translate(672 1212) scale(0.425)"/>
+<use href="#divi" transform="translate(1105 1204) scale(0.650)"/>
+<use href="#crab" transform="translate(839 1223) scale(0.650)"/>
+<use href="#cactus" transform="translate(649 1242) scale(0.650)"/>
+<use href="#mango" transform="translate(729 1250) scale(0.425)"/>
+<use href="#parasol" transform="translate(801 1242) scale(0.650)"/>
+<use href="#tower" transform="translate(1058 1224) scale(1.100)"/>
+<use href="#run" transform="translate(684 1255) scale(0.800)"/>
+<use href="#divi" transform="translate(839 1280) scale(0.650)"/>
+<use href="#mango" transform="translate(1090 1288) scale(0.425)"/>
+<use href="#mango" transform="translate(767 1307) scale(0.425)"/>
+<use href="#mango" transform="translate(938 1307) scale(0.425)"/>
+<use href="#cactus" transform="translate(1048 1299) scale(0.650)"/>
+</g>
+<text x="1190" y="1006" class="name">3. De lianen</text>
+<text x="1190" y="1028" class="small">Spring naar een liaan, zwaai en laat los</text>
+<text x="1750" y="1006" class="small" text-anchor="end">open met 9 mango's</text>
+<g id="level-3">
+<rect x="1191" y="1040" width="558" height="288" rx="8" fill="#2fb8c4"/>
+<rect x="1353" y="1058" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1371" y="1058" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1389" y="1058" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1407" y="1058" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1425" y="1058" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1353" y="1076" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1353" y="1089" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1371" y="1076" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1371" y="1089" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1389" y="1076" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1389" y="1089" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1407" y="1076" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1407" y="1089" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1425" y="1076" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1425" y="1089" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1227" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1245" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1263" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1353" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1371" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1389" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1407" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1425" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1497" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1515" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1533" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1551" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1677" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1695" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1713" y="1148" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1209" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1227" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1245" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1263" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1281" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1353" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1371" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1389" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1407" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1425" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1497" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1515" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1533" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1551" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1677" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1695" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1713" y="1166" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1209" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1227" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1245" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1263" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1281" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1353" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1371" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1389" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1407" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1425" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1497" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1515" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1533" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1551" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1677" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1695" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1713" y="1184" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1209" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1227" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1245" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1263" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1281" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1353" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1371" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1389" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1407" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1425" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1497" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1515" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1533" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1551" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1677" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1695" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1713" y="1202" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1209" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1227" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1245" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1263" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1281" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1353" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1371" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1389" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1407" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1425" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1497" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1515" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1533" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1551" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1677" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1695" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1713" y="1220" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1209" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1209" y="1251" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1227" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1245" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1263" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1281" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1281" y="1251" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1353" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1353" y="1251" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1371" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1389" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1407" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1425" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1425" y="1251" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1497" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1515" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1533" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1551" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1677" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1695" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1713" y="1238" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1227" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1227" y="1269" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1245" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1245" y="1269" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1263" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1263" y="1269" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1371" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1371" y="1269" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1389" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1389" y="1270" width="18" height="4" rx="0" fill="#a8763a"/>
+<rect x="1407" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1407" y="1269" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1497" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1497" y="1269" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1515" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1515" y="1269" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1533" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1533" y="1269" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1551" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1551" y="1269" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1677" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1677" y="1269" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1695" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1695" y="1269" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1713" y="1256" width="18" height="18" rx="0" fill="#e2c288"/>
+<rect x="1713" y="1269" width="18" height="5" rx="0" fill="#a8763a"/>
+<rect x="1389" y="1274" width="18" height="18" rx="0" fill="#deba78"/>
+<rect x="1371" y="1292" width="18" height="18" rx="0" fill="#deba78"/>
+<rect x="1371" y="1307" width="18" height="3" rx="0" fill="#a8763a"/>
+<rect x="1389" y="1292" width="18" height="18" rx="0" fill="#deba78"/>
+<rect x="1389" y="1307" width="18" height="3" rx="0" fill="#a8763a"/>
+<rect x="1407" y="1292" width="18" height="18" rx="0" fill="#deba78"/>
+<rect x="1407" y="1307" width="18" height="3" rx="0" fill="#a8763a"/>
+<use href="#mango" transform="translate(1353 1058) scale(0.425)"/>
+<use href="#palm" transform="translate(1385 1050) scale(0.650)"/>
+<use href="#mango" transform="translate(1425 1058) scale(0.425)"/>
+<use href="#mango" transform="translate(1389 1076) scale(0.425)"/>
+<use href="#liana" transform="translate(1382 1105) scale(0.800)"/>
+<use href="#palm" transform="translate(1223 1140) scale(0.650)"/>
+<use href="#bush" transform="translate(1367 1140) scale(0.650)"/>
+<use href="#palm" transform="translate(1511 1140) scale(0.650)"/>
+<use href="#palm" transform="translate(1691 1140) scale(0.650)"/>
+<use href="#mango" transform="translate(1263 1166) scale(0.425)"/>
+<use href="#run" transform="translate(1220 1170) scale(0.800)"/>
+<use href="#mango" transform="translate(1353 1184) scale(0.425)"/>
+<use href="#parasol" transform="translate(1493 1176) scale(0.650)"/>
+<use href="#mango" transform="translate(1533 1184) scale(0.425)"/>
+<use href="#liana" transform="translate(1310 1195) scale(0.800)"/>
+<use href="#liana" transform="translate(1454 1195) scale(0.800)"/>
+<use href="#liana" transform="translate(1580 1195) scale(0.800)"/>
+<use href="#liana" transform="translate(1634 1195) scale(0.800)"/>
+<use href="#tower" transform="translate(1682 1176) scale(1.100)"/>
+<use href="#mango" transform="translate(1227 1220) scale(0.425)"/>
+<use href="#mango" transform="translate(1425 1220) scale(0.425)"/>
+<use href="#bush" transform="translate(1241 1230) scale(0.650)"/>
+<use href="#palm" transform="translate(1349 1230) scale(0.650)"/>
+<use href="#crab" transform="translate(1385 1230) scale(0.650)"/>
+<use href="#crab" transform="translate(1511 1230) scale(0.650)"/>
+<use href="#mango" transform="translate(1695 1238) scale(0.425)"/>
+<use href="#mango" transform="translate(1389 1256) scale(0.425)"/>
+<use href="#mango" transform="translate(1515 1256) scale(0.425)"/>
+<use href="#mango" transform="translate(1389 1292) scale(0.425)"/>
+</g>
+<text x="30" y="1420" class="head">De beloften van de levels: voor en na</text>
+<text x="30" y="1446" class="small">Eerst getekend, daarna pas gebouwd. De computer speelt elke tekening na; klopt het spel niet, dan wordt de test rood.</text>
+<g id="belofte-W2-1">
+<rect x="30" y="1468" width="560" height="226" rx="14" fill="#1d4552"/>
+<circle cx="58" cy="1495" r="16" fill="#ffcf4a"/>
+<text x="58" y="1500" class="nr">W2</text>
+<text x="84" y="1502" class="name">Elke kant op, even snel</text>
+<text x="574" y="1501" class="small" text-anchor="end">van boven</text>
+<rect x="46" y="1518" width="160" height="106" rx="3" fill="#e6c98c"/>
+<use href="#run" transform="translate(48 1572) scale(0.700)"/>
+<use href="#heart" transform="translate(46 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(64 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(82 1632) scale(0.400)"/>
+<use href="#mango" transform="translate(108 1631) scale(0.450)"/>
+<text x="130" y="1645" class="small">0</text>
+<text x="46" y="1680" class="small">je duwt de stick opzij</text>
+<rect x="226" y="1518" width="160" height="106" rx="3" fill="#e6c98c"/>
+<use href="#run" transform="translate(258 1572) scale(0.700)"/>
+<use href="#heart" transform="translate(226 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(244 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(262 1632) scale(0.400)"/>
+<use href="#mango" transform="translate(288 1631) scale(0.450)"/>
+<text x="310" y="1645" class="small">0</text>
+<text x="226" y="1680" class="small">naar rechts</text>
+<path d="M211 1564l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="406" y="1518" width="160" height="106" rx="3" fill="#e6c98c"/>
+<use href="#run" transform="translate(465 1550) scale(0.700)"/>
+<use href="#heart" transform="translate(406 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(424 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(442 1632) scale(0.400)"/>
+<use href="#mango" transform="translate(468 1631) scale(0.450)"/>
+<text x="490" y="1645" class="small">0</text>
+<text x="406" y="1680" class="small">schuin gaat even hard</text>
+<path d="M391 1564l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-W3-2">
+<rect x="610" y="1468" width="560" height="226" rx="14" fill="#1d4552"/>
+<circle cx="638" cy="1495" r="16" fill="#ffcf4a"/>
+<text x="638" y="1500" class="nr">W3</text>
+<text x="664" y="1502" class="name">Een trapje loop je op</text>
+<text x="1154" y="1501" class="small" text-anchor="end">van opzij</text>
+<rect x="626" y="1518" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="626" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="653" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="680" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="707" y="1600" width="28" height="24" rx="0" fill="#f3d793"/>
+<rect x="734" y="1593" width="28" height="31" rx="0" fill="#f3d793"/>
+<rect x="761" y="1586" width="28" height="38" rx="0" fill="#f3d793"/>
+<use href="#run" transform="translate(625 1580) scale(0.700)"/>
+<use href="#heart" transform="translate(626 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(644 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(662 1632) scale(0.400)"/>
+<use href="#mango" transform="translate(688 1631) scale(0.450)"/>
+<text x="710" y="1645" class="small">0</text>
+<text x="626" y="1680" class="small">drie treden</text>
+<rect x="806" y="1518" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="806" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="833" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="860" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="887" y="1600" width="28" height="24" rx="0" fill="#f3d793"/>
+<rect x="914" y="1593" width="28" height="31" rx="0" fill="#f3d793"/>
+<rect x="941" y="1586" width="28" height="38" rx="0" fill="#f3d793"/>
+<use href="#run" transform="translate(879 1574) scale(0.700)"/>
+<use href="#heart" transform="translate(806 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(824 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(842 1632) scale(0.400)"/>
+<use href="#mango" transform="translate(868 1631) scale(0.450)"/>
+<text x="890" y="1645" class="small">0</text>
+<text x="806" y="1680" class="small">vanzelf omhoog</text>
+<path d="M791 1564l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="986" y="1518" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="986" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1013" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1040" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1067" y="1600" width="28" height="24" rx="0" fill="#f3d793"/>
+<rect x="1094" y="1593" width="28" height="31" rx="0" fill="#f3d793"/>
+<rect x="1121" y="1586" width="28" height="38" rx="0" fill="#f3d793"/>
+<use href="#run" transform="translate(1092 1567) scale(0.700)"/>
+<use href="#heart" transform="translate(986 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(1004 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(1022 1632) scale(0.400)"/>
+<use href="#mango" transform="translate(1048 1631) scale(0.450)"/>
+<text x="1070" y="1645" class="small">0</text>
+<text x="986" y="1680" class="small">en verder</text>
+<path d="M971 1564l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-W3-3">
+<rect x="1190" y="1468" width="560" height="226" rx="14" fill="#1d4552"/>
+<circle cx="1218" cy="1495" r="16" fill="#ffcf4a"/>
+<text x="1218" y="1500" class="nr">W3</text>
+<text x="1244" y="1502" class="name">Anderhalve meter spring je op</text>
+<text x="1734" y="1501" class="small" text-anchor="end">van opzij</text>
+<rect x="1206" y="1518" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="1206" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1233" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1260" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1287" y="1586" width="28" height="38" rx="0" fill="#f3d793"/>
+<rect x="1314" y="1586" width="28" height="38" rx="0" fill="#f3d793"/>
+<rect x="1341" y="1586" width="28" height="38" rx="0" fill="#f3d793"/>
+<use href="#run" transform="translate(1232 1580) scale(0.700)"/>
+<use href="#heart" transform="translate(1206 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(1224 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(1242 1632) scale(0.400)"/>
+<use href="#mango" transform="translate(1268 1631) scale(0.450)"/>
+<text x="1290" y="1645" class="small">0</text>
+<text x="1206" y="1680" class="small">een muurtje</text>
+<rect x="1386" y="1518" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="1386" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1413" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1440" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1467" y="1586" width="28" height="38" rx="0" fill="#f3d793"/>
+<rect x="1494" y="1586" width="28" height="38" rx="0" fill="#f3d793"/>
+<rect x="1521" y="1586" width="28" height="38" rx="0" fill="#f3d793"/>
+<use href="#jump" transform="translate(1438 1563) scale(0.700)"/>
+<use href="#heart" transform="translate(1386 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(1404 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(1422 1632) scale(0.400)"/>
+<use href="#mango" transform="translate(1448 1631) scale(0.450)"/>
+<text x="1470" y="1645" class="small">0</text>
+<text x="1386" y="1680" class="small">een aanloop en hup</text>
+<path d="M1371 1564l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="1566" y="1518" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="1566" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1593" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1620" y="1606" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1647" y="1586" width="28" height="38" rx="0" fill="#f3d793"/>
+<rect x="1674" y="1586" width="28" height="38" rx="0" fill="#f3d793"/>
+<rect x="1701" y="1586" width="28" height="38" rx="0" fill="#f3d793"/>
+<use href="#run" transform="translate(1666 1560) scale(0.700)"/>
+<use href="#heart" transform="translate(1566 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(1584 1632) scale(0.400)"/>
+<use href="#heart" transform="translate(1602 1632) scale(0.400)"/>
+<use href="#mango" transform="translate(1628 1631) scale(0.450)"/>
+<text x="1650" y="1645" class="small">0</text>
+<text x="1566" y="1680" class="small">erop</text>
+<path d="M1551 1564l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-W3-4">
+<rect x="30" y="1714" width="560" height="226" rx="14" fill="#1d4552"/>
+<circle cx="58" cy="1741" r="16" fill="#ffcf4a"/>
+<text x="58" y="1746" class="nr">W3</text>
+<text x="84" y="1748" class="name">Een hogere muur houdt je tegen</text>
+<text x="574" y="1747" class="small" text-anchor="end">van opzij</text>
+<rect x="46" y="1764" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="46" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="73" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="100" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="127" y="1825" width="28" height="45" rx="0" fill="#f3d793"/>
+<rect x="154" y="1825" width="28" height="45" rx="0" fill="#f3d793"/>
+<rect x="181" y="1825" width="28" height="45" rx="0" fill="#f3d793"/>
+<use href="#run" transform="translate(72 1826) scale(0.700)"/>
+<use href="#heart" transform="translate(46 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(64 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(82 1878) scale(0.400)"/>
+<use href="#mango" transform="translate(108 1877) scale(0.450)"/>
+<text x="130" y="1891" class="small">0</text>
+<text x="46" y="1926" class="small">twee meter hoog</text>
+<rect x="226" y="1764" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="226" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="253" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="280" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="307" y="1825" width="28" height="45" rx="0" fill="#f3d793"/>
+<rect x="334" y="1825" width="28" height="45" rx="0" fill="#f3d793"/>
+<rect x="361" y="1825" width="28" height="45" rx="0" fill="#f3d793"/>
+<use href="#jump" transform="translate(278 1809) scale(0.700)"/>
+<use href="#heart" transform="translate(226 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(244 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(262 1878) scale(0.400)"/>
+<use href="#mango" transform="translate(288 1877) scale(0.450)"/>
+<text x="310" y="1891" class="small">0</text>
+<text x="226" y="1926" class="small">net niet</text>
+<path d="M211 1810l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="406" y="1764" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="406" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="433" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="460" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="487" y="1825" width="28" height="45" rx="0" fill="#f3d793"/>
+<rect x="514" y="1825" width="28" height="45" rx="0" fill="#f3d793"/>
+<rect x="541" y="1825" width="28" height="45" rx="0" fill="#f3d793"/>
+<use href="#run" transform="translate(468 1826) scale(0.700)"/>
+<use href="#heart" transform="translate(406 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(424 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(442 1878) scale(0.400)"/>
+<use href="#mango" transform="translate(468 1877) scale(0.450)"/>
+<text x="490" y="1891" class="small">0</text>
+<text x="406" y="1926" class="small">je staat ervoor</text>
+<path d="M391 1810l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-W4-5">
+<rect x="610" y="1714" width="560" height="226" rx="14" fill="#1d4552"/>
+<circle cx="638" cy="1741" r="16" fill="#ffcf4a"/>
+<text x="638" y="1746" class="nr">W4</text>
+<text x="664" y="1748" class="name">Water kost een hart</text>
+<text x="1154" y="1747" class="small" text-anchor="end">van opzij</text>
+<rect x="626" y="1764" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="626" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="653" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="680" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="707" y="1856" width="28" height="14" rx="0" fill="#1f8fb8"/>
+<rect x="734" y="1856" width="28" height="14" rx="0" fill="#1f8fb8"/>
+<rect x="761" y="1856" width="28" height="14" rx="0" fill="#1f8fb8"/>
+<use href="#run" transform="translate(652 1826) scale(0.700)"/>
+<use href="#heart" transform="translate(626 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(644 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(662 1878) scale(0.400)"/>
+<use href="#mango" transform="translate(688 1877) scale(0.450)"/>
+<text x="710" y="1891" class="small">0</text>
+<text x="626" y="1926" class="small">hier begin je</text>
+<rect x="806" y="1764" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="806" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="833" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="860" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="887" y="1856" width="28" height="14" rx="0" fill="#1f8fb8"/>
+<rect x="914" y="1856" width="28" height="14" rx="0" fill="#1f8fb8"/>
+<rect x="941" y="1856" width="28" height="14" rx="0" fill="#1f8fb8"/>
+<use href="#run" transform="translate(874 1826) scale(0.700)"/>
+<use href="#heart" transform="translate(806 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(824 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(842 1878) scale(0.400)"/>
+<use href="#mango" transform="translate(868 1877) scale(0.450)"/>
+<text x="890" y="1891" class="small">0</text>
+<text x="806" y="1926" class="small">op het randje</text>
+<path d="M791 1810l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="986" y="1764" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="986" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1013" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1040" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1067" y="1856" width="28" height="14" rx="0" fill="#1f8fb8"/>
+<rect x="1094" y="1856" width="28" height="14" rx="0" fill="#1f8fb8"/>
+<rect x="1121" y="1856" width="28" height="14" rx="0" fill="#1f8fb8"/>
+<use href="#hurt" transform="translate(1012 1826) scale(0.700)"/>
+<use href="#heart" transform="translate(986 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(1004 1878) scale(0.400)"/>
+<use href="#lost" transform="translate(1022 1878) scale(0.400)"/>
+<use href="#mango" transform="translate(1048 1877) scale(0.450)"/>
+<text x="1070" y="1891" class="small">0</text>
+<text x="986" y="1926" class="small">plons, en terug</text>
+<path d="M971 1810l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-W5-6">
+<rect x="1190" y="1714" width="560" height="226" rx="14" fill="#1d4552"/>
+<circle cx="1218" cy="1741" r="16" fill="#ffcf4a"/>
+<text x="1218" y="1746" class="nr">W5</text>
+<text x="1244" y="1748" class="name">Een krab knijpt</text>
+<text x="1734" y="1747" class="small" text-anchor="end">van opzij</text>
+<rect x="1206" y="1764" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="1206" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1233" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1260" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1287" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1314" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1341" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<use href="#crab" transform="translate(1261 1829) scale(0.600)"/>
+<use href="#run" transform="translate(1232 1826) scale(0.700)"/>
+<use href="#heart" transform="translate(1206 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(1224 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(1242 1878) scale(0.400)"/>
+<use href="#mango" transform="translate(1268 1877) scale(0.450)"/>
+<text x="1290" y="1891" class="small">0</text>
+<text x="1206" y="1926" class="small">hij loopt heen en weer</text>
+<rect x="1386" y="1764" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="1386" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1413" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1440" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1467" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1494" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1521" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<use href="#crab" transform="translate(1429 1829) scale(0.600)"/>
+<use href="#run" transform="translate(1412 1826) scale(0.700)"/>
+<use href="#heart" transform="translate(1386 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(1404 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(1422 1878) scale(0.400)"/>
+<use href="#mango" transform="translate(1448 1877) scale(0.450)"/>
+<text x="1470" y="1891" class="small">0</text>
+<text x="1386" y="1926" class="small">daar komt hij</text>
+<path d="M1371 1810l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="1566" y="1764" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="1566" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1593" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1620" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1647" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1674" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="1701" y="1852" width="28" height="18" rx="0" fill="#f3d793"/>
+<use href="#crab" transform="translate(1609 1829) scale(0.600)"/>
+<use href="#hurt" transform="translate(1589 1826) scale(0.700)"/>
+<use href="#heart" transform="translate(1566 1878) scale(0.400)"/>
+<use href="#heart" transform="translate(1584 1878) scale(0.400)"/>
+<use href="#lost" transform="translate(1602 1878) scale(0.400)"/>
+<use href="#mango" transform="translate(1628 1877) scale(0.450)"/>
+<text x="1650" y="1891" class="small">0</text>
+<text x="1566" y="1926" class="small">au, een hart kwijt</text>
+<path d="M1551 1810l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-W5-7">
+<rect x="30" y="1960" width="560" height="226" rx="14" fill="#1d4552"/>
+<circle cx="58" cy="1987" r="16" fill="#ffcf4a"/>
+<text x="58" y="1992" class="nr">W5</text>
+<text x="84" y="1994" class="name">Spring erop en hij is weg</text>
+<text x="574" y="1993" class="small" text-anchor="end">van opzij</text>
+<rect x="46" y="2010" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="46" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="73" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="100" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="127" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="154" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="181" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<use href="#crab" transform="translate(128 2075) scale(0.600)"/>
+<use href="#run" transform="translate(72 2072) scale(0.700)"/>
+<use href="#heart" transform="translate(46 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(64 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(82 2124) scale(0.400)"/>
+<use href="#mango" transform="translate(108 2123) scale(0.450)"/>
+<text x="130" y="2137" class="small">0</text>
+<text x="46" y="2172" class="small">een krab verderop</text>
+<rect x="226" y="2010" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="226" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="253" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="280" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="307" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="334" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="361" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<use href="#crab" transform="translate(308 2075) scale(0.600)"/>
+<use href="#jump" transform="translate(310 2051) scale(0.700)"/>
+<use href="#heart" transform="translate(226 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(244 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(262 2124) scale(0.400)"/>
+<use href="#mango" transform="translate(288 2123) scale(0.450)"/>
+<text x="310" y="2137" class="small">0</text>
+<text x="226" y="2172" class="small">erboven</text>
+<path d="M211 2056l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="406" y="2010" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="406" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="433" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="460" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="487" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="514" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<rect x="541" y="2098" width="28" height="18" rx="0" fill="#f3d793"/>
+<use href="#jump" transform="translate(522 2052) scale(0.700)"/>
+<use href="#heart" transform="translate(406 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(424 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(442 2124) scale(0.400)"/>
+<use href="#mango" transform="translate(468 2123) scale(0.450)"/>
+<text x="490" y="2137" class="small">0</text>
+<text x="406" y="2172" class="small">je stuitert door</text>
+<path d="M391 2056l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-W6-8">
+<rect x="610" y="1960" width="560" height="226" rx="14" fill="#1d4552"/>
+<circle cx="638" cy="1987" r="16" fill="#ffcf4a"/>
+<text x="638" y="1992" class="nr">W6</text>
+<text x="664" y="1994" class="name">Van de glijbaan ga je hard</text>
+<text x="1154" y="1993" class="small" text-anchor="end">van opzij</text>
+<rect x="626" y="2010" width="156" height="106" rx="3" fill="#58b7f2"/>
+<rect x="626" y="2072" width="14" height="44" rx="0" fill="#f3d793"/>
+<rect x="639" y="2072" width="14" height="44" rx="0" fill="#f3d793"/>
+<rect x="652" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="665" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="678" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="691" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="704" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="717" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="730" y="2098" width="14" height="18" rx="0" fill="#f3d793"/>
+<rect x="743" y="2098" width="14" height="18" rx="0" fill="#f3d793"/>
+<rect x="756" y="2098" width="14" height="18" rx="0" fill="#f3d793"/>
+<rect x="769" y="2098" width="14" height="18" rx="0" fill="#f3d793"/>
+<path d="M645 2074L697 2094" stroke="#d93f24" stroke-width="6" stroke-linecap="round"/>
+<use href="#run" transform="translate(620 2050) scale(0.600)"/>
+<use href="#heart" transform="translate(626 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(644 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(662 2124) scale(0.400)"/>
+<use href="#mango" transform="translate(688 2123) scale(0.450)"/>
+<text x="710" y="2137" class="small">0</text>
+<text x="626" y="2172" class="small">bovenaan</text>
+<rect x="806" y="2010" width="156" height="106" rx="3" fill="#58b7f2"/>
+<rect x="806" y="2072" width="14" height="44" rx="0" fill="#f3d793"/>
+<rect x="819" y="2072" width="14" height="44" rx="0" fill="#f3d793"/>
+<rect x="832" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="845" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="858" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="871" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="884" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="897" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="910" y="2098" width="14" height="18" rx="0" fill="#f3d793"/>
+<rect x="923" y="2098" width="14" height="18" rx="0" fill="#f3d793"/>
+<rect x="936" y="2098" width="14" height="18" rx="0" fill="#f3d793"/>
+<rect x="949" y="2098" width="14" height="18" rx="0" fill="#f3d793"/>
+<path d="M825 2074L877 2094" stroke="#d93f24" stroke-width="6" stroke-linecap="round"/>
+<use href="#duck" transform="translate(838 2060) scale(0.600)"/>
+<use href="#heart" transform="translate(806 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(824 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(842 2124) scale(0.400)"/>
+<use href="#mango" transform="translate(868 2123) scale(0.450)"/>
+<text x="890" y="2137" class="small">0</text>
+<text x="806" y="2172" class="small">steeds sneller</text>
+<path d="M791 2056l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="986" y="2010" width="156" height="106" rx="3" fill="#58b7f2"/>
+<rect x="986" y="2072" width="14" height="44" rx="0" fill="#f3d793"/>
+<rect x="999" y="2072" width="14" height="44" rx="0" fill="#f3d793"/>
+<rect x="1012" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="1025" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="1038" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="1051" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="1064" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="1077" y="2099" width="14" height="17" rx="0" fill="#1f8fb8"/>
+<rect x="1090" y="2098" width="14" height="18" rx="0" fill="#f3d793"/>
+<rect x="1103" y="2098" width="14" height="18" rx="0" fill="#f3d793"/>
+<rect x="1116" y="2098" width="14" height="18" rx="0" fill="#f3d793"/>
+<rect x="1129" y="2098" width="14" height="18" rx="0" fill="#f3d793"/>
+<path d="M1005 2074L1057 2094" stroke="#d93f24" stroke-width="6" stroke-linecap="round"/>
+<use href="#jump" transform="translate(1060 2069) scale(0.600)"/>
+<use href="#heart" transform="translate(986 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(1004 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(1022 2124) scale(0.400)"/>
+<use href="#mango" transform="translate(1048 2123) scale(0.450)"/>
+<text x="1070" y="2137" class="small">0</text>
+<text x="986" y="2172" class="small">en je vliegt door</text>
+<path d="M971 2056l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-W7-9">
+<rect x="1190" y="1960" width="560" height="226" rx="14" fill="#1d4552"/>
+<circle cx="1218" cy="1987" r="16" fill="#ffcf4a"/>
+<text x="1218" y="1992" class="nr">W7</text>
+<text x="1244" y="1994" class="name">Aan een liaan zwaai je over</text>
+<text x="1734" y="1993" class="small" text-anchor="end">van opzij</text>
+<rect x="1206" y="2010" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="1206" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1224" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1242" y="2100" width="19" height="16" rx="0" fill="#1f8fb8"/>
+<rect x="1260" y="2100" width="19" height="16" rx="0" fill="#1f8fb8"/>
+<rect x="1278" y="2100" width="19" height="16" rx="0" fill="#1f8fb8"/>
+<rect x="1296" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1314" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1332" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1350" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<path d="M1269 2010V2068" stroke="#2f8f3c" stroke-width="3"/>
+<use href="#run" transform="translate(1203 2067) scale(0.600)"/>
+<use href="#heart" transform="translate(1206 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(1224 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(1242 2124) scale(0.400)"/>
+<use href="#mango" transform="translate(1268 2123) scale(0.450)"/>
+<text x="1290" y="2137" class="small">0</text>
+<text x="1206" y="2172" class="small">te ver om te springen</text>
+<rect x="1386" y="2010" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="1386" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1404" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1422" y="2100" width="19" height="16" rx="0" fill="#1f8fb8"/>
+<rect x="1440" y="2100" width="19" height="16" rx="0" fill="#1f8fb8"/>
+<rect x="1458" y="2100" width="19" height="16" rx="0" fill="#1f8fb8"/>
+<rect x="1476" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1494" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1512" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1530" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<path d="M1449 2010L1445 2056" stroke="#2f8f3c" stroke-width="3"/>
+<use href="#hang" transform="translate(1431 2058) scale(0.600)"/>
+<use href="#heart" transform="translate(1386 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(1404 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(1422 2124) scale(0.400)"/>
+<use href="#mango" transform="translate(1448 2123) scale(0.450)"/>
+<text x="1470" y="2137" class="small">0</text>
+<text x="1386" y="2172" class="small">gegrepen</text>
+<path d="M1371 2056l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="1566" y="2010" width="162" height="106" rx="3" fill="#58b7f2"/>
+<rect x="1566" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1584" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1602" y="2100" width="19" height="16" rx="0" fill="#1f8fb8"/>
+<rect x="1620" y="2100" width="19" height="16" rx="0" fill="#1f8fb8"/>
+<rect x="1638" y="2100" width="19" height="16" rx="0" fill="#1f8fb8"/>
+<rect x="1656" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1674" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1692" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<rect x="1710" y="2089" width="19" height="27" rx="0" fill="#f3d793"/>
+<path d="M1629 2010V2068" stroke="#2f8f3c" stroke-width="3"/>
+<use href="#run" transform="translate(1685 2067) scale(0.600)"/>
+<use href="#heart" transform="translate(1566 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(1584 2124) scale(0.400)"/>
+<use href="#heart" transform="translate(1602 2124) scale(0.400)"/>
+<use href="#mango" transform="translate(1628 2123) scale(0.450)"/>
+<text x="1650" y="2137" class="small">0</text>
+<text x="1566" y="2172" class="small">los, aan de overkant</text>
+<path d="M1551 2056l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-W8-10">
+<rect x="30" y="2206" width="560" height="226" rx="14" fill="#1d4552"/>
+<circle cx="58" cy="2233" r="16" fill="#ffcf4a"/>
+<text x="58" y="2238" class="nr">W8</text>
+<text x="84" y="2240" class="name">Met genoeg mango's gaat de deur open</text>
+<text x="574" y="2239" class="small" text-anchor="end">van opzij</text>
+<rect x="46" y="2256" width="160" height="106" rx="3" fill="#58b7f2"/>
+<rect x="46" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="66" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="86" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="106" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="126" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="146" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="166" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="186" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<use href="#mango" transform="translate(87 2322) scale(0.450)"/>
+<use href="#tower" transform="translate(146 2284) scale(1.500)"/>
+<use href="#run" transform="translate(42 2318) scale(0.700)"/>
+<use href="#heart" transform="translate(46 2370) scale(0.400)"/>
+<use href="#heart" transform="translate(64 2370) scale(0.400)"/>
+<use href="#heart" transform="translate(82 2370) scale(0.400)"/>
+<use href="#mango" transform="translate(108 2369) scale(0.450)"/>
+<text x="130" y="2383" class="small">0 van 1</text>
+<text x="46" y="2418" class="small">je hebt er een nodig</text>
+<rect x="226" y="2256" width="160" height="106" rx="3" fill="#58b7f2"/>
+<rect x="226" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="246" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="266" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="286" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="306" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="326" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="346" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="366" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<use href="#tower" transform="translate(326 2284) scale(1.500)"/>
+<use href="#run" transform="translate(265 2318) scale(0.700)"/>
+<use href="#heart" transform="translate(226 2370) scale(0.400)"/>
+<use href="#heart" transform="translate(244 2370) scale(0.400)"/>
+<use href="#heart" transform="translate(262 2370) scale(0.400)"/>
+<use href="#mango" transform="translate(288 2369) scale(0.450)"/>
+<text x="310" y="2383" class="small">1 van 1</text>
+<text x="226" y="2418" class="small">hap</text>
+<path d="M211 2302l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="406" y="2256" width="160" height="106" rx="3" fill="#58b7f2"/>
+<rect x="406" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="426" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="446" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="466" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="486" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="506" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="526" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="546" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<use href="#tower" transform="translate(506 2284) scale(1.500)"/>
+<use href="#run" transform="translate(499 2318) scale(0.700)"/>
+<use href="#heart" transform="translate(406 2370) scale(0.400)"/>
+<use href="#heart" transform="translate(424 2370) scale(0.400)"/>
+<use href="#heart" transform="translate(442 2370) scale(0.400)"/>
+<use href="#mango" transform="translate(468 2369) scale(0.450)"/>
+<text x="490" y="2383" class="small">1 van 1</text>
+<text x="406" y="2418" class="small">klaar</text>
+<path d="M391 2302l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-W9-11">
+<rect x="610" y="2206" width="560" height="226" rx="14" fill="#1d4552"/>
+<circle cx="638" cy="2233" r="16" fill="#ffcf4a"/>
+<text x="638" y="2238" class="nr">W9</text>
+<text x="664" y="2240" class="name">Anders blijft hij dicht</text>
+<text x="1154" y="2239" class="small" text-anchor="end">van opzij</text>
+<rect x="626" y="2256" width="160" height="106" rx="3" fill="#58b7f2"/>
+<rect x="626" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="646" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="666" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="686" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="706" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="726" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="746" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="766" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<use href="#mango" transform="translate(667 2322) scale(0.450)"/>
+<use href="#tower" transform="translate(726 2284) scale(1.500)"/>
+<use href="#run" transform="translate(622 2318) scale(0.700)"/>
+<use href="#heart" transform="translate(626 2370) scale(0.400)"/>
+<use href="#heart" transform="translate(644 2370) scale(0.400)"/>
+<use href="#heart" transform="translate(662 2370) scale(0.400)"/>
+<use href="#mango" transform="translate(688 2369) scale(0.450)"/>
+<text x="710" y="2383" class="small">0 van 2</text>
+<text x="626" y="2418" class="small">nu heb je er twee nodig</text>
+<rect x="806" y="2256" width="160" height="106" rx="3" fill="#58b7f2"/>
+<rect x="806" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="826" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="846" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="866" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="886" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="906" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="926" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="946" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<use href="#tower" transform="translate(906 2284) scale(1.500)"/>
+<use href="#run" transform="translate(845 2318) scale(0.700)"/>
+<use href="#heart" transform="translate(806 2370) scale(0.400)"/>
+<use href="#heart" transform="translate(824 2370) scale(0.400)"/>
+<use href="#heart" transform="translate(842 2370) scale(0.400)"/>
+<use href="#mango" transform="translate(868 2369) scale(0.450)"/>
+<text x="890" y="2383" class="small">1 van 2</text>
+<text x="806" y="2418" class="small">een is te weinig</text>
+<path d="M791 2302l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="986" y="2256" width="160" height="106" rx="3" fill="#58b7f2"/>
+<rect x="986" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="1006" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="1026" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="1046" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="1066" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="1086" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="1106" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<rect x="1126" y="2344" width="21" height="18" rx="0" fill="#f3d793"/>
+<use href="#tower" transform="translate(1086 2284) scale(1.500)"/>
+<use href="#run" transform="translate(1081 2318) scale(0.700)"/>
+<use href="#heart" transform="translate(986 2370) scale(0.400)"/>
+<use href="#heart" transform="translate(1004 2370) scale(0.400)"/>
+<use href="#heart" transform="translate(1022 2370) scale(0.400)"/>
+<use href="#mango" transform="translate(1048 2369) scale(0.450)"/>
+<text x="1070" y="2383" class="small">1 van 2</text>
+<text x="986" y="2418" class="small">eerst nog zoeken</text>
+<path d="M971 2302l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<text x="30" y="2500" class="head">De camera</text>
+<text x="30" y="2526" class="small">Veeg rechts op het scherm, sleep met de muis, gebruik Q E R F of de rechterstick. Vooruit is steeds waar de camera kijkt.</text>
+<g id="belofte-V1-camera-1">
+<rect x="30" y="2544" width="560" height="250" rx="14" fill="#1d4552"/>
+<circle cx="58" cy="2571" r="16" fill="#ffcf4a"/>
+<text x="58" y="2576" class="nr">V1</text>
+<text x="84" y="2578" class="name">Je draait de camera zelf</text>
+<text x="574" y="2577" class="small" text-anchor="end">van boven</text>
+<rect x="46" y="2594" width="168" height="160" rx="3" fill="#e6c98c"/>
+<path d="M130 2736L160 2662L100 2662z" fill="#fff" opacity=".45"/>
+<circle cx="130" cy="2736" r="9" fill="#12303a" stroke="#fff" stroke-width="3"/>
+<use href="#run" transform="translate(116 2662) scale(0.700)"/>
+<text x="46" y="2776" class="small">achter haar</text>
+<rect x="226" y="2594" width="168" height="160" rx="3" fill="#e6c98c"/>
+<path d="M253 2665L319 2711L332 2652z" fill="#fff" opacity=".45"/>
+<circle cx="253" cy="2665" r="9" fill="#12303a" stroke="#fff" stroke-width="3"/>
+<use href="#run" transform="translate(296 2662) scale(0.700)"/>
+<text x="226" y="2776" class="small">naar rechts</text>
+<path d="M215 2666l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="406" y="2594" width="168" height="160" rx="3" fill="#e6c98c"/>
+<path d="M515 2625L456 2680L510 2705z" fill="#fff" opacity=".45"/>
+<circle cx="515" cy="2625" r="9" fill="#12303a" stroke="#fff" stroke-width="3"/>
+<use href="#run" transform="translate(476 2662) scale(0.700)"/>
+<text x="406" y="2776" class="small">helemaal rond</text>
+<path d="M395 2666l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-V1-camera-2">
+<rect x="610" y="2544" width="560" height="250" rx="14" fill="#1d4552"/>
+<circle cx="638" cy="2571" r="16" fill="#ffcf4a"/>
+<text x="638" y="2576" class="nr">V1</text>
+<text x="664" y="2578" class="name">Ook van boven, tot een grens</text>
+<text x="1154" y="2577" class="small" text-anchor="end">van opzij</text>
+<rect x="626" y="2594" width="168" height="160" rx="3" fill="#58b7f2"/>
+<rect x="626" y="2724" width="168" height="30" rx="3" fill="#f3d793"/>
+<path d="M659 2688L764 2745L779 2687z" fill="#fff" opacity=".45"/>
+<circle cx="659" cy="2688" r="9" fill="#12303a" stroke="#fff" stroke-width="3"/>
+<use href="#run" transform="translate(742 2696) scale(0.700)"/>
+<text x="626" y="2776" class="small">gewoon</text>
+<rect x="806" y="2594" width="168" height="160" rx="3" fill="#58b7f2"/>
+<rect x="806" y="2724" width="168" height="30" rx="3" fill="#f3d793"/>
+<path d="M869 2638L924 2744L969 2704z" fill="#fff" opacity=".45"/>
+<circle cx="869" cy="2638" r="9" fill="#12303a" stroke="#fff" stroke-width="3"/>
+<use href="#run" transform="translate(922 2696) scale(0.700)"/>
+<text x="806" y="2776" class="small">van hoger</text>
+<path d="M795 2666l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="986" y="2594" width="168" height="160" rx="3" fill="#58b7f2"/>
+<rect x="986" y="2724" width="168" height="30" rx="3" fill="#f3d793"/>
+<path d="M1071 2623L1097 2740L1150 2713z" fill="#fff" opacity=".45"/>
+<circle cx="1071" cy="2623" r="9" fill="#12303a" stroke="#fff" stroke-width="3"/>
+<use href="#run" transform="translate(1102 2696) scale(0.700)"/>
+<text x="986" y="2776" class="small">hoger gaat niet</text>
+<path d="M975 2666l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-V2-camera-3">
+<rect x="1190" y="2544" width="560" height="250" rx="14" fill="#1d4552"/>
+<circle cx="1218" cy="2571" r="16" fill="#ffcf4a"/>
+<text x="1218" y="2576" class="nr">V2</text>
+<text x="1244" y="2578" class="name">Hij blijft even staan, dan volgt hij weer</text>
+<text x="1734" y="2577" class="small" text-anchor="end">van boven</text>
+<rect x="1206" y="2594" width="168" height="160" rx="3" fill="#e6c98c"/>
+<path d="M1244 2714L1321 2692L1284 2645z" fill="#fff" opacity=".45"/>
+<circle cx="1244" cy="2714" r="9" fill="#12303a" stroke="#fff" stroke-width="3"/>
+<use href="#run" transform="translate(1276 2662) scale(0.700)"/>
+<text x="1206" y="2776" class="small">jij draait</text>
+<rect x="1386" y="2594" width="168" height="160" rx="3" fill="#e6c98c"/>
+<path d="M1424 2714L1501 2692L1464 2645z" fill="#fff" opacity=".45"/>
+<circle cx="1424" cy="2714" r="9" fill="#12303a" stroke="#fff" stroke-width="3"/>
+<use href="#run" transform="translate(1456 2662) scale(0.700)"/>
+<text x="1386" y="2776" class="small">twee tellen blijft dat zo</text>
+<path d="M1375 2666l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="1566" y="2594" width="168" height="160" rx="3" fill="#e6c98c"/>
+<path d="M1639 2735L1683 2668L1624 2657z" fill="#fff" opacity=".45"/>
+<circle cx="1639" cy="2735" r="9" fill="#12303a" stroke="#fff" stroke-width="3"/>
+<use href="#run" transform="translate(1636 2662) scale(0.700)"/>
+<text x="1566" y="2776" class="small">daarna weer achter haar</text>
+<path d="M1555 2666l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<text x="30" y="2842" class="head">4. De renbaan: ren naar de vuurtoren</text>
+<rect x="30" y="2868" width="442" height="40" rx="0" fill="#1f7fb0"/>
+<text x="42" y="2894" class="small">Het strand</text>
+<rect x="472" y="2868" width="443" height="40" rx="0" fill="#a8682a"/>
+<text x="484" y="2894" class="small">De cunucu</text>
+<rect x="915" y="2868" width="443" height="40" rx="0" fill="#a34a68"/>
+<text x="927" y="2894" class="small">De zon gaat onder</text>
+<rect x="1358" y="2868" width="332" height="40" rx="0" fill="#35508f"/>
+<text x="1370" y="2894" class="small">Nacht bij de vuurtoren</text>
+<use href="#tower" transform="translate(1690 2848) scale(1.550)"/>
+<text x="1680" y="2854" class="small" text-anchor="end">R11: na 1500 meter gehaald, en dan mag je verder</text>
+<text x="30" y="2934" class="small">T4: eerst een krab, dan een kei, een boomstam en een net. T1 en T3: de witte lijn is echt gelopen, met elke mango en zonder een hart te verliezen. Blauw is springen, paars is duiken.</text>
+<g id="belofte-T4">
+<rect x="30" y="2952" width="1720" height="120" rx="6" fill="#e6c98c"/>
+<rect x="30" y="2991" width="1720" height="2" rx="0" fill="#c9a767"/>
+<rect x="30" y="3031" width="1720" height="2" rx="0" fill="#c9a767"/>
+<use href="#crab" transform="translate(369 2993) scale(0.950)"/>
+<use href="#mango" transform="translate(347 3002) scale(0.500)"/>
+<use href="#mango" transform="translate(378 3002) scale(0.500)"/>
+<use href="#mango" transform="translate(409 3002) scale(0.500)"/>
+<use href="#rock" transform="translate(688 2993) scale(0.950)"/>
+<use href="#mango" transform="translate(468 3042) scale(0.500)"/>
+<use href="#mango" transform="translate(489 3042) scale(0.500)"/>
+<use href="#mango" transform="translate(510 3042) scale(0.500)"/>
+<use href="#mango" transform="translate(530 3042) scale(0.500)"/>
+<use href="#log" transform="translate(1008 2953) scale(0.950)"/>
+<use href="#log" transform="translate(1008 2993) scale(0.950)"/>
+<use href="#log" transform="translate(1008 3033) scale(0.950)"/>
+<use href="#mango" transform="translate(787 2962) scale(0.500)"/>
+<use href="#mango" transform="translate(808 2962) scale(0.500)"/>
+<use href="#mango" transform="translate(829 2962) scale(0.500)"/>
+<use href="#mango" transform="translate(850 2962) scale(0.500)"/>
+<use href="#mango" transform="translate(986 2962) scale(0.500)"/>
+<use href="#mango" transform="translate(1017 2962) scale(0.500)"/>
+<use href="#mango" transform="translate(1048 2962) scale(0.500)"/>
+<use href="#net" transform="translate(1327 2953) scale(0.950)"/>
+<use href="#net" transform="translate(1327 2993) scale(0.950)"/>
+<use href="#net" transform="translate(1327 3033) scale(0.950)"/>
+<use href="#mango" transform="translate(1108 3002) scale(0.500)"/>
+<use href="#mango" transform="translate(1129 3002) scale(0.500)"/>
+<use href="#mango" transform="translate(1150 3002) scale(0.500)"/>
+<use href="#mango" transform="translate(1171 3002) scale(0.500)"/>
+<use href="#rock" transform="translate(1648 2993) scale(0.950)"/>
+<use href="#crab" transform="translate(1648 3033) scale(0.950)"/>
+<polyline fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round" points="31,3012 41,3012 51,3012 61,3012 71,3012 81,3012 91,3012 101,3012 111,3012 121,3012 131,3012 141,3012 151,3012 161,3012 172,3012 182,3012 192,3012 202,3012 212,3012 222,3012 232,3012 242,3012 253,3012 263,3012 273,3012 283,3012 293,3012 303,3012 313,3012 323,3012 334,3012 344,3012 354,3012 364,3012 374,3012 384,3012 394,3012 405,3012 415,3020 425,3032 435,3044 445,3052 455,3052 466,3052 476,3052 486,3052 496,3052 506,3052 517,3052 527,3052 537,3052 547,3052 557,3052 568,3052 578,3052 588,3052 598,3052 608,3052 618,3052 629,3052 639,3052 649,3052 659,3052 670,3052 680,3052 690,3052 700,3052 711,3052 721,3052 731,3048 741,3036 752,3024 762,3012 772,3000 782,2988 793,2976 803,2972 813,2972 824,2972 834,2972 844,2972 854,2972 865,2972 875,2972 885,2972 895,2972 906,2972 916,2972 926,2972 937,2972 947,2972 957,2972 968,2972 978,2972 988,2972 999,2972 1009,2972 1019,2972 1030,2972 1040,2972 1050,2980 1061,2992 1071,3004 1081,3012 1092,3012 1102,3012 1112,3012 1123,3012 1133,3012 1143,3012 1154,3012 1164,3012 1174,3012 1185,3012 1195,3012 1206,3012 1216,3012 1226,3012 1237,3012 1247,3012 1258,3012 1268,3012 1278,3012 1289,3012 1299,3012 1310,3012 1320,3012 1330,3012 1341,3012 1351,3012 1361,3012 1372,3008 1382,2996 1393,2984 1403,2972 1414,2972 1424,2972 1435,2972 1445,2972 1456,2972 1466,2972 1476,2972 1487,2972 1497,2972 1508,2972 1518,2972 1529,2972 1539,2972 1550,2972 1560,2972 1571,2972 1581,2972 1591,2972 1602,2972 1612,2972 1623,2972 1633,2972 1644,2972 1655,2972 1665,2972 1676,2972 1686,2972 1697,2972 1707,2972 1718,2972 1728,2972 "/>
+<path d="M323,3012 h.1M334,3012 h.1M344,3012 h.1M354,3012 h.1M364,3012 h.1M374,3012 h.1M384,3012 h.1M394,3012 h.1M405,3012 h.1M415,3020 h.1M425,3032 h.1M435,3044 h.1M445,3052 h.1M455,3052 h.1M968,2972 h.1M978,2972 h.1M988,2972 h.1M999,2972 h.1M1009,2972 h.1M1019,2972 h.1M1030,2972 h.1M1040,2972 h.1M1050,2980 h.1M1061,2992 h.1M1071,3004 h.1M1081,3012 h.1M1092,3012 h.1M1102,3012 h.1" stroke="#1486d8" stroke-width="8" stroke-linecap="round"/>
+<path d="M1310,3012 h.1M1320,3012 h.1M1330,3012 h.1M1341,3012 h.1M1351,3012 h.1M1361,3012 h.1M1372,3008 h.1M1382,2996 h.1M1393,2984 h.1M1403,2972 h.1M1414,2972 h.1M1424,2972 h.1" stroke="#8b3fc0" stroke-width="8" stroke-linecap="round"/>
+</g>
+<g id="belofte-R2-1">
+<rect x="30" y="3096" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="58" cy="3123" r="16" fill="#ffcf4a"/>
+<text x="58" y="3128" class="nr">R2</text>
+<text x="84" y="3130" class="name">Eén keer drukken is één baan</text>
+<text x="574" y="3129" class="small" text-anchor="end">van boven</text>
+<rect x="46" y="3150" width="156" height="78" rx="3" fill="#e6c98c"/>
+<rect x="46" y="3175" width="156" height="2" rx="0" fill="#c9a767"/>
+<rect x="46" y="3201" width="156" height="2" rx="0" fill="#c9a767"/>
+<use href="#run" transform="translate(46 3176) scale(0.650)"/>
+<use href="#heart" transform="translate(46 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(64 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(82 3238) scale(0.400)"/>
+<use href="#mango" transform="translate(108 3237) scale(0.450)"/>
+<text x="130" y="3251" class="small">0</text>
+<text x="46" y="3288" class="small">ze rent in het midden</text>
+<rect x="226" y="3150" width="156" height="78" rx="3" fill="#e6c98c"/>
+<rect x="226" y="3175" width="156" height="2" rx="0" fill="#c9a767"/>
+<rect x="226" y="3201" width="156" height="2" rx="0" fill="#c9a767"/>
+<use href="#run" transform="translate(252 3202) scale(0.650)"/>
+<use href="#heart" transform="translate(226 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(244 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(262 3238) scale(0.400)"/>
+<use href="#mango" transform="translate(288 3237) scale(0.450)"/>
+<text x="310" y="3251" class="small">0</text>
+<text x="226" y="3288" class="small">een keer naar rechts</text>
+<path d="M211 3182l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="406" y="3150" width="156" height="78" rx="3" fill="#e6c98c"/>
+<rect x="406" y="3175" width="156" height="2" rx="0" fill="#c9a767"/>
+<rect x="406" y="3201" width="156" height="2" rx="0" fill="#c9a767"/>
+<use href="#run" transform="translate(484 3202) scale(0.650)"/>
+<use href="#heart" transform="translate(406 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(424 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(442 3238) scale(0.400)"/>
+<use href="#mango" transform="translate(468 3237) scale(0.450)"/>
+<text x="490" y="3251" class="small">0</text>
+<text x="406" y="3288" class="small">verder kan niet</text>
+<path d="M391 3182l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-R2-2">
+<rect x="610" y="3096" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="638" cy="3123" r="16" fill="#ffcf4a"/>
+<text x="638" y="3128" class="nr">R2</text>
+<text x="664" y="3130" class="name">Om een kei loop je heen</text>
+<text x="1154" y="3129" class="small" text-anchor="end">van boven</text>
+<rect x="626" y="3150" width="156" height="78" rx="3" fill="#e6c98c"/>
+<rect x="626" y="3175" width="156" height="2" rx="0" fill="#c9a767"/>
+<rect x="626" y="3201" width="156" height="2" rx="0" fill="#c9a767"/>
+<use href="#rock" transform="translate(704 3176) scale(0.650)"/>
+<use href="#run" transform="translate(626 3176) scale(0.650)"/>
+<use href="#heart" transform="translate(626 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(644 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(662 3238) scale(0.400)"/>
+<use href="#mango" transform="translate(688 3237) scale(0.450)"/>
+<text x="710" y="3251" class="small">0</text>
+<text x="626" y="3288" class="small">een kei op je baan</text>
+<rect x="806" y="3150" width="156" height="78" rx="3" fill="#e6c98c"/>
+<rect x="806" y="3175" width="156" height="2" rx="0" fill="#c9a767"/>
+<rect x="806" y="3201" width="156" height="2" rx="0" fill="#c9a767"/>
+<use href="#rock" transform="translate(884 3176) scale(0.650)"/>
+<use href="#run" transform="translate(832 3150) scale(0.650)"/>
+<use href="#heart" transform="translate(806 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(824 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(842 3238) scale(0.400)"/>
+<use href="#mango" transform="translate(868 3237) scale(0.450)"/>
+<text x="890" y="3251" class="small">0</text>
+<text x="806" y="3288" class="small">opzij</text>
+<path d="M791 3182l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="986" y="3150" width="156" height="78" rx="3" fill="#e6c98c"/>
+<rect x="986" y="3175" width="156" height="2" rx="0" fill="#c9a767"/>
+<rect x="986" y="3201" width="156" height="2" rx="0" fill="#c9a767"/>
+<use href="#rock" transform="translate(1064 3176) scale(0.650)"/>
+<use href="#run" transform="translate(1116 3176) scale(0.650)"/>
+<use href="#heart" transform="translate(986 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(1004 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(1022 3238) scale(0.400)"/>
+<use href="#mango" transform="translate(1048 3237) scale(0.450)"/>
+<text x="1070" y="3251" class="small">0</text>
+<text x="986" y="3288" class="small">er voorbij en terug</text>
+<path d="M971 3182l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-R3-3">
+<rect x="1190" y="3096" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="1218" cy="3123" r="16" fill="#ffcf4a"/>
+<text x="1218" y="3128" class="nr">R3</text>
+<text x="1244" y="3130" class="name">Over een krab spring je heen</text>
+<text x="1734" y="3129" class="small" text-anchor="end">van opzij</text>
+<rect x="1206" y="3150" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="1206" y="3201" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#crab" transform="translate(1258 3176) scale(0.650)"/>
+<use href="#run" transform="translate(1206 3176) scale(0.650)"/>
+<use href="#heart" transform="translate(1206 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(1224 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(1242 3238) scale(0.400)"/>
+<use href="#mango" transform="translate(1268 3237) scale(0.450)"/>
+<text x="1290" y="3251" class="small">0</text>
+<text x="1206" y="3288" class="small">daar zit er een</text>
+<rect x="1386" y="3150" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="1386" y="3201" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#crab" transform="translate(1438 3176) scale(0.650)"/>
+<use href="#jump" transform="translate(1438 3150) scale(0.650)"/>
+<use href="#heart" transform="translate(1386 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(1404 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(1422 3238) scale(0.400)"/>
+<use href="#mango" transform="translate(1448 3237) scale(0.450)"/>
+<text x="1470" y="3251" class="small">0</text>
+<text x="1386" y="3288" class="small">erboven</text>
+<path d="M1371 3169l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="1566" y="3150" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="1566" y="3201" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#crab" transform="translate(1618 3176) scale(0.650)"/>
+<use href="#run" transform="translate(1696 3176) scale(0.650)"/>
+<use href="#heart" transform="translate(1566 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(1584 3238) scale(0.400)"/>
+<use href="#heart" transform="translate(1602 3238) scale(0.400)"/>
+<use href="#mango" transform="translate(1628 3237) scale(0.450)"/>
+<text x="1650" y="3251" class="small">0</text>
+<text x="1566" y="3288" class="small">en weer op het zand</text>
+<path d="M1551 3169l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-R3-4">
+<rect x="30" y="3322" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="58" cy="3349" r="16" fill="#ffcf4a"/>
+<text x="58" y="3354" class="nr">R3</text>
+<text x="84" y="3356" class="name">Over een boomstam ook</text>
+<text x="574" y="3355" class="small" text-anchor="end">van opzij</text>
+<rect x="46" y="3376" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="46" y="3427" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#log" transform="translate(98 3402) scale(0.650)"/>
+<use href="#run" transform="translate(46 3402) scale(0.650)"/>
+<use href="#heart" transform="translate(46 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(64 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(82 3464) scale(0.400)"/>
+<use href="#mango" transform="translate(108 3463) scale(0.450)"/>
+<text x="130" y="3477" class="small">0</text>
+<text x="46" y="3514" class="small">hij ligt over alle banen</text>
+<rect x="226" y="3376" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="226" y="3427" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#log" transform="translate(278 3402) scale(0.650)"/>
+<use href="#jump" transform="translate(278 3376) scale(0.650)"/>
+<use href="#heart" transform="translate(226 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(244 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(262 3464) scale(0.400)"/>
+<use href="#mango" transform="translate(288 3463) scale(0.450)"/>
+<text x="310" y="3477" class="small">0</text>
+<text x="226" y="3514" class="small">erboven</text>
+<path d="M211 3395l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="406" y="3376" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="406" y="3427" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#log" transform="translate(458 3402) scale(0.650)"/>
+<use href="#run" transform="translate(536 3402) scale(0.650)"/>
+<use href="#heart" transform="translate(406 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(424 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(442 3464) scale(0.400)"/>
+<use href="#mango" transform="translate(468 3463) scale(0.450)"/>
+<text x="490" y="3477" class="small">0</text>
+<text x="406" y="3514" class="small">en verder</text>
+<path d="M391 3395l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-R3-5">
+<rect x="610" y="3322" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="638" cy="3349" r="16" fill="#ffcf4a"/>
+<text x="638" y="3354" class="nr">R3</text>
+<text x="664" y="3356" class="name">Een kei is te hoog</text>
+<text x="1154" y="3355" class="small" text-anchor="end">van opzij</text>
+<rect x="626" y="3376" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="626" y="3427" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#rock" transform="translate(678 3376) scale(0.650)"/>
+<use href="#rock" transform="translate(678 3402) scale(0.650)"/>
+<use href="#run" transform="translate(626 3402) scale(0.650)"/>
+<use href="#heart" transform="translate(626 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(644 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(662 3464) scale(0.400)"/>
+<use href="#mango" transform="translate(688 3463) scale(0.450)"/>
+<text x="710" y="3477" class="small">0</text>
+<text x="626" y="3514" class="small">springen helpt niet</text>
+<rect x="806" y="3376" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="806" y="3427" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#rock" transform="translate(858 3376) scale(0.650)"/>
+<use href="#rock" transform="translate(858 3402) scale(0.650)"/>
+<use href="#jump" transform="translate(832 3376) scale(0.650)"/>
+<use href="#heart" transform="translate(806 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(824 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(842 3464) scale(0.400)"/>
+<use href="#mango" transform="translate(868 3463) scale(0.450)"/>
+<text x="890" y="3477" class="small">0</text>
+<text x="806" y="3514" class="small">ze springt toch</text>
+<path d="M791 3395l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="986" y="3376" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="986" y="3427" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#rock" transform="translate(1038 3376) scale(0.650)"/>
+<use href="#rock" transform="translate(1038 3402) scale(0.650)"/>
+<use href="#hurt" transform="translate(1064 3376) scale(0.650)"/>
+<use href="#heart" transform="translate(986 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(1004 3464) scale(0.400)"/>
+<use href="#lost" transform="translate(1022 3464) scale(0.400)"/>
+<use href="#mango" transform="translate(1048 3463) scale(0.450)"/>
+<text x="1070" y="3477" class="small">0</text>
+<text x="986" y="3514" class="small">au, een hart kwijt</text>
+<path d="M971 3395l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-R4-6">
+<rect x="1190" y="3322" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="1218" cy="3349" r="16" fill="#ffcf4a"/>
+<text x="1218" y="3354" class="nr">R4</text>
+<text x="1244" y="3356" class="name">Omlaag in de lucht is een duik</text>
+<text x="1734" y="3355" class="small" text-anchor="end">van opzij</text>
+<rect x="1206" y="3376" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="1206" y="3427" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#run" transform="translate(1206 3402) scale(0.650)"/>
+<use href="#heart" transform="translate(1206 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(1224 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(1242 3464) scale(0.400)"/>
+<use href="#mango" transform="translate(1268 3463) scale(0.450)"/>
+<text x="1290" y="3477" class="small">0</text>
+<text x="1206" y="3514" class="small">ze rent</text>
+<rect x="1386" y="3376" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="1386" y="3427" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#jump" transform="translate(1438 3376) scale(0.650)"/>
+<use href="#heart" transform="translate(1386 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(1404 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(1422 3464) scale(0.400)"/>
+<use href="#mango" transform="translate(1448 3463) scale(0.450)"/>
+<text x="1470" y="3477" class="small">0</text>
+<text x="1386" y="3514" class="small">hoog in de lucht</text>
+<path d="M1371 3395l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="1566" y="3376" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="1566" y="3427" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#duck" transform="translate(1644 3402) scale(0.650)"/>
+<use href="#heart" transform="translate(1566 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(1584 3464) scale(0.400)"/>
+<use href="#heart" transform="translate(1602 3464) scale(0.400)"/>
+<use href="#mango" transform="translate(1628 3463) scale(0.450)"/>
+<text x="1650" y="3477" class="small">0</text>
+<text x="1566" y="3514" class="small">meteen weer laag</text>
+<path d="M1551 3395l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-R5-7">
+<rect x="30" y="3548" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="58" cy="3575" r="16" fill="#ffcf4a"/>
+<text x="58" y="3580" class="nr">R5</text>
+<text x="84" y="3582" class="name">Onder een net duik je door</text>
+<text x="574" y="3581" class="small" text-anchor="end">van opzij</text>
+<rect x="46" y="3602" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="46" y="3653" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#net" transform="translate(98 3602) scale(0.650)"/>
+<use href="#run" transform="translate(46 3628) scale(0.650)"/>
+<use href="#heart" transform="translate(46 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(64 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(82 3690) scale(0.400)"/>
+<use href="#mango" transform="translate(108 3689) scale(0.450)"/>
+<text x="130" y="3703" class="small">0</text>
+<text x="46" y="3740" class="small">een net over alle banen</text>
+<rect x="226" y="3602" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="226" y="3653" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#net" transform="translate(278 3602) scale(0.650)"/>
+<use href="#duck" transform="translate(278 3628) scale(0.650)"/>
+<use href="#heart" transform="translate(226 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(244 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(262 3690) scale(0.400)"/>
+<use href="#mango" transform="translate(288 3689) scale(0.450)"/>
+<text x="310" y="3703" class="small">0</text>
+<text x="226" y="3740" class="small">ze past eronder</text>
+<path d="M211 3621l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="406" y="3602" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="406" y="3653" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#net" transform="translate(458 3602) scale(0.650)"/>
+<use href="#run" transform="translate(536 3628) scale(0.650)"/>
+<use href="#heart" transform="translate(406 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(424 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(442 3690) scale(0.400)"/>
+<use href="#mango" transform="translate(468 3689) scale(0.450)"/>
+<text x="490" y="3703" class="small">0</text>
+<text x="406" y="3740" class="small">en staat weer op</text>
+<path d="M391 3621l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-R5-8">
+<rect x="610" y="3548" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="638" cy="3575" r="16" fill="#ffcf4a"/>
+<text x="638" y="3580" class="nr">R5</text>
+<text x="664" y="3582" class="name">Rechtop past ze er niet onder</text>
+<text x="1154" y="3581" class="small" text-anchor="end">van opzij</text>
+<rect x="626" y="3602" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="626" y="3653" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#net" transform="translate(678 3602) scale(0.650)"/>
+<use href="#run" transform="translate(626 3628) scale(0.650)"/>
+<use href="#heart" transform="translate(626 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(644 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(662 3690) scale(0.400)"/>
+<use href="#mango" transform="translate(688 3689) scale(0.450)"/>
+<text x="710" y="3703" class="small">0</text>
+<text x="626" y="3740" class="small">niet gedoken</text>
+<rect x="806" y="3602" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="806" y="3653" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#net" transform="translate(858 3602) scale(0.650)"/>
+<use href="#hurt" transform="translate(858 3628) scale(0.650)"/>
+<use href="#heart" transform="translate(806 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(824 3690) scale(0.400)"/>
+<use href="#lost" transform="translate(842 3690) scale(0.400)"/>
+<use href="#mango" transform="translate(868 3689) scale(0.450)"/>
+<text x="890" y="3703" class="small">0</text>
+<text x="806" y="3740" class="small">au</text>
+<path d="M791 3621l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-R6-9">
+<rect x="1190" y="3548" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="1218" cy="3575" r="16" fill="#ffcf4a"/>
+<text x="1218" y="3580" class="nr">R6</text>
+<text x="1244" y="3582" class="name">Na een botsing ben je even veilig</text>
+<text x="1734" y="3581" class="small" text-anchor="end">van opzij</text>
+<rect x="1206" y="3602" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="1206" y="3653" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#rock" transform="translate(1258 3602) scale(0.650)"/>
+<use href="#rock" transform="translate(1310 3602) scale(0.650)"/>
+<use href="#rock" transform="translate(1258 3628) scale(0.650)"/>
+<use href="#rock" transform="translate(1310 3628) scale(0.650)"/>
+<use href="#run" transform="translate(1206 3628) scale(0.650)"/>
+<use href="#heart" transform="translate(1206 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(1224 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(1242 3690) scale(0.400)"/>
+<use href="#mango" transform="translate(1268 3689) scale(0.450)"/>
+<text x="1290" y="3703" class="small">0</text>
+<text x="1206" y="3740" class="small">twee keien</text>
+<rect x="1386" y="3602" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="1386" y="3653" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#rock" transform="translate(1438 3602) scale(0.650)"/>
+<use href="#rock" transform="translate(1490 3602) scale(0.650)"/>
+<use href="#rock" transform="translate(1438 3628) scale(0.650)"/>
+<use href="#rock" transform="translate(1490 3628) scale(0.650)"/>
+<use href="#hurt" transform="translate(1464 3628) scale(0.650)"/>
+<use href="#heart" transform="translate(1386 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(1404 3690) scale(0.400)"/>
+<use href="#lost" transform="translate(1422 3690) scale(0.400)"/>
+<use href="#mango" transform="translate(1448 3689) scale(0.450)"/>
+<text x="1470" y="3703" class="small">0</text>
+<text x="1386" y="3740" class="small">de eerste kost een hart</text>
+<path d="M1371 3621l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="1566" y="3602" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="1566" y="3653" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#rock" transform="translate(1618 3602) scale(0.650)"/>
+<use href="#rock" transform="translate(1670 3602) scale(0.650)"/>
+<use href="#rock" transform="translate(1618 3628) scale(0.650)"/>
+<use href="#rock" transform="translate(1670 3628) scale(0.650)"/>
+<use href="#hurt" transform="translate(1696 3628) scale(0.650)"/>
+<use href="#heart" transform="translate(1566 3690) scale(0.400)"/>
+<use href="#heart" transform="translate(1584 3690) scale(0.400)"/>
+<use href="#lost" transform="translate(1602 3690) scale(0.400)"/>
+<use href="#mango" transform="translate(1628 3689) scale(0.450)"/>
+<text x="1650" y="3703" class="small">0</text>
+<text x="1566" y="3740" class="small">de tweede niet</text>
+<path d="M1551 3621l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-R7-10">
+<rect x="30" y="3774" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="58" cy="3801" r="16" fill="#ffcf4a"/>
+<text x="58" y="3806" class="nr">R7</text>
+<text x="84" y="3808" class="name">Op een krab stuiter je</text>
+<text x="574" y="3807" class="small" text-anchor="end">van opzij</text>
+<rect x="46" y="3828" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="46" y="3879" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#crab" transform="translate(150 3854) scale(0.650)"/>
+<use href="#run" transform="translate(46 3854) scale(0.650)"/>
+<use href="#heart" transform="translate(46 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(64 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(82 3916) scale(0.400)"/>
+<use href="#mango" transform="translate(108 3915) scale(0.450)"/>
+<text x="130" y="3929" class="small">0</text>
+<text x="46" y="3966" class="small">een krab verderop</text>
+<rect x="226" y="3828" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="226" y="3879" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#crab" transform="translate(330 3854) scale(0.650)"/>
+<use href="#jump" transform="translate(304 3828) scale(0.650)"/>
+<use href="#heart" transform="translate(226 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(244 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(262 3916) scale(0.400)"/>
+<use href="#mango" transform="translate(288 3915) scale(0.450)"/>
+<text x="310" y="3929" class="small">0</text>
+<text x="226" y="3966" class="small">ze komt erop neer</text>
+<path d="M211 3847l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="406" y="3828" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="406" y="3879" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#jump" transform="translate(536 3828) scale(0.650)"/>
+<use href="#heart" transform="translate(406 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(424 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(442 3916) scale(0.400)"/>
+<use href="#mango" transform="translate(468 3915) scale(0.450)"/>
+<text x="490" y="3929" class="small">0</text>
+<text x="406" y="3966" class="small">de krab is weg</text>
+<path d="M391 3847l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-R8-11">
+<rect x="610" y="3774" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="638" cy="3801" r="16" fill="#ffcf4a"/>
+<text x="638" y="3806" class="nr">R8</text>
+<text x="664" y="3808" class="name">Elke mango telt één keer</text>
+<text x="1154" y="3807" class="small" text-anchor="end">van opzij</text>
+<rect x="626" y="3828" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="626" y="3879" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#mango" transform="translate(678 3854) scale(0.650)"/>
+<use href="#mango" transform="translate(704 3854) scale(0.650)"/>
+<use href="#mango" transform="translate(730 3854) scale(0.650)"/>
+<use href="#run" transform="translate(626 3854) scale(0.650)"/>
+<use href="#heart" transform="translate(626 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(644 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(662 3916) scale(0.400)"/>
+<use href="#mango" transform="translate(688 3915) scale(0.450)"/>
+<text x="710" y="3929" class="small">0</text>
+<text x="626" y="3966" class="small">drie op een rij</text>
+<rect x="806" y="3828" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="806" y="3879" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#mango" transform="translate(884 3854) scale(0.650)"/>
+<use href="#mango" transform="translate(910 3854) scale(0.650)"/>
+<use href="#run" transform="translate(858 3854) scale(0.650)"/>
+<use href="#heart" transform="translate(806 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(824 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(842 3916) scale(0.400)"/>
+<use href="#mango" transform="translate(868 3915) scale(0.450)"/>
+<text x="890" y="3929" class="small">1</text>
+<text x="806" y="3966" class="small">de eerste</text>
+<path d="M791 3847l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="986" y="3828" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="986" y="3879" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#run" transform="translate(1116 3854) scale(0.650)"/>
+<use href="#heart" transform="translate(986 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(1004 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(1022 3916) scale(0.400)"/>
+<use href="#mango" transform="translate(1048 3915) scale(0.450)"/>
+<text x="1070" y="3929" class="small">3</text>
+<text x="986" y="3966" class="small">alle drie</text>
+<path d="M971 3847l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-R8-12">
+<rect x="1190" y="3774" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="1218" cy="3801" r="16" fill="#ffcf4a"/>
+<text x="1218" y="3806" class="nr">R8</text>
+<text x="1244" y="3808" class="name">De 25e mango geeft een hart</text>
+<text x="1734" y="3807" class="small" text-anchor="end">van opzij</text>
+<rect x="1206" y="3828" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="1206" y="3879" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#mango" transform="translate(1258 3854) scale(0.650)"/>
+<use href="#run" transform="translate(1206 3854) scale(0.650)"/>
+<use href="#heart" transform="translate(1206 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(1224 3916) scale(0.400)"/>
+<use href="#lost" transform="translate(1242 3916) scale(0.400)"/>
+<use href="#mango" transform="translate(1268 3915) scale(0.450)"/>
+<text x="1290" y="3929" class="small">24</text>
+<text x="1206" y="3966" class="small">je hebt er 24</text>
+<rect x="1386" y="3828" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="1386" y="3879" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#run" transform="translate(1438 3854) scale(0.650)"/>
+<use href="#heart" transform="translate(1386 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(1404 3916) scale(0.400)"/>
+<use href="#heart" transform="translate(1422 3916) scale(0.400)"/>
+<use href="#mango" transform="translate(1448 3915) scale(0.450)"/>
+<text x="1470" y="3929" class="small">25</text>
+<text x="1386" y="3966" class="small">hap, een hart erbij</text>
+<path d="M1371 3847l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<g id="belofte-R9-13">
+<rect x="30" y="4000" width="560" height="206" rx="14" fill="#1d4552"/>
+<circle cx="58" cy="4027" r="16" fill="#ffcf4a"/>
+<text x="58" y="4032" class="nr">R9</text>
+<text x="84" y="4034" class="name">Zonder hart is het voorbij</text>
+<text x="574" y="4033" class="small" text-anchor="end">van opzij</text>
+<rect x="46" y="4054" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="46" y="4105" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#net" transform="translate(98 4054) scale(0.650)"/>
+<use href="#run" transform="translate(46 4080) scale(0.650)"/>
+<use href="#heart" transform="translate(46 4142) scale(0.400)"/>
+<use href="#lost" transform="translate(64 4142) scale(0.400)"/>
+<use href="#lost" transform="translate(82 4142) scale(0.400)"/>
+<use href="#mango" transform="translate(108 4141) scale(0.450)"/>
+<text x="130" y="4155" class="small">0</text>
+<text x="46" y="4192" class="small">nog één hart</text>
+<rect x="226" y="4054" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="226" y="4105" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#net" transform="translate(278 4054) scale(0.650)"/>
+<use href="#over" transform="translate(278 4080) scale(0.650)"/>
+<use href="#lost" transform="translate(226 4142) scale(0.400)"/>
+<use href="#lost" transform="translate(244 4142) scale(0.400)"/>
+<use href="#lost" transform="translate(262 4142) scale(0.400)"/>
+<use href="#mango" transform="translate(288 4141) scale(0.450)"/>
+<text x="310" y="4155" class="small">0</text>
+<text x="226" y="4192" class="small">au</text>
+<path d="M211 4073l8 7l-8 7z" fill="#ffcf4a"/>
+<rect x="406" y="4054" width="156" height="64" rx="3" fill="#58b7f2"/>
+<rect x="406" y="4105" width="156" height="13" rx="3" fill="#f3d793"/>
+<use href="#net" transform="translate(458 4054) scale(0.650)"/>
+<use href="#over" transform="translate(458 4080) scale(0.650)"/>
+<use href="#lost" transform="translate(406 4142) scale(0.400)"/>
+<use href="#lost" transform="translate(424 4142) scale(0.400)"/>
+<use href="#lost" transform="translate(442 4142) scale(0.400)"/>
+<use href="#mango" transform="translate(468 4141) scale(0.450)"/>
+<text x="490" y="4155" class="small">0</text>
+<text x="406" y="4192" class="small">drukken doet niets meer</text>
+<path d="M391 4073l8 7l-8 7z" fill="#ffcf4a"/>
+</g>
+<text x="640" y="4106" class="small">Wat je niet kunt tekenen, zoals geluid en bewaren, staat in doc/YUANA3D-CONTRACT.md.</text>
+</svg>

@@ -91,6 +91,13 @@ case "${1:-fast}" in
     yuana-web)
         python3 tools/build_yuana.py web
         ;;
+    yuana3d-fast)
+        shift
+        CXX="${CXX:-c++}" python3 tools/build_yuana3d.py test "$@"
+        ;;
+    yuana3d-web)
+        python3 tools/build_yuana3d.py web
+        ;;
     runtime)
         shift
         python3 tools/build_runtime.py "$@"
@@ -145,7 +152,7 @@ case "${1:-fast}" in
         exec pio run -e raith_linux -t pocketos_run
         ;;
     *)
-        echo "Usage: sh build.sh {fast|gravitom-fast|gravitom-native|gravitom-web|hekta-fast|hekta-native|hekta-web|neverball-web|neverball-fenix-web|supertuxkart-fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|casibari-fast|casibari-web|yuana-fast|yuana-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
+        echo "Usage: sh build.sh {fast|gravitom-fast|gravitom-native|gravitom-web|hekta-fast|hekta-native|hekta-web|neverball-web|neverball-fenix-web|supertuxkart-fast|riddim-fast|riddim-web|rizzista-fast|rizzista-web|casibari-fast|casibari-web|yuana-fast|yuana-web|yuana3d-fast|yuana3d-web|runtime|runtime-test|engine|test-engine|run <wad> [checkout]}" >&2
         exit 2
         ;;
 esac

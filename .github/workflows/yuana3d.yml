@@ -1,0 +1,85 @@
+name: YUANA 3D
+on:
+  push:
+    branches: [main, 'claude/**', 'dushi/**']
+    paths: &paths
+      - 'src/apps/yuana3d/**'
+      - 'src/apps/yuana/sound.*'
+      - 'src/apps/riddim_live/**'
+      - 'tools/riddim_bank.cjs'
+      - 'src/yuana3d_host/**'
+      - 'web/yuana3d/**'
+      - 'web/riddim-native/pcm-direct.js'
+      - 'web/arcade-controls.js'
+      - 'tests/yuana3d/**'
+      - 'tools/build_yuana3d.py'
+      - 'tools/build_yuana.py'
+      - 'tools/build_koper.py'
+      - 'doc/YUANA3D-CONTRACT.md'
+      - 'build.sh'
+      - '.github/workflows/yuana3d.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yuana3d-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Rule R1 says "on every device", so other compilers and processors play the same game.
+  contract:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: GCC, os: ubuntu-24.04, cxx: g++ }
+          - { name: Clang with memory checks, os: ubuntu-24.04, cxx: clang++, extra: --sanitize }
+          - { name: Apple ARM, os: macos-15, cxx: clang++, extra: --core /Volumes/core/pocketos }
+    name: Contract (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # PocketOS holds both LICENSE and license/. The normal disk of a Mac sees those as one name.
+      - name: A disk that knows capitals from small letters
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil create -quiet -size 2g -type SPARSE -fs 'Case-sensitive APFS' -volname core "$RUNNER_TEMP/core"
+          hdiutil attach -quiet "$RUNNER_TEMP/core.sparseimage"
+      - name: Every rule of the contract
+        shell: bash
+        run: |
+          set -o pipefail
+          CXX=${{ matrix.cxx }} sh build.sh yuana3d-fast ${{ matrix.extra }} 2>&1 | tee contract.log || {
+            # The reason, visible on the page of the run without opening the log.
+            grep -E 'error:|^FAIL|^Contract|out of date|ERROR|SUMMARY|drawn' contract.log | head -8 | sed 's/^/::error::/'
+            exit 1
+          }
+
+  browser:
+    name: Page in Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+          actions-cache-folder: emsdk-cache
+      - run: sh build.sh yuana3d-web
+      - name: Play it in a browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+          node tests/yuana3d/browser_test.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: YUANA-3D
+          path: |
+            build/yuana3d/web/
+            build/yuana3d/browser/
