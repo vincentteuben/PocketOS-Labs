@@ -25,7 +25,7 @@ class Paths(unittest.TestCase):
                          ("wolf","web/wolf/app.js"),("riddim","web/riddim/prototype.js"),
                          ("rizzista","src/apps/koper/editor.cpp"),
                          ("casibari","web/casibari/index.html"),("yuana","src/apps/yuana/game.cpp"),
-                         ("hellyard","web/hellyard/app.js")):
+                         ("hellyard","src/apps/hellyard/hellyard.cpp"),("hellyard","web/hellyard/app.js")):
             self.assertEqual(affected([path]),[app,"allinone"] if path.startswith("src/apps/") else [app])
     def test_shared(self):
         self.assertIn("gravitom",affected(["src/apps/casibari/sound.h"]))
@@ -35,6 +35,8 @@ class Paths(unittest.TestCase):
         self.assertEqual(affected(["src/allinone/host.cpp"]),["allinone"])
         self.assertEqual(affected(["src/apps/hekta/hekta.cpp"]),["hekta","allinone"])
         self.assertEqual(affected(["web/hekta/app.js"]),["hekta"])
+        for path in ("tools/build_hellyard.py","web/hellyard/link.js","web/hellyard/meet.js","web/hellyard/yard4.webp"):
+            self.assertEqual(affected([path]),["hellyard","allinone"])
         self.assertIn("stk-race",affected(["tools/supertuxkart/driver/CFenixDriver.cpp"]))
     def test_slug(self):
         self.assertEqual(preview_slug("sprint/gravitom"),"gravitom")

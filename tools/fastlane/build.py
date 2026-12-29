@@ -109,7 +109,7 @@ def build(app, dest):
         copy("build/web/neverball-fenix",dest/"neverball-fenix")
     elif app=="allinone":
         run("python3","tools/build_allinone.py","test")
-        for script in ("app.js","fenix.js","cad-files.js","doom_wolf.js","touch-deck.js"):
+        for script in ("app.js","fenix.js","cad-files.js","doom_wolf.js","touch-deck.js","hellyard.js"):
             run("node","--check","web/allinone/"+script)
         node("tests/allinone_engines/classic.cjs")
         node("tests/allinone/cad_files.cjs")

@@ -6,6 +6,7 @@
 #include "../../src/allinone/host.h"
 #include "../../src/apps/casibari/casibari.h"
 #include "../../src/apps/gravitom/gravitom.h"
+#include "../../src/apps/hellyard/hellyard.h"
 #include "../../src/apps/hekta/studio.h"
 #include "../../src/apps/koper/koper.h"
 #include "../../src/apps/riddim_live/app.h"
@@ -43,6 +44,11 @@ void tap( int x, int y ) {
 }
 
 void tap_riddim( int x, int y ) { tap( x * 4 / 3, y * 4 / 3 ); }
+
+void hellyard_key( int code ) {
+    allinone_hid( code, 1 ); ticks( 136 );
+    allinone_hid( code, 0 ); ticks( 136 );
+}
 
 bool active( const char* id ) { return std::string( allinone_active() ) == id; }
 
@@ -111,6 +117,7 @@ int main() {
     ticks( 8200 );
     check( allinone_booted() && active( "LAUNCHER" ), "boot completed at launcher" );
     check( allinone_width() == 1280 && allinone_height() == 720, "shared native display dimensions" );
+    check( allinone_app_count() == 12, "one launcher plus eleven actual apps" );
     check( allinone_frames() > 0 && distinct_colors() > 3, "launcher presents nonempty RGB565 frames" );
     identity = allinone_euid();
     check( !identity.empty(), "readable native boot identity" );
@@ -225,6 +232,44 @@ int main() {
     check( yuana::screen() == yuana::Screen::Map, "YUANA title opens actual level map" );
     home();
 
+    // The eleventh tile is a native game, not another Core or a redirect.
+    tile( "HELLYARD" );
+    check( allinone_external_id() == 0 && hellyard::screen() == hellyard::Screen::Title, "HELLYARD native title on shared 1280x720 device" );
+    // The game's menu uses 540-unit coordinates scaled by 4/3 on this device.
+    tap( 640, 388 );
+    check( hellyard::screen() == hellyard::Screen::Hero, "HELLYARD touch opens hero selection" );
+    tap( 268, 557 );
+    check( hellyard::screen() == hellyard::Screen::Field, "HELLYARD touch confirms the hero" );
+    tap( 268, 577 );
+    check( hellyard::screen() == hellyard::Screen::Level, "HELLYARD touch confirms the arena" );
+    tap( 640, 348 );
+    for ( int i = 0; i < 400 && hellyard::screen() != hellyard::Screen::Fight; ++i ) ticks( 34 );
+    check( hellyard::screen() == hellyard::Screen::Fight && !hellyard::together(), "HELLYARD opens a real solo fight" );
+    const auto at = hellyard::fight().fighters[0].at;
+    const auto initial_steps = hellyard::fight().steps;
+    allinone_hid( 26, 1 ); ticks( 850 ); allinone_hid( 26, 0 ); ticks( 68 ); // W
+    const auto walked = hellyard::fight().fighters[0].at;
+    check( hellyard::fight().steps > initial_steps && std::abs( walked.x - at.x ) + std::abs( walked.z - at.z ) > 500, "HELLYARD HID moves a real fighter" );
+    int hellyard_save = -1;
+    for ( int i = 0; i < allinone_file_count(); ++i )
+        if ( std::string( allinone_file_path( i ) ) == hellyard::SAVE_FILE ) hellyard_save = i;
+    check( hellyard_save >= 0 && allinone_file_size( hellyard_save ) == hellyard::SAVE_BYTES, "HELLYARD choices persist via shared bounded store" );
+    pulse( true );
+    const auto pulse_steps = hellyard::fight().steps;
+    ticks( 500 );
+    check( hellyard::fight().steps == pulse_steps, "HELLYARD solo fight stops behind PULSE" );
+    pulse( false );
+    check( hellyard::screen() == hellyard::Screen::Paused, "HELLYARD retains paused fight on PULSE close" );
+    hellyard_key( 40 ); // Enter
+    check( hellyard::screen() == hellyard::Screen::Fight && hellyard::fight().steps > pulse_steps, "HELLYARD resumes real fight after PULSE" );
+    home();
+    const auto home_steps = hellyard::fight().steps;
+    ticks( 500 );
+    check( hellyard::fight().steps == home_steps, "HELLYARD solo fight stops behind HOME" );
+    tile( "HELLYARD" );
+    check( hellyard::screen() == hellyard::Screen::Paused && hellyard::fight().steps == home_steps, "HELLYARD retains its paused game across Silk app switches" );
+    home();
+
     tile( "HEKTA" );
     check( hekta::studio::document().sketches.size() == sketches + 1, "HEKTA unsaved work survives app switches" );
     home();
@@ -290,6 +335,6 @@ int main() {
     // Second boot is rejected or idempotent and cannot replace identity.
     (void) allinone_start( 1u, 2u ); ticks( 100 ); same_core();
     check( active( "LAUNCHER" ), "second start cannot replace original Core" );
-    std::cout << "ALL IN ONE native FAST PASS: " << checks << " checks; six real native apps, four external descriptor handoffs, one Core EUID " << identity << '\n';
+    std::cout << "ALL IN ONE native FAST PASS: " << checks << " checks; seven real native apps, four external descriptor handoffs, one Core EUID " << identity << '\n';
 }
 

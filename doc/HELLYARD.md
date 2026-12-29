@@ -75,4 +75,4 @@ Banshee and Anvil.
 ## Not done
 
 - It has not run on a real PocketOS device or an iPad. An earlier version was played on an Android phone.
-- It is not in ALL IN ONE yet, and it has its own thumbs instead of the Touch Deck.
+- ALL IN ONE integrates the same native app in the single Core, using its original two-thumb controls, shared device contracts, and peer transport. Physical iPad acceptance remains separate.

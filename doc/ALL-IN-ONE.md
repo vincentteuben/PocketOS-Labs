@@ -3,7 +3,7 @@
                     Native Silk catalogue
                               |
       +-----------------------+------------------------+
-      | six native PocketGUI apps                      |
+      | seven native PocketGUI apps                      |
       | four engine-only RGB565 adapters               |
       +-----------------------+------------------------+
                               |
@@ -26,6 +26,7 @@ WebAudio and game-engine loading; it does not implement a second launcher.
 | GRAVITOM | STK (existing CPU/FENIX single-track port) |
 | CASIBARI | |
 | YUANA | |
+| HELLYARD | |
 
 Headless experiments (Runtime on Demand, NEITH mesh, FORTRESS and remote administration) retain their independent headless runtime targets; they are not graphical launcher applications.
 
@@ -46,7 +47,8 @@ additional server, paid runner, or protected Core modifications.
 
 After publishing: open `/PocketOS-Labs/allinone/`, tap Boot PocketOS, choose
 an actual Silk tile. HOME and PULSE buttons forward to native Silk. In an
-external game the top/bottom-edge swipe zones provide the same actions.
+external game the top/bottom-edge swipe zones provide the same actions. HELLYARD uses its original native two-thumb controls, shared HID/gamepad and PCM contracts;
+its peer invitation and prepared field pictures are supplied by the same browser device.
 Add to Home Screen for browser-chrome-free iPad presentation. Audio starts
 only after a real user gesture. Classic game data is selected locally; where
 available, previously validated IndexedDB WAD/ZIP records can be reused
@@ -66,7 +68,7 @@ node tests/fastlane/preview_storage.cjs
 python3 tools/fastlane/build.py allinone
 ```
 
-Local native FAST checks the ten *actual* Silk tiles, one live registry EUID,
+Local native FAST checks the eleven *actual* Silk tiles, one live registry EUID,
 single boot counter, actual native app interaction, state retention, shared
 theme, PCM, project storage, and rejected stale/oversize guest frames.
 
