@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title description">
+  <title id="title">FENIX × DUSHI — One engine, two teams</title>
+  <desc id="description">An original red, gold and green sprint crown with two racing lanes uniting into a CPU chip, celebrating the merged FENIX performance sprint and Vincent's reported iPad acceptance.</desc>
+  <defs>
+    <radialGradient id="background" cx=".49" cy=".35" r=".86">
+      <stop stop-color="#29485a"/><stop offset=".55" stop-color="#11232e"/><stop offset="1" stop-color="#090e18"/>
+    </radialGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#f9aa90"/><stop offset=".45" stop-color="#d76357"/><stop offset="1" stop-color="#773147"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#fff3b7"/><stop offset=".42" stop-color="#f0c269"/><stop offset="1" stop-color="#aa7335"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2=".9">
+      <stop stop-color="#b3f3c4"/><stop offset=".5" stop-color="#65b78e"/><stop offset="1" stop-color="#245b4e"/>
+    </linearGradient>
+    <linearGradient id="track" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#213744"/><stop offset="1" stop-color="#101c29"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#90c2c9" stroke-opacity=".12"/>
+    </pattern>
+    <pattern id="checks" width="28" height="28" patternUnits="userSpaceOnUse">
+      <rect width="28" height="28" fill="#15242c"/><path d="M0 0H14V14H0Z M14 14H28V28H14Z" fill="#f3e8cb"/>
+    </pattern>
+    <radialGradient id="glow"><stop stop-color="#fbd47a" stop-opacity=".27"/><stop offset="1" stop-color="#fbd47a" stop-opacity="0"/></radialGradient>
+  </defs>
+
+  <rect width="1200" height="1200" fill="url(#background)"/>
+  <rect x="34" y="34" width="1132" height="1132" rx="8" fill="none" stroke="#bd9e64" stroke-width="2"/>
+  <rect x="46" y="46" width="1108" height="1108" rx="4" fill="none" stroke="#bd9e64" stroke-opacity=".25"/>
+  <path d="M34 140V34H140 M1060 34H1166V140 M34 1060V1166H140 M1060 1166H1166V1060" fill="none" stroke="#e9cb8b" stroke-width="4"/>
+  <circle cx="600" cy="500" r="486" fill="url(#glow)"/>
+  <circle cx="600" cy="500" r="354" fill="none" stroke="#d4b77a" stroke-dasharray="3 11" stroke-opacity=".36"/>
+  <circle cx="600" cy="500" r="322" fill="none" stroke="#b09b79" stroke-opacity=".18"/>
+  <path d="M80 336H1120V794H80Z" fill="url(#grid)" opacity=".8"/>
+
+  <g font-family="DejaVu Sans" text-anchor="middle">
+    <text x="600" y="98" font-size="24" font-weight="bold" letter-spacing="9" fill="#f1e7cf">POCKETOS LABS</text>
+    <text x="600" y="137" font-size="17" letter-spacing="4" fill="#a5bec0">SPRINT CROWN • 28 DEC 2026</text>
+    <text x="600" y="211" font-size="67" font-weight="bold" letter-spacing="4" fill="#faeac3">FENIX × DUSHI</text>
+    <text x="600" y="249" font-size="22" font-weight="bold" letter-spacing="6" fill="#9dd4c4">ONE ENGINE · TWO TEAMS</text>
+  </g>
+
+  <!-- Three interlocking crown panels, using the established Labs palette. -->
+  <g transform="translate(0 13)" fill="#050910" opacity=".8">
+    <path d="M129 330H189V372H231V414H275V456H319V498H420V704H207V662H166V594H129Z"/>
+    <path d="M780 498H881V456H925V414H969V372H1011V330H1071V594H1034V662H993V704H780Z"/>
+    <path d="M394 503V416H436V374H477V332H519V288H681V332H723V374H764V416H806V704H394Z"/>
+  </g>
+  <path d="M129 330H189V372H231V414H275V456H319V498H420V704H207V662H166V594H129Z" fill="url(#red)" stroke="#ffb5a2" stroke-width="3"/>
+  <path d="M780 498H881V456H925V414H969V372H1011V330H1071V594H1034V662H993V704H780Z" fill="url(#green)" stroke="#b8f5ce" stroke-width="3"/>
+  <path d="M394 503V416H436V374H477V332H519V288H681V332H723V374H764V416H806V704H394Z" fill="url(#gold)" stroke="#ffe8ab" stroke-width="3"/>
+
+  <!-- Left panel: the lighting/texture/AA contribution. -->
+  <g transform="translate(196 511)">
+    <rect width="173" height="133" rx="8" fill="#3c2935" stroke="#ffd0b6" stroke-width="2"/>
+    <path d="M12 16H160V120H12Z" fill="url(#grid)"/>
+    <path d="M22 104L86 24 154 104Z" fill="#aa514b" stroke="#ffd7b7" stroke-width="2.5"/>
+    <path d="M22 104L86 74 154 104 M86 24V74 M54 64L118 64 M54 64L86 104 M118 64L86 104" fill="none" stroke="#ffd8b4" stroke-width="1.8"/>
+    <path d="M86 24L118 64 86 74Z" fill="#ffc187" fill-opacity=".72"/>
+    <path d="M86 74L118 64 154 104Z" fill="#713e54" fill-opacity=".7"/>
+    <circle cx="86" cy="24" r="4" fill="#fff1d2"/>
+    <text x="86.5" y="164" text-anchor="middle" font-family="DejaVu Sans" fill="#ffe5d4" font-size="19" font-weight="bold">QUALITY</text>
+  </g>
+  <!-- Right panel: fewer transformations; many pixels, same picture. -->
+  <g transform="translate(831 511)">
+    <rect width="173" height="133" rx="8" fill="#183c35" stroke="#c3ffcf" stroke-width="2"/>
+    <path d="M12 16H160V120H12Z" fill="url(#grid)"/>
+    <g fill="#b5f0cf">
+      <rect x="18" y="26" width="16" height="16"/><rect x="38" y="42" width="16" height="16" opacity=".7"/><rect x="18" y="62" width="16" height="16" opacity=".5"/><rect x="38" y="82" width="16" height="16"/>
+    </g>
+    <path d="M60 34L83 52 M60 50L83 58 M60 70L83 65 M60 90L83 70" fill="none" stroke="#e4d7a2" stroke-width="3" stroke-linecap="round"/>
+    <rect x="84" y="40" width="72" height="58" rx="5" fill="#2a7262" stroke="#d4f4d0" stroke-width="2"/>
+    <path d="M93 50H147V88H93Z" fill="url(#checks)" opacity=".85"/>
+    <text x="86.5" y="164" text-anchor="middle" font-family="DejaVu Sans" fill="#e1ffdc" font-size="19" font-weight="bold">PERFORMANCE</text>
+  </g>
+
+  <!-- Center: original race-inspired circuit, two lanes entering one CPU. -->
+  <rect x="451" y="373" width="298" height="268" rx="15" fill="url(#track)" stroke="#ffe7a7" stroke-width="3"/>
+  <rect x="461" y="383" width="278" height="248" rx="10" fill="url(#grid)"/>
+  <path d="M483 591C483 553 510 538 538 521L561 507 M717 591C717 553 690 538 662 521L639 507" fill="none" stroke="#090f17" stroke-width="27" stroke-linecap="round"/>
+  <path d="M483 591C483 553 510 538 538 521L561 507" fill="none" stroke="#ef897d" stroke-width="15" stroke-linecap="round"/>
+  <path d="M717 591C717 553 690 538 662 521L639 507" fill="none" stroke="#83d7a9" stroke-width="15" stroke-linecap="round"/>
+  <path d="M600 466V415" fill="none" stroke="#101720" stroke-width="36" stroke-linecap="round"/>
+  <path d="M600 466V417" fill="none" stroke="#f8d37a" stroke-width="22" stroke-linecap="round"/>
+  <path d="M600 459V419" stroke="#fff1cf" stroke-width="2" stroke-dasharray="7 7"/>
+  <rect x="566" y="403" width="68" height="14" fill="url(#checks)" stroke="#eeddb6" stroke-width="1"/>
+
+  <!-- CPU package, traces and a stylized three-triangle emblem. -->
+  <g stroke="#ffde8e" stroke-width="4" stroke-linecap="square">
+    <path d="M542 477H527 M542 493H527 M542 509H527 M542 525H527 M658 477H673 M658 493H673 M658 509H673 M658 525H673"/>
+    <path d="M560 454V440 M580 454V440 M620 454V440 M640 454V440 M560 544V558 M580 544V558 M620 544V558 M640 544V558"/>
+  </g>
+  <rect x="541" y="454" width="118" height="90" rx="9" fill="#d2a75a" stroke="#fff0bd" stroke-width="3"/>
+  <rect x="550" y="463" width="100" height="72" rx="6" fill="#182c36"/>
+  <path d="M567 514L600 475 633 514Z" fill="#f5cc72" stroke="#ffeac1" stroke-width="1.8"/>
+  <path d="M567 514L600 496 600 475Z" fill="#e78b76"/>
+  <path d="M600 496L633 514 600 475Z" fill="#87cfa3"/>
+  <text x="600" y="528" text-anchor="middle" font-family="DejaVu Sans" font-size="10" font-weight="bold" letter-spacing="2" fill="#fff1d2">CPU</text>
+  <text x="600" y="616" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="bold" letter-spacing="3" fill="#f8e6ab">RGB565</text>
+  <text x="600" y="677" text-anchor="middle" font-family="DejaVu Sans" font-size="20" font-weight="bold" fill="#4a2d24">SAME PIXELS · LESS WORK</text>
+
+  <rect x="206" y="693" width="788" height="101" rx="10" fill="url(#gold)" stroke="#ffe8b1" stroke-width="3"/>
+  <rect x="224" y="709" width="752" height="69" rx="5" fill="#243139" stroke="#e9bc6d" stroke-width="2"/>
+  <g stroke="#f7e0ac" stroke-width="2">
+    <path d="M344 715L375 743 344 772 313 743Z" fill="#e8776d"/>
+    <path d="M600 712L635 743 600 775 565 743Z" fill="#f6cc73"/>
+    <path d="M856 715L887 743 856 772 825 743Z" fill="#89dcad"/>
+  </g>
+  <g fill="#fff" opacity=".24"><path d="M344 715L313 743H344Z"/><path d="M600 712L565 743H600Z"/><path d="M856 715L825 743H856Z"/></g>
+
+  <g font-family="DejaVu Sans" text-anchor="middle">
+    <text x="600" y="849" font-size="36" font-weight="bold" fill="#faeaca" letter-spacing="1">IPAD ACCEPTED • PR #12 MERGED</text>
+    <text x="600" y="884" font-size="18" fill="#acd1c2" letter-spacing="2">FAST · QUALITY · QUALITY + AA · SILK HOME / RESUME</text>
+    <rect x="120" y="916" width="306" height="108" rx="9" fill="#342632" stroke="#ce8279"/>
+    <rect x="447" y="916" width="306" height="108" rx="9" fill="#3a3028" stroke="#dcbb7b"/>
+    <rect x="774" y="916" width="306" height="108" rx="9" fill="#1c3934" stroke="#83cfa6"/>
+    <text x="273" y="956" font-size="30" font-weight="bold" fill="#ffc5b0">3,000</text>
+    <text x="273" y="993" font-size="17" fill="#f0d7cf">Matching frame hashes</text>
+    <text x="600" y="956" font-size="30" font-weight="bold" fill="#f8d88e">1,004,037</text>
+    <text x="600" y="993" font-size="17" fill="#f0dfc0">Rendered triangles</text>
+    <text x="927" y="956" font-size="30" font-weight="bold" fill="#b3efd0">65,536</text>
+    <text x="927" y="993" font-size="17" fill="#cfe5db">RGB565 colors checked</text>
+    <text x="600" y="1054" font-size="16" fill="#b6c8c0">CPU ONLY · RC1 INTACT · RELEASE 0507f58</text>
+    <path d="M262 1081H938" stroke="#ad8b59" stroke-opacity=".65"/>
+    <text x="600" y="1121" font-size="21" fill="#e0c895" letter-spacing="3">ONE OS — ONE STYLE — EVERY DEVICE</text>
+  </g>
+</svg>

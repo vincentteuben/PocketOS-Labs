@@ -11,6 +11,7 @@
 // Includes
 #include "hekta.h"
 #include "render.h"
+#include "studio.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -222,12 +223,17 @@ void dimension_lines( PocketOSAppContext& c, Box b ) {
 }
 
 void init( PocketOSAppContext& c ) {
+#ifdef POCKETOS_LABS_ALLINONE
+    (void)c; // Honor the shared Silk theme, including on first launch.
+#else
     static bool first=true;
     if ( first && !c.service_bool("THEME","dark") ) c.service_set_bool("THEME","toggle",true);
     first=false;
+#endif
 }
 
 void update( PocketOSAppContext& c ) {
+    if (studio::active()) { studio::update(c); return; }
     if ( c.hidden() ) return;
     dark=c.service_bool( "THEME","dark",true );
     auto b=canvas(c);
@@ -244,6 +250,7 @@ void update( PocketOSAppContext& c ) {
     c.line(b.x+b.w,TOP,b.x+b.w,TOP+b.h,col);
     label(c,18,16,"HEKTA",32);
     label(c,149,25,dirty ? "Crown cube.hekta  *" : "Crown cube.hekta",19,true);
+    button(c,{int(c.width())-562,8,112,46},"Studio");
     button(c,{int(c.width())-442,8,102,46},"Open");
     button(c,{int(c.width())-334,8,102,46},"Save");
     button(c,{int(c.width())-226,8,102,46},"Theme");
@@ -321,6 +328,7 @@ void tap( PocketOSAppContext& c, int x, int y ) {
         if ( x>=c.width()-226 ) { c.service_set_bool("THEME","toggle",true); return; }
         if ( x>=c.width()-334 ) { save_file=true; return; }
         if ( x>=c.width()-442 ) { open_file=true; return; }
+        if ( x>=c.width()-562 ) { studio::activate(true); return; }
     }
     for ( int i=0;i<11;++i ) if ( top_button(i).contains(x,y) ) {
         switch ( i ) {
@@ -373,6 +381,7 @@ void tap( PocketOSAppContext& c, int x, int y ) {
 }
 
 bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
+    if (studio::active()) return studio::event(c,e);
     const auto b=canvas(c);
     switch ( e.type ) {
     case PocketOSEventType::TextSubmit: enter_dimension(c); break;
@@ -385,8 +394,9 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         if (!dragging) return false;
         travel+=std::abs(e.dx)+std::abs(e.dy);
         if (mode!=Sketch) {
-            yaw+=e.dx*.008f;
-            pitch=std::clamp(pitch+e.dy*.008f,-1.45f,1.45f);
+            // Grab the body: screen-space motion follows the finger, not the camera.
+            yaw-=e.dx*.008f;
+            pitch=std::clamp(pitch-e.dy*.008f,-1.45f,1.45f);
         }
         break;
     case PocketOSEventType::SwipeLeft:
@@ -426,18 +436,22 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 
 const Document& document() { return doc; }
 bool import_document( const std::string& value ) {
+    if (studio::import_document(value)) return true;
     Document next;
     if (!load(value,next)) return false;
+    studio::activate(false);
     remember(); doc=next; dirty=false; resume_mode(); message="Project loaded.";
     return true;
 }
-std::string export_document() { return save(mode==Extrude?before_preview:doc); }
-bool take_open() { const bool value=open_file; open_file=false; return value; }
-bool take_save() { const bool value=save_file; save_file=false; return value; }
-void saved() { dirty=false; message="Project saved to the device."; }
+std::string export_document() { return studio::active()?studio::export_document():save(mode==Extrude?before_preview:doc); }
+bool take_open() { const bool value=open_file; open_file=false; return studio::take_open()||value; }
+bool take_save() { const bool value=save_file; save_file=false; return studio::take_save()||value; }
+void saved() { if(studio::active())studio::saved();else { dirty=false; message="Project saved to the device."; } }
 int stage() { return mode; }
 int texture_resolution() { return renderer.texture_size(); }
 int selection() { return selected; }
+float orbit_pitch() { return pitch; }
+float orbit_yaw() { return yaw; }
 } // namespace hekta
 
 

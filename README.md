@@ -6,6 +6,14 @@ Independent experiments for Vincent Teuben's [PocketOS](https://github.com/vince
 Labs has its own main branch. Nothing here is merged, pushed or installed into the
 production PocketOS repository, Contracts, ATUM or RAITH.
 
+## FAST LANE — independent iPad sprints
+
+Work in one `sprint/<name>` branch per experiment. GitHub Actions builds only
+the affected apps, then publishes verified previews under
+`/PocketOS-Labs/preview/<name>/<app>/` without changing stable iPad URLs.
+Use the app-specific FAST target first; merge accepted changes to Labs main.
+See [AGENTS.md](AGENTS.md) and [the FAST LANE architecture](doc/FAST-LANE.md).
+
 ## Experiment 001 — External engine lab
 
 A Linux native PocketOS app for running an unmodified, separately built
@@ -307,8 +315,9 @@ See [volatile/persistent Registry](doc/REGISTRY_LIFETIME.md) for the local, opt-
 
 - [CASIBARI](https://vincentteuben.github.io/PocketOS-Labs/casibari/): original digging puzzle, 60 fields, [contract](doc/CASIBARI-CONTRACT.md).
 - [YUANA](https://vincentteuben.github.io/PocketOS-Labs/yuana/): original platform adventure, 13 levels, [manual](doc/YUANA.md).
+- [HELLYARD](https://vincentteuben.github.io/PocketOS-Labs/hellyard/) after Pages publishes: original shooter for two on FENIX, five fields, [manual](doc/HELLYARD.md).
 
-These are separate WASM instances with the real pinned Silk Launcher and native app registration. Use HOME, the launcher tile or Resume, and Fullscreen; if Safari denies fullscreen, add the page to the Home Screen. No Android APK is distributed through this Arcade integration. Original contributions: Team Dushi, PRs #9 and #10.
+These are separate WASM instances with the real pinned Silk Launcher and native app registration. Use HOME, the launcher tile or Resume, and Fullscreen; if Safari denies fullscreen, add the page to the Home Screen. No Android APK is distributed through this Arcade integration. Original contributions: Team Dushi, PRs #9 and #10, and HELLYARD.
 
 `sh build.sh casibari-fast` / `sh build.sh yuana-fast` run the native contracts. The matching `-web` targets build the browser apps.
 
@@ -319,3 +328,29 @@ These are separate WASM instances with the real pinned Silk Launcher and native 
 ## HEKTA — parametric CAD
 
 [Open HEKTA](https://vincentteuben.github.io/PocketOS-Labs/hekta/) · [first-sprint guide](doc/HEKTA.md). Native PocketGUI sketch, FENIX extrusion and resolution-adaptive KEHMRA crown material from the original PocketOS SVG. `sh build.sh hekta-fast`, `sh build.sh hekta-native`, `sh build.sh hekta-web`.
+
+
+## GRAVITOM — original FENIX physics arcade
+
+[Open GRAVITOM](https://vincentteuben.github.io/PocketOS-Labs/gravitom/) after Pages deployment.
+One procedural robot and staircase; AIM pans the native FENIX camera behind
+the robot, drag changes yaw/pitch, and DISMOUNT returns to overview before
+applying the impulse. PocketGUI light/dark, native Silk HOME and resume,
+PCM placeholder SFX, and local high score. See [GRAVITOM](doc/GRAVITOM.md).
+
+`sh build.sh gravitom-fast` / `sh build.sh gravitom-native` /
+`sh build.sh gravitom-web`.
+
+## ALL IN ONE — integrated single-Core iPad target
+
+[Open ALL IN ONE](https://vincentteuben.github.io/PocketOS-Labs/allinone/) after
+verified Pages publication. Ten native Silk tiles share one unmodified pinned
+RC1 Core and boot identity. Six Labs apps link directly; DOOM/Wolf engine-only
+WASM and the existing silent Neverball/STK FENIX engines load on first use
+without booting another PocketOS. HOME/PULSE retain the guest session.
+Bring your authorized game data if the local verified classic-game cache is
+missing. Independent FAST LANE URLs are unchanged.
+
+`python3 tools/build_allinone.py test` runs native integration FAST.
+`python3 tools/fastlane/build.py allinone` is the full integration candidate
+gate with Emscripten and WebKit. See [ALL IN ONE](doc/ALL-IN-ONE.md).

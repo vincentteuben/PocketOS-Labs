@@ -30,6 +30,13 @@ constexpr int DEAD_WAIT_MS = 900, WON_WAIT_MS = 500, TIP_MS = 5000;
 constexpr PocketOSTextSize NORMAL = PocketOSTextSize::Normal;
 constexpr uint16_t WHITE = 0xFFFF, GOLD_TEXT = 0xFE8A, SOFT = 0xC5F6, RED = 0xE1C4, PANEL = 0x18C5, BUTTON = 0x3A0B;
 
+// ALL IN ONE already paints the standard PocketOS gameplay controls.
+#ifdef POCKETOS_LABS_ALLINONE
+constexpr bool OWN_TOUCH_BUTTONS = false;
+#else
+constexpr bool OWN_TOUCH_BUTTONS = true;
+#endif
+
 struct Box {
     int x, y, w, h;
     bool holds( int px, int py ) const { return px >= x && py >= y && px < x + w && py < y + h; }
@@ -332,7 +339,7 @@ bool render_play( void* user, uint16_t* pixels ) {
         if ( !over ) to.draw( picture, b.x + ( b.w - TILE ) / 2, b.y + 14 );
     };
 
-    if ( field.status() == Status::Playing ) {
+    if ( OWN_TOUCH_BUTTONS && field.status() == Status::Playing ) {
         if ( field.dynamite() ) button( bomb_box( to.w, to.h ), art.dynamite, BUTTON );
         if ( hap.seen ) button( hap_box( to.h ), art.player[1][2], hap.down || hap.locked ? 0xC3A0 : BUTTON );
     }
@@ -390,12 +397,12 @@ void draw_play( PocketOSAppContext& c ) {
     label( c, again, "Opnieuw", WHITE, 24 );
     label( c, menu, "Velden", WHITE, 24 );
 
-    if ( field.dynamite() && field.status() == Status::Playing ) {
+    if ( OWN_TOUCH_BUTTONS && field.dynamite() && field.status() == Status::Playing ) {
         const Box b = bomb_box( c.width(), c.height() );
         label( c, { b.x, b.y + 66, b.w, 34 }, "Bom", WHITE, 26 );
     }
 
-    if ( hap.seen && field.status() == Status::Playing ) {
+    if ( OWN_TOUCH_BUTTONS && hap.seen && field.status() == Status::Playing ) {
         const Box b = hap_box( c.height() );
         label( c, { b.x, b.y + 66, b.w, 34 }, "Hap", WHITE, 26 );
     }
@@ -486,7 +493,7 @@ Dir steer( PocketOSAppContext& c ) {
 
     if ( down && !finger ) {
         hap.drag = false;
-        steering = y > BAR && !hap_box( c.height() ).holds( x, y ) && !( field.dynamite() && bomb_box( c.width(), c.height() ).holds( x, y ) );
+        steering = y > BAR && ( !OWN_TOUCH_BUTTONS || ( !hap_box( c.height() ).holds( x, y ) && !( field.dynamite() && bomb_box( c.width(), c.height() ).holds( x, y ) ) ) );
         anchor_x = x;
         anchor_y = y;
     }
@@ -614,7 +621,7 @@ void exit( PocketOSAppContext& c ) {
 void update( PocketOSAppContext& c ) {
     clock_now = c.millis();
     screen_height = c.height();
-    if ( c.service_bool( "INPUT", "touching" ) ) hap.seen = true;
+    if ( OWN_TOUCH_BUTTONS && c.service_bool( "INPUT", "touching" ) ) hap.seen = true;
     const float dt = std::min( .1f, float( clock_now - frame_at ) / 1000.f );
     frame_at = clock_now;
 
@@ -662,7 +669,7 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
     else if ( menu_box( c.width() ).holds( e.x, e.y ) ) open_menu();
     else if ( proceed( c ) ) return true;
     else if ( on_bite_button( e.x, e.y ) ) hap.locked = !hap.locked;
-    else if ( bomb_box( c.width(), c.height() ).holds( e.x, e.y ) ) bomb_asked = true;
+    else if ( OWN_TOUCH_BUTTONS && bomb_box( c.width(), c.height() ).holds( e.x, e.y ) ) bomb_asked = true;
     return true;
 }
 
@@ -671,7 +678,7 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
 const Game& game() { return field; }
 
 bool on_bite_button( int x, int y ) {
-    return hap.seen && screen == View::Play && field.status() == Status::Playing && hap_box( screen_height ).holds( x, y );
+    return OWN_TOUCH_BUTTONS && hap.seen && screen == View::Play && field.status() == Status::Playing && hap_box( screen_height ).holds( x, y );
 }
 
 void bite_button( bool down ) {

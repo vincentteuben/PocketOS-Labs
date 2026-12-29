@@ -19,4 +19,6 @@ void saved();
 int stage();
 int texture_resolution();
 int selection();
+float orbit_pitch();
+float orbit_yaw();
 } // namespace hekta

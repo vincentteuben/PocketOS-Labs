@@ -27,6 +27,79 @@ async function loadShareware(file) {
     return zip;
 }
 
+// Store only the player's verified ZIP in a separate database from saved games.
+const ARCHIVE_DB = "pocketos-labs-wolf-archive";
+const ARCHIVE_STORE = "archives";
+const ARCHIVE_KEY = "episode1-v1.4";
+
+function archiveDatabase() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(ARCHIVE_DB, 1);
+        let abandoned = false;
+        const timer = setTimeout(() => {
+            abandoned = true;
+            reject(Error("Lokale opslag reageert niet."));
+        }, 5000);
+        request.onupgradeneeded = () => {
+            if (!request.result.objectStoreNames.contains(ARCHIVE_STORE))
+                request.result.createObjectStore(ARCHIVE_STORE);
+        };
+        request.onerror = () => { clearTimeout(timer); reject(request.error); };
+        request.onblocked = () => {
+            clearTimeout(timer);
+            abandoned = true;
+            reject(Error("Lokale opslag is geblokkeerd."));
+        };
+        request.onsuccess = () => {
+            clearTimeout(timer);
+            if (abandoned) request.result.close();
+            else resolve(request.result);
+        };
+    });
+}
+
+async function archiveStorage(mode, operation) {
+    const db = await archiveDatabase();
+    try {
+        return await new Promise((resolve, reject) => {
+            const transaction = db.transaction(ARCHIVE_STORE, mode);
+            const timer = setTimeout(() => {
+                try { transaction.abort(); } catch (_) {}
+                reject(Error("Lokale opslag reageert niet."));
+            }, 5000);
+            transaction.onabort = () => {
+                clearTimeout(timer);
+                reject(transaction.error || Error("Lokale opslag is afgebroken."));
+            };
+            let request;
+            try { request = operation(transaction.objectStore(ARCHIVE_STORE)); }
+            catch (error) {
+                clearTimeout(timer);
+                transaction.abort();
+                reject(error);
+                return;
+            }
+            transaction.oncomplete = () => {
+                clearTimeout(timer);
+                resolve(request.result);
+            };
+        });
+    } finally { db.close(); }
+}
+
+function cachedArchive() {
+    return archiveStorage("readonly", store => store.get(ARCHIVE_KEY));
+}
+
+function rememberArchive(zip) {
+    return archiveStorage("readwrite", store => store.put(zip, ARCHIVE_KEY));
+}
+
+function forgetArchive() {
+    return archiveStorage("readwrite", store => store.delete(ARCHIVE_KEY));
+}
+
+
 async function unzip(zip, wanted) {
     const view = new DataView(zip);
     // The archive has no comment, so the end record is the last 22 bytes.
@@ -49,9 +122,9 @@ async function unzip(zip, wanted) {
     throw Error(wanted + " ontbreekt in het spelbestand.");
 }
 
-async function prepare(file) {
+async function prepare(zip) {
     status("Spel klaarzetten…");
-    const installer = await unzip(await loadShareware(file), "W3DSW14.SHR");
+    const installer = await unzip(zip, "W3DSW14.SHR");
     engine = await createWolfLab({
         labAudio: sound, labTouchQueue: [], labShellQueue: [], labKeyQueue: [], labBrightness: 100,
         print: line => console.debug(line), printErr: line => { console.warn(line); engineMessage = line; }
@@ -74,7 +147,6 @@ async function prepare(file) {
     }));
     savedStamp = saveStamp();
     if ($("status").textContent.startsWith("Spel klaarzetten")) status("");
-    $("start").disabled = false;
 }
 let engineMessage = "";
 
@@ -341,23 +413,101 @@ function frame(now) {
     if (now - lastKeep > 1000) { lastKeep = now; keepSaves(); }
 }
 
-$("archive").addEventListener("change", async () => {
-    const picker = $("archive"), file = picker.files[0];
+// ---- Local archive setup -----------------------------------------------------
+
+function resetArchive() {
     $("start").disabled = true;
     $("vendorText").textContent = "";
     engine = null;
-    picker.disabled = true;
+}
+
+function archiveBusy(busy) {
+    $("archive").disabled = busy;
+    $("forgetArchive").disabled = busy;
+}
+
+function chooseArchive(message = "Selecteer je eigen originele 1wolf14.zip om te beginnen.") {
+    $("archiveName").textContent = "Geen spelbestand geselecteerd.";
+    status(message);
+}
+
+async function restoreArchive() {
+    archiveBusy(true);
+    status("Lokale ZIP controleren…");
     try {
-        await prepare(file);
-        $("archiveName").textContent = "Originele ZIP geverifieerd. Alles blijft op dit apparaat.";
+        const cached = await cachedArchive();
+        if (cached === undefined) { chooseArchive(); return; }
+        $("forgetArchive").hidden = false;
+        let zip;
+        try {
+            // Never trust IndexedDB: run the very same size and SHA-256 checks.
+            if (!(cached instanceof ArrayBuffer)) throw Error("Onbekend cacheformaat.");
+            zip = await loadShareware(new Blob([cached]));
+        } catch (_) {
+            try {
+                await forgetArchive();
+                $("forgetArchive").hidden = true;
+                chooseArchive("Lokale ZIP ongeldig. Selecteer opnieuw je originele 1wolf14.zip.");
+            } catch (_) {
+                chooseArchive("Lokale ZIP ongeldig en kon niet worden gewist. Selecteer opnieuw.");
+            }
+            return;
+        }
+        try {
+            await prepare(zip);
+            $("archiveName").textContent = "Originele ZIP automatisch lokaal geladen.";
+            $("start").disabled = false;
+        } catch (error) {
+            resetArchive();
+            $("archiveName").textContent = "Originele ZIP geverifieerd en lokaal bewaard.";
+            status("Spel kon niet worden klaargezet. Herlaad de pagina. " + String(error.message || error));
+        }
+    } catch (_) {
+        chooseArchive("Lokale opslag niet beschikbaar. Selecteer je originele 1wolf14.zip.");
+    } finally { archiveBusy(false); }
+}
+
+$("archive").addEventListener("change", async () => {
+    const picker = $("archive"), file = picker.files[0];
+    if (!file) return;
+    resetArchive();
+    archiveBusy(true);
+    try {
+        const zip = await loadShareware(file);
+        await prepare(zip);
+        try {
+            await rememberArchive(zip);
+            $("forgetArchive").hidden = false;
+            $("archiveName").textContent = "Originele ZIP geverifieerd en lokaal bewaard.";
+        } catch (_) {
+            $("archiveName").textContent = "Originele ZIP geverifieerd. Lokaal bewaren lukt niet; selecteer na herladen opnieuw.";
+        }
+        $("start").disabled = false;
     } catch (error) {
-        engine = null;
+        resetArchive();
         picker.value = "";
         $("archiveName").textContent = "Geen geldig spelbestand geselecteerd.";
         status(String(error.message || error));
-    } finally { picker.disabled = false; }
+    } finally { archiveBusy(false); }
 });
-status("Selecteer je eigen originele 1wolf14.zip om te beginnen.");
+
+$("forgetArchive").addEventListener("click", async () => {
+    archiveBusy(true);
+    $("start").disabled = true;
+    const wasReady = engine !== null;
+    try {
+        await forgetArchive();
+        resetArchive();
+        $("archive").value = "";
+        $("forgetArchive").hidden = true;
+        chooseArchive("Lokale ZIP gewist. Opgeslagen spellen zijn behouden.");
+    } catch (_) {
+        status("Lokale ZIP kon niet worden gewist. Probeer opnieuw.");
+        $("start").disabled = !wasReady;
+    } finally { archiveBusy(false); }
+});
+
+restoreArchive();
 
 // Read-only view for the acceptance test.
 window.WolfLab = {

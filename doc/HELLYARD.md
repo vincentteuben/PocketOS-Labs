@@ -74,5 +74,5 @@ Banshee and Anvil.
 
 ## Not done
 
-- It has not run on a real PocketOS device, a phone or an iPad.
-- It is not in the Labs web build or its index yet.
+- It has not run on a real PocketOS device or an iPad. An earlier version was played on an Android phone.
+- It is not in ALL IN ONE yet, and it has its own thumbs instead of the Touch Deck.

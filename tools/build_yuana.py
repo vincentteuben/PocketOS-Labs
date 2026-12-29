@@ -127,6 +127,8 @@ def web(core):
     folder = BUILD / "web"
     folder.mkdir(exist_ok=True)
     (folder / "index.html").write_text(page)
+    # The page remains self-contained; FAST LANE also inventories the exact built engine.
+    shutil.copyfile(engine, folder / "engine.js")
     shutil.copyfile(ROOT / "LICENSE", folder / "LICENSE")
     shutil.copyfile(core.parent / "LICENSE", folder / "Core-LICENSE.txt")
     print("Browser page:", folder / "index.html")

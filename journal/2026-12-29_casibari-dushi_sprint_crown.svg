@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title description">
+  <title id="title">CASIBARI × DUSHI — Joint sprint crown</title>
+  <desc id="description">A red, gold and green pixel-stepped PocketOS crown, with a red iguana, faceted gold and a lush green maze. Celebrates Team Dushi's original sixty-field game and the owner's fullscreen iPad acceptance.</desc>
+  <defs>
+    <radialGradient id="bg" cx=".5" cy=".35" r=".8">
+      <stop stop-color="#293b38"/><stop offset=".5" stop-color="#152a2a"/><stop offset="1" stop-color="#0b121c"/>
+    </radialGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffae91"/><stop offset=".47" stop-color="#c9544b"/><stop offset="1" stop-color="#672737"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fff5c3"/><stop offset=".45" stop-color="#eac16e"/><stop offset="1" stop-color="#9c652c"/></linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b2f3c0"/><stop offset=".45" stop-color="#5ab57d"/><stop offset="1" stop-color="#1f5346"/></linearGradient>
+    <radialGradient id="iguana" cx=".32" cy=".25" r=".86"><stop stop-color="#ffcc84"/><stop offset=".23" stop-color="#ff7049"/><stop offset=".6" stop-color="#dc352c"/><stop offset="1" stop-color="#7f2031"/></radialGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a8d778"/><stop offset=".48" stop-color="#468c46"/><stop offset="1" stop-color="#205740"/></linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#90c2c9" stroke-opacity=".13"/></pattern>
+    <radialGradient id="glow"><stop stop-color="#f8c46b" stop-opacity=".26"/><stop offset="1" stop-color="#f8c46b" stop-opacity="0"/></radialGradient>
+    <g id="nugget" stroke="#ffedac" stroke-width="2.5" stroke-linejoin="round">
+      <path d="M0 -40L30 -34 48 -7 33 32 0 43 -37 23 -48 -10 -27 -36Z" fill="#e0a646"/>
+      <path d="M0 -40L14 -9 -27 -36 -48 -10 -13 7 0 43 14 -9 48 -7 30 -34Z" fill="#ffdb75"/>
+      <path d="M14 -9L-13 7 0 43 33 32 48 -7Z" fill="#c17d32"/>
+      <path d="M-48 -10L-13 7 -37 23Z" fill="#f3c65e"/>
+      <path d="M14 -9L-13 7 0 43M0 -40L14 -9 48 -7M-27 -36L-13 7" fill="none"/>
+    </g>
+    <g id="leafpair">
+      <path d="M0 0 Q28 -41 62 -45 Q71 -4 13 14Z" fill="url(#leaf)" stroke="#c6e9a1" stroke-width="1.5"/>
+      <path d="M0 0 Q-31 -32 -56 -28 Q-58 5 -10 19Z" fill="url(#leaf)" stroke="#c6e9a1" stroke-width="1.5"/>
+      <path d="M-44 -20L0 8 51 -36" fill="none" stroke="#c6e9a1" stroke-width="2" opacity=".8"/>
+    </g>
+  </defs>
+  <rect width="1200" height="1200" fill="url(#bg)"/>
+  <rect x="34" y="34" width="1132" height="1132" rx="8" fill="none" stroke="#bd9e64" stroke-width="2"/>
+  <rect x="46" y="46" width="1108" height="1108" rx="4" fill="none" stroke="#bd9e64" stroke-opacity=".27"/>
+  <path d="M34 140V34H140 M1060 34H1166V140 M34 1060V1166H140 M1060 1166H1166V1060" fill="none" stroke="#e9cb8b" stroke-width="4"/>
+  <circle cx="600" cy="500" r="486" fill="url(#glow)"/>
+  <circle cx="600" cy="500" r="351" fill="none" stroke="#d4b77a" stroke-dasharray="3 11" stroke-opacity=".4"/>
+  <path d="M82 330H1118V795H82Z" fill="url(#grid)" opacity=".8"/>
+  <g font-family="DejaVu Sans" text-anchor="middle">
+    <text x="600" y="98" font-size="24" font-weight="bold" letter-spacing="9" fill="#f1e7cf">POCKETOS LABS</text>
+    <text x="600" y="137" font-size="17" letter-spacing="4" fill="#b9d1c5">JOINT SPRINT CROWN · 29 DEC 2026</text>
+    <text x="600" y="215" font-size="74" font-weight="bold" letter-spacing="5" fill="#ffebbc">CASIBARI</text>
+    <text x="600" y="252" font-size="24" font-weight="bold" letter-spacing="5" fill="#9dd4b0">POCKETOS × TEAM DUSHI</text>
+  </g>
+  <!-- Pixel-stepped PocketOS crown: red, gold, green. -->
+  <g transform="translate(0 13)" fill="#080d12" opacity=".85">
+    <path d="M129 330H189V372H231V414H275V456H319V498H420V704H207V662H166V594H129Z"/>
+    <path d="M780 498H881V456H925V414H969V372H1011V330H1071V594H1034V662H993V704H780Z"/>
+    <path d="M394 503V416H436V374H477V332H519V288H681V332H723V374H764V416H806V704H394Z"/>
+  </g>
+  <path d="M129 330H189V372H231V414H275V456H319V498H420V704H207V662H166V594H129Z" fill="url(#red)" stroke="#ffbbad" stroke-width="3"/>
+  <path d="M780 498H881V456H925V414H969V372H1011V330H1071V594H1034V662H993V704H780Z" fill="url(#green)" stroke="#baf4c5" stroke-width="3"/>
+  <path d="M394 503V416H436V374H477V332H519V288H681V332H723V374H764V416H806V704H394Z" fill="url(#gold)" stroke="#ffe8ab" stroke-width="3"/>
+  <!-- Gold and jungle on the outer panels. -->
+  <g transform="translate(196 511)">
+    <rect width="173" height="133" rx="8" fill="#45282b" stroke="#ffd0b6" stroke-width="2"/>
+    <path d="M12 16H160V120H12Z" fill="url(#grid)"/>
+    <use href="#nugget" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#nugget" transform="translate(82 67) scale(.93)"/>
+    <path d="M124 26V43M116 34H132M40 96V109M34 102H46" stroke="#fff4c2" stroke-width="3" stroke-linecap="round"/>
+    <text x="86.5" y="164" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" font-size="19" fill="#ffe5d4">ARUBA</text>
+  </g>
+  <g transform="translate(831 511)">
+    <rect width="173" height="133" rx="8" fill="#193c31" stroke="#c3ffcf" stroke-width="2"/>
+    <path d="M12 16H160V120H12Z" fill="url(#grid)"/>
+    <use href="#leafpair" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#leafpair" transform="translate(81 77) rotate(-17) scale(.92)"/>
+    <use href="#leafpair" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#leafpair" transform="translate(90 104) rotate(24) scale(.65)"/>
+    <path d="M129 19V37M120 28H138" stroke="#e8ffc5" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="86.5" y="164" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" font-size="19" fill="#e1ffdc">POCKETOS</text>
+  </g>
+  <!-- The red iguana, drawn as an original celebratory emblem. -->
+  <rect x="451" y="373" width="298" height="268" rx="15" fill="#182c2c" stroke="#fff2b5" stroke-width="3"/>
+  <rect x="461" y="383" width="278" height="248" rx="10" fill="url(#grid)"/>
+  <circle cx="600" cy="504" r="112" fill="#273d37" stroke="#a9c783" stroke-width="1.5" stroke-dasharray="3 7"/>
+  <use href="#leafpair" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#leafpair" transform="translate(499 594) rotate(-17) scale(.42)"/>
+  <use href="#leafpair" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#leafpair" transform="translate(701 594) rotate(19) scale(.42)"/>
+  <ellipse cx="602" cy="586" rx="83" ry="12" fill="#101b1c" opacity=".75"/>
+  <path d="M555 501Q493 488 484 545Q519 518 558 543" fill="url(#red)" stroke="#ffb584" stroke-width="3"/>
+  <path d="M528 462L516 434 549 449 554 416 578 445 601 413 610 447 636 425 638 460" fill="#fbb34e" stroke="#ffdb7d" stroke-width="2.6" stroke-linejoin="round"/>
+  <ellipse cx="590" cy="571" rx="30" ry="13" fill="#db753c" stroke="#ffd095" stroke-width="2"/>
+  <ellipse cx="649" cy="566" rx="28" ry="13" fill="#db753c" stroke="#ffd095" stroke-width="2"/>
+  <path d="M678 505 A81 79 0 1 1 665 465 Q680 481 678 505Z" fill="url(#iguana)" stroke="#ffbd90" stroke-width="3"/>
+  <path d="M612 526 Q652 499 678 505 Q679 542 650 558 Q626 546 612 526Z" fill="#5b2330" stroke="#8e2c34" stroke-width="2"/>
+  <path d="M629 534Q650 525 669 532L651 554Z" fill="#fa9a9b"/>
+  <circle cx="631" cy="477" r="24" fill="#fff5de" stroke="#9e3b30" stroke-width="3"/>
+  <circle cx="640" cy="479" r="13" fill="#1e2523"/>
+  <circle cx="644" cy="474" r="4.5" fill="#fff"/>
+  <path d="M556 477Q566 461 586 456" stroke="#ffe1ae" stroke-width="6" stroke-linecap="round" fill="none" opacity=".65"/>
+  <use href="#nugget" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#nugget" transform="translate(704 563) scale(.42)"/>
+  <text x="600" y="616" text-anchor="middle" font-family="DejaVu Sans" font-size="15" font-weight="bold" letter-spacing="2" fill="#ffdb8d">EAT · COLLECT · ESCAPE</text>
+  <text x="600" y="677" text-anchor="middle" font-family="DejaVu Sans" font-size="20" font-weight="bold" fill="#4a2d24">TWO TEAMS · ONE CROWN</text>
+  <rect x="206" y="693" width="788" height="101" rx="10" fill="url(#gold)" stroke="#ffe8b1" stroke-width="3"/>
+  <rect x="224" y="709" width="752" height="69" rx="5" fill="#253238" stroke="#e9bc6d" stroke-width="2"/>
+  <g stroke="#f7e0ac" stroke-width="2.5"><path d="M344 715L375 743 344 772 313 743Z" fill="#e8776d"/><path d="M600 712L635 743 600 775 565 743Z" fill="#f6cc73"/><path d="M856 715L887 743 856 772 825 743Z" fill="#89dcad"/></g>
+  <g fill="#fff" opacity=".25"><path d="M344 715L313 743H344Z"/><path d="M600 712L565 743H600Z"/><path d="M856 715L825 743H856Z"/></g>
+  <g font-family="DejaVu Sans" text-anchor="middle">
+    <text x="600" y="849" font-size="36" font-weight="bold" fill="#faeaca" letter-spacing="1">IPAD ACCEPTED · PR #9 MERGED</text>
+    <text x="600" y="888" font-size="18" fill="#acd1c2" letter-spacing="2">SAFARI · FULLSCREEN · LEVEL 7 IN VIEW</text>
+    <rect x="120" y="916" width="306" height="108" rx="9" fill="#342632" stroke="#ce8279"/>
+    <rect x="447" y="916" width="306" height="108" rx="9" fill="#3a3028" stroke="#dcbb7b"/>
+    <rect x="774" y="916" width="306" height="108" rx="9" fill="#1c3934" stroke="#83cfa6"/>
+    <text x="273" y="958" font-size="33" font-weight="bold" fill="#ffc5b0">60</text>
+    <text x="273" y="992" font-size="17" fill="#f0d7cf">Original fields</text>
+    <text x="600" y="958" font-size="33" font-weight="bold" fill="#f8d88e">2</text>
+    <text x="600" y="992" font-size="17" fill="#f0dfc0">Independent teams</text>
+    <text x="927" y="958" font-size="33" font-weight="bold" fill="#b3efd0">1</text>
+    <text x="927" y="992" font-size="17" fill="#cfe5db">PocketOS</text>
+    <text x="600" y="1054" font-size="17" fill="#b6c8c0" letter-spacing="2">TWO ISLANDS · TWO TEAMS · ONE OS</text>
+    <path d="M262 1081H938" stroke="#ad8b59" stroke-opacity=".65"/>
+    <text x="600" y="1121" font-size="21" fill="#e0c895" letter-spacing="3">ONE OS — ONE STYLE — EVERY DEVICE</text>
+  </g>
+</svg>
