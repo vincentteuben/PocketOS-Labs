@@ -14,6 +14,9 @@ namespace hellyard {
 class View {
 public:
     void make( const Arena& arena ); // About a second, once.
+    uint16_t* take( const Arena& arena, int high ) { return canvas_.take( arena, high ); }
+    int sheet_differs( const Arena& arena ) const { return canvas_.differs( arena ); }
+    int more( const Arena& arena ) { return canvas_.more( arena ); } // A small part of make(), of 100.
     bool made() const { return canvas_.made(); }
     void start( const Fight& fight, int me ); // A new fight: clean walls.
 

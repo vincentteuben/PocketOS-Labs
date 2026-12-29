@@ -10,6 +10,7 @@
 
 // Includes
 #include "space.h"
+#include <memory>
 #include <vector>
 
 namespace hellyard {
@@ -40,9 +41,18 @@ public:
     static constexpr int WIDE = 2048, SKY_HIGH = 384, TEXELS = 22; // Texels in a metre.
     static constexpr float SKY_LOW = -.12f, SKY_TOP = 1.45f; // Radians.
 
+    Canvas();
+    ~Canvas();
+
     // Paints everything; takes about a second.
     void make( const Arena& arena );
-    bool made() const { return !sheet_.empty(); }
+    // The same, one small piece for each call. Tells how much is done, of 100.
+    int more( const Arena& arena );
+    // Or somebody else has a picture of it, this high: where its rows from SHADES on go, or null.
+    uint16_t* take( const Arena& arena, int high );
+    // How much it differs from a freshly painted one, in thousandths.
+    int differs( const Arena& arena ) const;
+    bool made() const { return !first_.empty(); }
 
     const uint16_t* sheet() const { return sheet_.data(); }
     int high() const { return int( sheet_.size() / WIDE ); }
@@ -59,12 +69,19 @@ public:
 
 private:
     struct Rays;
+    struct Order { int solid, side; };
+    void begin( const Arena& arena );
+    void air( const Rays& rays );
     void paints();
     void sky();
     void piece( const Arena& arena, const Rays& rays, Piece& piece, const Solid& solid, int side );
 
     std::vector<uint16_t> sheet_, first_;
     std::vector<Piece> pieces_;
+    std::unique_ptr<Rays> rays_; // Only while painting.
+    std::vector<Order> orders_;
+    size_t painted_ = 0;
+    bool given_ = false;
     std::vector<Light> air_;
     bool dirty_ = false;
 };

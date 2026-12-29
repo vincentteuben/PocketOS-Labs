@@ -65,6 +65,10 @@ int screen_w = 0, screen_h = 0;
 uint32_t last_ms = 0, behind = 0, since = 0, seeds = 1; // `since` counts steps on this screen.
 bool two = false; // Two people; otherwise the computer.
 bool by_finger = false; // Buttons on the screen are only for fingers.
+bool by_arrows = false; // Aims with the arrow keys, without a mouse.
+bool enter_shoots = false; // Pressed in the fight, not in the menu before it.
+bool by_enter = false; // Shot with it in this fight.
+float arrow_for = 0; // How long an arrow is down, in pictures.
 bool shows = true; // The computer plays against itself, behind a menu.
 bool asked = false; // For another fight.
 int chosen = 0;
@@ -146,7 +150,7 @@ void fresh_fight() {
     look_like( seen().fighters[size_t( my() )] );
     weapon = last_weapon = Hailstorm;
     hit_for = short_for = news_for = hurt_for = 0;
-    damage = run_now = run_best = 0, began = seen().steps;
+    by_enter = false, damage = run_now = run_best = 0, began = seen().steps;
     asked = false;
 }
 
@@ -365,7 +369,11 @@ void read_keys( Input& in ) {
         by_finger = false;
         if ( event.key >= Key1 && event.key <= Key4 ) in.pick = event.key - Key1;
         switch ( event.key ) {
-        case KeyEnter: in.go = true; break;
+        case KeyEnter:
+            // It shoots too: the last shot may not press a button of the menu that follows.
+            in.go = !( by_enter && ( now == Screen::Won || now == Screen::Alone ) && since < 75 );
+            enter_shoots = now == Screen::Fight, by_enter = by_enter || enter_shoots;
+            break;
         case KeySpace: in.go = calm, in.buttons |= Jump; break;
         case KeyEscape: case KeyP: in.back = true; break;
         case KeyM: in.noise = true; break;
@@ -385,10 +393,16 @@ void read_keys( Input& in ) {
     if ( !keyboard ) return;
     const auto held = [&]( Key key ) { return keyboard->is_down( key ) ? 1.f : 0.f; };
     in.side += held( KeyD ) - held( KeyA ), in.ahead += held( KeyW ) - held( KeyS );
-    in.turn += held( KeyRight ) - held( KeyLeft ), in.tilt += held( KeyUp ) - held( KeyDown );
+    // A tap turns a little, holding turns fast.
+    const float turn = held( KeyRight ) - held( KeyLeft ), tilt = held( KeyUp ) - held( KeyDown );
+    arrow_for = turn != 0 || tilt != 0 ? arrow_for + 1 : 0;
+    const float fast = std::min( 1.f, .3f + arrow_for * .05f );
+    in.turn += turn * fast, in.tilt += tilt * fast;
+    if ( arrow_for > 0 && now == Screen::Fight && !hands_new ) by_arrows = true;
     if ( keyboard->is_down( KeySpace ) ) in.buttons |= Jump;
     if ( keyboard->is_down( KeyG ) || keyboard->is_down( KeyF ) ) in.buttons |= Throw;
-    if ( keyboard->is_down( KeyControl ) ) in.buttons |= Fire;
+    enter_shoots = enter_shoots && keyboard->is_down( KeyEnter );
+    if ( keyboard->is_down( KeyControl ) || enter_shoots ) in.buttons |= Fire;
 }
 
 float curve( int value ) { // Slow around the middle, for aiming.
@@ -428,6 +442,7 @@ void read_mouse( Input& in ) {
     const Outside::Moved m = outside->mouse();
     if ( !m.there || now != Screen::Fight || hands_new ) return;
     by_finger = false;
+    if ( m.x || m.y ) by_arrows = false;
     in.now_turn += float( m.x ) * MOUSE_TURN * float( keeps.speed ), in.now_tilt -= float( m.y ) * MOUSE_TURN * float( keeps.speed );
     if ( m.left ) in.buttons |= Fire;
     if ( m.right ) in.buttons |= Throw;
@@ -484,9 +499,9 @@ void help_aim( const Fight& f ) {
     yaw += way * .075f, pitch += up * .06f;
 }
 
-// A thumb on glass can not follow somebody who runs. So the thumb points roughly, and the
+// A thumb on glass can not follow somebody who runs, and arrow keys can not either. So they point roughly, and the
 // game does the rest: it draws to him, stays with him, and shoots when it would hit.
-void help_thumb( const Fight& f, Input& in ) {
+void help_thumb( const Fight& f, Input& in, bool may_shoot ) {
     const Fighter &a = f.fighters[size_t( my() )], &b = f.fighters[size_t( 1 - my() )];
     if ( a.out || b.out ) return;
     const Spot eyes{ a.at.x, a.at.y + EYES, a.at.z }, chest{ b.at.x, b.at.y + 1100, b.at.z };
@@ -498,7 +513,8 @@ void help_thumb( const Fight& f, Input& in ) {
     const float way = std::remainder( std::atan2( to.x, to.z ) - yaw, 6.2831853f ), up = std::atan2( to.y, std::hypot( to.x, to.z ) ) - pitch;
     if ( std::fabs( way ) > .5f || std::fabs( up ) > .5f ) return;
     // Who swipes away from him wants to go away.
-    const bool leaves = std::fabs( in.now_turn ) > .012f && in.now_turn * way < 0;
+    const float turns = in.now_turn + in.turn * KEY_TURN;
+    const bool leaves = std::fabs( turns ) > .012f && turns * way < 0;
     if ( !leaves ) {
         // He runs, and so do you: that part at once. The rest softly.
         const V3 moves = metres( Spot{ b.speed.x - a.speed.x, 0, b.speed.z - a.speed.z } );
@@ -506,7 +522,7 @@ void help_thumb( const Fight& f, Input& in ) {
         yaw += way * .13f + std::clamp( along, -.04f, .04f ), pitch += up * .13f;
     }
     const float body = std::min( .3f, .42f / std::max( 1.f, away ) + .012f );
-    if ( keeps.by_itself && std::fabs( way ) < body && std::fabs( up ) < body * 1.8f && !b.safe && !( weapon == Rocket && away < 4 ) ) in.buttons |= Fire;
+    if ( may_shoot && std::fabs( way ) < body && std::fabs( up ) < body * 1.8f && !b.safe && !( weapon == Rocket && away < 4 ) ) in.buttons |= Fire;
 }
 
 Hands hands_from( const Input& in, bool still ) {
@@ -577,7 +593,8 @@ bool slow( size_t events ) { return short_for > 0 && now == Screen::Fight && !ev
 void step_once( PocketOSAppContext& c, Input in, bool still ) {
     if ( !still ) {
         yaw += in.turn * KEY_TURN, pitch += in.tilt * KEY_TURN * .8f;
-        if ( by_finger ) help_thumb( seen(), in );
+        if ( by_finger ) help_thumb( seen(), in, keeps.by_itself );
+        else if ( by_arrows ) help_thumb( seen(), in, false );
         else if ( in.helps ) help_aim( seen() );
         pitch = std::clamp( pitch, -1.5f, 1.5f );
     }
@@ -974,7 +991,7 @@ void draw_fight( PocketOSAppContext& c ) {
     if ( f.winner >= 0 ) words( c, middle, high() * .26f, 56, f.winner == my() ? "YOU WIN" : "YOU LOSE", f.winner == my() ? YELLOW : RED, 1 );
     else if ( two && link.state() == Link::State::Greeting ) words( c, middle, high() * .26f, 34, "THE OTHER ONE IS COMING...", YELLOW, 1 );
     else if ( news_for ) words( c, middle, high() * .26f, news_for > 90 ? 38.f + float( news_for - 90 ) * .5f : 38.f, news, news_colour, 1 );
-    else if ( since < 420 && !f.fighters[0].points && !f.fighters[1].points ) words( c, middle, high() * .26f, 30, since < 210 ? "FIRST TO TEN WINS" : by_finger ? keeps.by_itself ? "POINT AT HIM, THE GUN DOES THE REST" : "LEFT THUMB WALKS, RIGHT THUMB AIMS" : "W A S D TO WALK, MOUSE TO AIM", YELLOW, 1 );
+    else if ( since < 420 && !f.fighters[0].points && !f.fighters[1].points ) words( c, middle, high() * .26f, 30, since < 140 ? "FIRST TO TEN WINS" : by_finger ? keeps.by_itself ? "POINT AT HIM, THE GUN DOES THE REST" : "LEFT THUMB WALKS, RIGHT THUMB AIMS" : since < 280 ? "W A S D TO WALK, MOUSE OR ARROWS TO AIM" : "LEFT BUTTON OR ENTER TO SHOOT", YELLOW, 1 );
 
     if ( by_finger ) draw_buttons( c, mine );
     if ( by_finger || !outside ) {
@@ -1003,7 +1020,7 @@ void draw_words( PocketOSAppContext& c ) {
     case Screen::Paused:
         draw_stand( c );
         words( c, middle, top - 134, 48, two ? "THE FIGHT GOES ON" : "PAUSE", YELLOW, 1 );
-        words( c, middle, top - 74, 19, by_finger ? "Left thumb walks, right thumb aims and shoots" : "Walk W A S D. Jump space. Shoot left button. Dynamite right button or G. Weapons 1 to 4", WHITE, 1 );
+        words( c, middle, top - 74, 19, by_finger ? "Left thumb walks, right thumb aims and shoots" : "Walk W A S D. Aim mouse or arrows. Shoot left button or Enter. Jump space. Dynamite G. Weapons 1 to 4", WHITE, 1 );
         break;
     case Screen::Won: {
         const int winner = std::max<int>( 0, seen().winner );
@@ -1035,7 +1052,7 @@ void init( PocketOSAppContext& c ) {
     active = true, streaming = false;
     forget_hands();
     keeps = read_kept( c );
-    if ( !view.made() ) {
+    if ( !ways ) { // The yard itself may be painted already: see prepare().
         view.make( refinery() );
         ways = std::make_unique<Ways>( refinery() );
         sound.open( reinterpret_cast<const uint8_t*>( SOUND_BANK ), SOUND_BANK_BYTES, PCM_RATE );
@@ -1115,6 +1132,10 @@ PocketOSApp descriptor() {
 }
 
 void connect( const Touch* t, Keyboard* k, const Gamepad* g, Outside* o ) { touch = t, keyboard = k, gamepad = g, outside = o; }
+
+uint16_t* take_yard( int high ) { return view.take( refinery(), high ); }
+int yard_differs() { return view.sheet_differs( refinery() ); }
+int prepare() { return view.more( refinery() ); }
 
 void pause() {
     if ( now == Screen::Fight ) show( Screen::Paused );

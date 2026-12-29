@@ -63,6 +63,9 @@ const HellyardLink = (() => {
             this.channel.onmessage = event => { if (!this.over && event.data instanceof ArrayBuffer && event.data.byteLength <= 512) on.packet(new Uint8Array(event.data)); };
             this.pc.onconnectionstatechange = () => { if (this.pc.connectionState === "failed" && this.channel.readyState !== "connecting") this.close(); };
         }
+        // The same as a code, in the words of a browser: what the service of meet.js passes on.
+        description() { return this.pc.localDescription.sdp; }
+        static code(kind, sdp) { return encode(kind, sdp); }
         static possible() { return typeof RTCPeerConnection === "function"; }
 
         async gathered() {

@@ -52,6 +52,8 @@ async function main() {
         const page = await open(context);
         pages.push(page);
         await picture(page, "title");
+        const differs = await ask(page, "yard_differs");
+        check(differs < 40, `the picture of the yard is that of this arena: ${differs} thousandths of difference`);
         await press(page, "Enter");
         await until(page, LEVEL);
         await press(page, "ArrowUp");
@@ -77,6 +79,14 @@ async function main() {
         await picture(page, "shooting");
         await page.mouse.up();
         check(await ask(page, "fighter", 0, BULLETS) < full - 3, "the mouse button shoots");
+
+        const before = await ask(page, "fighter", 0, BULLETS), looked = await ask(page, "yaw");
+        await page.keyboard.down("Enter");
+        await page.keyboard.down("ArrowRight");
+        await page.waitForTimeout(700);
+        await page.keyboard.up("ArrowRight");
+        await page.keyboard.up("Enter");
+        check(await ask(page, "fighter", 0, BULLETS) < before - 3 && await ask(page, "yaw") !== looked, "without a mouse: arrows aim, Enter shoots");
 
         const sound = await page.evaluate(async () => {
             const ear = hellyard.audio.createAnalyser(), heard = new Float32Array(ear.fftSize);
@@ -152,6 +162,7 @@ async function main() {
             await page.evaluate(() => document.getElementById("have").click());
             check(await page.locator("#step-paste").isHidden(), "the tap that opens the invitation presses nothing in it");
             await page.waitForTimeout(600);
+            await page.click("#codes");
             await page.locator("input[value=near]").check();
         }
         await picture(other, "invite");
@@ -198,6 +209,76 @@ async function main() {
         await other.close();
         await until(one, ALONE);
         check(true, "the one who stays is told");
+        await context.close();
+    }
+
+    {   // Two people with a short ID. A stand-in plays PeerJS: this test does not use the network.
+        const context = await browser.newContext({ viewport: { width: 960, height: 600 } });
+        const there = new Map();
+        let refuse = false;
+        await context.routeWebSocket(/^wss:\/\/0\.peerjs\.com\//, socket => {
+            const id = new URL(socket.url()).searchParams.get("id");
+            if (refuse) return socket.close();
+            there.set(id, socket);
+            socket.onClose(() => there.delete(id));
+            socket.onMessage(text => {
+                const message = JSON.parse(text);
+                if (message.type === "HEARTBEAT") return;
+                const to = there.get(message.dst);
+                if (to) to.send(JSON.stringify({ ...message, src: id }));
+                else socket.send(JSON.stringify({ type: "EXPIRE", src: message.dst, dst: id }));
+            });
+            socket.send(JSON.stringify({ type: "OPEN" }));
+        });
+        const one = await open(context), other = await open(context);
+        pages.push(one, other);
+        for (const page of [one, other]) {
+            await page.bringToFront();
+            await press(page, "ArrowDown");
+            await press(page, "Enter");
+            await until(page, INVITE);
+            await page.waitForTimeout(600);
+        }
+        const says = (page, what) => page.waitForFunction(what => new RegExp(what).test(document.getElementById("link-note").textContent), what, { timeout: 15000 });
+        await picture(other, "friend");
+        await other.fill("#id-given", "k7");
+        await other.press("#id-given", "Enter");
+        await says(other, "four letters");
+        await other.fill("#id-given", "zzzz");
+        await other.click("#id-join");
+        await says(other, "Nobody with that ID");
+        check(true, "an ID that nobody has is told");
+        await one.bringToFront();
+        await one.click("#id-make");
+        await says(one, "Waiting");
+        const id = await one.textContent("#id-mine");
+        check(/^[2-9A-HJKMNP-Z]{4}$/.test(id), "a short ID: " + id);
+        await picture(one, "id");
+        // The phone of the first one lets the line go for a moment.
+        for (const [name, socket] of there) if (name.endsWith(id)) there.delete(name), await socket.close();
+        await other.bringToFront();
+        await other.fill("#id-given", id.toLowerCase());
+        await other.press("#id-given", "Enter");
+        await Promise.all([until(one, FIGHT), until(other, FIGHT)]);
+        await one.waitForFunction(() => hellyard.engine._hellyard_link_state() === 2, null, { timeout: 10000 });
+        check(await ask(one, "me") === 0 && await ask(other, "me") === 1, "a short ID brings two players together, also after a lost line");
+        await one.waitForTimeout(500);
+        check(!there.size, "after that the service is let go");
+        await one.bringToFront();
+        await other.close();
+        await until(one, ALONE);
+        await one.waitForTimeout(600);
+        await press(one, "Enter");
+        await until(one, TITLE);
+        await one.waitForTimeout(600);
+        refuse = true;
+        await press(one, "ArrowDown");
+        await press(one, "Enter");
+        await until(one, INVITE);
+        await one.waitForTimeout(600);
+        await one.click("#id-make");
+        await says(one, "can not be reached");
+        check(await one.locator("#codes").isVisible(), "without the service there are still the long codes");
         await context.close();
     }
 

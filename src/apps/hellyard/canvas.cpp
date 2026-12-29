@@ -552,8 +552,8 @@ void Canvas::piece( const Arena&, const Rays& rays, Piece& p, const Solid& solid
             const V3 at = p.corner + du * u + dv * v;
             const Stuff s = stuff( solid, solid_number, side, at, from_u + u, from_v + v, whole_w, whole_h );
             const V3 n = unit( p.normal + du * s.tilt_u + dv * s.tilt_v );
-            const float slope = hold( dot( n, sun ) );
-            V3 light = SUN_LIGHT * ( ease( shone * 1.3f - .15f ) * ( slope + s.shine * .25f * std::pow( slope, 12.f ) ) );
+            const float slope = hold( dot( n, sun ) ), s4 = slope * slope * slope * slope;
+            V3 light = SUN_LIGHT * ( ease( shone * 1.3f - .15f ) * ( slope + s.shine * .25f * s4 * s4 * s4 ) );
             light += rest * ( 1.15f + s.tilt_v * .35f + ( s.tilt_u * dot( du, sun ) ) * .35f );
             V3 colour = s.paint * light + s.glow;
             colour = developed( colour * 1.18f );
@@ -561,11 +561,58 @@ void Canvas::piece( const Arena&, const Rays& rays, Piece& p, const Solid& solid
         }
 }
 
+Canvas::Canvas() = default;
+Canvas::~Canvas() = default;
+
 void Canvas::make( const Arena& arena ) {
-    const Rays rays( arena );
-    pieces_.clear();
-    struct Order { int solid, side; };
-    std::vector<Order> orders;
+    while ( more( arena ) < 100 ) {}
+}
+
+int Canvas::more( const Arena& arena ) {
+    if ( made() ) return 100;
+    if ( !rays_ ) {
+        begin( arena );
+        return 0;
+    }
+    if ( !painted_ && !given_ ) sky();
+    if ( painted_ < pieces_.size() ) {
+        const Order& o = orders_[painted_];
+        piece( arena, *rays_, pieces_[painted_], arena.solids[o.solid], o.side );
+        ++painted_;
+        return int( painted_ * 98 / pieces_.size() );
+    }
+    air( *rays_ );
+    first_ = sheet_;
+    rays_.reset();
+    return 100;
+}
+
+uint16_t* Canvas::take( const Arena& arena, int high ) {
+    if ( made() || painted_ ) return nullptr;
+    if ( !rays_ ) begin( arena );
+    if ( high != int( sheet_.size() / WIDE ) ) return nullptr; // Of another arena.
+    painted_ = pieces_.size(), given_ = true;
+    // The paints stay as they are: the upper rows may not lose any colour.
+    return sheet_.data() + size_t( SHADES ) * WIDE;
+}
+
+int Canvas::differs( const Arena& arena ) const {
+    Canvas fresh;
+    fresh.make( arena );
+    if ( fresh.first_.size() != first_.size() || first_.empty() ) return 1000;
+    double sum = 0;
+    for ( size_t i = 0; i < first_.size(); ++i ) {
+        const V3 a = unpack( first_[i] ), b = unpack( fresh.first_[i] );
+        sum += std::fabs( a.x - b.x ) + std::fabs( a.y - b.y ) + std::fabs( a.z - b.z );
+    }
+    return int( sum * 1000 / 3 / double( first_.size() ) );
+}
+
+void Canvas::begin( const Arena& arena ) {
+    rays_ = std::make_unique<Rays>( arena );
+    const Rays& rays = *rays_;
+    pieces_.clear(), orders_.clear();
+    painted_ = 0;
     int x = 0, y = SHADES + SKY_HIGH, tallest = 0;
     constexpr float MOST = 4;
     for ( int i = 0; i < arena.solid_count; ++i ) {
@@ -605,7 +652,7 @@ void Canvas::make( const Arena& arena ) {
                     if ( hidden == all ) continue;
                     p.wide = std::max( 4, int( std::ceil( size_of( p.right ) * TEXELS ) ) ), p.high = std::max( 4, int( std::ceil( size_of( p.up ) * TEXELS ) ) );
                     pieces_.push_back( p );
-                    orders.push_back( { i, side } );
+                    orders_.push_back( { i, side } );
                 }
         }
     }
@@ -621,10 +668,9 @@ void Canvas::make( const Arena& arena ) {
     }
     sheet_.assign( size_t( y + tallest ) * WIDE, 0 );
     paints();
-    sky();
-    for ( size_t i = 0; i < pieces_.size(); ++i ) piece( arena, rays, pieces_[i], arena.solids[orders[i].solid], orders[i].side );
-    first_ = sheet_;
+}
 
+void Canvas::air( const Rays& rays ) {
     // The light in the air: points two metres apart, on three heights.
     air_.resize( 24 * 24 * 3 );
     for ( int h = 0; h < 3; ++h )

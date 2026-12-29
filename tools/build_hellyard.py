@@ -6,6 +6,7 @@
     build_hellyard.py web     build/hellyard/web, one page without a server
 """
 import argparse
+import base64
 import os
 from pathlib import Path
 import re
@@ -76,7 +77,7 @@ def test(core, compiler, sanitize):
 
     jobs = [[program] for program in programs.values()]
     jobs += [[programs["app_test"], w, h] for w, h in SIZES]
-    jobs += [[programs["app_test"], start] for start in ("kept", "broken")]
+    jobs += [[programs["app_test"], start] for start in ("kept", "broken", "prepared")]
     output, failed = "", False
     for job, code, text in run_all(jobs):
         print(text, end="", flush=True)
@@ -106,12 +107,17 @@ def web(core):
     source = ROOT / "web/hellyard"
     read = lambda path: path.read_text(encoding="utf-8")
     page = read(source / "index.html")
+    picture = 'src="yard.webp"'
+    if page.count(picture) != 1:
+        raise SystemExit("web/hellyard/index.html misses " + picture)
+    page = page.replace(picture, 'src="data:image/webp;base64,' + base64.b64encode((source / "yard.webp").read_bytes()).decode() + '"')
     for tag, name, content in (
             ('<link rel="stylesheet" href="style.css">', "style", read(source / "style.css")),
             ('<script src="engine.js"></script>', "script", read(engine)),
             ('<script src="pcm-direct.js"></script>', "script", read(ROOT / "web/riddim-native/pcm-direct.js")),
             ('<script src="arcade-controls.js"></script>', "script", read(ROOT / "web/arcade-controls.js")),
             ('<script src="link.js"></script>', "script", read(source / "link.js")),
+            ('<script src="meet.js"></script>', "script", read(source / "meet.js")),
             ('<script src="app.js"></script>', "script", read(source / "app.js"))):
         if page.count(tag) != 1:
             raise SystemExit("web/hellyard/index.html misses " + tag)

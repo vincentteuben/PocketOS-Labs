@@ -25,6 +25,16 @@ EMSCRIPTEN_KEEPALIVE int hellyard_start( int w, int h ) {
     hellyard_host::set_post( []( const uint8_t* data, size_t size ) { post_packet( data, int( size ) ); } );
     return hellyard_host::start( w, h );
 }
+EMSCRIPTEN_KEEPALIVE uint16_t* hellyard_take_yard( int high ) { return hellyard::take_yard( high ); }
+// How much the given yard differs from a painted one, in thousandths of the brightest colour. Only for the test.
+EMSCRIPTEN_KEEPALIVE int hellyard_yard_differs() { return hellyard::yard_differs(); }
+// Paints for some milliseconds; how much is done, of 100.
+EMSCRIPTEN_KEEPALIVE int hellyard_prepare( double ms ) {
+    const double until = emscripten_get_now() + ms;
+    int done = 0;
+    do done = hellyard::prepare(); while ( done < 100 && emscripten_get_now() < until );
+    return done;
+}
 EMSCRIPTEN_KEEPALIVE int hellyard_home_state() { return hellyard_host::home_state(); }
 EMSCRIPTEN_KEEPALIVE int hellyard_toggle_home() { return hellyard_host::toggle_home(); }
 EMSCRIPTEN_KEEPALIVE void hellyard_step( double ms ) { hellyard_host::step( uint32_t( ms ) ); }

@@ -45,9 +45,43 @@
         engine.HEAPU8.set(kept, engine._hellyard_file_buffer());
         engine._hellyard_file_set(kept.length);
     };
+    // The yard is painted while PocketOS starts. A slow device begins earlier, and shows how far it is.
+    let done = 0;
+    // Or almost at once: a picture of the painted yard comes along. Only its upper 64 rows are left out.
+    const PAINTS = 64;
+    const readYard = async () => {
+        const picture = document.getElementById("yard");
+        try {
+            await picture.decode();
+            const w = picture.naturalWidth, h = picture.naturalHeight, room = engine._hellyard_take_yard(h) >> 1;
+            if (!room) return;
+            const sheet = document.createElement("canvas"), rows = 256;
+            sheet.width = w, sheet.height = rows;
+            const brush = sheet.getContext("2d", { alpha: false, willReadFrequently: true });
+            for (let top = PAINTS, to = room; top < h; top += rows) {
+                const high = Math.min(rows, h - top);
+                brush.drawImage(picture, 0, top, w, high, 0, 0, w, high);
+                const from = new Uint32Array(brush.getImageData(0, 0, w, high).data.buffer), out = engine.HEAPU16;
+                for (let i = 0; i < from.length; i++) out[to++] = from[i] << 8 & 0xf800 | from[i] >> 5 & 0x7e0 | from[i] >> 19 & 31;
+            }
+        } catch (error) { console.warn("The yard is painted here:", error); }
+        picture.remove();
+    };
+    const paintYard = async () => {
+        await readYard();
+        const from = performance.now();
+        while (done < 100) {
+            done = engine._hellyard_prepare(40);
+            const spent = performance.now() - from, left = done ? spent * (100 - done) / done : Infinity;
+            if (spent > 150 && left < 2000) return;
+            say(`Loading the guns... ${done}%`);
+            await new Promise(next => setTimeout(next));
+        }
+    };
     try {
         engine = await createHellyard({ keepFile, postPacket: bytes => link && link.send(bytes) });
         giveKept();
+        await paintYard();
         if (!engine._hellyard_start(WIDTH, HEIGHT)) throw new Error("PocketOS did not start");
     } catch (error) {
         console.error(error);
@@ -177,7 +211,10 @@
     const key = down => event => {
         // A Mac tells nothing about keys that come up while Command is down.
         if (event.key === "Meta") for (const code of Object.values(KEYS)) engine._hellyard_key(code, 0);
-        if (!panel.hidden) return; // Typing a code.
+        if (!panel.hidden) { // Typing a code. A key from before still comes up.
+            if (!down && KEYS[event.code]) engine._hellyard_key(KEYS[event.code], 0);
+            return;
+        }
         // Tab is close to Q and W: in a fight it may not leave the game.
         if (event.code === "Tab" && engine._hellyard_screen() !== FIGHT) return;
         const code = KEYS[event.code];
@@ -197,13 +234,18 @@
     const WHY = { code: "This code is not complete. Copy all of it, from HY1 to END.", other: "That is your own kind of code. You need the one that your friend sends.",
         version: "Your friend has another version of the game." };
     const tell = text => { at("link-note").textContent = text; };
-    const show = step => { for (const one of ["step-start", "step-send", "step-paste"]) at(one).hidden = one !== step; tell(""); };
-    const unlink = () => { const old = link; link = null; if (old) old.close(); };
-    const make = number => {
-        unlink();
-        const far = document.querySelector("input[name=where]:checked").value === "far";
+    const show = step => { for (const one of ["step-start", "step-id", "step-codes", "step-send", "step-paste"]) at(one).hidden = one !== step; tell(""); };
+    let meeting = null;
+    const drop = () => { const old = link; link = null; if (old) old.close(); };
+    const unlink = () => { if (meeting) meeting.stop(), meeting = null; drop(); };
+    const make = (number, far = document.querySelector("input[name=where]:checked").value === "far") => {
+        drop();
         const mine = new HellyardLink(far, {
-            open: () => { if (link === mine) engine._hellyard_linked(number); },
+            open: () => {
+                if (link !== mine) return;
+                if (meeting) meeting.stop(), meeting = null; // An ID works once.
+                engine._hellyard_linked(number);
+            },
             close: () => { if (link === mine) link = null, engine._hellyard_linked(-1); },
             packet: bytes => {
                 if (link !== mine) return;
@@ -228,6 +270,40 @@
         at("mine").value = code, at("theirs").value = "";
         at("reply").hidden = !reply, at("share").hidden = !navigator.share;
     };
+    // With a short ID. The one who has it is number 0.
+    const OVER = { service: "PeerJS can not be reached now. Use the long codes, or try again.", nobody: "Nobody answers with that ID. Check it, or ask for a new one.", late: "This ID is over. Ask for a new one." };
+    const slowly = mine => setTimeout(() => {
+        if (link === mine && !panel.hidden) tell("Still no connection. Some networks do not allow a direct one. Try wifi on both sides.");
+    }, 20000);
+    const meet = () => {
+        unlink();
+        const mine = new HellyardMeeting({
+            id: text => { if (meeting === mine) at("id-mine").textContent = text, tell("Waiting for your friend..."); },
+            offer: async () => { const one = make(1, true); await one.invite(); return one.description(); },
+            answer: async sdp => {
+                const one = make(0, true);
+                await one.accept(HellyardLink.code("o", sdp));
+                tell("Your friend is here. Connecting...");
+                slowly(one);
+                return one.description();
+            },
+            finish: async sdp => { tell("Connecting..."); slowly(link); await link.finish(HellyardLink.code("a", sdp)); },
+            waiting: () => tell("Nobody with that ID yet. Still trying..."),
+            over: why => { if (meeting !== mine) return; meeting = null, drop(), show("step-start"), at("id-join").disabled = false, tell(OVER[why]); }
+        });
+        return meeting = mine;
+    };
+    at("id-make").onclick = () => { show("step-id"); at("id-mine").textContent = ""; tell("Getting an ID..."); meet().host(); };
+    at("id-form").onsubmit = event => {
+        event.preventDefault();
+        const id = HellyardMeeting.clean(at("id-given").value);
+        if (!HellyardMeeting.good(id)) return tell("An ID has four letters and numbers, like K7PX.");
+        at("id-given").value = id;
+        at("id-given").blur();
+        tell("Looking for your friend...");
+        meet().join(id);
+    };
+    at("codes").onclick = () => show("step-codes");
     at("make").onclick = () => attempt("make", async () => {
         tell("Making a code...");
         sendCode(await make(0).invite(), "Send this code", "Send it to your friend, with WhatsApp or mail. Keep this page open.", true);
@@ -253,7 +329,7 @@
     at("share").onclick = () => navigator.share({ text: at("mine").value }).catch(() => {});
     at("link-back").onclick = () => {
         if (at("step-start").hidden) unlink(), show("step-start");
-        else tapKey(41);
+        else unlink(), tapKey(41);
     };
     // The tap that opened this page over the game may not press what lies under it.
     let opened = 0;
@@ -268,14 +344,14 @@
         event.preventDefault();
         at("link-back").click();
     });
-    if (!HellyardLink.possible()) at("make").disabled = at("have").disabled = true;
+    if (!HellyardLink.possible()) for (const one of ["id-make", "id-join", "make", "have"]) at(one).disabled = true;
     const invitation = () => {
         const wanted = !!engine._hellyard_wants_link();
-        if (!wanted && link) unlink();
+        if (!wanted && (link || meeting)) unlink();
         const open = wanted && !engine._hellyard_together();
         if (open === !panel.hidden) return;
         panel.hidden = !open;
-        if (open) opened = performance.now(), show("step-start"), at("make").focus();
+        if (open) opened = performance.now(), show("step-start"), at("id-make").focus();
         else canvas.focus({ preventScroll: true });
         if (open && !HellyardLink.possible()) tell("This browser can not make a direct connection.");
     };
@@ -324,6 +400,7 @@
     const step = time => {
         if (stopped) return;
         try {
+            if (done < 100) done = engine._hellyard_prepare(12);
             readPad();
             readMouse();
             engine._hellyard_step(Math.max(0, time - start));

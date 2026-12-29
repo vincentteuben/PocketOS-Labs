@@ -13,7 +13,7 @@ were made before the code.
 | --- | --- | --- | --- |
 | Walk | W A S D | Left stick | Left thumb |
 | Aim | Mouse, or arrows | Right stick | Swipe with the right thumb |
-| Shoot | Left button | R1 or R2 | Red button, which also aims |
+| Shoot | Left button, or Enter | R1 or R2 | Red button, which also aims |
 | Jump | Space | A | Button with the arrow |
 | Dynamite | Right button, G or F | L1 or L2 | Button with the stick |
 | Weapon | 1 to 4, wheel, E, Q for the last one | X and Y | Tap the weapon |
@@ -21,7 +21,10 @@ were made before the code.
 
 ## A friend
 
-One player makes a code and sends it, the other one sends a code back. After that the two
+One player gets an ID of four letters and numbers, the other one types it. PeerJS, a free
+public service, passes on one message each way (`web/hellyard/meet.js`); after that the
+service is let go. When it can not be reached there are long codes, which need no service:
+one player makes a code and sends it, the other one sends a code back. Either way the two
 devices talk directly, over WebRTC. There is no server for the game. A code holds the
 address of a device. For a friend somewhere else the browser asks a STUN server of
 Cloudflare for that address; on the same wifi it asks nobody.

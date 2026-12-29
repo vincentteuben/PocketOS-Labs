@@ -59,7 +59,7 @@ void tap( float x, float y ) {
     host::finger( id, at_x( x ), at_x( y ), false ), pictures( 2 );
 }
 
-constexpr uint16_t W = 26, TWO = 31, ENTER = 40, ESCAPE = 41, SPACE = 44, DOWN = 81;
+constexpr uint16_t W = 26, TWO = 31, ENTER = 40, ESCAPE = 41, SPACE = 44, RIGHT = 79, LEFT = 80, DOWN = 81, UP = 82;
 
 void open() {
     CHECK( host::start( width, height ) );
@@ -305,7 +305,55 @@ void test_thumbs() {
     std::printf( "     A sloppy thumb against easy: %d-%d after %u seconds\n", fight().fighters[0].points, fight().fighters[1].points, fight().steps / 60 );
     CHECK( fight().winner == 0 );
     CHECK( screen() == Screen::Won );
-    press( DOWN ), pictures( 50 ), press( DOWN ), press( ENTER );
+    press( DOWN ), pictures( 90 ), press( DOWN ), press( ENTER );
+    CHECK( screen() == Screen::Title );
+}
+
+// Nothing but keys: arrows to aim, Enter to shoot, with the eyes of a quarter of a second ago.
+void test_only_keys() {
+    to_title();
+    press( ENTER ), press( ENTER );
+    CHECK( screen() == Screen::Fight );
+    press( TWO ), pictures( 30 );
+    const int full = mine().ammo[mine().weapon];
+    host::key( ENTER, true ), pictures( 40 );
+    CHECK( mine().ammo[mine().weapon] < full );
+    // Down since the menu: that is no shot.
+    host::key( ENTER, false ), press( ESCAPE );
+    CHECK( screen() == Screen::Paused );
+    host::key( ENTER, true ), pictures( 3 );
+    CHECK( screen() == Screen::Fight );
+    const int left = mine().ammo[mine().weapon];
+    pictures( 60 );
+    CHECK( mine().ammo[mine().weapon] == left );
+    host::key( ENTER, false ), pictures( 2 );
+
+    std::deque<Spot> past;
+    int most = 60 * 600, around = 0;
+    bool shoots = false;
+    const auto hold = []( uint16_t key, bool down ) { host::key( key, down ); };
+    hold( W, true );
+    while ( most-- && screen() == Screen::Fight ) {
+        past.push_back( fight().fighters[1].at );
+        if ( past.size() > 15 ) past.pop_front();
+        if ( most % 5 == 0 ) { // Fingers are not faster.
+            const Spot eyes{ mine().at.x, mine().at.y + EYES, mine().at.z }, goal{ past.front().x, past.front().y + 1100, past.front().z };
+            const bool sees = !fight().fighters[1].out && !mine().out && first_solid( refinery(), eyes, goal ) == CLEAR;
+            const int turn = sees ? int16_t( angle_to( goal.x - eyes.x, goal.z - eyes.z ) - looks_yaw() ) : ++around % 80 < 24 ? 9000 : 0;
+            const int tilt = sees ? int( std::atan2( float( goal.y - eyes.y ), std::hypot( float( goal.x - eyes.x ), float( goal.z - eyes.z ) ) ) * 10430 ) - looks_pitch() : -looks_pitch();
+            hold( RIGHT, turn > 1500 ), hold( LEFT, turn < -1500 ), hold( UP, tilt > 1500 ), hold( DOWN, tilt < -1500 );
+            shoots = sees && std::abs( turn ) < 2500;
+            hold( ENTER, shoots );
+        }
+        picture();
+    }
+    for ( const uint16_t key : { W, RIGHT, LEFT, UP, DOWN, ENTER } ) hold( key, false );
+    std::printf( "     Only keys against easy: %d-%d after %u seconds\n", fight().fighters[0].points, fight().fighters[1].points, fight().steps / 60 );
+    CHECK( fight().winner == 0 && screen() == Screen::Won );
+    // Who still shoots does not press a button.
+    for ( int i = 0; i < 10; ++i ) press( ENTER );
+    CHECK( screen() == Screen::Won && fight().winner == 0 );
+    pictures( 60 ), press( DOWN ), press( ENTER );
     CHECK( screen() == Screen::Title );
 }
 
@@ -365,6 +413,18 @@ int main( int count, char** given ) {
         pass( ( "P4: works on " + std::to_string( width ) + " by " + std::to_string( height ) ).c_str() );
         return 0;
     }
+    if ( count == 2 && !std::strcmp( given[1], "prepared" ) ) {
+        // A browser paints the yard before the app opens.
+        int parts = 0;
+        while ( prepare() < 100 ) ++parts;
+        CHECK( parts > 100 && !take_yard( 1693 ) );
+        open();
+        press( ENTER ), press( ENTER );
+        CHECK( screen() == Screen::Fight );
+        pictures( 60 );
+        pass( "before: a yard that was painted earlier" );
+        return 0;
+    }
     if ( count == 2 ) {
         const bool broken = !std::strcmp( given[1], "broken" );
         uint8_t file[SAVE_BYTES]{ 'K', 'H', 1, 1, 7, 2, 5, 0, 0, 1, 9, 0 };
@@ -385,6 +445,8 @@ int main( int count, char** given ) {
     pass( "P2: alone it waits, together it goes on, and leaving is told" );
     test_thumbs();
     pass( "P7: a thumb that only points roughly wins from easy" );
+    test_only_keys();
+    pass( "P8: only keys can shoot, and win from easy" );
     test_sound();
     pass( "P6: never too loud, and silent after leaving" );
 }

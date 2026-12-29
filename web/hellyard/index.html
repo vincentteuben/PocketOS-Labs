@@ -16,11 +16,29 @@
 </nav>
 <p id="arcade-hint" hidden role="status"></p>
 <main>
-<canvas id="screen" tabindex="0" role="img" aria-label="HELLYARD, a shooting game for two. Walk with W A S D or the left thumb, aim with the mouse or the right thumb, shoot with the left button or the red button."></canvas>
+<canvas id="screen" tabindex="0" role="img" aria-label="HELLYARD, a shooting game for two. Walk with W A S D or the left thumb, aim with the mouse, the arrows or the right thumb, shoot with the left button, Enter or the red button."></canvas>
 <p id="note" role="status">Loading the guns...</p>
+<img id="yard" src="yard.webp" alt="" hidden>
+<p id="tip">Taking long? A preview inside a chat or a mail can be slow. A real browser is faster.</p>
 <section id="invite" hidden aria-label="Fight a friend">
   <div class="step" id="step-start">
     <h1>Fight a friend</h1>
+    <p>One of you gets an ID and tells it to the other one.</p>
+    <button id="id-make" class="main">Give me an ID</button>
+    <form class="row" id="id-form">
+      <input id="id-given" maxlength="8" placeholder="ID of your friend" aria-label="The ID of your friend" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button id="id-join">Fight</button>
+    </form>
+    <p class="small">PeerJS, a free service, brings you together. After that you talk directly. That service and your friend can see your internet address, and a server of Cloudflare tells your browser what it is.</p>
+    <button id="codes">Use long codes instead</button>
+  </div>
+  <div class="step" id="step-id" hidden>
+    <h1>Your ID</h1>
+    <p id="id-mine" aria-live="polite"></p>
+    <p>Tell it to your friend, who types it under FIGHT A FRIEND. It works once, for ten minutes. Keep this page open.</p>
+  </div>
+  <div class="step" id="step-codes" hidden>
+    <h1>With long codes</h1>
     <p>One of you invites. The other one gets a code. No account, no server in between.</p>
     <button id="make" class="main">Invite a friend</button>
     <button id="have">I have a code</button>
@@ -56,6 +74,7 @@
 <script src="pcm-direct.js"></script>
 <script src="arcade-controls.js"></script>
 <script src="link.js"></script>
+<script src="meet.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

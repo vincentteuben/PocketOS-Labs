@@ -41,6 +41,13 @@ PocketOSApp descriptor();
 // The target hands over what it has; null means "not there".
 void connect( const Touch* touch, Keyboard* keyboard, const Gamepad* gamepad, Outside* outside );
 
+// Paints a small part of the yard and tells how much is done, of 100. A target may call this
+// before the app opens; what is left then is done at once.
+int prepare();
+// Or it has a picture of the whole yard: room for its rows from SHADES on, or null when it does not fit.
+uint16_t* take_yard( int high );
+int yard_differs(); // From a freshly painted one, in thousandths.
+
 // The window is no longer looked at (rule P2).
 void pause();
 

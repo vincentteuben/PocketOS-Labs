@@ -81,12 +81,15 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 | P4 | It works on every screen from 320 by 270 up to 1280 by 1280 |
 | P5 | An explosion lights its surroundings, makes smoke and debris, and is gone after 6 seconds. Only its soot stays until the next fight |
 | P7 | Thumbs get help: who only points roughly at the other one, and never touches the fire button, wins from "easy". It can be turned off in the pause |
+| P8 | Without a mouse everything works too: arrows aim and get the help of P7, Enter shoots. A shot can not press a button of the menu after the fight |
 | P6 | Sound never goes over its maximum, and stops when the game does |
 
 ## Not promised
 
 - The two devices talk to each other directly. Some mobile and company networks do
   not allow that. The game then says that it did not work.
+- A short ID needs PeerJS, a free public service without any promise. When it is away, the
+  game says so and the long codes still work. It sees the internet address of both players.
 - Direct contact means that the two players can see each other's internet address.
 - Both devices know the whole fight. Somebody who changes his own copy of the game can
   see where you are. Fight with people you trust.
