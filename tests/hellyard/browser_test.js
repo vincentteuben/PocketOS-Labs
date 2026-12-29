@@ -11,7 +11,7 @@ const { chromium } = require("playwright");
 const ROOT = path.join(__dirname, "../..");
 const PAGE = pathToFileURL(path.join(ROOT, "build/hellyard/web/index.html")).href;
 const PICTURES = process.argv[2] || path.join(ROOT, "build/hellyard/browser");
-const TITLE = 0, LEVEL = 1, INVITE = 2, FIGHT = 3, PAUSED = 4, ALONE = 6;
+const TITLE = 0, LEVEL = 1, INVITE = 2, FIGHT = 3, PAUSED = 4, ALONE = 6, HERO = 8;
 const X = 0, Z = 2, BULLETS = 5, WEAPON = 7;
 
 const check = (good, text) => {
@@ -53,6 +53,12 @@ async function main() {
         pages.push(page);
         await picture(page, "title");
         check(await page.evaluate(() => hellyard.yardGiven), "the picture of the yard is that of this arena");
+        await press(page, "Enter");
+        await until(page, HERO);
+        await press(page, "ArrowDown");
+        await press(page, "ArrowDown");
+        await page.waitForTimeout(400);
+        await picture(page, "hero");
         await press(page, "Enter");
         await until(page, LEVEL);
         await press(page, "ArrowUp");
@@ -127,6 +133,10 @@ async function main() {
         const tap = async (x, y) => { await touch("touchStart", [9, x, y]); await page.waitForTimeout(80); await touch("touchEnd"); await page.waitForTimeout(150); };
         const middle = box.width / unit / 2;
         await tap(middle, 290);
+        await until(page, HERO);
+        await tap(180, 138 + 70 * 3); // The last hero, and then the button below.
+        await picture(page, "phone-hero");
+        await tap(180, 138 + 70 * 4);
         await until(page, LEVEL);
         await tap(middle, 260);
         await until(page, FIGHT);
@@ -156,6 +166,9 @@ async function main() {
         for (const page of [one, other]) {
             await page.bringToFront();
             await press(page, "ArrowDown");
+            await press(page, "Enter");
+            await until(page, HERO);
+            if (page === other) for (let i = 0; i < 3; ++i) await press(page, "ArrowDown");
             await press(page, "Enter");
             await until(page, INVITE);
             await page.evaluate(() => document.getElementById("have").click());
@@ -235,6 +248,9 @@ async function main() {
             await page.bringToFront();
             await press(page, "ArrowDown");
             await press(page, "Enter");
+            await until(page, HERO);
+            if (page === other) for (let i = 0; i < 3; ++i) await press(page, "ArrowDown");
+            await press(page, "Enter");
             await until(page, INVITE);
             await page.waitForTimeout(600);
         }
@@ -272,6 +288,8 @@ async function main() {
         await one.waitForTimeout(600);
         refuse = true;
         await press(one, "ArrowDown");
+        await press(one, "Enter");
+        await until(one, HERO);
         await press(one, "Enter");
         await until(one, INVITE);
         await one.waitForTimeout(600);

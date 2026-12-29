@@ -8,6 +8,7 @@
 
 // Includes
 #include "fire.h"
+#include "heroes.h"
 
 namespace hellyard {
 
@@ -20,6 +21,9 @@ public:
     int more( const Arena& arena ); // A small part of make(), of 100.
     bool made() const { return canvas_.made(); }
     void start( const Fight& fight, int me ); // A new fight: clean walls.
+
+    void cast( int first, int second ) { heroes_[0] = uint8_t( first % HEROES ), heroes_[1] = uint8_t( second % HEROES ); } // Who they are.
+    int hero_of( int who ) const { return heroes_[who & 1]; }
 
     // Once for every step of the fight, with what is new in it.
     void step( const Fight& fight, const Event* events, int count );
@@ -80,6 +84,7 @@ private:
     std::vector<Loose> loose_;
     Body bodies_[2];
     int me_ = 0;
+    uint8_t heroes_[2]{ Wrecker, Hangman };
     float shake_ = 0, hurt_ = 0, time_ = 0;
     uint32_t dice_ = 7;
 };

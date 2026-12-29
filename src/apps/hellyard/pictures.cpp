@@ -268,7 +268,7 @@ Picture smaller( const Picture& big ) {
     return small;
 }
 
-constexpr int PARTS[]{ 2, 2, 2, 1, Pictures::HERO_PARTS, Pictures::HERO_PARTS }; // Of the four weapons and the two heroes.
+constexpr int PARTS[]{ 2, 2, 2, 1, Pictures::HERO_PARTS, Pictures::HERO_PARTS, Pictures::HERO_PARTS, Pictures::HERO_PARTS }; // Of the four weapons and the four heroes.
 
 } // namespace
 

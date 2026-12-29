@@ -133,7 +133,7 @@ void test_damage() {
 }
 
 void test_triangles( View& painted ) {
-    CHECK( PICTURE_BANK_BYTES <= 1500000 );
+    CHECK( PICTURE_BANK_BYTES <= 2100000 );
     Fight fight;
     fight.start( refinery(), 3 );
     view.start( fight, 0 ), painted.start( fight, 0 );
@@ -224,8 +224,8 @@ void test_weapons( const Shapes& shapes ) {
 }
 
 void test_heroes( const Shapes& shapes ) {
-    CHECK( view.pictures().heroes.size() == 2 );
-    for ( size_t who = 0; who < 2; ++who ) {
+    CHECK( view.pictures().heroes.size() == HEROES );
+    for ( size_t who = 0; who < HEROES; ++who ) {
         const Hero& h = shapes.hero[who];
         const Mesh* old[]{ &h.hips, &h.chest, &h.head, &h.upper_arm, &h.lower_arm, &h.hand, &h.upper_leg, &h.lower_leg, &h.boot };
         const auto& parts = view.pictures().heroes[who].parts;

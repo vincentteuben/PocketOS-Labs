@@ -343,8 +343,10 @@ void bolt( Shapes& s ) {
 }
 
 // Parts that hang between two points go from the middle along z, one metre long.
-void hero( Hero& h, bool hangman ) {
-    const Paint skin = hangman ? SkinPink : SkinBrown, coat = hangman ? Dark : RedDark, vest = hangman ? Steel : Rubber, trousers = hangman ? Rubber : Dark;
+void hero( Hero& h, HeroName name ) {
+    const bool hangman = name == Hangman || name == Anvil; // Broad, with a beard.
+    constexpr Paint SKINS[HEROES]{ SkinBrown, SkinPink, SkinPink, SkinBrown }, COATS[HEROES]{ RedDark, Dark, Violet, Tan }, VESTS[HEROES]{ Rubber, Steel, Dark, Brass };
+    const Paint skin = SKINS[name], coat = COATS[name], vest = VESTS[name], trousers = hangman ? Rubber : Dark, hair = name == Anvil ? SteelLight : name == Banshee ? White : Hair;
     h.hips.with( trousers, 15 ).ball( { 0, .02f, 0 }, { .19f, .15f, .14f }, 14, 8 );
     h.hips.with( Dark, 40 ).turned( { 0, .07f, 0 }, { 0, .14f, 0 }, { { 0, .1f }, { .1f, .18f }, { .9f, .185f }, { 1, .1f } }, 16 );
     h.hips.with( Gold, 100 ).box( { 0, .105f, .175f }, { .036f, .03f, .012f }, .006f );
@@ -387,14 +389,14 @@ void hero( Hero& h, bool hangman ) {
     for ( const float x : { -.098f, .098f } ) h.head.ball( { x, .0f, -.005f }, { .016f, .032f, .024f }, 8, 5 );
     if ( hangman ) {
         // Straw-blond, a big moustache and a beard.
-        h.head.with( Hair, 30 ).ball( { 0, .062f, -.022f }, { .108f, .098f, .112f }, 16, 8 );
+        h.head.with( hair, 30 ).ball( { 0, .062f, -.022f }, { .108f, .098f, .112f }, 16, 8 );
         for ( int i = 0; i < 9; ++i ) h.head.spike( { -.08f + .02f * float( i ), .115f, .05f }, { -.10f + .025f * float( i ), .16f + .02f * float( i % 3 ), .105f }, .026f, 5 );
         for ( const float x : { -1.f, 1.f } ) {
-            h.head.with( Hair, 25 ).ball( { x * .032f, -.043f, .105f }, { .036f, .017f, .021f }, 10, 6 );
+            h.head.with( hair, 25 ).ball( { x * .032f, -.043f, .105f }, { .036f, .017f, .021f }, 10, 6 );
             h.head.spike( { x * .055f, -.045f, .10f }, { x * .105f, -.03f, .085f }, .014f, 6 );
             h.head.with( White, 60 ).ball( { x * .037f, .018f, .096f }, { .017f, .011f, .012f }, 8, 5 );
             h.head.with( BlueDark, 90 ).ball( { x * .036f, .018f, .106f }, { .007f, .008f, .004f }, 7, 4 );
-            h.head.with( Hair, 20 ).box( { x * .037f, .038f, .104f }, { .022f, .005f, .009f }, .003f );
+            h.head.with( hair, 20 ).box( { x * .037f, .038f, .104f }, { .022f, .005f, .009f }, .003f );
         }
         h.head.ball( { 0, -.10f, .06f }, { .062f, .048f, .055f }, 12, 7 );
     } else {
@@ -407,7 +409,7 @@ void hero( Hero& h, bool hangman ) {
         for ( int i = 0; i < 7; ++i ) {
             const float t = float( i ) / 6, a = -.95f + t * 2.3f;
             const V3 from{ 0, .06f + std::cos( a ) * .08f, -.02f - std::sin( a ) * .1f }, way{ 0, std::cos( a ), -std::sin( a ) };
-            h.head.with( Red, 35 ).spike( from, from + way * ( .115f - .05f * std::fabs( t - .4f ) ), .034f, 6 );
+            h.head.with( name == Banshee ? White : Red, 35 ).spike( from, from + way * ( .115f - .05f * std::fabs( t - .4f ) ), .034f, 6 );
             for ( const float x : { -1.f, 1.f } ) h.head.spike( from + V3{ x * .045f, -.012f, 0 }, from + way * .055f + V3{ x * .078f, 0, 0 }, .02f, 5 );
         }
         h.head.with( Black, 20 ).ball( { 0, -.105f, .075f }, { .026f, .03f, .02f }, 8, 5 );
@@ -579,7 +581,7 @@ void works( Shapes& s ) {
 
 void Shapes::make() {
     hellyard::hailstorm( *this ), hellyard::rattler( *this ), hellyard::rocket( *this ), hellyard::bolt( *this );
-    hellyard::hero( hero[0], false ), hellyard::hero( hero[1], true );
+    for ( int i = 0; i < HEROES; ++i ) hellyard::hero( hero[i], HeroName( i ) );
     things( *this );
     hellyard::works( *this );
     for ( Mesh& m : weapon ) m.done();

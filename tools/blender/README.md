@@ -1,6 +1,6 @@
 # The pictures of HELLYARD
 
-The sky, the refinery, the yard, the four weapons and the two heroes are made in Blender, by these scripts. Nothing here
+The sky, the refinery, the yard, the four weapons and the four heroes are made in Blender, by these scripts. Nothing here
 runs in the game. The game holds two results: `src/apps/hellyard/pictures.bin` and `web/hellyard/yard.webp`.
 
 The idea is that of the old games: work out once, slowly, what light does on a detailed shape, and paint that on a simple
@@ -16,7 +16,7 @@ graphics card. Work in one folder, called `art` below, and start everything from
 | Those two as pictures | `compose.py .` | `sky.jpg`, `works.jpg`, `works.json` |
 | A weapon | `weapons.py bake <weapon> <weapon> 1024 <samples>` | `<weapon>.npy`, `<weapon>.json` |
 | A hero | `heroes.py bake <hero> <hero> 1024 <samples>` | `<hero>.npy`, `<hero>.json` |
-| Their sheets | `sheets.py . 1024 hailstorm wrecker hangman`, `sheets.py . 768 rattler rocket bolt` | `<name>.jpg` |
+| Their sheets | `sheets.py . 1024 hailstorm wrecker hangman banshee anvil`, `sheets.py . 768 rattler rocket bolt` | `<name>.jpg` |
 | Into the game | `tools/pack_hellyard_pictures.py art` | `pictures.bin` |
 | Where the yard lies | build and run `tools/hellyard_yard.cpp` | `layout.json` |
 | Light in the yard | `yard.py bake layout.json yard.npy 24` | `yard.npy` |

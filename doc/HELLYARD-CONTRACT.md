@@ -1,8 +1,8 @@
 # HELLYARD: contract
 
-HELLYARD is a shooting game for two players over the internet: Wrecker
-against Hangman, in an old refinery at dusk. Heroes, weapons,
-lines and music are our own. This page says what the game promises. It was written
+HELLYARD is a shooting game for two players over the internet: two of four
+heroes, Wrecker, Hangman, Banshee and Anvil, against each other in an old refinery
+at dusk. Heroes, weapons, lines and music are our own. This page says what the game promises. It was written
 before the code, together with [the drawings](../src/apps/hellyard/design.svg), and
 each rule has at least one test with its number in the name.
 `sh build.sh hellyard-fast` fails when a rule has no passing test.
@@ -46,6 +46,15 @@ walk (-100 to 100 on both axes), where to look, which weapon, and which buttons 
 | A2 | Every start, every supply and the upper deck can be reached on foot, by jumping or with a jump pad |
 | A3 | No start can be seen from another start |
 
+## The heroes (`heroes.h`)
+
+| Rule | Promise |
+| --- | --- |
+| H1 | A hero is a face, a voice and a colour, and nothing else: the same start and the same hands give the same fight, whoever fights |
+| H2 | Everybody can be any of the four, and the choice is kept. The computer is always somebody else than you |
+| H3 | In a fight of two, each device knows who the other one chose before the first step. Both may choose the same hero; a number that does not exist becomes one that does |
+| H4 | Each hero has his own lines, for the start, for points, for dynamite at his feet and for winning, and never says one of another hero |
+
 ## The connection (`link.h`)
 
 Both devices play the whole fight. They only send each other their hands, and
@@ -84,7 +93,7 @@ guess the hands of the other one until those arrive. A wrong guess is played aga
 | P8 | Without a mouse everything works too: arrows aim and get the help of P7, Enter shoots. A shot can not press a button of the menu after the fight |
 | P6 | Sound never goes over its maximum, and stops when the game does |
 | P9 | The pictures that Blender made (the sky, the refinery behind the wall, the weapons, the heroes) are checked before they are used. When something in them is missing or damaged, the game paints its own as before, and never breaks |
-| P10 | Those pictures are at most 1500 kB in the game, the one of the yard at most 1000 kB. A frame has fewer triangles than without them: over the whole yard at most three quarters, and nowhere two hundred more |
+| P10 | Those pictures are at most 2100 kB in the game, the one of the yard at most 1000 kB. A frame has fewer triangles than without them: over the whole yard at most three quarters, and nowhere two hundred more |
 | P11 | The refinery behind the wall is closed: nowhere a fighter can stand, high or low, does he look under it or past an end of it. The gas burns on its chimneys |
 | P12 | Each weapon of Blender is as long as the painted one: it ends where its shots leave, and the left hand holds something. What moves (the pump, the barrels, the warhead) lies where it moves |
 | P13 | The heroes of Blender are as big as the painted ones, part for part: who aims at what he sees hits what the rules know |

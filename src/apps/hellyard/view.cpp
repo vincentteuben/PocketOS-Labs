@@ -10,7 +10,6 @@ namespace hellyard {
 namespace {
 constexpr float T = 1.f / 60, SMALL = .3f; // Your own weapon is drawn small and close, so that it never sticks into a wall.
 constexpr V3 GRIP{ .2f, 1.27f, .22f }; // Where a hero holds his weapon.
-constexpr V3 GLOWS[2]{ { .4f, .9f, 2.4f }, { 2.4f, 1.1f, .3f } };
 }
 
 void View::make( const Arena& arena, const void* pictures, size_t size ) {
@@ -119,7 +118,7 @@ void View::step( const Fight& fight, const Event* events, int count ) {
         case What::Hurt:
             b.flash = 1;
             if ( own ) hurt_ = std::max( hurt_, hold( .3f + float( e.much ) / 60 ) ), shake_ = std::max( shake_, hold( float( e.much ) / 130 ) );
-            else fire_.hit( at, GLOWS[e.who & 1] );
+            else fire_.hit( at, HERO_CARDS[heroes_[e.who & 1]].glow );
             break;
         case What::Out: {
             // His armour flies apart. Nothing more than that.
@@ -133,11 +132,11 @@ void View::step( const Fight& fight, const Event* events, int count ) {
                 loosen( part_of( e.who & 1, PARTS[k] ), place, push + V3{ ( dice() - .5f ) * 9, 3.5f + 5 * dice(), ( dice() - .5f ) * 9 }, 3 + dice(), 1, k < 3 );
             }
             loosen( weapon_of( f.weapon ), look( at + V3{ 0, 1.2f, 0 }, yaw ), push + V3{ ( dice() - .5f ) * 5, 5, ( dice() - .5f ) * 5 }, 3.5f, 1 );
-            for ( int k = 0; k < 4; ++k ) fire_.hit( at + V3{ 0, .5f + .3f * float( k ), 0 }, GLOWS[e.who & 1] );
-            fire_.light( at + V3{ 0, 1, 0 }, GLOWS[e.who & 1] * 1.5f, 7, 20 );
+            for ( int k = 0; k < 4; ++k ) fire_.hit( at + V3{ 0, .5f + .3f * float( k ), 0 }, HERO_CARDS[heroes_[e.who & 1]].glow );
+            fire_.light( at + V3{ 0, 1, 0 }, HERO_CARDS[heroes_[e.who & 1]].glow * 1.5f, 7, 20 );
             break;
         }
-        case What::Back: b = {}, b.at = at, b.shown = f.weapon, fire_.ring( at, GLOWS[e.who & 1] * .7f, 1.5f ); break;
+        case What::Back: b = {}, b.at = at, b.shown = f.weapon, fire_.ring( at, HERO_CARDS[heroes_[e.who & 1]].glow * .7f, 1.5f ); break;
         case What::Took: fire_.ring( at, { .7f, 1.4f, .6f }, 1 ); break;
         case What::Padded: fire_.ring( at, { .3f, 1.5f, 1.8f }, 1.8f ); break;
         case What::Landed:
@@ -186,9 +185,9 @@ void View::step( const Fight& fight, const Event* events, int count ) {
 }
 
 View::Thing View::part_of( int who, Pictures::HeroPart part ) const {
-    if ( pictures_.there() ) return { pictures_.heroes[size_t( who )], size_t( part ), true };
+    if ( pictures_.there() ) return { pictures_.heroes[heroes_[who]], size_t( part ), true };
     static constexpr Mesh Hero::*PARTS[Pictures::HERO_PARTS]{ &Hero::hips, &Hero::chest, &Hero::head, &Hero::upper_arm, &Hero::lower_arm, &Hero::hand, &Hero::upper_leg, &Hero::lower_leg, &Hero::boot };
-    return shapes_.hero[who].*PARTS[part];
+    return shapes_.hero[heroes_[who]].*PARTS[part];
 }
 
 View::Thing View::weapon_of( int kind ) const {

@@ -12,6 +12,7 @@
 #include "hellyard.h"
 #include "apps/app_support.h"
 #include "arena.h"
+#include "heroes.h"
 #include "rival.h"
 #include "sound.h"
 #include "view.h"
@@ -41,10 +42,8 @@ constexpr float FINGER_TURN = .00116f; // Radians for each unit of a drag, times
 constexpr float MOUSE_TURN = .00044f; // Radians for each pixel, times the chosen speed.
 constexpr float PAD_TURN = .052f, KEY_TURN = .034f; // Radians in a step.
 constexpr uint16_t WHITE = 0xffff, BLACK = 0, YELLOW = rgb( 0xffb52e ), RED = rgb( 0xff3b1f ), GREY = rgb( 0xb9b2b0 ), DARK = rgb( 0x120808 ), IRON = rgb( 0x2b2527 );
-constexpr const char* HEROES[2]{ "WRECKER", "HANGMAN" };
 constexpr const char* WEAPON_NAMES[WEAPONS]{ "HAILSTORM", "RATTLER", "ROCKETS", "BOLT" };
 constexpr const char* SKILL_NAMES[3]{ "EASY", "NORMAL", "BRUTAL" };
-constexpr uint16_t HERO_COLOURS[2]{ rgb( 0xff5a3c ), rgb( 0xffc24a ) };
 
 const Touch* touch = nullptr;
 Keyboard* keyboard = nullptr;
@@ -70,6 +69,9 @@ bool enter_shoots = false; // Pressed in the fight, not in the menu before it.
 bool by_enter = false; // Shot with it in this fight.
 float arrow_for = 0; // How long an arrow is down, in pictures.
 bool shows = true; // The computer plays against itself, behind a menu.
+int cast_of[2]{ Wrecker, Hangman }; // Who plays, but in a fight of two only you are known here.
+bool for_two = false; // The choices are made for a fight against a friend.
+Fight posed; // One hero who stands still to be looked at.
 bool asked = false; // For another fight.
 int chosen = 0;
 
@@ -98,10 +100,14 @@ bool upright() { return screen_h > screen_w; }
 
 const Fight& seen() { return two ? link.fight() : alone; }
 int my() { return two ? link.me() : 0; }
+int hero_at( int who ) { return !two ? cast_of[who & 1] : who == my() ? keeps.hero : link.other_hero() % HEROES; }
+const HeroCard& card( int who ) { return HERO_CARDS[hero_at( who )]; }
+bool twins() { return hero_at( 0 ) == hero_at( 1 ); } // Two people may choose the same one.
+std::string called( int who ) { return twins() && who == my() ? "YOU" : card( who ).name; }
 bool in_fight() { return now == Screen::Fight || ( two && now == Screen::Paused ); }
 
 
-// -- What is kept: 'K', 'H', version, sound, speed, skill, three times two bytes, sum.
+// -- What is kept: 'K', 'H', version, sound, speed, skill and hero, three times two bytes, sum.
 
 uint8_t sum_of( const uint8_t* bytes, size_t count ) {
     uint8_t sum = 7;
@@ -114,13 +120,13 @@ Kept read_kept( PocketOSAppContext& c ) {
     size_t size = 0;
     if ( !c.read_file( SAVE_FILE, b, sizeof( b ), size ) || size != SAVE_BYTES || b[0] != 'K' || b[1] != 'H' || b[2] != 1 || sum_of( b, size - 1 ) != b[size - 1] ) return {};
     Kept k;
-    k.sound = uint8_t( std::min<int>( b[3] & 3, 2 ) ), k.by_itself = !( b[3] & 4 ), k.speed = uint8_t( std::clamp<int>( b[4], 1, 9 ) ), k.skill = uint8_t( std::min<int>( b[5], 2 ) );
+    k.sound = uint8_t( std::min<int>( b[3] & 3, 2 ) ), k.by_itself = !( b[3] & 4 ), k.speed = uint8_t( std::clamp<int>( b[4], 1, 9 ) ), k.skill = uint8_t( std::min<int>( b[5] & 15, 2 ) ), k.hero = uint8_t( ( b[5] >> 4 ) % HEROES );
     for ( int i = 0; i < 3; ++i ) k.won[i] = uint16_t( b[6 + i * 2] | b[7 + i * 2] << 8 );
     return k;
 }
 
 void write_kept( PocketOSAppContext& c ) {
-    uint8_t b[SAVE_BYTES]{ 'K', 'H', 1, uint8_t( keeps.sound | ( keeps.by_itself ? 0 : 4 ) ), keeps.speed, keeps.skill };
+    uint8_t b[SAVE_BYTES]{ 'K', 'H', 1, uint8_t( keeps.sound | ( keeps.by_itself ? 0 : 4 ) ), keeps.speed, uint8_t( keeps.skill | keeps.hero << 4 ) };
     for ( int i = 0; i < 3; ++i ) b[6 + i * 2] = uint8_t( keeps.won[i] ), b[7 + i * 2] = uint8_t( keeps.won[i] >> 8 );
     b[SAVE_BYTES - 1] = sum_of( b, SAVE_BYTES - 1 );
     failed_to_save = !c.write_file( SAVE_FILE, b, sizeof( b ) );
@@ -145,7 +151,13 @@ void tell( const std::string& text, uint16_t colour, int steps = 110 ) { news = 
 
 void look_like( const Fighter& f ) { yaw = float( f.yaw ) * RADIANS, pitch = 0; }
 
+void cast() { view.cast( hero_at( 0 ), hero_at( 1 ) ), sound.cast( hero_at( 0 ), hero_at( 1 ) ); }
+
+// The computer is somebody else than you.
+void meet_other() { cast_of[0] = keeps.hero, cast_of[1] = ( keeps.hero + 1 + int( ( ++seeds * 2654435761u >> 16 ) % ( HEROES - 1 ) ) ) % HEROES; }
+
 void fresh_fight() {
+    cast();
     view.start( seen(), my() );
     sound.start( ++seeds * 7919u, my() );
     look_like( seen().fighters[size_t( my() )] );
@@ -158,6 +170,7 @@ void fresh_fight() {
 // Two computers fight behind the menus.
 void open_show() {
     two = false, shows = true;
+    meet_other(), cast();
     alone.start( refinery(), ++seeds );
     rival.start( refinery(), *ways, 1, SKILLS[1], seeds + 1 );
     other_rival.start( refinery(), *ways, 0, SKILLS[2], seeds + 2 );
@@ -176,6 +189,23 @@ void open_title() {
     show( Screen::Title );
 }
 
+// The one you may become, close by.
+void pose() {
+    static constexpr uint8_t HOLDS[HEROES]{ Hailstorm, Rattler, Bolt, Rocket };
+    posed.start( refinery(), 1 );
+    Fighter& f = posed.fighters[0];
+    f.weapon = HOLDS[keeps.hero], f.yaw = uint16_t( f.yaw + 32768 ), f.pitch = -500, f.safe = 0, f.ammo[Rocket] = 1;
+    posed.fighters[1].out = 1;
+    posed.fighters[1].at.y = -9000;
+    view.cast( keeps.hero, keeps.hero ), view.start( posed, 0 ), view.praise( 0 );
+}
+
+void choose_hero( int hero ) {
+    if ( hero != keeps.hero ) keeps.hero = uint8_t( hero ), pose(), sound.present( hero );
+}
+
+void open_heroes() { show( Screen::Hero ), chosen = keeps.hero, pose(), sound.present( keeps.hero ); }
+
 void begin_alone() {
     two = shows = false;
     alone.start( refinery(), ++seeds );
@@ -186,7 +216,7 @@ void begin_alone() {
 
 void begin_together( int number ) {
     two = true, shows = false;
-    link.open( refinery(), number, ( last_ms * 2654435761u ) ^ ( seeds << 20 ) );
+    link.open( refinery(), number, ( last_ms * 2654435761u ) ^ ( seeds << 20 ), keeps.hero );
     fresh_fight();
     show( Screen::Fight );
 }
@@ -195,10 +225,13 @@ void begin_together( int number ) {
 // -- Menus. Every screen is a list of buttons.
 
 struct Box { float x, y, w, h; };
-enum class Does : uint8_t { Computer, Together, Skill0, Skill1, Skill2, Back, Go, Quit, Again, Noise, Slower, Faster, Itself };
+enum class Does : uint8_t { Hero0, Hero1, Hero2, Hero3, Chosen, Computer, Together, Skill0, Skill1, Skill2, Back, Go, Quit, Again, Noise, Slower, Faster, Itself };
 struct Choice { Box box; std::string text; Does does; bool main; };
 
 const char* noise_name() { return keeps.sound == 0 ? "SOUND: ALL" : keeps.sound == 1 ? "SOUND: NO MUSIC" : "SOUND: OFF"; }
+
+// At the side of the hero, or under him.
+Box hero_list() { return upright() ? Box{ 40, high() - 430, wide() - 80, 410 } : Box{ 36, 108, std::min( 330.f, wide() * .38f ), 420 }; }
 
 std::vector<Choice> choices() {
     std::vector<Choice> list;
@@ -217,6 +250,12 @@ std::vector<Choice> choices() {
             return std::string( text );
         };
         column( top - 30, { { name( 0 ), Does::Skill0 }, { name( 1 ), Does::Skill1 }, { name( 2 ), Does::Skill2 }, { "BACK", Does::Back } } );
+        break;
+    }
+    case Screen::Hero: {
+        const Box b = hero_list();
+        const float each = b.h / float( HEROES + 2 );
+        for ( int i = 0; i < HEROES + 2; ++i ) list.push_back( { { b.x, b.y + each * float( i ), b.w, each - 10 }, i < HEROES ? HERO_CARDS[i].name : i == HEROES ? std::string( "TAKE " ) + HERO_CARDS[keeps.hero].him : "BACK", i < HEROES ? Does( i ) : i == HEROES ? Does::Chosen : Does::Back, !i } );
         break;
     }
     case Screen::Invite: column( high() - 84, { { "BACK", Does::Back } } ); break;
@@ -246,11 +285,23 @@ std::vector<Choice> choices() {
 void act( PocketOSAppContext& c, Does does ) {
     click();
     switch ( does ) {
-    case Does::Computer: show( Screen::Level ), chosen = keeps.skill; break;
-    case Does::Together:
-        show( Screen::Invite );
-        if ( outside && outside->can_link() ) outside->want_link( true );
+    case Does::Hero0: case Does::Hero1: case Does::Hero2: case Does::Hero3:
+        // Once to look at him, once more to take him.
+        if ( int( does ) != keeps.hero ) {
+            choose_hero( chosen = int( does ) );
+            break;
+        }
+        [[fallthrough]];
+    case Does::Chosen:
+        write_kept( c );
+        open_show();
+        if ( !for_two ) show( Screen::Level ), chosen = keeps.skill;
+        else {
+            show( Screen::Invite );
+            if ( outside && outside->can_link() ) outside->want_link( true );
+        }
         break;
+    case Does::Computer: case Does::Together: for_two = does == Does::Together, open_heroes(); break;
     case Does::Skill0: case Does::Skill1: case Does::Skill2:
         keeps.skill = uint8_t( int( does ) - int( Does::Skill0 ) );
         write_kept( c );
@@ -260,7 +311,11 @@ void act( PocketOSAppContext& c, Does does ) {
         if ( two && now == Screen::Paused && !sure ) sure = true;
         else open_title();
         break;
-    case Does::Back: open_title(); break;
+    case Does::Back:
+        if ( now == Screen::Hero ) open_show();
+        if ( now == Screen::Level || now == Screen::Invite ) stop_link(), open_heroes();
+        else open_title();
+        break;
     case Does::Go: show( Screen::Fight ), since = 999; break;
     case Does::Again: two ? void( asked = true ) : begin_alone(); break;
     case Does::Noise: keeps.sound = uint8_t( ( keeps.sound + 1 ) % 3 ), loudness(), write_kept( c ); break;
@@ -562,8 +617,8 @@ void notice( PocketOSAppContext& c, const Fight& f, const Event* events, int cou
         case What::Out:
             if ( e.who != mine ) hit_for = 26, hit_out = true, run_best = std::max( run_best, ++run_now );
             else run_now = 0, hurt_for = 0;
-            if ( e.kind == e.who ) tell( e.who == mine ? "YOU BLEW YOURSELF UP" : std::string( HEROES[e.who] ) + " BLEW HIMSELF UP", e.who == mine ? RED : YELLOW );
-            else tell( e.who == mine ? "YOU GOT WRECKED" : std::string( HEROES[e.who] ) + " GOT WRECKED", e.who == mine ? RED : YELLOW );
+            if ( e.kind == e.who ) tell( e.who == mine ? "YOU BLEW YOURSELF UP" : called( e.who ) + " BLEW " + card( e.who ).itself + " UP", e.who == mine ? RED : YELLOW );
+            else tell( e.who == mine ? "YOU GOT WRECKED" : called( e.who ) + " GOT WRECKED", e.who == mine ? RED : YELLOW );
             break;
         case What::Back:
             if ( e.who == mine ) look_like( f.fighters[size_t( mine )] ), weapon = Hailstorm, last_weapon = Hailstorm;
@@ -663,6 +718,11 @@ void step_fight( PocketOSAppContext& c, const Input& in, int steps ) {
 void step_show( int steps ) {
     for ( int i = 0; i < steps; ++i ) {
         ++since;
+        if ( now == Screen::Hero ) {
+            view.step( posed, nullptr, 0 ), sound.step_quiet();
+            view.fire().light( metres( posed.fighters[0].at ) + V3{ 0, 2.6f, 0 }, { .5f, .4f, .3f }, 6, 2 );
+            continue;
+        }
         const Hands both[2]{ other_rival.think( alone ), rival.think( alone ) };
         alone.step( refinery(), both );
         view.step( alone, alone.events.data(), alone.event_count );
@@ -688,6 +748,7 @@ void step_menu( PocketOSAppContext& c, const Input& in, int steps ) {
     const int count = int( list.size() );
     if ( in.menu || in.across ) chosen += in.menu ? in.menu : in.across, sure = false;
     chosen = std::clamp( chosen, 0, count - 1 );
+    if ( now == Screen::Hero && in.menu && chosen < HEROES ) choose_hero( chosen );
     if ( in.back ) act( c, now == Screen::Paused ? Does::Go : Does::Back );
     else if ( in.go ) act( c, list[size_t( chosen )].does );
     else if ( in.tap )
@@ -739,7 +800,13 @@ float best_side( const Fighter& f ) {
 
 void draw_scene( uint16_t* pixels, int w, int h ) {
     const uint16_t y = uint16_t( int32_t( std::lround( std::remainder( yaw, 6.2831853f ) / RADIANS ) ) );
-    if ( shows ) {
+    if ( now == Screen::Hero ) {
+        // At the free side of the picture.
+        const Fighter& f = posed.fighters[0];
+        const float turn = float( f.yaw ) * RADIANS + .12f + .3f * std::sin( float( since ) * .012f ), far = upright() ? 2.6f : 2.05f;
+        const V3 at = metres( f.at ) + V3{ 0, upright() ? .8f : 1.12f, 0 }, eye = at + V3{ std::sin( turn ) * far, .22f, std::cos( turn ) * far }, to = unit( at - eye );
+        view.draw_from( pixels, w, h, posed, look( eye, std::atan2( to.x, to.z ) - ( upright() ? 0.f : .27f ), std::asin( to.y ) ), .72f );
+    } else if ( shows ) {
         const V3 eye{ std::sin( orbit ) * 17, 8.5f, std::cos( orbit ) * 17 }, to = unit( V3{ 0, 2.6f, 0 } - eye );
         view.draw_from( pixels, w, h, alone, look( eye, std::atan2( to.x, to.z ), std::asin( to.y ) ), upright() ? .9f : .7f );
     } else if ( now == Screen::Won ) {
@@ -912,8 +979,8 @@ void draw_stand( PocketOSAppContext& c ) {
     char text[24];
     std::snprintf( text, sizeof( text ), "%d - %d", f.fighters[size_t( mine )].points, f.fighters[size_t( 1 - mine )].points );
     words( c, middle, y, 38, text, WHITE, 1 );
-    words( c, middle - 62, y + 9, 21, HEROES[mine], HERO_COLOURS[mine], 2 );
-    words( c, middle + 62, y + 9, 21, HEROES[1 - mine], HERO_COLOURS[1 - mine] );
+    words( c, middle - 62, y + 9, 21, called( mine ), rgb( card( mine ).colour ), 2 );
+    words( c, middle + 62, y + 9, 21, called( 1 - mine ), rgb( card( 1 - mine ).colour ) );
 }
 
 void draw_slots( PocketOSAppContext& c, const Fighter& f ) {
@@ -963,9 +1030,11 @@ void draw_hurt( PocketOSAppContext& c, float x, float y ) {
 
 // How to play, in the first ten seconds of a fight. Null when something else is told.
 const char* lesson() {
+    static std::string point;
+    point = std::string( "POINT AT " ) + card( 1 - my() ).him + ", THE GUN DOES THE REST";
     const Fight& f = seen();
     if ( f.winner >= 0 || news_for || ( two && link.state() == Link::State::Greeting ) ) return nullptr;
-    const char* const fingers_do[]{ "FIRST TO TEN WINS", "LEFT THUMB WALKS, RIGHT THUMB AIMS", keeps.by_itself ? "POINT AT HIM, THE GUN DOES THE REST" : "HOLD THE RED BUTTON TO SHOOT", "TAP A WEAPON TO USE IT" };
+    const char* const fingers_do[]{ "FIRST TO TEN WINS", "LEFT THUMB WALKS, RIGHT THUMB AIMS", keeps.by_itself ? point.c_str() : "HOLD THE RED BUTTON TO SHOOT", "TAP A WEAPON TO USE IT" };
     const char* const keys_do[]{ "FIRST TO TEN WINS", "W A S D TO WALK, MOUSE OR ARROWS TO AIM", "LEFT BUTTON OR ENTER TO SHOOT", "KEYS 1 TO 4 CHANGE YOUR WEAPON" };
     const uint32_t part = ( f.steps - began ) / LESSON_STEPS;
     return part >= std::size( keys_do ) ? nullptr : by_finger ? fingers_do[part] : keys_do[part];
@@ -1033,9 +1102,17 @@ void draw_words( PocketOSAppContext& c ) {
         logo( c, middle, upright() ? high() * .2f : 62, across );
         words( c, wide() - 12, high() - 24, 15, "Runs on FENIX by Vincent. Music and voices: AI", WHITE, 2 );
         break;
+    case Screen::Hero: {
+        const HeroCard& who = HERO_CARDS[keeps.hero];
+        const float x = upright() ? middle : ( hero_list().x + hero_list().w + wide() ) / 2, y = upright() ? hero_list().y - 96 : high() - 92;
+        words( c, upright() ? middle : 36, upright() ? 60 : 40, 44, "WHO ARE YOU?", YELLOW, upright() ? 1 : 0 );
+        words( c, x, y, 50, who.name, rgb( who.colour ), 1 );
+        words( c, x, y + 54, 21, who.his_story, WHITE, 1 );
+        break;
+    }
     case Screen::Level:
         words( c, middle, top - 150, 48, "HOW HARD DO YOU WANT IT?", YELLOW, 1 );
-        words( c, middle, top - 84, 24, "You are Wrecker. The computer is Hangman.", WHITE, 1 );
+        words( c, middle, top - 84, 24, std::string( "You are " ) + HERO_CARDS[cast_of[0]].name + ". The computer is " + HERO_CARDS[cast_of[1]].name + ".", WHITE, 1 );
         break;
     case Screen::Invite:
         words( c, middle, 40, 44, "FIGHT A FRIEND", YELLOW, 1 );
@@ -1050,12 +1127,12 @@ void draw_words( PocketOSAppContext& c ) {
     case Screen::Won: {
         const int winner = std::max<int>( 0, seen().winner );
         draw_stand( c );
-        words( c, middle, upright() ? 130 : 76, 58, std::string( HEROES[winner] ) + " WINS", HERO_COLOURS[winner], 1 );
+        words( c, middle, upright() ? 130 : 76, 58, twins() && winner == my() ? "YOU WIN" : called( winner ) + " WINS", rgb( card( winner ).colour ), 1 );
         char text[80];
         std::snprintf( text, sizeof( text ), "TIME %u:%02u    DAMAGE %d    BEST RUN %d", unsigned( ended / 60 ), unsigned( ended % 60 ), damage, run_best );
         const float y = upright() ? 210 : 146;
         words( c, middle, y, 24, text, WHITE, 1 );
-        if ( two && link.other_asks() && !asked ) words( c, middle, y + 36, 26, std::string( HEROES[1 - my()] ) + " WANTS ANOTHER FIGHT", YELLOW, 1 );
+        if ( two && link.other_asks() && !asked ) words( c, middle, y + 36, 26, called( 1 - my() ) + " WANTS ANOTHER FIGHT", YELLOW, 1 );
         if ( !two && failed_to_save ) words( c, middle, high() - 24, 16, "Could not save", RED, 1 );
         break;
     }
@@ -1157,7 +1234,7 @@ bool event( PocketOSAppContext&, const PocketOSEvent& e ) { return e.type == Poc
 
 
 PocketOSApp descriptor() {
-    return pocketos_app::make_descriptor( "HELLYARD", "Wrecker against Hangman", pocket_os_app_icon( "DOOM" ), init, update, leave, event,
+    return pocketos_app::make_descriptor( "HELLYARD", "Four heroes, one yard", pocket_os_app_icon( "DOOM" ), init, update, leave, event,
         nullptr, 0, nullptr, 0, RED, true, true, PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite );
 }
 
@@ -1180,6 +1257,7 @@ Screen screen() { return now; }
 const Fight& fight() { return seen(); }
 int me() { return my(); }
 bool together() { return two; }
+int hero_of( int who ) { return hero_at( who & 1 ); }
 uint16_t looks_yaw() { return uint16_t( int32_t( std::lround( std::remainder( yaw, 6.2831853f ) / RADIANS ) ) ); }
 int16_t looks_pitch() { return int16_t( std::lround( pitch / RADIANS ) ); }
 const Kept& kept() { return keeps; }

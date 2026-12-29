@@ -21,14 +21,16 @@ constexpr int HAND_DELAY = 2;  // Steps before your own hands work, to have fewe
 constexpr int MOST_GUESSED = 24; // Steps ahead of the other one; after that the fight waits.
 constexpr uint32_t LOST_STEPS = 300; // Five seconds without a packet.
 constexpr uint32_t GREETING_STEPS = 1200; // Twenty seconds without a first one.
-constexpr uint8_t VERSION = 1; // One higher when the rules or the arena change.
+constexpr uint8_t VERSION = 2; // One higher when the rules or an arena change.
 
 class Link {
 public:
     enum class State : uint8_t { Off, Greeting, Fighting, Lost, Differs, OtherVersion };
 
-    // Number 0 begins the fight and chooses the seed; number 1 hears it.
-    void open( const Arena& arena, int me, uint32_t seed );
+    using Fields = const Arena& (*)( int );
+    // Number 0 begins the fight and chooses the seed and the arena; number 1 hears both. `hero` and
+    // `field` are only passed on: the rules do not know heroes. Without `fields` there is one arena.
+    void open( const Arena& arena, int me, uint32_t seed, int hero = 0, int field = 0, Fields fields = nullptr );
     void close() { state_ = State::Off; }
 
     // Call this 60 times per second. False when the fight had to wait.
@@ -40,6 +42,9 @@ public:
     State state() const { return state_; }
     int me() const { return me_; }
     const Fight& fight() const { return now_; }
+    const Arena& arena() const { return *arena_; }
+    int field() const { return choice_ >> 4; } // Number 0 chose it.
+    int other_hero() const { return other_choice_ & 15; } // Known from the first packet on.
     bool other_asks() const { return theirs_ && ( hands_[1 - me_][( theirs_ - 1 ) % ( KEPT * 4 )].buttons & Again ); } // For another fight.
     // What happened for the first time in the last call of step().
     const std::vector<Event>& fresh() const { return fresh_; }
@@ -61,6 +66,8 @@ private:
     const Arena* arena_ = nullptr;
     State state_ = State::Off;
     int me_ = 0;
+    uint8_t choice_ = 0, other_choice_ = 0; // The hero, and 16 times the arena.
+    Fields fields_ = nullptr;
     uint32_t seed_ = 0, silence_ = 0, calls_ = 0;
     Fight now_;
     uint32_t next_ = 0; // The step that comes now.

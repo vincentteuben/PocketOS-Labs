@@ -11,6 +11,7 @@
 
 // Includes
 #include "canvas.h"
+#include "heroes.h"
 #include <vector>
 
 namespace hellyard {
@@ -56,7 +57,7 @@ struct Shapes {
     // In the hand: x right, y up, z where it shoots. The middle is the trigger hand.
     Mesh weapon[WEAPONS], pump, barrels, warhead;
     V3 muzzle[WEAPONS], left_hand[WEAPONS];
-    Hero hero[2];
+    Hero hero[HEROES];
     Mesh barrel, rocket, stick, shell, cartridge, chunk[3], pad;
     Mesh supply[6], ring;
     Mesh fixture, works; // Lamps, and the refinery behind the walls.

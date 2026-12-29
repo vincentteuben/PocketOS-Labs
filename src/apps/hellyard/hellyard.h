@@ -54,13 +54,14 @@ void pause();
 // Is this place part of the fight now? Then the finger does not work PocketOS itself.
 bool is_control( int x, int y );
 
-enum class Screen : uint8_t { Title, Level, Invite, Fight, Paused, Won, Alone, WrongSize };
+enum class Screen : uint8_t { Title, Level, Invite, Fight, Paused, Won, Alone, WrongSize, Hero };
 
 struct Kept { // On the device.
     bool by_itself = true; // For thumbs: the gun shoots when it would hit.
     uint8_t sound = 0; // Everything, no music, nothing.
     uint8_t speed = 5; // Of the mouse, 1 to 9.
     uint8_t skill = 1;
+    uint8_t hero = 0; // One of heroes.h.
     uint16_t won[3]{}; // Fights won from the computer.
 };
 
@@ -69,6 +70,7 @@ Screen screen();
 const Fight& fight();
 int me();
 bool together(); // Two people.
+int hero_of( int who ); // Of the two that fight.
 uint16_t looks_yaw();
 int16_t looks_pitch();
 const Kept& kept();

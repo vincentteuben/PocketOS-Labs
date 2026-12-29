@@ -81,7 +81,7 @@ def test(core, compiler, sanitize):
 
     jobs = [[program] for program in programs.values()]
     jobs += [[programs["app_test"], w, h] for w, h in SIZES]
-    jobs += [[programs["app_test"], start] for start in ("kept", "broken", "prepared")]
+    jobs += [[programs["app_test"], start] for start in ("kept", "broken", "prepared", "thumbs", "keys")]
     output, failed = "", False
     for job, code, text in run_all(jobs):
         print(text, end="", flush=True)

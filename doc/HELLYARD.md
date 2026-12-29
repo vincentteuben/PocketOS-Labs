@@ -1,6 +1,7 @@
 # HELLYARD
 
-A shooting game for two in an old refinery, drawn by FENIX. Wrecker fights Hangman:
+A shooting game for two in an old refinery, drawn by FENIX. Choose who you are, Wrecker,
+Hangman, Banshee or Anvil, and fight one of the others:
 two people on two devices, or one person against the computer. The first one with ten
 points wins. Team Dushi made it for PocketOS Labs.
 
@@ -52,6 +53,7 @@ The page is `build/hellyard/web/index.html`. It is one file and also works from 
 | `rules`, `arena` | The fight and the map, in whole numbers |
 | `link` | The same fight on two devices |
 | `rival` | The computer as a player: it gives hands, like everybody |
+| `heroes.h` | The names, colours and sayings of the four heroes |
 | `shapes`, `canvas` | Figures, weapons and paint, all made in code: what the game falls back on |
 | `pictures`, `pictures.bin` | Sky, refinery, weapons and heroes, made in Blender |
 | `painter`, `fire`, `view` | Light, smoke and the camera, drawn by FENIX |
@@ -63,7 +65,8 @@ The page is `build/hellyard/web/index.html`. It is one file and also works from 
 [tools/blender](../tools/blender/README.md) tells how these pictures are made.
 
 The music, the voices and the sound effects were made with AI (ElevenLabs).
-`tools/pack_hellyard_sounds.py` packs them.
+`tools/pack_hellyard_sounds.py` packs them, and `tools/pack_hellyard_voices.py` adds those of
+Banshee and Anvil.
 
 ## Not done
 

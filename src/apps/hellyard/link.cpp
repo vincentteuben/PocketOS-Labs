@@ -50,14 +50,15 @@ bool alike( const Event& a, const Event& b ) {
 } // namespace
 
 
-void Link::open( const Arena& arena, int me, uint32_t seed ) {
+void Link::open( const Arena& arena, int me, uint32_t seed, int hero, int field, Fields fields ) {
     *this = {};
-    arena_ = &arena;
+    arena_ = fields && !( me & 1 ) ? &fields( field ) : &arena;
+    choice_ = uint8_t( ( hero & 15 ) | ( field & 15 ) << 4 ), fields_ = fields;
     me_ = me & 1;
     seed_ = seed;
     state_ = State::Greeting;
     kept_.resize( KEPT );
-    if ( !me_ ) now_.start( arena, seed );
+    if ( !me_ ) now_.start( *arena_, seed );
     // The first hands do nothing.
     mine_ = theirs_ = HAND_DELAY;
 }
@@ -165,7 +166,7 @@ size_t Link::send( uint8_t* out, size_t capacity ) {
     out[37] = uint8_t( state_ );
     const uint32_t first = std::max<uint32_t>( heard_, HAND_DELAY );
     const int count = std::clamp( int( mine_ - first ), 0, std::min( MOST_HANDS, 60 ) );
-    out[38] = uint8_t( count ), out[39] = 0;
+    out[38] = uint8_t( count ), out[39] = choice_;
     for ( int i = 0; i < count; ++i ) pack( out + HEAD + size_t( i ) * HAND, hands_[me_][( first + uint32_t( i ) ) % RING] );
     size_t size = HEAD + size_t( count ) * HAND;
     // Where the hands begin is what the other one said that he has; send it along to be sure.
@@ -191,8 +192,13 @@ void Link::receive( const uint8_t* in, size_t size ) {
 
     if ( state_ == State::Greeting ) {
         // Number 0 waits until number 1 has the seed.
-        if ( me_ ) seed_ = get( in + 4 ), now_.start( *arena_, seed_ );
-        else if ( get( in + 4 ) != seed_ ) return;
+        if ( me_ ) {
+            seed_ = get( in + 4 );
+            choice_ = uint8_t( ( choice_ & 15 ) | ( in[39] & 0xf0 ) );
+            if ( fields_ ) arena_ = &fields_( field() );
+            now_.start( *arena_, seed_ );
+        } else if ( get( in + 4 ) != seed_ ) return;
+        other_choice_ = in[39];
         state_ = State::Fighting;
     } else if ( get( in + 4 ) != seed_ ) return;
     if ( in[37] == uint8_t( State::Differs ) ) {

@@ -9,6 +9,8 @@
 // Includes
 #include "../../src/apps/hellyard/arena.h"
 #include "../../src/apps/hellyard/hellyard.h"
+#include "../../src/apps/hellyard/heroes.h"
+#include "../../src/apps/hellyard/sound.h"
 #include "../../src/hellyard_host/host.h"
 #include "check.h"
 #include <algorithm>
@@ -20,6 +22,10 @@
 #include <vector>
 
 using namespace hellyard;
+namespace hellyard {
+extern const uint64_t SOUND_BANK[];
+extern const size_t SOUND_BANK_BYTES;
+}
 namespace host = hellyard_host;
 
 namespace {
@@ -78,11 +84,23 @@ void to_title() {
     }
     CHECK( screen() == Screen::Title );
 }
-void quiet_fight() { // Against "easy".
-    to_title();
+// Through the choices, with what was chosen before.
+void to_level() {
+    press( ENTER );
+    CHECK( screen() == Screen::Hero );
     press( ENTER );
     CHECK( screen() == Screen::Level );
-    while ( kept().skill ) press( 82 ), press( ENTER ), to_title(), press( ENTER ); // One row up each time.
+}
+void to_invite() {
+    press( DOWN ), press( ENTER );
+    CHECK( screen() == Screen::Hero );
+    press( ENTER );
+    CHECK( screen() == Screen::Invite && host::wants_link() );
+}
+void quiet_fight() { // Against "easy".
+    to_title();
+    to_level();
+    while ( kept().skill ) press( 82 ), press( ENTER ), to_title(), to_level(); // One row up each time.
     press( ENTER );
     CHECK( screen() == Screen::Fight );
 }
@@ -133,6 +151,8 @@ void test_gamepad() {
     enum { A = 1, X = 4, Y = 8, L1 = 256, R1 = 512, START = 1024 };
     const auto push = []( uint32_t b ) { host::pad( true, b, 0 ), pictures( 2 ), host::pad( true, 0, 0 ), pictures( 2 ); };
     push( 0 ), push( A );
+    CHECK( screen() == Screen::Hero );
+    push( A );
     CHECK( screen() == Screen::Level );
     push( A );
     CHECK( screen() == Screen::Fight );
@@ -163,6 +183,8 @@ void test_gamepad() {
 void test_fingers() {
     to_title();
     tap( wide() / 2, 262 + 29 );
+    CHECK( screen() == Screen::Hero );
+    tap( 200, 108 + 70 * 4 + 30 );
     CHECK( screen() == Screen::Level );
     tap( wide() / 2, 232 + 29 );
     CHECK( screen() == Screen::Fight );
@@ -215,10 +237,9 @@ void test_leaving() {
 // This test is the other player.
 void test_together() {
     to_title();
-    press( DOWN ), press( ENTER );
-    CHECK( screen() == Screen::Invite && host::wants_link() );
+    to_invite();
     Link other;
-    other.open( refinery(), 1, 0 );
+    other.open( refinery(), 1, 0, Hangman );
     host::linked( 0 );
     int32_t most = 0;
     const auto play = [&]( int count ) {
@@ -236,6 +257,7 @@ void test_together() {
     };
     play( 60 );
     CHECK( screen() == Screen::Fight && together() && me() == 0 );
+    CHECK( hero_of( 0 ) == kept().hero && hero_of( 1 ) == Hangman && other.other_hero() == kept().hero );
     CHECK( link_state() == Link::State::Fighting && other.state() == Link::State::Fighting );
 
     // The window goes away while a key is down: the fight goes on, and this player stands still.
@@ -260,7 +282,7 @@ void test_together() {
     CHECK( screen() == Screen::Title && !together() );
 
     // And when the other one goes, this player is told.
-    press( DOWN ), press( ENTER );
+    to_invite();
     Link second;
     second.open( refinery(), 1, 0 );
     other = second;
@@ -312,7 +334,7 @@ void test_thumbs() {
 // Nothing but keys: arrows to aim, Enter to shoot, with the eyes of a quarter of a second ago.
 void test_only_keys() {
     to_title();
-    press( ENTER ), press( ENTER );
+    to_level(), press( ENTER );
     CHECK( screen() == Screen::Fight );
     press( TWO ), pictures( 30 );
     const int full = mine().ammo[mine().weapon];
@@ -379,11 +401,77 @@ void test_sound() {
     pictures( 60 );
 }
 
+void test_choice() {
+    // The computer is never the one that you are, and both change with the choice.
+    std::set<int> others;
+    for ( int hero = 0; hero < HEROES; ++hero ) {
+        to_title();
+        press( ENTER );
+        CHECK( screen() == Screen::Hero );
+        while ( kept().hero > hero ) press( UP );
+        while ( kept().hero < hero ) press( DOWN );
+        press( ENTER );
+        CHECK( screen() == Screen::Level && kept().hero == hero );
+        press( ENTER );
+        CHECK( screen() == Screen::Fight && hero_of( 0 ) == hero && hero_of( 1 ) != hero && hero_of( 1 ) < HEROES );
+        others.insert( hero_of( 1 ) );
+    }
+    CHECK( others.size() >= 2 );
+    // A finger looks at somebody first, and takes him with a second tap.
+    to_title();
+    tap( wide() / 2, 262 + 29 );
+    CHECK( screen() == Screen::Hero && kept().hero == Anvil );
+    tap( 200, 108 + 70 * 2 + 30 );
+    CHECK( screen() == Screen::Hero && kept().hero == Banshee );
+    tap( 200, 108 + 70 * 2 + 30 );
+    CHECK( screen() == Screen::Level );
+    // One way back at a time.
+    press( ESCAPE );
+    CHECK( screen() == Screen::Hero );
+    press( ESCAPE );
+    CHECK( screen() == Screen::Title );
+}
+
+// What each of the four says, and nobody else.
+void test_voices() {
+    static constexpr std::pair<Cue, Cue> OWN[HEROES]{ { Cue::Wrecker0, Cue::Wrecker9 }, { Cue::Hangman0, Cue::Hangman6 }, { Cue::Banshee0, Cue::Banshee9 }, { Cue::Anvil0, Cue::Anvil9 } };
+    for ( int one = 0; one < HEROES; ++one )
+        for ( int two = 0; two < HEROES; ++two ) {
+            Sound sound;
+            CHECK( sound.open( reinterpret_cast<const uint8_t*>( SOUND_BANK ), SOUND_BANK_BYTES, 8000 ) );
+            sound.cast( one, two ), sound.start( uint32_t( one * 4 + two ), 0 );
+            Fight fight;
+            fight.start( refinery(), 1 );
+            int16_t pcm[400];
+            std::set<Cue> said[2];
+            const auto hear = [&]( const Event& e, int who ) {
+                sound.step( fight, &e, 1, 0 );
+                const Cue line = sound.talks();
+                if ( line != Cue::CUES ) {
+                    CHECK( line >= OWN[who ? two : one].first && line <= OWN[who ? two : one].second );
+                    said[who].insert( line );
+                }
+                for ( int i = 0; i < 260; ++i ) sound.step( fight, nullptr, 0, 0 ), sound.render( pcm, 200 ); // More than six seconds.
+                CHECK( sound.talks() == Cue::CUES );
+            };
+            Event e;
+            e.what = What::Started, hear( e, 0 );
+            CHECK( said[0].size() == 1 );
+            for ( int i = 0; i < 40; ++i ) e.what = What::Out, e.who = uint8_t( i & 1 ), e.kind = uint8_t( 1 - e.who ), hear( e, 1 - e.who );
+            for ( int who = 0; who < 2; ++who ) {
+                e.what = What::Won, e.who = uint8_t( who ), hear( e, who );
+                CHECK( said[who].size() >= 4 );
+            }
+            sound.present( two );
+            CHECK( sound.talks() >= OWN[two].first && sound.talks() <= OWN[two].second );
+        }
+}
+
 void test_size() {
     open();
     std::set<uint16_t> colours( host::pixels(), host::pixels() + width * height );
     CHECK( colours.size() > 200 );
-    press( ENTER ), press( ENTER );
+    to_level(), press( ENTER );
     CHECK( screen() == Screen::Fight );
     pictures( 40 );
     colours = { host::pixels(), host::pixels() + width * height };
@@ -419,34 +507,47 @@ int main( int count, char** given ) {
         while ( prepare() < 100 ) ++parts;
         CHECK( parts > 100 && !take_yard( 1693, 0 ) );
         open();
-        press( ENTER ), press( ENTER );
+        to_level(), press( ENTER );
         CHECK( screen() == Screen::Fight );
         pictures( 60 );
         pass( "before: a yard that was painted earlier" );
         return 0;
     }
+    // Whole fights take the longest: each in a program of its own, on a small screen.
+    if ( count == 2 && !std::strcmp( given[1], "thumbs" ) ) {
+        width = 480, height = 270;
+        open(), test_thumbs();
+        pass( "P7: a thumb that only points roughly wins from easy" );
+        return 0;
+    }
+    if ( count == 2 && !std::strcmp( given[1], "keys" ) ) {
+        width = 480, height = 270;
+        open(), quiet_fight(), test_only_keys();
+        pass( "P8: only keys can shoot, and win from easy" );
+        return 0;
+    }
     if ( count == 2 ) {
         const bool broken = !std::strcmp( given[1], "broken" );
-        uint8_t file[SAVE_BYTES]{ 'K', 'H', 1, 1, 7, 2, 5, 0, 0, 1, 9, 0 };
+        uint8_t file[SAVE_BYTES]{ 'K', 'H', 1, 1, 7, 2 | Anvil << 4, 5, 0, 0, 1, 9, 0 };
         uint8_t sum = 7;
         for ( size_t i = 0; i + 1 < SAVE_BYTES; ++i ) sum = uint8_t( sum * 31 + file[i] );
         file[SAVE_BYTES - 1] = uint8_t( sum + broken );
         CHECK( host::set_file( file, sizeof( file ) ) );
         open();
-        if ( broken ) CHECK( kept().speed == 5 && kept().won[0] == 0 && kept().skill == 1 );
-        else CHECK( kept().speed == 7 && kept().won[0] == 5 && kept().won[1] == 256 && kept().skill == 2 && kept().sound == 1 );
+        if ( broken ) CHECK( kept().speed == 5 && kept().won[0] == 0 && kept().skill == 1 && kept().hero == Wrecker );
+        else CHECK( kept().speed == 7 && kept().won[0] == 5 && kept().won[1] == 256 && kept().skill == 2 && kept().sound == 1 && kept().hero == Anvil );
         pass( broken ? "before: a damaged file" : "before: what was kept" );
         return 0;
     }
     open();
     test_keys_and_mouse(), test_gamepad(), test_fingers();
     pass( "P1: mouse and keys, a gamepad and fingers each do everything" );
+    test_choice();
+    pass( "H2: everybody can be chosen, and the computer is somebody else" );
+    test_voices();
+    pass( "H4: each hero says his own lines, and never those of another one" );
     test_leaving(), test_together();
     pass( "P2: alone it waits, together it goes on, and leaving is told" );
-    test_thumbs();
-    pass( "P7: a thumb that only points roughly wins from easy" );
-    test_only_keys();
-    pass( "P8: only keys can shoot, and win from easy" );
     test_sound();
     pass( "P6: never too loud, and silent after leaving" );
 }

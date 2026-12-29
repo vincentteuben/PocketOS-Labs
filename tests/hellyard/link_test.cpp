@@ -4,12 +4,14 @@
 
 // Includes
 #include "../../src/apps/hellyard/arena.h"
+#include "../../src/apps/hellyard/heroes.h"
 #include "../../src/apps/hellyard/link.h"
 #include "check.h"
 #include <algorithm>
 #include <map>
 #include <memory>
 #include <random>
+#include <set>
 #include <vector>
 
 using namespace hellyard;
@@ -216,6 +218,26 @@ int main() {
         CHECK( one.state() == Link::State::OtherVersion );
     }
     pass( "N6: a difference or another version is told to both" );
+
+    {
+        // The same dice and the same line, with other heroes: the same fight.
+        std::set<uint32_t> sums;
+        for ( int one = 0; one < HEROES; ++one )
+            for ( int two = 0; two < HEROES; ++two ) {
+                auto pair = std::make_unique<Pair>();
+                pair->link[0].open( refinery(), 0, 1234, one ), pair->link[1].open( refinery(), 1, 0, two );
+                for ( int i = 0; i < 400; ++i ) {
+                    pair->tick( { 8 } );
+                    for ( int who = 0; who < 2; ++who )
+                        if ( pair->link[who].fight().steps ) CHECK( pair->link[who].other_hero() == ( who ? one : two ) );
+                }
+                CHECK( pair->link[0].state() == Link::State::Fighting && pair->link[0].fight().steps > 300 );
+                sums.insert( pair->link[0].fight().sum() );
+            }
+        CHECK( sums.size() == 1 );
+    }
+    pass( "H1: the same hands give the same fight, whoever fights" );
+    pass( "H3: each knows who the other one is, from the first step on" );
 
     {
         auto pair = std::make_unique<Pair>();

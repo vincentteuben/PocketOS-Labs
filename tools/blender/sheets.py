@@ -7,7 +7,7 @@ def fill(a, there, soft):
     i = nd.distance_transform_edt(~there, return_distances=False, return_indices=True); b = a[i[0], i[1]]; g = np.stack([nd.gaussian_filter(b[..., k], soft) for k in range(3)], -1); d = np.clip((nd.distance_transform_edt(~there) - 3) / 6, 0, 1)[..., None]
     return b * (1 - d) + g * d
 def sheet(D, name, size, q=82):
-    hero = name in ("wrecker", "hangman"); q = 74 if hero else 77 if size > 800 else q
+    hero = name in ("wrecker", "hangman", "banshee", "anvil"); q = 74 if hero else 77 if size > 800 else q
     a = np.load(f"{D}/{name}.npy"); c = fill(paper(a[..., :3]) ** (1.16 if hero else 1), a[..., 3] > .5, 5)
     if size < a.shape[0]: c = cv2.resize(c, (size, size), interpolation=cv2.INTER_AREA)
     f = f"{D}/{name}.jpg"; Image.fromarray((np.clip(c, 0, 1) * 255 + .5).astype("uint8")).save(f, quality=q, subsampling=2, optimize=True); print(name, size, os.path.getsize(f) // 1000, "kB")

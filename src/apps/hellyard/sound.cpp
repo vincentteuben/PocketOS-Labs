@@ -17,6 +17,16 @@ constexpr size_t HEAD = 8, ENTRY = 12;
 
 uint32_t number( const uint8_t* p ) { return uint32_t( p[0] ) | uint32_t( p[1] ) << 8 | uint32_t( p[2] ) << 16 | uint32_t( p[3] ) << 24; }
 Cue later( Cue first, int by ) { return Cue( int( first ) + by ); }
+
+// Which line a hero has for what. One that is named twice is heard more often.
+struct Lines { Cue first; int start[2], point[6], dynamite, wins, chosen; float grunts; };
+constexpr Lines LINES[HEROES]{
+    { Cue::Wrecker0, { 0, 6 }, { 1, 2, 3, 4, 5, 8 }, 7, 9, 0, 1.04f },
+    { Cue::Hangman0, { 5, 5 }, { 0, 1, 2, 3, 5, 5 }, 4, 6, 5, .9f },
+    { Cue::Banshee0, { 0, 1 }, { 2, 3, 4, 5, 6, 3 }, 7, 8, 9, 1 },
+    { Cue::Anvil0, { 0, 1 }, { 2, 3, 4, 5, 6, 3 }, 7, 8, 9, .8f },
+};
+bool is_talk( Cue cue ) { return ( cue >= Cue::Wrecker0 && cue <= Cue::Hangman6 ) || ( cue >= Cue::Banshee0 && cue <= Cue::Anvil9 ); }
 }
 
 bool Sound::open( const uint8_t* bank, size_t size, int rate ) {
@@ -69,15 +79,29 @@ void Sound::play( Cue cue, float loud, float side, float speed, float dull ) {
     free->data = bank_ + k.offset, free->samples = k.samples, free->cue = cue, free->speed = speed * float( k.rate ) / rate_, free->dull = std::clamp( dull, 0.f, .95f );
     side = std::clamp( side, -1.f, 1.f );
     free->left = loud * std::sqrt( ( 1 - side * .8f ) * .5f ) * 1.414f, free->right = loud * std::sqrt( ( 1 + side * .8f ) * .5f ) * 1.414f;
-    free->loops = cue == Cue::Music, free->talks = cue >= Cue::Wrecker0 && cue <= Cue::Hangman6;
+    free->loops = cue == Cue::Music, free->talks = is_talk( cue );
     next( *free );
 }
 
-void Sound::say( int hero, int line ) {
+// `who` is one of the two that fight.
+void Sound::say( int who, int line ) {
     for ( const Voice& v : voices_ )
         if ( v.data && v.talks ) return; // One at a time.
-    last_line_[hero & 1] = line;
-    play( later( hero & 1 ? Cue::Hangman0 : Cue::Wrecker0, line ), 1.05f );
+    last_line_[who & 1] = line;
+    play( later( LINES[heroes_[who & 1]].first, line ), 1.05f );
+}
+
+Cue Sound::talks() const {
+    for ( const Voice& v : voices_ )
+        if ( v.data && v.talks ) return v.cue;
+    return Cue::CUES;
+}
+
+void Sound::present( int hero ) {
+    for ( Voice& v : voices_ )
+        if ( v.talks ) v.data = nullptr;
+    const Lines& lines = LINES[size_t( hero ) % HEROES];
+    play( later( lines.first, lines.chosen ), 1.05f );
 }
 
 void Sound::place( Cue cue, float loud, Spot at, float speed ) {
@@ -143,7 +167,7 @@ void Sound::step( const Fight& fight, const Event* events, int count, uint16_t y
             if ( e.kind ) place( Cue::Blast2, .9f, e.at, .85f );
             break;
         case What::Hurt:
-            if ( e.much > 14 || dice() < .25f ) place( later( Cue::Grunt0, int( dice() * 2.99f ) ), own ? .7f : 1.f, e.at, e.who ? .9f : 1.04f );
+            if ( e.much > 14 || dice() < .25f ) place( later( heroes_[e.who & 1] == Banshee ? Cue::Cry0 : Cue::Grunt0, int( dice() * 2.99f ) ), own ? .7f : 1.f, e.at, LINES[heroes_[e.who & 1]].grunts * ( .97f + .06f * dice() ) );
             break;
         case What::Took: place( Cue::Take, own ? .7f : .4f, e.at ); break;
         case What::Padded: place( Cue::Pad, 1, e.at ); break;
@@ -157,18 +181,18 @@ void Sound::step( const Fight& fight, const Event* events, int count, uint16_t y
         case What::Out:
             // Who made the point may say something; not every time.
             if ( talks_ && int( e.kind ) != int( e.who ) && ( quiet_for_ > 240 ) && dice() < .75f ) {
-                const int hero = e.who ^ 1;
-                static constexpr int LINES[2][6]{ { 1, 2, 3, 4, 5, 8 }, { 0, 1, 2, 3, 5, 5 } };
-                int line = LINES[hero][int( dice() * 5.99f )];
-                if ( line == last_line_[hero] ) line = LINES[hero][int( dice() * 5.99f )];
-                say( hero, line ), quiet_for_ = 0;
+                const int who = e.who ^ 1;
+                const int* const own_lines = LINES[heroes_[who & 1]].point;
+                int line = own_lines[int( dice() * 5.99f )];
+                if ( line == last_line_[who & 1] ) line = own_lines[int( dice() * 5.99f )];
+                say( who, line ), quiet_for_ = 0;
             }
             break;
         case What::Started:
             if ( !talks_ ) break;
-            say( me_, me_ ? 5 : dice() < .5f ? 0 : 6 ), quiet_for_ = 0; break;
+            say( me_, LINES[heroes_[me_ & 1]].start[dice() < .5f] ), quiet_for_ = 0; break;
         case What::Won:
-            if ( talks_ ) say( e.who & 1, e.who & 1 ? 6 : 9 ); break;
+            if ( talks_ ) say( e.who, LINES[heroes_[e.who & 1]].wins ); break;
         default: break;
         }
     }
@@ -176,7 +200,7 @@ void Sound::step( const Fight& fight, const Event* events, int count, uint16_t y
     for ( const Flying& f : fight.flying )
         if ( talks_ && f.kind == Flies::Stick && f.left == 40 && quiet_for_ > 420 && mine.out <= 0 ) {
             const float x = float( f.at.x - mine.at.x ) * .001f, z = float( f.at.z - mine.at.z ) * .001f;
-            if ( x * x + z * z < 12 ) say( me_, me_ ? 4 : 7 ), quiet_for_ = 0;
+            if ( x * x + z * z < 12 ) say( me_, LINES[heroes_[me_ & 1]].dynamite ), quiet_for_ = 0;
         }
 }
 

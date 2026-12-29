@@ -11,7 +11,7 @@ import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS = ("hailstorm", "rattler", "rocket", "bolt", "wrecker", "hangman")
+MODELS = ("hailstorm", "rattler", "rocket", "bolt", "wrecker", "hangman", "banshee", "anvil")
 
 
 def skin(shape):
