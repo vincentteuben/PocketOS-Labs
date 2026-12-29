@@ -177,7 +177,12 @@ int main() {
 
     tile( "GRAVITOM" );
     tap( 1145, 680 ); ticks( 1000 );
-    check( gravitom::mode() == 1 && gravitom::camera() > .99f, "GRAVITOM native AIM camera" );
+    check( gravitom::mode() == 1 && gravitom::camera() > .99f && gravitom::aim_phase() == 1,
+           "GRAVITOM native impact selection camera" );
+    tap( 640, 186 );
+    check( gravitom::selected_target() == 0, "GRAVITOM head impact selected" );
+    tap( 1145, 680 ); ticks( 500 );
+    check( gravitom::aim_phase() == 2, "GRAVITOM native angle and force stage" );
     home();
 
     tile( "CASIBARI" );
@@ -200,7 +205,8 @@ int main() {
     check( pocketos::koper::situation() == schematic, "RIZZISTA open schematic survives switches" );
     home();
     tile( "GRAVITOM" );
-    check( gravitom::mode() == 1, "GRAVITOM AIM state retained" );
+    check( gravitom::mode() == 1 && gravitom::aim_phase() == 2 && gravitom::selected_target() == 0,
+           "GRAVITOM selected impact and AIM stage retained" );
     home();
     tile( "CASIBARI" );
     check( casibari::view() == casibari::View::Play && casibari::level() == field, "CASIBARI field retained" );
