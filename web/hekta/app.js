@@ -49,7 +49,26 @@
         const r = canvas.getBoundingClientRect();
         return [Math.round((e.clientX-r.left)*W/r.width),Math.round((e.clientY-r.top)*H/r.height)];
     }
+    const contacts=new Map();
+    let pinching=false;
+    function distance(){
+        const [a,b]=contacts.values();
+        return Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]));
+    }
     canvas.addEventListener("pointerdown",e=>{
+        if(e.button===0 && engine._hekta_falcon() && point(e)[1]>=62 && contacts.size<2){
+            contacts.set(e.pointerId,point(e));
+            if(contacts.size===2 || pinching){
+                e.preventDefault();
+                canvas.setPointerCapture(e.pointerId);
+                if(pointer!==null){
+                    engine._hekta_touch(...contacts.get(pointer),0);
+                    pointer=null;
+                }
+                pinching=true;
+                return;
+            }
+        }
         if(pointer!==null || e.button!==0) return;
         e.preventDefault();
         pointer=e.pointerId;
@@ -59,15 +78,30 @@
         engine._hekta_touch(...point(e),1);
     });
     canvas.addEventListener("pointermove",e=>{
+        if(contacts.has(e.pointerId)){
+            const before=contacts.size===2?distance():0;
+            contacts.set(e.pointerId,point(e));
+            if(before)engine._hekta_zoom(distance()/before);
+            if(pinching)return;
+        }
         if(pointer===e.pointerId) engine._hekta_touch(...point(e),1);
     });
     function release(e) {
+        contacts.delete(e.pointerId);
+        if(!contacts.size)pinching=false;
         if(pointer!==e.pointerId) return;
         engine._hekta_touch(...point(e),0);
         pointer=null;
     }
     canvas.addEventListener("pointerup",release);
     canvas.addEventListener("pointercancel",release);
+    canvas.addEventListener("lostpointercapture",release);
+    canvas.addEventListener("wheel",e=>{
+        if(engine._hekta_falcon()){
+            e.preventDefault();
+            engine._hekta_zoom(Math.exp(-e.deltaY*.0015));
+        }
+    },{passive:false});
     canvas.addEventListener("keydown",e=>{
         if(!engine._hekta_editing()) return;
         const codes={Backspace:256,Enter:257,Escape:258,ArrowLeft:259,ArrowRight:260};
@@ -115,6 +149,7 @@
         if(engine._hekta_take_save()) say("Tap Save file above to download your .hekta project.");
         const counter=engine._hekta_frames();
         if(counter!==lastFrame){
+            $("save").disabled=$("open").disabled=!!engine._hekta_falcon();
             const data=engine.HEAPU16.subarray(engine._hekta_pixels()>>>1,(engine._hekta_pixels()>>>1)+W*H);
             for(let i=0,j=0;i<data.length;i++,j+=4){
                 const p=data[i],r=p>>>11,g=(p>>>5)&63,b=p&31;

@@ -34,6 +34,9 @@ def build(core, target):
                  core/"graphics/kehmra/src/kehmra.cpp"]
         run(compiler,*flags,"-Wall","-Wextra","-Werror",*sources,"-o",BUILD/"fast")
         run(BUILD/"fast")
+        run(compiler,*flags,"-Wall","-Wextra","-Werror",ROOT/"tests/hekta/falcon.cpp",
+            core/"graphics/fenix/fenix3d.cpp","-o",BUILD/"falcon-fast")
+        run(BUILD/"falcon-fast")
         return
 
     sources=sorted(p for d in CORE_DIRS for p in (core/d).rglob("*.cpp"))

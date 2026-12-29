@@ -1,5 +1,6 @@
 // HEKTA Studio - PocketGUI multi-feature CAD workspace.
 #include "studio.h"
+#include "falcon.h"
 #include "examples.h"
 #include "studio_render.h"
 #include "graphics/rgb565_display.h"
@@ -20,6 +21,9 @@ constexpr int LEFT=212, RIGHT=270, TOP=126, FOOT=76, PAGE=10;
 enum Tool { SelectTool, PointTool, LineTool, GuideTool, TriangleTool, SquareTool, RectTool, CircleTool, LoopTool };
 struct Box {int x,y,w,h;bool has(int px,int py)const{return px>=x&&px<x+w&&py>=y&&py<y+h;}};
 Doc doc;
+falcon::Viewer viewer;
+bool inspecting=false;
+Box fit_ship(int w){return {w-314,8,142,46};}
 
 View view;
 bool enabled=true, solid=false, dirty=false, reload=true, open_file=false, save_file=false;
@@ -91,7 +95,7 @@ void load_example(int i){
     if(i<0||i>=examples::COUNT)return;
     const auto& e=examples::catalog[i];auto next=e.make();
     if(!valid(next)||next.bodies.empty()){status="Invalid example.";return;}
-    remember();doc=std::move(next);gallery=false;title=e.name;
+    viewer={};remember();doc=std::move(next);gallery=false;title=e.name;
     switch_mode(true);choose_body(i==0?14:0);fit();yaw=e.yaw;pitch=e.pitch;
     changed("Example loaded. Edit the source sketches, bodies and materials.");
 }
@@ -203,10 +207,16 @@ bool gallery_frame(const Frame& f,uint16_t* pixels){
         auto* out=pixels+(b.y+6)*f.w+b.x+6;
         for(int y=0;y<h;++y)std::copy_n(t.pixels.data()+size_t(y)*w,w,out+size_t(y)*f.w);
     }
+    auto ship=example_box(examples::COUNT,f.w,f.h);
+    if(!viewer.draw(pixels+(ship.y+6)*f.w+ship.x+6,ship.w-12,ship.h-52,f.w))return false;
     thumb_colors=f.colors;thumb_dark=dark;return true;
 }
 bool frame(void* data,uint16_t* pixels){
     auto f=*static_cast<Frame*>(data);auto b=f.box;
+    if(inspecting){
+        std::fill_n(pixels,size_t(f.w)*62,f.colors[Background]);
+        return viewer.draw(pixels+62*f.w,f.w,f.h-62,f.w);
+    }
     if(gallery)return gallery_frame(f,pixels);
     std::fill_n(pixels,size_t(f.w)*f.h,uint16_t(dark?0x18e6:0xe73c));auto* out=pixels+b.y*f.w+b.x;
     if(solid){if(reload){if(!view.rebuild(doc))return false;reload=false;}return view.draw(out,b.w,b.h,f.w,dark,yaw,pitch,zoom,f.colors);}
@@ -264,6 +274,14 @@ void draw_ui(PocketOSAppContext& c){
     Frame f{b,int(c.width()),int(c.height()),palette(c)};
     if(!c.draw_rgb565_frame(c.width(),c.height(),frame,&f,true))return;
     auto panel=c.theme_color(Color::Surface),line=c.theme_color(Color::TextMuted);
+    if(inspecting){
+        c.fill_rect(0,0,c.width(),62,0,panel);
+        label(c,16,15,"Falcon",30);
+        label(c,165,21,"Drag to orbit  /  Pinch to zoom",18,true);
+        button(c,fit_ship(c.width()),"Fit");
+        button(c,gallery_close(c.width()),"Examples");
+        return;
+    }
     if(gallery){
         c.fill_rect(0,0,c.width(),62,0,panel);
         label(c,16,15,"HEKTA / Examples",30);button(c,gallery_close(c.width()),"Back");
@@ -273,7 +291,11 @@ void draw_ui(PocketOSAppContext& c){
             label(c,g.x+12,g.y+g.h-44,examples::catalog[i].name,22);
             label(c,g.x+12,g.y+g.h-20,examples::catalog[i].description,15,true);
         }
-        label(c,18,c.height()-22,"Choose an example. Undo restores your previous drawing.",16,true);
+        auto g=example_box(examples::COUNT,c.width(),c.height());
+        c.fill_rect(g.x,g.y+g.h-46,g.w,46,3,panel);
+        label(c,g.x+12,g.y+g.h-44,"Falcon",22);
+        label(c,g.x+12,g.y+g.h-20,"FENIX  /  3D viewer",15,true);
+        label(c,18,c.height()-22,"Undo restores your drawing. Falcon opens in a separate viewer.",16,true);
         return;
     }
     c.fill_rect(0,0,c.width(),TOP,0,panel);c.fill_rect(0,TOP,LEFT,b.h,0,panel);
@@ -345,7 +367,10 @@ int pick_sketch(P p){
 void tap(PocketOSAppContext& c,int x,int y){
     auto b=viewport(c);
     if(gallery){
-        if(gallery_close(c.width()).has(x,y)){gallery=false;return;}
+        if(gallery_close(c.width()).has(x,y)){gallery=false;viewer={};return;}
+        if(example_box(examples::COUNT,c.width(),c.height()).has(x,y)){
+            gallery=false;inspecting=true;viewer.camera={};return;
+        }
         for(int i=0;i<examples::COUNT;++i)if(example_box(i,c.width(),c.height()).has(x,y)){load_example(i);return;}
         return;
     }
@@ -397,12 +422,14 @@ void tap(PocketOSAppContext& c,int x,int y){
 }
 } // namespace
 
+bool viewing_falcon(){return inspecting;}
+void falcon_zoom(float ratio){if(inspecting)viewer.camera.change(0,0,ratio);}
 bool active(){return enabled;}
-void activate(bool v){enabled=v;if(!v)gallery=false;}
+void activate(bool v){enabled=v;if(!v){gallery=inspecting=false;viewer={};}}
 const Doc& document(){return doc;}
 bool import_document(const std::string& data){
     Doc next;if(!cad::load(data,next))return false;
-    remember();doc=std::move(next);enabled=true;gallery=false;title="Imported project";dirty=false;reload=true;
+    remember();doc=std::move(next);enabled=true;gallery=inspecting=false;viewer={};title="Imported project";dirty=false;reload=true;
     choose_sketch(doc.sketches.empty()?-1:0);choose_body(doc.bodies.empty()?-1:0);switch_mode(!doc.bodies.empty());fit();status="Project loaded.";return true;
 }
 std::string export_document(){return cad::save(doc);}
@@ -416,6 +443,13 @@ int texture_size(){return view.texture_size();}
 void update(PocketOSAppContext& c){if(!c.hidden())draw_ui(c);}
 bool event(PocketOSAppContext& c,const PocketOSEvent& e){
     auto b=viewport(c);
+    if(inspecting){
+        if(e.type==PocketOSEventType::Tap){
+            if(gallery_close(c.width()).has(e.x,e.y)){inspecting=false;gallery=true;viewer.camera={};}
+            else if(fit_ship(c.width()).has(e.x,e.y))viewer.camera={};
+        }else if(e.type==PocketOSEventType::Drag)viewer.camera.change(e.dx,e.dy,1);
+        c.invalidate();return true;
+    }
     if(gallery){if(e.type==PocketOSEventType::Tap){tap(c,e.x,e.y);c.invalidate();}return true;}
     switch(e.type){
     case PocketOSEventType::TextSubmit:apply_edit(c);break;

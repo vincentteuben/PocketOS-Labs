@@ -9,6 +9,8 @@
 #include <emscripten.h>
 
 extern "C" {
+EMSCRIPTEN_KEEPALIVE int hekta_falcon(){return hekta::studio::viewing_falcon();}
+EMSCRIPTEN_KEEPALIVE void hekta_zoom(float ratio){hekta::studio::falcon_zoom(ratio);hekta_host::refresh();}
 EMSCRIPTEN_KEEPALIVE int hekta_start() { return hekta_host::start(); }
 EMSCRIPTEN_KEEPALIVE void hekta_step( unsigned ms ) { hekta_host::step(ms); }
 EMSCRIPTEN_KEEPALIVE void hekta_touch( int x,int y,int down ) { hekta_host::touch(x,y,down!=0); }
