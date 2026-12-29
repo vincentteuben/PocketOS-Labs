@@ -1,0 +1,98 @@
+name: Labs Android native APK
+on:
+  workflow_dispatch:
+  push:
+    branches: ['sprint/android-native', main]
+    paths:
+      - 'android/**'
+      - 'tests/android-native/**'
+      - '.github/workflows/android-native-labs.yml'
+      - 'src/allinone/**'
+      - 'src/apps/**'
+      - 'tools/build_allinone.py'
+      - 'tools/build_koper.py'
+      - 'tools/build_hellyard.py'
+      - 'tools/riddim_bank.cjs'
+      - 'examples/koper/**'
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'tests/android-native/**'
+      - '.github/workflows/android-native-labs.yml'
+      - 'src/allinone/**'
+      - 'src/apps/**'
+      - 'tools/build_allinone.py'
+      - 'tools/build_koper.py'
+      - 'tools/build_hellyard.py'
+      - 'tools/riddim_bank.cjs'
+      - 'examples/koper/**'
+permissions:
+  contents: read
+concurrency:
+  group: labs-native-android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Android device FAST
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror tests/android-native/fast.cpp -o /tmp/android-fast
+          /tmp/android-fast
+      - name: Existing ALL IN ONE native FAST
+        run: python3 tools/build_allinone.py test
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: ''
+      - name: Pinned SDK / NDK
+        run: sdkmanager --sdk_root="$ANDROID_HOME" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - name: Prepare exact Core source manifest
+        run: python3 android/prepare.py
+      - name: Build ARM64 and x86_64 APK
+        working-directory: android
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify native libraries and APK signature
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -Z1 "$APK" | grep -Fx lib/arm64-v8a/libpocketos_labs.so
+          unzip -Z1 "$APK" | grep -Fx lib/x86_64/libpocketos_labs.so
+          if unzip -Z1 "$APK" | grep -Ei '\.(wasm|js|html|wad|wl1|ogg|mp3)$'; then
+            echo "Unexpected web/game payload"; exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p dist-android
+          cp "$APK" dist-android/PocketOS-Labs-Native-candidate.apk
+          (cd dist-android && sha256sum PocketOS-Labs-Native-candidate.apk > SHA256SUMS)
+      - name: Emulator first light
+        run: |
+          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'system-images;android-34;google_apis;x86_64'
+          echo no | avdmanager create avd --force --name labs-native --package 'system-images;android-34;google_apis;x86_64'
+          if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+          emulator -avd labs-native -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/labs-emulator.log 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+          adb install dist-android/PocketOS-Labs-Native-candidate.apk
+          adb logcat -c
+          adb shell am start -n org.pocketos.labs.nativeapp/.MainActivity
+          timeout 75 bash -c 'until adb logcat -d -s PocketOSLabsNative | grep -F "SILK READY: LAUNCHER apps=12 boot=1"; do sleep 2; done'
+          adb shell pidof org.pocketos.labs.nativeapp
+          adb exec-out screencap -p > dist-android/first-light.png
+          adb logcat -d -s PocketOSLabsNative > dist-android/first-light.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PocketOS-Labs-Native-candidate
+          path: dist-android/
+          if-no-files-found: error
