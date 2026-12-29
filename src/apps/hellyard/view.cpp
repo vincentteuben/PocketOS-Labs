@@ -66,7 +66,7 @@ void View::loosen( const Thing& thing, const Frame& at, V3 speed, float lasts, f
 void View::blast( V3 at, int size ) {
     const float s = size ? 1.25f : 1.f;
     fire_.blast( at, s, {} );
-    canvas_.scorch( at, 2.3f * s, uint32_t( at.x * 71 + at.z * 13 ) );
+    canvas_.scorch( at, 2.3f * s, uint32_t( int32_t( at.x * 71 + at.z * 13 ) ) );
     for ( int i = 0; i < ( size ? 14 : 8 ); ++i ) {
         const V3 way = unit( V3{ dice() - .5f, .25f + dice() * .8f, dice() - .5f } );
         loosen( shapes_.chunk[size ? ( i % 3 == 1 ? 2 : 0 ) : 1 + i % 2], look( at + way * .3f, dice() * 6 ), way * ( 5 + 9 * dice() ), 2.6f + 2 * dice(), .5f + .8f * dice(), i < 4 );

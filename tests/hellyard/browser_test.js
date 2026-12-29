@@ -76,9 +76,12 @@ async function main() {
         await page.mouse.down();
         await page.mouse.up();
         const yaw = await ask(page, "yaw");
+        await page.evaluate(() => { window.moved = []; addEventListener("pointermove", event => moved.push(event.movementX), true); });
         await page.mouse.move(760, 400, { steps: 6 });
         await page.waitForTimeout(150);
-        check(turned(yaw, await ask(page, "yaw")) > 1000, "the mouse aims");
+        const aimed = turned(yaw, await ask(page, "yaw"));
+        if (aimed <= 1000) console.log("     It turned " + aimed + ": " + JSON.stringify(await page.evaluate(() => ({ moved, locked: !!document.pointerLockElement, screen: hellyard.engine._hellyard_screen() }))));
+        check(aimed > 1000, "the mouse aims");
         await press(page, "Digit2");
         await page.waitForTimeout(400);
         const full = await ask(page, "fighter", 0, BULLETS);
