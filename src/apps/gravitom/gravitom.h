@@ -12,6 +12,8 @@ float result_camera();
 float camera_focus_error();
 float overview_yaw();
 float overview_tilt();
+int aim_phase();
+int selected_target();
 float direction_yaw();
 float direction_pitch();
 int launch_force();

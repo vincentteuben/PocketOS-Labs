@@ -23,9 +23,19 @@ inline V unit(V a) { return a*(1.f/std::max(.00001f,length(a))); }
 constexpr int STEPS=12;
 constexpr float RISE=.30f, RUN=.55f, TOP=STEPS*RISE, HALF_WIDTH=1.65f;
 constexpr float DT=1.f/120;
+constexpr float SPIN_GAIN=3.f, MAX_SPIN=35.f;
+constexpr float LAUNCH_BASE=2.1f, LAUNCH_POWER=3.3f;
+constexpr float TANGENT_KEEP=.99f, RESTITUTION=.72f;
 constexpr float BREAK_DAMAGE=28;
 constexpr int GROUND_SCORE_CAP=120;
 enum Part { Pelvis, Chest, Head, LShoulder,RShoulder,LElbow,RElbow,LHand,RHand,LKnee,RKnee,LFoot,RFoot, Count };
+// The six body regions, with independent left/right limb targets.
+enum Target { TargetHead, TargetNeck, TargetTorso, TargetLArm, TargetRArm,
+              TargetLLeg, TargetRLeg, TargetLFoot, TargetRFoot, TargetCount };
+inline const char* target_name(Target t){
+    const char* names[]={"HEAD","NECK","TORSO","LEFT ARM","RIGHT ARM","LEFT LEG","RIGHT LEG","LEFT FOOT","RIGHT FOOT"};
+    return names[int(t)];
+}
 struct Node { V p, old; float radius; float cooldown=0, damage=0, stair_damage=0; uint16_t stair_mask=0; };
 struct Link { int a,b; float distance; bool visible; float radius; };
 struct Impact { V p; float force=0; int part=-1; bool stair=false, fracture=false; };
@@ -38,6 +48,9 @@ public:
     int stair_hits=0, stair_steps=0, stair_breaks=0, stair_score=0, ground_score=0;
     uint16_t stair_mask=0;
     bool running=false, finished=false;
+    int flips=0;
+    float tumble=0, previous_axis=0, fold=0;
+    Target launched_target=TargetTorso;
     Impact impact{};
 
     void reset() {
@@ -55,18 +68,42 @@ public:
         }
         score=hits=damaged=ticks=stair_hits=stair_steps=stair_breaks=stair_score=ground_score=0;
         stair_mask=0; running=finished=false; impact={};
+        flips=0;tumble=previous_axis=fold=0;launched_target=TargetTorso;
     }
 
     static V direction(float yaw,float pitch) {
         return {std::sin(yaw)*std::cos(pitch),std::sin(pitch),std::cos(yaw)*std::cos(pitch)};
     }
-    void launch(float yaw,float pitch,float force) {
-        if(running||finished)return;
-        V v=direction(yaw,pitch)*(2.2f+force*5.6f);
-        for(int i=0;i<Count;++i) {
-            const float scale=i==Chest?1.5f:i==Head?1.25f:.60f;
-            nodes[i].old=nodes[i].p-v*(DT*scale);
+    V target_point(Target target) const {
+        switch(target){
+            case TargetHead:return nodes[Head].p;
+            case TargetNeck:return (nodes[Chest].p+nodes[Head].p)*.5f;
+            case TargetTorso:return nodes[Chest].p*.62f+nodes[Pelvis].p*.38f;
+            case TargetLArm:return (nodes[LShoulder].p+nodes[LElbow].p)*.5f;
+            case TargetRArm:return (nodes[RShoulder].p+nodes[RElbow].p)*.5f;
+            case TargetLLeg:return nodes[LKnee].p;
+            case TargetRLeg:return nodes[RKnee].p;
+            case TargetLFoot:return nodes[LFoot].p;
+            case TargetRFoot:return nodes[RFoot].p;
+            default:return nodes[Chest].p;
         }
+    }
+    void launch(float yaw,float pitch,float force,Target target=TargetTorso) {
+        if(running||finished)return;
+        launched_target=target;
+        V v=direction(yaw,pitch)*(LAUNCH_BASE+force*LAUNCH_POWER);
+        V center{};
+        for(const auto& n:nodes)center+=n.p*(1.f/Count);
+        // Equal-mass inertia around the initial body centre. Moving the
+        // impact point changes the angular impulse, not the score directly.
+        V inertia{};
+        for(const auto& n:nodes){V r=n.p-center;inertia+=V{r.y*r.y+r.z*r.z,r.x*r.x+r.z*r.z,r.x*r.x+r.y*r.y}*(1.f/Count);}
+        V torque=cross(target_point(target)-center,v);
+        V spin{torque.x/std::max(.08f,inertia.x),torque.y/std::max(.08f,inertia.y),torque.z/std::max(.08f,inertia.z)};
+        spin=spin*SPIN_GAIN;
+        float speed=length(spin);if(speed>MAX_SPIN)spin=spin*(MAX_SPIN/speed);
+        fold=std::clamp((length(spin)-5.f)/14.f,0.f,.85f);
+        for(auto& n:nodes)n.old=n.p-(v+cross(spin,n.p-center))*DT;
         running=true;
     }
     static float floor_at(float x,float z) {
@@ -115,7 +152,7 @@ public:
         ++ticks;
         for(auto& n:nodes) {
             n.cooldown=std::max(0.f,n.cooldown-DT);
-            V velocity=(n.p-n.old)*.997f;
+            V velocity=(n.p-n.old)*.9994f;
             n.old=n.p;
             n.p+=velocity+V{0,-9.81f*DT*DT,0};
         }
@@ -127,8 +164,12 @@ public:
                 V d=b.p-a.p; float dist=length(d);
                 if(dist<.00001f)continue;
                 // The long limb braces are upper limits, not fixed joints.
-                if(k>=17 && dist<l.distance)continue;
-                V q=d*((dist-l.distance)/dist*(k>=17?.20f:.48f));
+                // Soft hip/knee fold under rapid rotation. Shorter upper
+                // limits let the limbs tuck into a roll without shrinking
+                // any visible rigid bone. The bias relaxes as the robot stops.
+                float limit=l.distance*(k>=17&&k<=20?1-.40f*fold:1.f);
+                if(k>=17 && dist<limit)continue;
+                V q=d*((dist-limit)/dist*(k>=17?.13f:.48f));
                 a.p+=q; b.p+=q*(-1);
             }
             for(auto& n:nodes) {
@@ -142,7 +183,8 @@ public:
                     n.p+=normal*penetration;
                     if(speed>0){
                         V tangent=displacement-normal*dot(displacement,normal);
-                        V outgoing=tangent*.78f+normal*(speed*DT*.20f);
+                        const bool arena_floor=stair<0&&n.p.y<.6f;
+                        V outgoing=tangent*(arena_floor?.985f:TANGENT_KEEP)+normal*(speed*DT*(speed>1.3f?(arena_floor?.65f:RESTITUTION):0.f));
                         n.old=n.p-outgoing;
                         // An outer side-wall hit is not a stair descent.
                         if(std::abs(normal.x)>.65f)stair=-1;
@@ -169,6 +211,18 @@ public:
                 block(-2,0,TOP);
                 for(int i=0;i<STEPS-1;++i)block(i*RUN,(i+1)*RUN,TOP-(i+1)*RISE,i);
             }
+        }
+        // Measure complete somersaults from the actual head-to-pelvis axis,
+        // not animation time, hit count or points. Ignore side-on degeneracy.
+        V axis=nodes[Head].p-nodes[Pelvis].p;
+        if(axis.y*axis.y+axis.z*axis.z>.20f){
+            float angle=std::atan2(axis.z,axis.y);
+            float rotation=std::remainder(angle-previous_axis,6.28318530718f);
+            tumble+=rotation;
+            const float target_fold=std::clamp((std::abs(rotation)/DT-2.5f)/12.f,0.f,.85f);
+            fold+=std::clamp(target_fold-fold,-DT*1.6f,DT*5.f);
+            previous_axis=angle;
+            flips=std::max(flips,int(std::abs(tumble)/6.28318530718f));
         }
         float motion=0;
         for(auto& n:nodes)motion+=length(n.p-n.old);

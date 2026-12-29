@@ -17,6 +17,10 @@ Sound sound;
 Particles sparks{};
 Showtime show{};
 Mode state=Overview;
+int aim_step=0;
+Target target=TargetTorso;
+float angle_blend=0;
+View angle_destination=aim_view();
 OverviewOrbit orbit;
 View overview=overview_view();
 constexpr int MIN_FORCE=10, MAX_FORCE=100;
@@ -60,16 +64,28 @@ View current_view(){
         view.focal+=7*std::min(1.f,flash*2);
         return view;
     }
-    return aim_flight(blend,overview);
+    if(state==Aiming&&aim_step==1)return aim_flight(blend,overview,target_view());
+    if(state==Aiming&&aim_step==2&&angle_blend<1.f)return view_between(target_view(),angle_destination,angle_blend);
+    if(state==Aiming||state==Launching)return aim_flight(blend,overview,angle_destination);
+    return overview;
 }
 void reset_round(){
     body.reset();state=Overview;blend=0;closeup=flight=accum=0;
-    yaw=0;pitch=.12f;clear_effects();drag=slider=orbit_drag=false;
+    yaw=0;pitch=.12f;aim_step=0;target=TargetTorso;angle_blend=0;clear_effects();drag=slider=orbit_drag=false;
 }
-bool can_aim(){return state==Aiming&&blend>=.999f;}
+bool can_select(){return state==Aiming&&aim_step==1&&blend>=.999f;}
+bool can_aim(){return state==Aiming&&aim_step==2&&blend>=.999f&&angle_blend>=.999f;}
+void select_target(PocketOSAppContext& c,int x,int y){
+    target=pick_target(display_pose(body,show),current_view(),c.width(),foot(c)-62,float(x),float(y-62),target);
+}
+void confirm_target(){
+    if(!can_select())return;
+    aim_step=2;angle_blend=0;angle_destination=angle_view(body.target_point(target));
+    sfx(Cue::Whoosh,.35f);
+}
 void enter_aim(){
     if(state!=Overview)return;
-    state=Aiming;drag=slider=orbit_drag=false;sfx(Cue::Whoosh);
+    state=Aiming;aim_step=1;angle_blend=0;drag=slider=orbit_drag=false;sfx(Cue::Whoosh);
 }
 void return_to_overview(){
     if(state!=Result)return;
@@ -107,7 +123,7 @@ bool scene(void* user,uint16_t* pixels){
     int w=c.width(),h=c.height(),top=62,bottom=foot(c);
     // FENIX writes directly into the Core-owned RGB565 surface.
     std::fill_n(pixels,size_t(w)*h,c.theme_color(Theme::Background));
-    return renderer.draw(pixels+size_t(w)*top,w,bottom-top,w,body,current_view(),yaw,pitch,state==Aiming,theme_dark,&sparks,arena_phase,&show);
+    return renderer.draw(pixels+size_t(w)*top,w,bottom-top,w,body,current_view(),yaw,pitch,(state==Aiming&&aim_step==2),theme_dark,&sparks,arena_phase,&show);
 }
 void button(PocketOSAppContext& c,int x,int y,int w,int h,const char* text,bool selected=false){
     c.gui_button(x,y,w,h,"",false,selected);
@@ -148,13 +164,15 @@ void draw(PocketOSAppContext& c){
         int score_h=64+int(10*std::sin(3.14159265f*std::min(1.f,closeup*1.6f)));
         while(score_h>26&&c.text_width_at_height(score,Size::Normal,score_h)>panel_w-26)--score_h;
         c.text_at_height(25,182,Size::Normal,score_h,ink(c),score);
-        std::snprintf(status,sizeof(status),"%d steps / %d damaged",body.stair_steps,body.damaged);
-        c.text_at_height(25,256,Size::Small,21,ink(c),status);
+        std::snprintf(status,sizeof(status),"%d steps / %d flips / %d damage",body.stair_steps,body.flips,body.damaged);
+        int status_h=21;
+        while(status_h>12&&c.text_width_at_height(status,Size::Small,status_h)>panel_w-26)--status_h;
+        c.text_at_height(25,256,Size::Small,status_h,ink(c),status);
         c.text_at_height(25,285,Size::Small,20,ink(c),record);
     }else if(state==Running){
         std::snprintf(score,sizeof(score),"%05d",body.score);
         c.text_at_height(18,76,Size::Normal,38,overlay,score);
-        std::snprintf(status,sizeof(status),"%d STEP IMPACTS  /  %d STEPS",body.stair_hits,body.stair_steps);
+        std::snprintf(status,sizeof(status),"%d STEPS  /  %d FLIPS",body.stair_steps,body.flips);
         c.text_at_height(18,120,Size::Small,20,overlay,status);
         if(flash>0&&*reaction){
             // Short impact title; accent colour is readable in either theme.
@@ -164,9 +182,25 @@ void draw(PocketOSAppContext& c){
         }
     }else if(state==Overview||state==Aiming){
         c.text_at_height(w-c.text_width_at_height(record,Size::Normal,28)-18,76,Size::Normal,28,overlay,record);
-        if(can_aim()){
+        if(can_select()){
+            // Screen-space hit markers use the exact FENIX perspective and
+            // animated pose. No guessed screen coordinates or DOM overlays.
+            Robot pose=display_pose(body,show);
+            for(int i=0;i<TargetCount;++i){
+                V p=screen_point(current_view(),pose.target_point(Target(i)),w,y-62);
+                int px=int(p.x+.5f),py=int(p.y+.5f)+62;
+                bool selected=target==Target(i);int radius=selected?13:8;
+                c.fill_rect(px-radius,py-radius,radius*2,radius*2,radius,selected?0xffff:0x1082);
+                c.fill_rect(px-radius+3,py-radius+3,radius*2-6,radius*2-6,radius-3,selected?c.theme_color(Theme::AccentBright):0xffff);
+            }
+            c.text_at_height(20,y+8,Size::Small,22,ink(c),"1/2   TAP THE BODY");
+            c.text_at_height(20,y+37,Size::Normal,26,c.theme_color(Theme::AccentBright),target_name(target));
+        }else if(can_aim()){
             const int x=power_x(c),width=power_width(c);
-            if(w>=1000)c.text_at_height(20,y+26,Size::Small,23,ink(c),"Drag the arrow to aim");
+            if(w>=1000){
+                c.text_at_height(20,y+10,Size::Small,19,ink(c),"2/2   DRAG ARROW");
+                c.text_at_height(20,y+38,Size::Small,20,c.theme_color(Theme::AccentBright),target_name(target));
+            }
             c.text_at_height(x,y+6,Size::Small,18,ink(c),"FORCE");
             c.fill_rect(x-5,y+32,width+10,26,12,c.theme_color(Theme::Background));
             c.gui_progress(x,y+38,width,float(force-MIN_FORCE)/(MAX_FORCE-MIN_FORCE),c.theme_color(Theme::AccentBright),true);
@@ -175,8 +209,8 @@ void draw(PocketOSAppContext& c){
         }
     }
     const char* action=state==Overview?"AIM":state==Result?"TRY AGAIN":state==Returning?"RETURNING":
-        state==Running?"IMPACT":state==Launching?"DISMOUNTING":can_aim()?"DISMOUNT":"AIMING";
-    button(c,w-244,y+9,232,58,action,state==Overview||can_aim()||state==Result);
+        state==Running?"IMPACT":state==Launching?"DISMOUNTING":can_select()?"ANGLE":can_aim()?"DISMOUNT":"AIMING";
+    button(c,w-244,y+9,232,58,action,state==Overview||can_select()||can_aim()||state==Result);
 }
 
 void init(PocketOSAppContext& c){
@@ -210,9 +244,10 @@ void update(PocketOSAppContext& c){
         // The overview waits for a new press; the aim flight is deliberate.
         float move=dt*(state==Aiming?1.1f:2.7f);blend+=std::clamp(target-blend,-move,move);
     }
+    if(state==Aiming&&aim_step==2)angle_blend=std::min(1.f,angle_blend+dt*2.7f);
     if(state==Launching&&blend<=.001f){
-        show.hit(body.nodes[Chest].p,force*.01f,false,false);
-        body.launch(yaw,pitch,force*.01f);sfx(Cue::Launch,force*.01f);sfx(Cue::Ooh);
+        show.hit(body.target_point(target),force*.01f,false,false);
+        body.launch(yaw,pitch,force*.01f,target);sfx(Cue::Launch,force*.01f);sfx(Cue::Ooh);
         state=Running;running_view=overview;accum=0;voice_cooldown=.45f;
     }
     if(state==Running){
@@ -246,7 +281,7 @@ void update(PocketOSAppContext& c){
     // Derived presentation parameters: no gameplay state changed.
     show.time=arena_phase;show.power=force*.01f;
     show.idle=state==Overview||state==Aiming||state==Launching;
-    show.aim=can_aim();show.charge=state==Launching?std::sin(3.14159265f*blend):0;
+    show.target=target;show.aim=can_aim();show.charge=state==Launching?std::sin(3.14159265f*blend):0;
     show.impact_flash=std::min(1.f,flash*2.f);
     show.finale=state==Result?closeup*1.75f+result_age:0;
     sound.set_scene(state==Running||state==Launching?MusicScene::Action:state==Aiming?MusicScene::Aim:
@@ -267,8 +302,10 @@ bool event(PocketOSAppContext& c,const PocketOSEvent& e){
         }else if(e.y>=y&&e.x>=w-244){
             if(state==Overview)enter_aim();
             else if(state==Result)return_to_overview();
+            else if(can_select())confirm_target();
             else launch();
-        }else if(can_aim()&&power_hit(c,e.x,e.y))set_power(c,e.x);
+        }else if(can_select()&&e.y>62&&e.y<y)select_target(c,e.x,e.y);
+        else if(can_aim()&&power_hit(c,e.x,e.y))set_power(c,e.x);
         break;
     case PocketOSEventType::DragStart:
         if(state==Overview&&e.y>62&&e.y<y){orbit_drag=true;break;}
@@ -300,6 +337,8 @@ float result_camera(){return closeup;}
 float camera_focus_error(){return length(current_view().at-result_view(body).at);}
 float overview_yaw(){return orbit.yaw;}
 float overview_tilt(){return orbit.tilt;}
+int aim_phase(){return state==Aiming?(can_select()?1:can_aim()?2:0):0;}
+int selected_target(){return int(target);}
 float direction_yaw(){return yaw;}
 float direction_pitch(){return pitch;}
 int launch_force(){return force;}

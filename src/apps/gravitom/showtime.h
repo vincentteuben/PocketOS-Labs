@@ -15,6 +15,7 @@ struct Showtime {
     unsigned cursor=0;
     float time=0,power=1,charge=0,impact_flash=0,finale=0;
     bool idle=false,aim=false,record=false;
+    Target target=TargetTorso;
 
     void hit(V point,float energy,bool fracture,bool stair){
         const float strength=std::clamp(energy,.15f,1.f);

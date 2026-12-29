@@ -115,6 +115,7 @@
     // Read-only evidence for the browser test.
     globalThis.gravitom = {state: () => wasm ? {
         ready: !!wasm._gravitom_ready(), home:wasm._gravitom_home_state(), mode:wasm._gravitom_mode(),
+        aimPhase:wasm._gravitom_aim_phase(), target:wasm._gravitom_target(), flips:wasm._gravitom_flips(),
         camera:wasm._gravitom_camera(), resultCamera:wasm._gravitom_result_camera(),
         overviewYaw:wasm._gravitom_overview_yaw(), overviewTilt:wasm._gravitom_overview_tilt(),
         focusError:wasm._gravitom_camera_focus_error(), yaw:wasm._gravitom_yaw(), pitch:wasm._gravitom_pitch(), force:wasm._gravitom_force(),

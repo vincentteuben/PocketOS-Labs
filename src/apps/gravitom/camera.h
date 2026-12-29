@@ -47,14 +47,33 @@ struct OverviewOrbit {
     }
 };
 inline View aim_view(){return {{-.62f,TOP+4,-5.1f},{0,TOP+.9f,.9f},104};}
+// Straight rear close-up keeps all nine target markers separated on touch.
+inline View target_view(){return {{-.15f,TOP+1.5f,-4.8f},{0,TOP+1.05f,-.55f},96};}
+// A second dolly moves to the chosen impact point. Even the foot arrow
+// remains fully visible, without changing the existing yaw/pitch axes.
+inline View angle_view(V target){return {target+V{-.75f,1.9f,-5.7f},target+V{0,0,.35f},90};}
+inline V screen_point(View v,V p,int width,int height){
+    V z=unit(v.at-v.eye),x=unit(cross({0,1,0},z)),y=cross(z,x),q=p-v.eye;
+    float d=std::max(.05f,dot(q,z)),f=height*v.focal/72.f;
+    return {width*.5f+f*dot(q,x)/d,height*.5f-f*dot(q,y)/d,d};
+}
+inline Target pick_target(const Robot& pose,View v,int width,int height,float x,float y,Target fallback){
+    float best=std::pow(height*.083f,2);Target target=fallback;
+    for(int i=0;i<TargetCount;++i){
+        V p=screen_point(v,pose.target_point(Target(i)),width,height);
+        float dist=(p.x-x)*(p.x-x)+(p.y-y)*(p.y-y);
+        if(dist<best){best=dist;target=Target(i);}
+    }
+    return target;
+}
 
 // Crane around the dummy rather than translating straight through the shot.
 // Both endpoints are the approved ARENA V2 camera compositions.
-inline View aim_flight(float t,View overview=overview_view()){
-    View v=view_between(overview,aim_view(),t);
+inline View aim_flight(float t,View overview=overview_view(),View destination=aim_view()){
+    View v=view_between(overview,destination,t);
     if(length(overview.eye-overview_view().eye)>.001f){
         // Spherical flight from any orbit angle; never cut through the stairs.
-        V a=overview.eye-overview.at,b=aim_view().eye-aim_view().at;
+        V a=overview.eye-overview.at,b=destination.eye-destination.at;
         float u=ease(t),ra=length(a),rb=length(b),r=ra+(rb-ra)*u;
         float yaw=std::atan2(a.x,a.z),dy=std::remainder(std::atan2(b.x,b.z)-yaw,TAU);
         float ea=std::asin(a.y/ra),eb=std::asin(b.y/rb),e=ea+(eb-ea)*u;

@@ -6,8 +6,8 @@ const { chromium,webkit }=require("playwright");
 
 (async()=>{
     const root=path.resolve("build/gravitom/web");
-    const prefix="/preview/gravitom-orbit-foley/gravitom/";
-    const shim=fs.readFileSync("tools/fastlane/preview-storage.js","utf8").replace("__FASTLANE_PREFIX__",JSON.stringify("pocketos.preview.gravitom-orbit-foley."));
+    const prefix="/preview/gravitom-impact-tumble/gravitom/";
+    const shim=fs.readFileSync("tools/fastlane/preview-storage.js","utf8").replace("__FASTLANE_PREFIX__",JSON.stringify("pocketos.preview.gravitom-impact-tumble."));
     const server=http.createServer((req,res)=>{
         if(!req.url.startsWith(prefix)){res.writeHead(404).end();return;}
         const name=req.url.slice(prefix.length).split("?")[0]||"index.html";
@@ -76,8 +76,18 @@ const { chromium,webkit }=require("playwright");
         await tap(1145,680,0);await aiming;
         await wait(()=>gravitom.state().mode===1&&gravitom.state().camera>.99);
         await animated();
+        await wait(()=>gravitom.state().aimPhase===1);
+        // Nine projected impact markers in the 1280x720 native viewport.
+        const markers=[[640,186],[640,226],[640,301],[571,293],[709,293],[606,435],[674,434],[606,509],[673,509]];
+        for(let i=0;i<markers.length;i++){
+            await tap(...markers[i]);
+            const s=await state();assert.equal(s.target,i);assert.equal(s.aimPhase,1);assert.equal(s.ticks,0);
+        }
+        await tap(...markers[0]);
+        await page.screenshot({path:"build/gravitom/"+(process.env.BROWSER||"chromium")+"-target.png"});
+        await tap(1145,680);await wait(()=>gravitom.state().aimPhase===2);
         const before=await state();
-        assert.equal(before.mode,1);
+        assert.equal(before.mode,1);assert.equal(before.target,0);
         await tap(318,680);assert.equal((await state()).force,10);
         await tap(954,680);assert.equal((await state()).force,100);
         // Drag the native slider through the browser's real pointer path.
@@ -88,7 +98,7 @@ const { chromium,webkit }=require("playwright");
         await page.waitForTimeout(170);await page.mouse.up();
         await wait(()=>gravitom.state().force>=74&&gravitom.state().force<=76);
         const tuned=await state();
-        assert.equal(tuned.mode,1);assert.equal(tuned.yaw,before.yaw);assert.equal(tuned.pitch,before.pitch);
+        assert.equal(tuned.mode,1);assert.equal(tuned.target,0);assert.equal(tuned.yaw,before.yaw);assert.equal(tuned.pitch,before.pitch);
         await page.mouse.move(canvas.x+640*canvas.width/1280,canvas.y+350*canvas.height/720);
         await page.mouse.down();await page.waitForTimeout(200);
         await page.mouse.move(canvas.x+690*canvas.width/1280,canvas.y+325*canvas.height/720,{steps:5});
@@ -131,6 +141,7 @@ const { chromium,webkit }=require("playwright");
         await tap(1145,680);
         await wait(()=>gravitom.state().mode===1&&gravitom.state().camera>.99);
         assert.equal((await state()).ticks,0);
+        assert.equal((await state()).aimPhase,1);assert.equal((await state()).target,2);
         await page.reload();await wait(()=>window.gravitom?.state()?.home===0);await page.waitForTimeout(1000);
         assert.equal((await state()).best,result.best);assert.equal((await state()).force,100);
         assert.equal((await state()).overviewYaw,0); assert.equal((await state()).overviewTilt,0);

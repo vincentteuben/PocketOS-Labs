@@ -34,6 +34,9 @@ EMSCRIPTEN_KEEPALIVE float gravitom_result_camera(){return gravitom::result_came
 EMSCRIPTEN_KEEPALIVE float gravitom_camera_focus_error(){return gravitom::camera_focus_error();}
 EMSCRIPTEN_KEEPALIVE float gravitom_overview_yaw(){return gravitom::overview_yaw();}
 EMSCRIPTEN_KEEPALIVE float gravitom_overview_tilt(){return gravitom::overview_tilt();}
+EMSCRIPTEN_KEEPALIVE int gravitom_aim_phase(){return gravitom::aim_phase();}
+EMSCRIPTEN_KEEPALIVE int gravitom_target(){return gravitom::selected_target();}
+EMSCRIPTEN_KEEPALIVE int gravitom_flips(){return gravitom::robot().flips;}
 EMSCRIPTEN_KEEPALIVE float gravitom_yaw(){return gravitom::direction_yaw();}
 EMSCRIPTEN_KEEPALIVE float gravitom_pitch(){return gravitom::direction_pitch();}
 EMSCRIPTEN_KEEPALIVE int gravitom_force(){return gravitom::launch_force();}

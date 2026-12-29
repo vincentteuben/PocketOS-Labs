@@ -59,6 +59,17 @@ int main(){
     assert(gravitom::mode()==1&&gravitom::camera()>0&&gravitom::camera()<.99f);
     ticks(1000);
     assert(gravitom::mode()==1&&gravitom::camera()>.99f&&gravitom::robot().ticks==0);
+    assert(gravitom::aim_phase()==1&&gravitom::selected_target()==gravitom::TargetTorso);
+    // Tap the real projected head, neck, torso and all six limb markers.
+    for(int i=0;i<gravitom::TargetCount;++i){
+        auto p=gravitom::screen_point(gravitom::target_view(),gravitom::robot().target_point(gravitom::Target(i)),1280,582);
+        tap(int(p.x),int(p.y)+62);
+        assert(gravitom::selected_target()==i&&gravitom::aim_phase()==1&&gravitom::robot().ticks==0);
+    }
+    auto head=gravitom::screen_point(gravitom::target_view(),gravitom::robot().target_point(gravitom::TargetHead),1280,582);
+    tap(int(head.x),int(head.y)+62);shot("aim-target");
+    tap(1145,680);ticks(400);
+    assert(gravitom::aim_phase()==2&&gravitom::selected_target()==gravitom::TargetHead);
     float before=gravitom::direction_yaw(),pitch_before=gravitom::direction_pitch();
     tap(318,680);assert(gravitom::launch_force()==10);
     tap(954,680);assert(gravitom::launch_force()==100);
@@ -69,14 +80,15 @@ int main(){
     assert(gravitom::direction_yaw()<before&&gravitom::direction_pitch()<pitch_before);
     shot("aim");animated();
     auto reference=gravitom::robot();
-    reference.launch(gravitom::direction_yaw(),gravitom::direction_pitch(),gravitom::launch_force()*.01f);
+    reference.launch(gravitom::direction_yaw(),gravitom::direction_pitch(),gravitom::launch_force()*.01f,gravitom::Target(gravitom::selected_target()));
     for(int i=0;i<1100&&reference.running;++i)reference.step();
     assert(reference.finished);
     tap(1145,680);ticks(800);assert(gravitom::mode()==3&&gravitom::camera()<.01f);
     bool pcm=false;
     for(int i=0;i<420&&gravitom::mode()!=4;++i){ticks(34);auto p=pull();for(unsigned j=0;j<BLOCK*2;++j)pcm|=p[j]!=0;}
     assert(pcm&&gravitom::robot().hits>0&&gravitom::robot().finished&&gravitom::high_score()>0);
-    assert(gravitom::robot().score==reference.score&&gravitom::robot().ticks==reference.ticks);
+    assert(gravitom::robot().score==reference.score&&gravitom::robot().ticks==reference.ticks&&gravitom::robot().flips==reference.flips);
+    assert(gravitom::robot().launched_target==gravitom::TargetHead);
     assert(gravitom::robot().nodes[gravitom::Pelvis].p.z==reference.nodes[gravitom::Pelvis].p.z);
     std::cout<<"AIM force 10/100/75%, isolated drag and actual launch impulse PASS ("<<reference.score<<" points)\n";
     ticks(2300);
@@ -108,7 +120,7 @@ int main(){
     shot("retry-overview");animated();
     tap(1145,680);ticks(1000);
     assert(gravitom::mode()==1&&gravitom::camera()>.99f&&gravitom::robot().ticks==0);
-    assert(gravitom::launch_force()==75);
+    assert(gravitom::launch_force()==75&&gravitom::aim_phase()==1&&gravitom::selected_target()==gravitom::TargetTorso);
     shot("retry-aim");animated();
     std::cout<<"GRAVITOM real PocketOS / soundtrack and SFX / silent HOME / resume / touch / camera / score / Silk HOME PASS\n";
 }

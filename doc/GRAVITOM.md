@@ -141,3 +141,29 @@ SHOWTIME music source and sequencer are byte-for-byte unchanged. No download
 or new external dependency. FAST checks the distinct mixed outputs and all
 216 overview camera compositions; native and browser tests exercise actual
 drag events, unchanged aim/force, and the return to the selected overview.
+
+## IMPACT & TUMBLE — two-stage AIM
+
+The right-bottom loop is now OVERVIEW → AIM → ANGLE → DISMOUNT →
+TRY AGAIN. In the first AIM view, tap one of nine projected markers on the
+dummy (head, neck, torso, left/right arm, leg or foot). The selected point
+lights up and is named in the footer. ANGLE flies closer to the selected
+region and reveals the direction arrow and existing 10–100% force slider.
+DISMOUNT applies the impulse at that actual point. Try again restores the
+overview and default torso target, preserving orbit, force and best score.
+
+The fixed 120 Hz ragdoll uses the body centre, approximate inertia and
+off-centre impulse to create angular velocity. Compliant leg braces allow
+the dummy to tuck during rapid rotation; revised restitution and tangential
+damping preserve the momentum of a tumble through stair and floor impacts.
+This is intentionally arcade physics, not anatomical simulation. The result
+reports completed end-over-end revolutions of the simulated head-to-pelvis
+axis; camera effects and idle pose do not count as flips. Neither target nor
+flip count directly awards points. Unique body/step contacts still determine
+the score; non-stair contacts remain capped at 120 points.
+
+Existing ARENA V2 art, theme, music, Foley, PocketOS services and URLs are
+unchanged. FAST verifies all nine targets, distinct launch outcomes, the
+three-flip regression case, joint lengths, bounded scores and the existing
+camera/render/audio invariants. The host/browser tests traverse both AIM
+stages using real touch/pointer input.

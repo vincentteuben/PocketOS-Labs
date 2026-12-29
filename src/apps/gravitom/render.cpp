@@ -204,12 +204,14 @@ bool Renderer::draw(uint16_t* pixels,int w,int h,int stride,const Robot& physica
     shaft(mesh_[21],chest+forward*.248f-right*.075f,chest+forward*.248f+right*.075f,.038f,.038f);
     for(int i:{LShoulder,RShoulder})sphere(mesh_[21],robot.nodes[i].p+forward*.095f,.055f);
     if(arrow){
-        V d=Robot::direction(yaw,pitch),tip=robot.nodes[Chest].p-d*.32f,tail=tip-d*1.52f;
+        Target target=fx?fx->target:TargetTorso;
+        float offset=target==TargetHead||target==TargetTorso?.25f:.14f;
+        V d=Robot::direction(yaw,pitch),tip=robot.target_point(target)-d*offset,tail=tip-d*1.52f;
         shaft(mesh_[5],tail,tip-d*.46f,.11f,.11f);
         shaft(mesh_[5],tip-d*.46f,tip,.30f,0);
         if(fx){
             // A small light packet races along the original arrow, toward
-            // the chest. The arrow's hit direction and physical force don't move.
+            // the selected impact point. The arrow does not change physics.
             const float pos=std::fmod(fx->time*(.8f+1.5f*fx->power),1.f);
             V a=mix(tail,tip-d*.52f,pos);
             shaft(mesh_[28],a,a+d*.075f,.125f,.125f);
