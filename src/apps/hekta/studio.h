@@ -4,6 +4,8 @@
 #include "pocketos/app.h"
 
 namespace hekta::studio {
+bool viewing_falcon();
+void falcon_zoom(float ratio);
 bool active();
 void activate(bool enabled);
 void update(PocketOSAppContext& c);
