@@ -1,6 +1,6 @@
 "use strict";
 const assert=require("node:assert/strict");
-const {State,physical,zero,B,controls}=require("../../web/allinone/touch-deck.js");
+const {State,physical,zero,B,controls,profiles}=require("../../web/allinone/touch-deck.js");
 let tests=0;
 function eq(a,b){assert.deepEqual(a,b);++tests;}
 const d=new State();
@@ -23,4 +23,13 @@ d.down(1,"turnRight",210);eq(d.sample(210,state).right_x,0);
 d.down(2,"forward",210);eq(d.sample(210,state).left_y,32767);
 eq(physical(null),zero());eq(physical({...pad,mapping:""}),zero());eq(physical({...pad,connected:false}),zero());
 d.clear();eq(d.sample(300,state),state);
+eq(Object.keys(profiles).sort(),["CASIBARI","DOOM","GRAVITOM","NEVERBALL","STK","WOLF3D","YUANA"]);
+for(const spec of Object.values(profiles)){
+    for(const [name] of [...spec.move,...spec.actions]){
+        if(!name)continue;
+        eq(!!controls[name],true);
+    }
+}
+d.down(10,"bite",400);d.down(11,"right",400);eq(d.sample(400),{...zero(),buttons:B.X,left_x:32767});d.clear();
+d.down(12,"forceDown",500);eq(d.sample(500).right_y,-32767);d.clear();
 console.log(`TOUCH DECK FAST PASS: ${tests} checks`);

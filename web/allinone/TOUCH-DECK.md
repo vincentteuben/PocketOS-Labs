@@ -1,39 +1,37 @@
-# PocketOS Touch Deck — DOOM reference
+# PocketOS Touch Deck — seven game profiles
 
-The DOOM tile uses a shared virtual `Gamepad::State`, not synthetic key events.
-Layout: six directional buttons under the left thumb (strafe left, forward,
-strafe right / turn left, back, turn right); four actions under the right
-thumb (Fire, Use / OK, Menu). It floats over the one Core framebuffer with
-large targets, a clear center, and the active PocketOS light/dark theme.
+One virtual Gamepad::State drives the same Core in ALL IN ONE. The accepted
+DOOM reference layout is retained; the other profiles use the same controls,
+theme colours, pointer handling and lifecycle. The profile follows the active
+game automatically; apps and the guest-file picker do not show game controls.
 
-The top-right Touch on/off button hides or restores **all** gameplay touch
-buttons, leaving a small restore control. Preference is saved locally. The
-ellipsis opens HOME, PULSE and fullscreen. The fullscreen option uses the
-browser API if available; otherwise the Labs UI expands to its viewport
-without pretending browser chrome is hidden. Use Add to Home Screen on iPad
-for standalone display. The outer Silk edge bands remain available.
+| Game | Left thumb | Right thumb |
+| --- | --- | --- |
+| DOOM / Wolfenstein | Move, turn, strafe | Fire, use, OK, menu |
+| Neverball | Tilt and menu navigation | Camera left/right/view, OK, menu, restart |
+| SuperTuxKart | Steering | Accelerate, brake, OK, menu |
+| CASIBARI | Four directions | Hold Hap while moving to bite; Bomb/OK, retry, map |
+| GRAVITOM | Orbit, body target, angle (according to phase) | Next, force −/+ |
+| YUANA | Left/right, up (map), dig | Jump/OK, tongue, pause |
 
-## State mapping
+SuperTuxKart's original FENIX quality choices are available above the race:
+FAST (0), QUALITY (1, default), QUALITY + AA (2). The selector calls the
+existing engine's quality function and reports measured FENIX frames/sec.
+It is not a switch to an unrelated renderer.
 
-| DOOM action | PocketOS Gamepad state |
-|---|---|
-| Forward / back | Left Y + / - (Up / Down on hardware) |
-| Turn left / right | Right X - / + (Left / Right on hardware) |
-| Strafe left / right | Left X - / + |
-| Fire | R1 or right trigger |
-| Use | X |
-| OK | A |
-| Menu | Start |
+Touch on/off hides the gameplay deck without resizing the framebuffer or
+disabling keyboard/controller input. The preference is shared across games
+and saved locally. The ellipsis opens HOME, PULSE and fullscreen. Native
+game UI (body selection, power slider, game menus) remains directly usable.
+Fullscreen uses the browser API when available; iPad standalone mode can
+also be launched via Add to Home Screen.
 
-Every pointer has its own contact, including simultaneous move and fire.
-Two contacts on one button do not double an axis; opposing controls cancel.
-Quick taps receive an 85 ms minimum gate. Pointer cancellation, lost capture,
-visibility loss, app changes, HOME and PULSE clear held input. The hidden
-virtual deck does not disable keyboard or a standard browser gamepad.
+Every pointer has its own contact. Duplicate controls do not double an axis;
+opposites cancel. Quick taps receive an 85 ms minimum gate. Pointer cancel,
+lost capture, visibility loss, app changes, HOME and PULSE clear held input.
+Standard gamepads and keyboard are independent input sources. Legacy game
+adapters translate the common state only at the existing engine boundary.
 
-Raw 14-button, four-axis, two-trigger snapshots are normalized to the pinned
-Core contract before the DOOM bridge translates them to legacy engine keys.
-The original keyboard source is merged independently, avoiding premature
-release when two sources hold the same action. Other games keep their
-existing controls until the DOOM reference has been accepted on hardware.
-No changes to the pinned production Core or contracts.
+Native GRAVITOM preserves direct drag and both AIM stages; YUANA suppresses
+duplicate painted touch buttons only in ALL IN ONE. The pinned production
+Core and contracts are unchanged.

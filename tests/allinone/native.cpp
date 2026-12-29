@@ -177,20 +177,33 @@ int main() {
     home();
 
     tile( "GRAVITOM" );
-    tap( 70, 680 ); ticks( 800 );
-    check( gravitom::mode() == 1 && gravitom::camera() > .99f, "GRAVITOM native AIM camera" );
+    check( allinone_game_ready(), "GRAVITOM ready" );
+    const float orbit_before=gravitom::overview_yaw();
+    allinone_gamepad(1,0,32767,0,0,0,0,0); ticks(200); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(80);
+    check( gravitom::overview_yaw()!=orbit_before, "GRAVITOM deck orbits overview" );
+    allinone_gamepad(1,1,0,0,0,0,0,0); ticks(100); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(1000);
+    check( gravitom::aim_phase()==1, "GRAVITOM deck enters first AIM stage" );
+    const int old_target=gravitom::selected_target();
+    allinone_gamepad(1,0,32767,0,0,0,0,0); ticks(100); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
+    check( gravitom::selected_target()!=old_target, "GRAVITOM deck selects different body region" );
+    const int chosen_target=gravitom::selected_target();
+    allinone_gamepad(1,1,0,0,0,0,0,0); ticks(100); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(500);
+    check( gravitom::aim_phase()==2, "GRAVITOM deck enters angle stage" );
+    const float yaw_before=gravitom::direction_yaw();
+    allinone_gamepad(1,0,32767,0,0,-32767,0,0); ticks(200); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
+    check( gravitom::direction_yaw()!=yaw_before && gravitom::launch_force()<100, "GRAVITOM angle and force through deck" );
     home();
 
     tile( "CASIBARI" );
     check( casibari::view() == casibari::View::Menu, "CASIBARI native menu" );
-    tap( 620, 200 );
+    allinone_gamepad(1,1,0,0,0,0,0,0); ticks(100); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
     check( casibari::view() == casibari::View::Play, "CASIBARI native field opens" );
     const int field = casibari::level();
     home();
 
     tile( "YUANA" ); ticks( 1200 );
     check( yuana::screen() == yuana::Screen::Title, "YUANA runs on shared display, not WrongSize" );
-    tap( 640, 500 );
+    allinone_gamepad(1,1,0,0,0,0,0,0); ticks(100); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
     check( yuana::screen() == yuana::Screen::Map, "YUANA title opens actual level map" );
     home();
 
@@ -201,7 +214,7 @@ int main() {
     check( pocketos::koper::situation() == schematic, "RIZZISTA open schematic survives switches" );
     home();
     tile( "GRAVITOM" );
-    check( gravitom::mode() == 1, "GRAVITOM AIM state retained" );
+    check( gravitom::mode() == 1 && gravitom::aim_phase()==2 && gravitom::selected_target()==chosen_target, "GRAVITOM selected impact and AIM stage retained" );
     home();
     tile( "CASIBARI" );
     check( casibari::view() == casibari::View::Play && casibari::level() == field, "CASIBARI field retained" );
@@ -233,7 +246,13 @@ int main() {
             allinone_gamepad( 0, Gamepad::R1, 0, 32767, 0, 0, 0, 0 );
             check( allinone_doom_mask() == 0, "disconnected pad is neutral" );
             allinone_gamepad( 1, Gamepad::R1, 0, 32767, 0, 0, 0, 0 );
-        } else check( allinone_doom_mask() == 0, "no DOOM input leaks into other guests" );
+        } else {
+            check( allinone_doom_mask() == 0, "no DOOM input leaks into other guests" );
+            allinone_gamepad(1,0,32767,32767,32767,0,0,0);
+            check( allinone_guest_mask()==(i<3?521u:9u), "guest-specific movement mask" );
+            allinone_gamepad(0,0,0,0,0,0,0,0);
+            check( allinone_guest_mask()==0, "guest controller disconnect clears input" );
+        }
         check( !allinone_external_frame( ( i + 1 ) % 4 + 1, diagnostic.data(), 2, 2 ), "rejects frame from inactive guest" );
         check( !allinone_external_frame( i + 1, diagnostic.data(), 1921, 2 ), "rejects oversized frame before reading it" );
         check( allinone_external_frame( i + 1, diagnostic.data(), 2, 2 ), "active guest frame accepted" ); ticks( 250 );

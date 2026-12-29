@@ -214,7 +214,7 @@ std::deque<uint8_t> navigation;
 uint32_t finger_since = 0, shell_id = 0;
 bool shell_busy = false, keyboard = false, text_focus = false;
 float axes[4]{};
-uint32_t presses[3]{};
+uint32_t presses[3]{}, pad_previous=0;
 
 std::map<std::string, std::string> cad_files;
 std::vector<pocketos::koper::ProjectFile> cad_pending, cad_saving;
@@ -256,6 +256,20 @@ void platform_update( void*, PocketOSPlatformState* state ) {
     state->touch_x = uint16_t( finger.x ); state->touch_y = uint16_t( finger.y );
     state->move_x = axes[0]; state->move_y = axes[1];
     state->look_x = axes[2]; state->look_y = axes[3];
+    Gamepad::State pad{};
+    if ( !pulse_open() && ( !std::strcmp( active(), "CASIBARI" ) || !std::strcmp( active(), "GRAVITOM" ) ) && gamepad.get( pad ) ) {
+        const auto axis = []( int value ) { return float(value) / 32767.f; };
+        const auto held = [&]( uint32_t bit ) { return bool( pad.buttons & bit ); };
+        const float x = std::clamp( axis(pad.left_x) + int(held(Gamepad::Right)) - int(held(Gamepad::Left)), -1.f, 1.f );
+        const float y = std::clamp( -axis(pad.left_y) + int(held(Gamepad::Down)) - int(held(Gamepad::Up)), -1.f, 1.f );
+        const bool bite = !std::strcmp( active(), "CASIBARI" ) && held(Gamepad::X);
+        if (!bite) {
+            state->move_x = std::clamp( state->move_x + x, -1.f, 1.f );
+            state->move_y = std::clamp( state->move_y + y, -1.f, 1.f );
+        }
+        state->look_x = std::clamp( state->look_x + axis(pad.right_x) + (bite ? x : 0), -1.f, 1.f );
+        state->look_y = std::clamp( state->look_y - axis(pad.right_y) + (bite ? y : 0), -1.f, 1.f );
+    }
     state->primary_count = presses[0]; state->secondary_count = presses[1]; state->reset_count = presses[2];
     while ( !navigation.empty() && state->navigation_count < sizeof( state->navigation_keys ) ) {
         state->navigation_keys[state->navigation_count++] = navigation.front(); navigation.pop_front();
@@ -364,6 +378,7 @@ EXPORT int allinone_start( uint32_t low, uint32_t high ) {
     p.storage_read = storage_read; p.storage_write = storage_write;
     pocketos::koper::enable_studio( true );
     yuana::connect( &game_fingers, &game_keys, &gamepad );
+    yuana::external_touch_deck( true );
     os = std::make_unique<PocketOS>( p );
     if ( !os->init() || !rod::publish_boot_identity( *os, euid ) ) { os.reset(); return 0; }
     ++boots;
@@ -437,7 +452,7 @@ EXPORT void allinone_finger( uint32_t id, int x, int y, int down ) {
 }
 EXPORT void allinone_cancel() {
     touches.clear(); queue_finger( { finger.x, finger.y, false } ); shell_busy = false;
-    game_fingers.clear(); game_keys.clear(); gamepad.state = {}; gamepad.available = false;
+    game_fingers.clear(); game_keys.clear(); gamepad.state = {}; gamepad.available = false; pad_previous = 0;
     axes[0] = axes[1] = axes[2] = axes[3] = 0;
 }
 EXPORT void allinone_axes( float x, float y, float lx, float ly ) {
@@ -452,16 +467,37 @@ EXPORT void allinone_pad( int there, uint32_t buttons, int x, int y ) {
 }
 EXPORT void allinone_gamepad( int there, uint32_t buttons, int lx, int ly, int rx, int ry, int lt, int rt ) {
     gamepad.available = there != 0;
-    if ( !gamepad.available ) { gamepad.state = {}; return; }
+    if ( !gamepad.available ) { gamepad.state = {}; pad_previous = 0; return; }
     const auto axis = []( int v ) { return int16_t( std::clamp( v, -32767, 32767 ) ); };
     const auto trigger = []( int v ) { return uint16_t( std::clamp( v, 0, 65535 ) ); };
     gamepad.state = { buttons & 0x3fffu, axis( lx ), axis( ly ), axis( rx ), axis( ry ), trigger( lt ), trigger( rt ) };
+    const uint32_t fresh = gamepad.state.buttons & ~pad_previous;
+    pad_previous = gamepad.state.buttons;
+    if ( allinone_game_ready() && ( !std::strcmp( active(), "CASIBARI" ) || !std::strcmp( active(), "GRAVITOM" ) ) ) {
+        if ( fresh & Gamepad::A ) ++presses[0];
+        if ( fresh & (Gamepad::B | Gamepad::Start) ) ++presses[1];
+        if ( fresh & Gamepad::Y ) ++presses[2];
+    }
+
 }
-EXPORT uint32_t allinone_doom_mask() {
+EXPORT uint32_t allinone_guest_mask() {
     Gamepad::State pad{};
-    if ( allinone_external_id() != 1 || !gamepad.get( pad ) ) return 0;
+    const int id=allinone_external_id();
+    if ( !id || !gamepad.get( pad ) ) return 0;
     constexpr int DEAD = 12000;
     const auto has = [&]( uint32_t bit ) { return bool( pad.buttons & bit ); };
+    if ( id >= 3 ) {
+        return uint32_t(pad.left_y > DEAD || has(Gamepad::Up) || (id==4 && pad.right_trigger>32767))
+            | uint32_t(pad.left_y < -DEAD || has(Gamepad::Down) || (id==4 && pad.left_trigger>32767)) << 1
+            | uint32_t(pad.left_x < -DEAD || has(Gamepad::Left)) << 2
+            | uint32_t(pad.left_x > DEAD || has(Gamepad::Right)) << 3
+            | uint32_t(has(Gamepad::A)) << 6
+            | uint32_t(has(Gamepad::Start) || has(Gamepad::B)) << 7
+            | uint32_t(id==3 && (has(Gamepad::L1)||pad.right_x<-DEAD)) << 8
+            | uint32_t(id==3 && (has(Gamepad::R1)||pad.right_x>DEAD)) << 9
+            | uint32_t(id==3 && has(Gamepad::Y)) << 10
+            | uint32_t(id==3 && has(Gamepad::X)) << 11;
+    }
     // DOOM's legacy engine has digital keys. Its adapter consumes the
     // standard Gamepad state, not platform or Touch Deck-specific events.
     return uint32_t( pad.left_y > DEAD || has( Gamepad::Up ) )
@@ -474,6 +510,10 @@ EXPORT uint32_t allinone_doom_mask() {
         | uint32_t( has( Gamepad::Start ) ) << 7
         | uint32_t( pad.left_x < -DEAD ) << 8
         | uint32_t( pad.left_x > DEAD ) << 9;
+}
+EXPORT uint32_t allinone_doom_mask() { return allinone_external_id()==1 ? allinone_guest_mask() : 0; }
+EXPORT int allinone_game_ready() {
+    return allinone_booted() && !pulse_open() && !pocketos::S(os.get())->silk.transition_active();
 }
 EXPORT void allinone_nav( int code ) { if ( code >= 8 && code <= 15 && navigation.size() < 16 ) navigation.push_back( uint8_t( code ) ); }
 EXPORT void allinone_keyboard( int available ) { keyboard = available != 0; }

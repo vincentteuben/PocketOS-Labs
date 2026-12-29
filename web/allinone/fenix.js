@@ -34,20 +34,27 @@
             timer=setTimeout(()=>reject(Error(message)),ms);
         })]).finally(()=>clearTimeout(timer));
     }
-    const keyCodes = {ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Space:32,Enter:13,Escape:27};
+    const keyCodes = {ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Space:32,Enter:13,Escape:27,KeyS:83,KeyD:68,KeyR:82,KeyE:69};
     function key(canvas,code,down) {
         const value = keyCodes[code] || 0;
         const event = new KeyboardEvent(down?"keydown":"keyup",
-            {code,key:code==="Space"?" ":code,bubbles:true,cancelable:true,keyCode:value,which:value});
+            {code,key:code==="Space"?" ":code.startsWith("Key")?code.slice(3).toLowerCase():code,bubbles:true,cancelable:true,keyCode:value,which:value});
         if (!event.keyCode && value) {
             Object.defineProperty(event,"keyCode",{value});
             Object.defineProperty(event,"which",{value});
         }
         canvas.dispatchEvent(event);
     }
-    function engine(module,canvas,initial,pause,resume) {
+    function engine(module,canvas,initial,pause,resume,profile=false) {
         let running=false,started=false,frame=-1,pixels=null,width=0,height=0;
-        const pressed=new Set();
+        const pressed=new Set(), keyboard=new Set(), pad=new Set();
+        const bindings=["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space",null,"Enter","Escape","KeyS","KeyD","KeyR","KeyE"];
+        let quality=1;
+        function apply(){
+            const desired=running?new Set([...keyboard,...pad]):new Set();
+            for(const code of pressed)if(!desired.has(code)){key(canvas,code,false);pressed.delete(code);}
+            for(const code of desired)if(!pressed.has(code)){key(canvas,code,true);pressed.add(code);}
+        }
         return {
             canvas, get width(){return width;}, get height(){return height;},
             get frames(){return module.fenixStats?.frames || 0;},
@@ -64,12 +71,20 @@
                     pixels[i]=((src[j]>>3)<<11)|((src[j+1]>>2)<<5)|(src[j+2]>>3);
                 return pixels;
             },
-            key(code,down) {
-                if(down&&!pressed.has(code)){pressed.add(code);key(canvas,code,true);}
-                else if(!down&&pressed.delete(code))key(canvas,code,false);
+            acceptsKey:code=>bindings.includes(code),
+            key(code,down) {if(down)keyboard.add(code);else keyboard.delete(code);apply();},
+            gamepad(mask) {
+                pad.clear();bindings.forEach((code,i)=>{if(code&&(mask&(1<<i)))pad.add(code);});apply();
+            },
+            get inputMask(){return bindings.reduce((mask,code,i)=>mask|(pressed.has(code)?1<<i:0),0);},
+            quality(value) {
+                if(profile&&Number.isInteger(value)&&value>=0&&value<=2){
+                    module._stk_fenix_set_quality(value);quality=value;
+                }
+                return quality;
             },
             pause() {
-                for(const code of [...pressed])this.key(code,false);
+                keyboard.clear();pad.clear();apply();
                 if(running){pause();running=false;}
             },
             resume() {
@@ -149,7 +164,7 @@
                 "--laps=1","--screensize=800x600","--windowed","--no-sound","--disable-addon-karts",
                 "--disable-addon-tracks","--log=0"]); }
             catch(error){if(error!=="unwind")throw error;}
-        },()=>module._stk_pocketos_pause(),()=>module._stk_pocketos_resume());
+        },()=>module._stk_pocketos_pause(),()=>module._stk_pocketos_resume(),true);
     }
     root.AllInOneFenix=Object.freeze({create});
 })(globalThis);

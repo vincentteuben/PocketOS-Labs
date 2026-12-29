@@ -196,8 +196,17 @@ const staged = {
                         "actual native Save Project reached browser storage via common device");
                 }
                 if (id === "HEKTA") { await tap(158, 89); await tap(340, 200); }
-                if (id === "CASIBARI") await tap(620, 200);
-                if (id === "GRAVITOM") await tap(70, 680);
+                if (["CASIBARI","GRAVITOM","YUANA"].includes(id)){
+                    await page.locator("#touchDeckControls").waitFor({state:"visible"});
+                    assert.equal(await page.locator("#touchDeck").getAttribute("data-profile"),id);
+                    const label=id==="CASIBARI"?"Bomb / OK":id==="GRAVITOM"?"Next":"Jump / OK";
+                    await holdControl(label,async()=>{await wait(()=>allInOne.gamepad.buttons===1);});
+                    await wait(()=>allInOne.gamepad.buttons===0);
+                    await page.locator("#deckToggle").tap();
+                    assert.ok(await page.locator("#touchDeckControls").isHidden());
+                    await page.locator("#deckToggle").tap();
+                    assert.ok(await page.locator("#touchDeckControls").isVisible());
+                }
             } else if (guests.has(id)) {
                 await wait(n => allInOne.externalId === n, guests.get(id));
                 // Real licensed data and engine bytes may be staged by the
@@ -226,9 +235,30 @@ const staged = {
                             "Wolf engine binary must be built even when authorized game archive is unavailable");
                     }
                 }
+                if(executed.has(id)){
+                    await page.locator("#touchDeckControls").waitFor({state:"visible"});
+                    assert.equal(await page.locator("#touchDeck").getAttribute("data-profile"),id);
+                }
+                if(executed.has(id)&&id==="NEVERBALL"){
+                    await holdControl("Forward",async()=>{await wait(()=>allInOne.gamepad.left_y===32767&&(allInOne.guestInputMask&1));});
+                    await wait(()=>allInOne.guestInputMask===0);
+                    await holdControl("Camera left",async()=>{await wait(()=>allInOne.guestInputMask===256);});
+                    await wait(()=>allInOne.guestInputMask===0);
+                    console.log("PASS Neverball real engine SDL input");
+                }
+                if(executed.has(id)&&id==="WOLF3D"){
+                    await holdControl("Forward",async()=>{await wait(()=>allInOne.guestInputMask&1);});
+                    await wait(()=>allInOne.guestInputMask===0);
+                }
                 if (executed.has(id) && id === "STK") {
                     await page.waitForFunction(() => window.Module?.stkRaceProof?.active && Module.stkRaceProof.track === "lighthouse" && Module.fenixStats?.frames > 5,
                         null, {timeout:180000});
+                    const quality=page.locator("#quality");
+                    for(const value of ["0","2","1"]){
+                        await quality.selectOption(value);
+                        await wait(n=>Module.fenixStats?.profile===n,Number(value));
+                    }
+                    console.log("PASS STK all three actual FENIX quality profiles");
                     const prior = await page.evaluate(() => ({...Module.stkRaceProof}));
                     await holdControl("Accelerate", async () => {
                         await page.waitForFunction(before => {
@@ -272,7 +302,10 @@ const staged = {
                 if(id==="DOOM"&&executed.has(id)){
                     assert.equal(await page.evaluate(()=>allInOne.doomInputMask),0,"no held DOOM input after PULSE");
                     assert.ok(await page.locator("#touchDeckControls").isVisible());
-                } else assert.ok(await page.locator("#touchDeck").isHidden(),"DOOM deck belongs only to DOOM");
+                } else if(executed.has(id)){
+                    assert.ok(await page.locator("#touchDeckControls").isVisible());
+                    assert.equal(await page.evaluate(()=>allInOne.guestInputMask),0,"PULSE releases game controller");
+                } else assert.ok(await page.locator("#touchDeck").isHidden(),"deck only available after engine loaded");
                 if (executed.has(id)) {
                     const resumed = await sameCore();
                     assert.equal(resumed.engineCount, prePulse.engineCount, `${id} restarted instead of resumed`);

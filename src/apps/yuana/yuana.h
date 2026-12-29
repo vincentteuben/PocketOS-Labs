@@ -27,6 +27,8 @@ void connect( const Touch* touch, Keyboard* keyboard, const Gamepad* gamepad );
 
 // Pauses a running game, for example when the window is no longer visible.
 void pause();
+// The host supplies the standard Touch Deck, so do not paint duplicate buttons.
+void external_touch_deck( bool enabled );
 
 // Is this place one of the round buttons or the field around them? Then the
 // finger belongs to the game and not to the swipes of PocketOS.

@@ -18,7 +18,8 @@
     let guestPointer=0, guestCapacity=0, pendingFileId=0;
     let selectedActive="", nativeFrames=0;
     const revisions=new Map();
-    const deck=new PocketOSTouchDeck.State(), deckButtons=[...document.querySelectorAll("[data-pad]")];
+    const deck=new PocketOSTouchDeck.State(), deckButtons=[];
+    let deckProfile="", fpsFrames=0, fpsTime=0;
     let deckVisible=true, deckImmersive=false, deckState=PocketOSTouchDeck.zero();
     try{deckVisible=localStorage.getItem(Store+"touch-deck")!=="off";}catch(_){}
     function deckShowMenu(show) {
@@ -26,40 +27,74 @@
     }
     function deckReset() {
         deck.clear();deckButtons.forEach(b=>b.classList.remove("pressed"));deckState=PocketOSTouchDeck.zero();
-        core?._allinone_gamepad(0,0,0,0,0,0,0,0);guests.get(1)?.gamepad(0);
+        core?._allinone_gamepad(0,0,0,0,0,0,0,0);for(const guest of guests.values())guest.gamepad?.(0);
     }
-    function deckPresentation() {
-        const enabled=foreground===1&&guests.has(1)&&!guests.get(1).failed?.()&&!document.hidden;
-        $("touchDeck").hidden=!enabled;
-        $("touchDeckControls").hidden=!deckVisible;
-        $("deckToggle").textContent=deckVisible?"Touch on":"Touch off";
-        $("deckToggle").setAttribute("aria-pressed",String(deckVisible));
-        document.body.classList.toggle("deck-immersive",enabled&&deckImmersive);
-        $("deckFullscreen").textContent=deckImmersive?"Exit fullscreen":"Fullscreen";
-        if(core)$("touchDeck").dataset.theme=core._allinone_theme_dark()?"dark":"light";
+    function currentDeck() {
+        if(!isBooted()||document.hidden||pulse()||!core._allinone_game_ready())return "";
+        if(foreground)return guests.has(foreground)&&!guests.get(foreground).failed?.()?names[foreground]:"";
+        return ["YUANA","CASIBARI","GRAVITOM"].includes(active())?active():"";
     }
-    function deckUpdate(now) {
-        if($("touchDeck").hidden)return;
-        let physical=null;
-        if(document.hasFocus())try{physical=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected&&p.mapping==="standard");}catch(_){}
-        const state=deck.sample(now,PocketOSTouchDeck.physical(physical));deckState=state;
-        for(const b of deckButtons)b.classList.toggle("pressed",deck.held(b.dataset.pad));
-        core._allinone_gamepad(deckVisible||physical?1:0,state.buttons,state.left_x,state.left_y,state.right_x,state.right_y,state.left_trigger,state.right_trigger);
-        guests.get(1)?.gamepad(core._allinone_doom_mask());
-    }
-    for(const b of deckButtons){
+    function bindDeckButton(b) {
         b.addEventListener("pointerdown",e=>{
-            if(foreground!==1||!deckVisible||e.button>0)return;
+            if(!deckProfile||!deckVisible||e.button>0)return;
             e.preventDefault();wakeAudio();try{b.setPointerCapture(e.pointerId);}catch(_){}
             deck.down(e.pointerId,b.dataset.pad,performance.now());deckUpdate(performance.now());
         });
         for(const name of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(name,e=>{
-            // A normal implicit lostpointercapture must not truncate a short tap.
             const contact=deck.contacts.get(e.pointerId);
             if(name==="lostpointercapture"&&contact?.until!==Infinity)return;
             deck.up(e.pointerId,performance.now(),name!=="pointerup");deckUpdate(performance.now());
         });
     }
+    function layoutDeck(profile) {
+        deckReset();deckShowMenu(false);deckProfile=profile;
+        $("touchDeck").dataset.profile=profile;
+        const spec=PocketOSTouchDeck.profiles[profile];
+        for(const [selector,entries] of [[".deck-move",spec?.move],[".deck-actions",spec?.actions]]){
+            const parent=document.querySelector(selector);parent.replaceChildren();
+            if(selector===".deck-move")parent.style.setProperty("--deck-columns",spec?.columns||3);
+            for(const [action,label,name,primary] of entries||[]){
+                const b=document.createElement(action?"button":"span");
+                if(action){b.dataset.pad=action;b.textContent=label;b.setAttribute("aria-label",name);if(primary)b.classList.add("primary");bindDeckButton(b);}
+                parent.append(b);
+            }
+        }
+        deckButtons.splice(0,deckButtons.length,...document.querySelectorAll("[data-pad]"));
+        $("stkQuality").hidden=profile!=="STK";
+        if(profile==="STK"){
+            $("quality").value=String(guests.get(4).quality());
+            fpsTime=performance.now();fpsFrames=guests.get(4).frames;
+        }
+    }
+    function deckPresentation() {
+        const profile=currentDeck();
+        if(profile!==deckProfile)layoutDeck(profile);
+        $("touchDeck").hidden=!profile;
+        $("touchDeckControls").hidden=!deckVisible;
+        $("deckToggle").textContent=deckVisible?"Touch on":"Touch off";
+        $("deckToggle").setAttribute("aria-pressed",String(deckVisible));
+        document.body.classList.toggle("deck-immersive",!!profile&&deckImmersive);
+        $("deckFullscreen").textContent=deckImmersive?"Exit fullscreen":"Fullscreen";
+        if(core)$("touchDeck").dataset.theme=core._allinone_theme_dark()?"dark":"light";
+    }
+    function deckUpdate(now) {
+        if(!deckProfile||$("touchDeck").hidden)return;
+        let physical=null;
+        if(document.hasFocus())try{physical=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected&&p.mapping==="standard");}catch(_){}
+        const state=deck.sample(now,PocketOSTouchDeck.physical(physical));deckState=state;
+        for(const b of deckButtons)b.classList.toggle("pressed",deck.held(b.dataset.pad));
+        core._allinone_gamepad(deckVisible||physical?1:0,state.buttons,state.left_x,state.left_y,state.right_x,state.right_y,state.left_trigger,state.right_trigger);
+        guests.get(foreground)?.gamepad?.(core._allinone_guest_mask());
+        if(deckProfile==="STK"&&now-fpsTime>=500){
+            const frames=guests.get(4).frames;
+            $("stkFps").textContent=((frames-fpsFrames)*1000/(now-fpsTime)).toFixed(1)+" FPS";
+            fpsFrames=frames;fpsTime=now;
+        }
+    }
+    $("quality").onchange=()=>{
+        if(deckProfile==="STK")guests.get(4).quality(Number($("quality").value));
+        guests.get(4)?.canvas?.focus({preventScroll:true});
+    };
     $("deckToggle").onclick=()=>{
         deckVisible=!deckVisible;deckReset();deckPresentation();
         try{localStorage.setItem(Store+"touch-deck",deckVisible?"on":"off");}catch(_){}
@@ -173,7 +208,7 @@
     $("home").onclick=()=>{wakeAudio();home();};
     $("pulse").onclick=()=>{wakeAudio();togglePulse();};
     $("fullscreen").onclick=async()=>{
-        if(foreground===1&&guests.has(1)){
+        if(currentDeck()){
             deckImmersive=!deckImmersive;deckPresentation();
             try{if(deckImmersive&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
                 else if(!deckImmersive&&document.fullscreenElement)await document.exitFullscreen();}catch(_){}
@@ -233,14 +268,22 @@
     const nav={ArrowLeft:8,ArrowRight:9,ArrowUp:10,ArrowDown:11,Enter:12,Space:12,PageDown:13,PageUp:14,Escape:15};
     const edit={Backspace:256,Enter:257,Escape:258,ArrowLeft:259,ArrowRight:260};
     function key(e,down) {
-        if(!isBooted()||e.metaKey||e.altKey||e.target instanceof HTMLInputElement)return;
+        if(!isBooted()||e.metaKey||e.altKey||(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement))return;
         // Guest SDL receives trusted keyboard events when active. Buttons
         // below use synthetic SDL events, not a second app launcher.
         if(e.code==="F1"||e.code==="Home"){e.preventDefault();e.stopImmediatePropagation();if(down)home();return;}
         if(e.code==="F10"){e.preventDefault();if(down)$("fullscreen").click();return;}
         if(e.code==="F2"){e.preventDefault();e.stopImmediatePropagation();if(down)togglePulse();return;}
         const guest=guests.get(foreground);
-        if(guest?.canvas) return;
+        if(guest?.canvas){
+            if(!e.isTrusted)return; // translated SDL events must not recurse
+            if(guest.acceptsKey(e.code)){
+                e.preventDefault();e.stopImmediatePropagation();
+                if(down)held.add(e.code);else held.delete(e.code);
+                guest.key(e.code,down);
+            }
+            return;
+        }
         if(guest){e.preventDefault();e.stopImmediatePropagation();guest.key(e.code,down);return;}
         if(e.ctrlKey)return;
         if(down)wakeAudio();
@@ -281,25 +324,7 @@
 
     // All four heavyweight game modules are demand-loaded. The sole Core
     // descriptor is the lifecycle authority and receives their RGB565 pixels.
-    function controls(id) {
-        const bar=$("guestControls");bar.replaceChildren();
-        if(id===1){bar.hidden=true;deckPresentation();return;}
-        const buttons=id===4?[["◀","ArrowLeft"],["▶","ArrowRight"],["Accelerate","ArrowUp"],["Brake","ArrowDown"]]
-            :id===3?[]:[["▲","ArrowUp"],["◀","ArrowLeft"],["▼","ArrowDown"],["▶","ArrowRight"],
-                ["Fire","Space"],["Use","KeyE"],["OK","Enter"],["Menu","Escape"]];
-        for(const [label,code] of buttons) {
-            const button=document.createElement("button");button.textContent=label;
-            button.addEventListener("pointerdown",e=>{
-                e.preventDefault();wakeAudio();if(foreground!==id)return;
-                button.setPointerCapture(e.pointerId);held.add(code);guests.get(id)?.key(code,true);
-            });
-            for(const name of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(name,()=>{
-                held.delete(code);guests.get(id)?.key(code,false);
-            });
-            bar.append(button);
-        }
-        bar.hidden=!buttons.length||!guests.has(id);
-    }
+    function controls() { $("guestControls").hidden=true;deckPresentation(); }
     function pauseActive() {guests.get(foreground)?.pause();}
     function stopGuest() {
         if(!foreground)return;
@@ -529,13 +554,10 @@
         try {
             const wanted=document.hidden?0:core._allinone_external_id();
             if(wanted!==foreground)enterGuest(wanted);
+            if(currentDeck()!==deckProfile||$("touchDeck").dataset.theme!==(core._allinone_theme_dark()?"dark":"light"))deckPresentation();
+            deckUpdate(now);
             const e=guests.get(foreground);
             if(e&&!document.hidden){
-                if(foreground===1){
-                    const theme=core._allinone_theme_dark()?"dark":"light";
-                    if($("touchDeck").dataset.theme!==theme||e.failed?.())deckPresentation();
-                    deckUpdate(now);
-                }
                 e.volume?.(core._allinone_volume());
                 void e.step(now-epoch);
                 pushFrame(foreground,e);
@@ -575,7 +597,7 @@
             return !foreground?"inactive":guests.get(foreground)?.failed?.()?"failed":guests.has(foreground)?"active":lifetime.has(foreground)?"loading":"needs-file-or-retry";
         },
         get guestFrames(){return guests.get(foreground)?.frames||0;},
-        get gamepad(){return {...deckState};},get doomInputMask(){return guests.get(1)?.inputMask||0;},
+        get gamepad(){return {...deckState};},get doomInputMask(){return guests.get(1)?.inputMask||0;},get guestInputMask(){return guests.get(foreground)?.inputMask||0;},
         get guestCopiedFrameCounts(){return Object.fromEntries([...copied]);},
         get guestFrameCounts(){return Object.fromEntries([...guests].flatMap(([id,e])=>[[id,e.frames||0],[names[id],e.frames||0]]));},
         get width(){return w;},get height(){return h;},get pulse(){return pulse();},

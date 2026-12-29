@@ -212,7 +212,7 @@
                 foreground = active;
             }
             const desired = new Set(keys.values());
-            if (doom) for (let i=0;i<10;i++) if (padMask & (1<<i)) desired.add(i);
+            for (let i=0;i<10;i++) if (padMask & (1<<i)) desired.add(i);
             for (const code of applied) if (!active || !desired.has(code)) {
                 engine._arcade_key(code, 0); applied.delete(code);
             }
@@ -264,7 +264,7 @@
                 apply();
                 return true;
             },
-            gamepad(mask) { if (doom) { padMask = active ? mask & 0x3ff : 0; apply(); } },
+            gamepad(mask) { padMask = active ? mask & 0x3ff : 0; apply(); },
             get inputMask() { return [...applied].reduce((mask,code)=>mask|(1<<code),0); },
             pause,
             resume() {

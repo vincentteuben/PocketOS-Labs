@@ -7,7 +7,29 @@
     const controls = Object.freeze({
         strafeLeft:{left_x:-LIMIT}, forward:{left_y:LIMIT}, strafeRight:{left_x:LIMIT},
         turnLeft:{right_x:-LIMIT}, back:{left_y:-LIMIT}, turnRight:{right_x:LIMIT},
-        fire:{buttons:B.R1}, use:{buttons:B.X}, ok:{buttons:B.A}, menu:{buttons:B.Start}
+        fire:{buttons:B.R1}, use:{buttons:B.X}, ok:{buttons:B.A}, menu:{buttons:B.Start},
+        left:{left_x:-LIMIT}, right:{left_x:LIMIT}, jump:{buttons:B.A}, tongue:{buttons:B.X},
+        dig:{buttons:B.Down}, bite:{buttons:B.X}, bomb:{buttons:B.A}, retry:{buttons:B.Y},
+        backMenu:{buttons:B.B}, cameraLeft:{buttons:B.L1}, cameraRight:{buttons:B.R1},
+        camera:{buttons:B.X}, restart:{buttons:B.Y}, forceDown:{right_y:-LIMIT}, forceUp:{right_y:LIMIT}
+
+    });
+    // Each game uses the same standard Gamepad contract, with a different layout.
+    // [action, visible text, accessible name, primary]
+    const arrows=[[null],["forward","▲","Forward"],[null],["left","←","Left"],["back","▼","Back"],["right","→","Right"]];
+    const classic={move:[["strafeLeft","⇤","Strafe left"],["forward","▲","Forward"],["strafeRight","⇥","Strafe right"],
+        ["turnLeft","←","Turn left"],["back","▼","Back"],["turnRight","→","Turn right"]],
+        actions:[["fire","Fire","Fire",true],["use","Use","Use"],["ok","OK","OK"],["menu","Menu","Menu"]]};
+    const profiles=Object.freeze({
+        DOOM:classic,WOLF3D:classic,
+        NEVERBALL:{move:arrows,actions:[["cameraLeft","Cam −","Camera left"],["cameraRight","Cam +","Camera right"],
+            ["ok","OK","OK",true],["menu","Menu","Menu"],["restart","Restart","Restart"],["camera","View","Camera view"]]},
+        STK:{move:[["left","←","Steer left"],["right","→","Steer right"]],columns:2,
+            actions:[["forward","Accelerate","Accelerate",true],["back","Brake","Brake"],["ok","OK","OK"],["menu","Menu","Menu"]]},
+        CASIBARI:{move:arrows,actions:[["bite","Hap","Bite"],["bomb","Bomb / OK","Bomb / OK",true],["retry","Retry","Retry"],["backMenu","Map","Map"]]},
+        GRAVITOM:{move:arrows,actions:[["forceDown","Force −","Lower force"],["forceUp","Force +","Raise force"],["ok","Next","Next",true]]},
+        YUANA:{move:[[null],["forward","▲","Up"],[null],["left","←","Left"],["dig","▼","Dig"],["right","→","Right"]],columns:3,
+            actions:[["jump","Jump / OK","Jump / OK",true],["tongue","Tongue","Tongue"],["menu","Pause","Pause"]]}
     });
     const clamp = (n,lo,hi) => Math.min(hi,Math.max(lo,n));
     const axis = n => !Number.isFinite(n)||Math.abs(n)<deadzone?0:Math.round(clamp(n,-1,1)*LIMIT);
@@ -39,7 +61,7 @@
         }
         held(name){return [...this.contacts.values()].some(c=>c.name===name);}
     }
-    const api={State,physical,zero,B,controls};
+    const api={State,physical,zero,B,controls,profiles};
     if(typeof module!=="undefined")module.exports=api;
     else root.PocketOSTouchDeck=api;
 })(typeof window!=="undefined"?window:globalThis);

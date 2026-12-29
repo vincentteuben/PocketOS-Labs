@@ -42,16 +42,10 @@
   <div id="bottomEdge" class="edge" hidden></div>
   <div id="touchDeck" data-theme="dark" hidden>
     <div id="touchDeckControls" role="group" aria-label="PocketOS Touch Deck">
-      <div class="deck-move">
-        <button data-pad="strafeLeft" aria-label="Strafe left">⇤</button><button data-pad="forward" aria-label="Forward">▲</button><button data-pad="strafeRight" aria-label="Strafe right">⇥</button>
-        <button data-pad="turnLeft" aria-label="Turn left">◀</button><button data-pad="back" aria-label="Back">▼</button><button data-pad="turnRight" aria-label="Turn right">▶</button>
-      </div>
-      <div class="deck-actions">
-        <button class="primary" data-pad="fire">Fire</button><button data-pad="use">Use</button>
-        <button data-pad="ok">OK</button><button data-pad="menu">Menu</button>
-      </div>
+      <div class="deck-move"></div>
+      <div class="deck-actions"></div>
     </div>
-    <div id="deckHud"><button id="deckMore" aria-label="PocketOS controls menu" aria-expanded="false">⋯</button><button id="deckToggle" aria-pressed="true">Touch on</button>
+    <div id="deckHud"><label id="stkQuality" hidden>FENIX <select id="quality" aria-label="FENIX rendering profile"><option value="0">FAST</option><option value="1" selected>QUALITY</option><option value="2">QUALITY + AA</option></select><span id="stkFps">— FPS</span></label><button id="deckMore" aria-label="PocketOS controls menu" aria-expanded="false">⋯</button><button id="deckToggle" aria-pressed="true">Touch on</button>
       <div id="deckMenu" hidden><button id="deckHome">HOME</button><button id="deckPulse">PULSE</button><button id="deckFullscreen">Fullscreen</button></div>
     </div>
   </div>
