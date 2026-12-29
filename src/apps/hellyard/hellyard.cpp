@@ -85,6 +85,7 @@ V3 hurt_from; // Where the last damage came from.
 bool sure = false; // Asked before a fight of two is left.
 int damage = 0, run_now = 0, run_best = 0; // Numbers for the end.
 uint32_t began = 0, ended = 0;
+constexpr uint32_t LESSON_STEPS = 150;
 bool hit_out = false;
 std::string news;
 uint16_t news_colour = WHITE;
@@ -305,8 +306,9 @@ bool on( const Box& b, float x, float y, float more = 0 ) { return x >= b.x - mo
 
 void touch_down( Finger& f, Input& in ) {
     in.tap = true, in.x = f.x, in.y = f.y;
+    // From the menu on, so that a fight begins with the right words. The pause may not move under a finger.
+    if ( now != Screen::Paused ) by_finger = true;
     if ( now != Screen::Fight ) return;
-    by_finger = true;
     if ( on( pause_box(), f.x, f.y, 10 ) ) {
         in.back = true;
         return;
@@ -959,6 +961,29 @@ void draw_hurt( PocketOSAppContext& c, float x, float y ) {
     }
 }
 
+// How to play, in the first ten seconds of a fight. Null when something else is told.
+const char* lesson() {
+    const Fight& f = seen();
+    if ( f.winner >= 0 || news_for || ( two && link.state() == Link::State::Greeting ) ) return nullptr;
+    const char* const fingers_do[]{ "FIRST TO TEN WINS", "LEFT THUMB WALKS, RIGHT THUMB AIMS", keeps.by_itself ? "POINT AT HIM, THE GUN DOES THE REST" : "HOLD THE RED BUTTON TO SHOOT", "TAP A WEAPON TO USE IT" };
+    const char* const keys_do[]{ "FIRST TO TEN WINS", "W A S D TO WALK, MOUSE OR ARROWS TO AIM", "LEFT BUTTON OR ENTER TO SHOOT", "KEYS 1 TO 4 CHANGE YOUR WEAPON" };
+    const uint32_t part = ( f.steps - began ) / LESSON_STEPS;
+    return part >= std::size( keys_do ) ? nullptr : by_finger ? fingers_do[part] : keys_do[part];
+}
+
+void draw_lesson( PocketOSAppContext& c ) {
+    const char* const text = lesson();
+    if ( !text ) return;
+    words( c, wide() / 2, high() * .26f, 30, text, YELLOW, 1 );
+    const uint32_t steps = seen().steps - began;
+    if ( steps / LESSON_STEPS != 3 || steps / 15 % 2 ) return;
+    // There they are.
+    const Box a = slot_box( 0 ), z = slot_box( WEAPONS - 1 );
+    const int x = px( a.x - 5 ), y = px( a.y - 5 ), w = px( z.x + z.w + 5 ) - x, h = px( a.h + 10 ), t = std::max( 2, px( 4 ) );
+    c.fill_rect( x, y, w, t, 0, YELLOW ), c.fill_rect( x, y + h - t, w, t, 0, YELLOW );
+    c.fill_rect( x, y, t, h, 0, YELLOW ), c.fill_rect( x + w - t, y, t, h, 0, YELLOW );
+}
+
 void draw_fight( PocketOSAppContext& c ) {
     const Fight& f = seen();
     const Fighter& mine = f.fighters[size_t( my() )];
@@ -991,7 +1016,7 @@ void draw_fight( PocketOSAppContext& c ) {
     if ( f.winner >= 0 ) words( c, middle, high() * .26f, 56, f.winner == my() ? "YOU WIN" : "YOU LOSE", f.winner == my() ? YELLOW : RED, 1 );
     else if ( two && link.state() == Link::State::Greeting ) words( c, middle, high() * .26f, 34, "THE OTHER ONE IS COMING...", YELLOW, 1 );
     else if ( news_for ) words( c, middle, high() * .26f, news_for > 90 ? 38.f + float( news_for - 90 ) * .5f : 38.f, news, news_colour, 1 );
-    else if ( since < 420 && !f.fighters[0].points && !f.fighters[1].points ) words( c, middle, high() * .26f, 30, since < 140 ? "FIRST TO TEN WINS" : by_finger ? keeps.by_itself ? "POINT AT HIM, THE GUN DOES THE REST" : "LEFT THUMB WALKS, RIGHT THUMB AIMS" : since < 280 ? "W A S D TO WALK, MOUSE OR ARROWS TO AIM" : "LEFT BUTTON OR ENTER TO SHOOT", YELLOW, 1 );
+    else draw_lesson( c );
 
     if ( by_finger ) draw_buttons( c, mine );
     if ( by_finger || !outside ) {
@@ -1115,6 +1140,11 @@ void update( PocketOSAppContext& c ) {
     if ( now == Screen::Fight ) {
         shades.push_back( { 14, 10, 268, 64 } );
         shades.push_back( { slot_box( 0 ).x - 3, slot_box( 0 ).y, 336, 50 } );
+        if ( const char* text = lesson() ) {
+            const float w = std::min( wide(), float( c.text_width_at_height( text, FONT, std::max( 9, px( 30 ) ) ) ) / unit_px() + 28 );
+            const Box b{ ( wide() - w ) / 2, high() * .26f - 7, w, 46 };
+            shades.push_back( b ), shades.push_back( b );
+        }
     }
     c.draw_rgb565_frame( uint16_t( screen_w ), uint16_t( screen_h ), draw_picture, nullptr, true );
     draw_words( c );
