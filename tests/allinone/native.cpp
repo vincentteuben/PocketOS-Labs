@@ -176,7 +176,7 @@ int main() {
     home();
 
     tile( "GRAVITOM" );
-    tap( 70, 680 ); ticks( 800 );
+    tap( 1145, 680 ); ticks( 1000 );
     check( gravitom::mode() == 1 && gravitom::camera() > .99f, "GRAVITOM native AIM camera" );
     home();
 

@@ -197,7 +197,7 @@ const staged = {
                 }
                 if (id === "HEKTA") { await tap(158, 89); await tap(340, 200); }
                 if (id === "CASIBARI") await tap(620, 200);
-                if (id === "GRAVITOM") await tap(70, 680);
+                if (id === "GRAVITOM") await tap(1145, 680);
             } else if (guests.has(id)) {
                 await wait(n => allInOne.externalId === n, guests.get(id));
                 // Real licensed data and engine bytes may be staged by the

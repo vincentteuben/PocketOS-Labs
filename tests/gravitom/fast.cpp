@@ -38,6 +38,14 @@ int main(){
     std::cout<<"Score exploit regression PASS: stair "<<descent.score<<" vs diagonal "<<arc.score<<" ("<<arc.damaged<<" damaged)"<<"\n";
     // All eleven original PCM cues produce distinct non-clipping clips,
     // stereo frames and silence after their bounded duration.
+    // Every embedded sample is bounded, bipolar and click-free at its endpoints.
+    auto sample_ok=[](const auto& clip){
+        assert(clip.size()>2000&&clip.size()<22050&&clip.front()==0&&clip.back()==0);
+        auto bounds=std::minmax_element(clip.begin(),clip.end());
+        assert(*bounds.first<-30&&*bounds.second>30&&*bounds.first>=-115&&*bounds.second<=115);
+    };
+    sample_ok(foley::AIR);sample_ok(foley::THUD);sample_ok(foley::CLANG);
+    sample_ok(foley::SNAP);sample_ok(foley::GASP);sample_ok(foley::GRUNT);
     std::set<uint64_t> cue_hashes;
     std::array<int16_t,44100*2> clip{};
     for(auto cue:{Cue::Launch,Cue::Hit,Cue::Crack,Cue::Ooh,Cue::Ouch,Cue::Ah,Cue::Finale,Cue::Whoosh,Cue::Charge,Cue::Step,Cue::Record}){
