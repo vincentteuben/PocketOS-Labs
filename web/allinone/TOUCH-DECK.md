@@ -32,6 +32,6 @@ lost capture, visibility loss, app changes, HOME and PULSE clear held input.
 Standard gamepads and keyboard are independent input sources. Legacy game
 adapters translate the common state only at the existing engine boundary.
 
-Native GRAVITOM preserves direct drag and both AIM stages; YUANA suppresses
-duplicate painted touch buttons only in ALL IN ONE. The pinned production
+Native GRAVITOM preserves direct drag and both AIM stages; YUANA and CASIBARI suppress
+duplicate painted gameplay buttons only in ALL IN ONE. The pinned production
 Core and contracts are unchanged.

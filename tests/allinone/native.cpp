@@ -199,6 +199,20 @@ int main() {
     allinone_gamepad(1,1,0,0,0,0,0,0); ticks(100); allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
     check( casibari::view() == casibari::View::Play, "CASIBARI native field opens" );
     const int field = casibari::level();
+    const auto& puzzle=casibari::game();
+    const int px=puzzle.player_x(),py=puzzle.player_y();
+    // Select a traversable neighbour so this verifies actual walking, not simply the mask.
+    const std::array<casibari::Dir,4> dirs={casibari::Dir::Right,casibari::Dir::Left,casibari::Dir::Up,casibari::Dir::Down};
+    for(const auto dir:dirs){
+        const auto d=casibari::step_of(dir);
+        const auto kind=puzzle.at(px+d.x,py+d.y).kind;
+        if(kind!=casibari::Kind::Empty&&kind!=casibari::Kind::Bush&&kind!=casibari::Kind::Gold)continue;
+        allinone_gamepad(1,0,d.x*32767,-d.y*32767,0,0,0,0); ticks(200);
+        allinone_gamepad(1,0,0,0,0,0,0,0); ticks(100);
+        break;
+    }
+    check( puzzle.player_x()!=px || puzzle.player_y()!=py, "CASIBARI deck walks real field" );
+    check( !casibari::on_bite_button(90,600), "CASIBARI does not expose duplicate hidden deck button" );
     home();
 
     tile( "YUANA" ); ticks( 1200 );
