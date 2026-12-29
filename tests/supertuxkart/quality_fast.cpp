@@ -28,12 +28,38 @@ int main()
     auto mixed=combine({1,0,0,1},{0,0,1,1},Combine::Alpha,.5f);
     assert(std::abs(mixed.r-.5f)<.01f&&std::abs(mixed.b-.5f)<.01f);
     assert(pack(combine({1,1,1,1},{0,1,0,1},Combine::Modulate,1))==0x07e0);
+    // Compare the optimized RGB565 sampler with the previous float sampler,
+    // including negative/repeated UVs and non-power-of-two alpha textures.
+    const uint16_t varied[]={0xf800,0x07e0,0x001f,0xffff,0x383a,0x87ce};
+    const uint8_t varied_alpha[]={0,255,164,45,128,231};
+    const Image npot_img{varied,varied_alpha,3,2};
+    for(bool ru:{false,true})for(bool rv:{false,true})
+        for(int i=-47;i<=47;++i)for(int j=-39;j<=39;++j) {
+            const float u=i*.071f,v=j*.091f;
+            const float x=(ru?u-std::floor(u):clamp(u))*3-.5f;
+            const float y=(rv?v-std::floor(v):clamp(v))*2-.5f;
+            const int ix=int(std::floor(x)),iy=int(std::floor(y));
+            auto at=[&](int a,int b){return texel(npot_img,wrap(a,3,ru),wrap(b,2,rv));};
+            auto expected=mix(mix(at(ix,iy),at(ix+1,iy),x-ix),
+                mix(at(ix,iy+1),at(ix+1,iy+1),x-ix),y-iy);
+            auto actual=bilinear(npot_img,u,v,ru,rv);
+            assert(std::abs(actual.r-expected.r)<.00001f);
+            assert(std::abs(actual.g-expected.g)<.00001f);
+            assert(std::abs(actual.b-expected.b)<.00001f);
+            assert(std::abs(actual.a-expected.a)<.00001f);
+            assert(std::abs(alpha_bilinear({npot_img,nullptr,ru,rv},u,v)-expected.a)<.00001f);
+        }
+    assert(clamp(std::numeric_limits<float>::quiet_NaN())==0.f);
     puts("PASS bilinear clamp/repeat seams, alpha-aware NPOT mipmaps, second-layer blending");
 
     ShadowMap map;
     map.begin({0,0,0},{0,1,0});
     assert(map.insert({-10,3,-10},{10,3,-10},{0,3,10}));
     assert(map.visibility({0,0,0})<.8f);
+    for(int x=-16;x<=16;++x)for(int z=-16;z<=16;++z) {
+        const Vec3 point{float(x),0,float(z)};
+        assert(map.visibility(point)==map.visibility_projected(map.project(point)));
+    }
     assert(map.visibility({0,4,0})==1.f);
     assert(map.visibility({25,0,25})==1.f);
     map.begin({0,0,0},{0,1,0});
@@ -67,7 +93,24 @@ int main()
     std::fill(fb.begin(),fb.end(),0);
     std::fill(z.begin(),z.end(),100.f);
     for(int y=0;y<h;++y)for(int x=0;x<w/2;++x){fb[y*w+x]=0xffff;z[y*w+x]=2.f;}
+    auto expected=fb;
+    const auto original=fb;
+    auto luma=[](uint16_t p){return (p>>11)*2+((p>>5)&63)*3+(p&31);};
+    for(int y=1;y<h-1;++y)for(int x=1;x<w-1;++x) {
+        const size_t i=size_t(y)*w+x;
+        const int dx=std::abs(luma(original[i-1])-luma(original[i+1]));
+        const int dy=std::abs(luma(original[i-w])-luma(original[i+w]));
+        if(std::max(dx,dy)<42)continue;
+        const int step=dx>dy?1:w;
+        if(std::abs(z[i-step]-z[i+step])<std::max(.08f,z[i]*.05f))continue;
+        expected[i]=pack(mix(unpack(original[i]),mix(unpack(original[i-step]),unpack(original[i+step]),.5f),.30f));
+    }
     edge_aa(fb.data(),z.data(),w,h);
+    for(size_t i=0;i<fb.size();++i) {
+        assert(std::abs(int(fb[i]>>11)-int(expected[i]>>11))<=1);
+        assert(std::abs(int((fb[i]>>5)&63)-int((expected[i]>>5)&63))<=1);
+        assert(std::abs(int(fb[i]&31)-int(expected[i]&31))<=1);
+    }
     assert(fb[32*w+4]==0xffff&&fb[32*w+60]==0);
     assert(fb[32*w+31]!=0xffff&&fb[32*w+32]!=0);
     puts("PASS depth-aware edge AA (same RGB565 framebuffer)");

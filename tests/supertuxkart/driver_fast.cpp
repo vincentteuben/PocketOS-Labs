@@ -66,6 +66,35 @@ int main()
         driver->drawVertexPrimitiveList(vertices,3,indices,1,video::EVT_STANDARD,scene::EPT_TRIANGLES,video::EIT_16BIT);
         return std::vector<uint16_t>(nb_fenix_pixels(),nb_fenix_pixels()+64*64);
     };
+    // Shared corners, facing, clipping and tint, with hand-written colors.
+    {
+        const video::SColor white(255,255,255,255),half(255,0,128,0);
+        auto* blue=new video::CFenixTexture("blue",{1,1});
+        u32 texel=0xff0000ff;
+        blue->updateTexture(&texel,video::ECF_A8R8G8B8,1,1,0,0);
+        auto quad=[&](float size,video::SColor c,bool flip,bool cull,video::ITexture* t) {
+            video::S3DVertex q[]={{-size,-size,3,0,0,-1,c,0,0},{-size,size,3,0,0,-1,c,0,1},
+                                  {size,size,3,0,0,-1,c,1,1},{size,-size,3,0,0,-1,c,1,0}};
+            const u16 clockwise[]={0,1,2,0,2,3},reversed[]={0,2,1,0,3,2};
+            video::SMaterial k;k.Lighting=false;k.BackfaceCulling=cull;k.setTexture(0,t);
+            driver->setMaterial(k);
+            driver->beginScene(true,true,video::SColor(255,255,0,0),{},nullptr);
+            driver->drawVertexPrimitiveList(q,4,flip?reversed:clockwise,2,video::EVT_STANDARD,scene::EPT_TRIANGLES,video::EIT_16BIT);
+        };
+        const auto at=[&](int x,int y){return nb_fenix_pixels()[y*64+x];};
+        quad(.8f,white,false,true,blue);          // front: plain copy of the texture
+        assert(at(32,32)==0x001f&&at(20,40)==0x001f&&at(2,2)==0xf800);
+        quad(.8f,white,true,true,blue);           // back: culled
+        assert(at(32,32)==0xf800);
+        quad(.8f,white,true,false,blue);          // back, culling off: visible
+        assert(at(32,32)==0x001f);
+        quad(9.f,white,false,true,blue);          // crosses every side: clipped, no holes
+        for(int y=0;y<64;++y)for(int x=0;x<64;++x)assert(at(x,y)==0x001f);
+        quad(9.f,half,false,true,nullptr);        // tinted: not a plain copy
+        assert(at(32,32)==0x0400);
+        blue->drop();
+    }
+    puts("PASS shared corners, early facing test, clipping and tint");
     for(auto& v:vertices)v.Pos.Z=3.f;
     vertices[0].Color=red;vertices[1].Color=green;vertices[2].Color=video::SColor(255,0,0,255);
     driver->setMaterial(m);
@@ -99,6 +128,26 @@ int main()
     render();
     assert(stk_fenix_quality_stats().receivers>0);
     puts("PASS actual STK driver FAST identity, Gouraud, two-layer material, shadow and AA profiles");
+    // Thin foliage under the same sun stays readable on both billboard faces.
+    auto* tree=new video::CFenixTexture("tree_test.png",{1,1});
+    auto* stone=new video::CFenixTexture("stone_test.png",{1,1});
+    u32 leaf=0xff70a040;
+    tree->updateTexture(&leaf,video::ECF_A8R8G8B8,1,1,0,0);
+    stone->updateTexture(&leaf,video::ECF_A8R8G8B8,1,1,0,0);
+    m.MaterialType=video::EMT_TRANSPARENT_ALPHA_CHANNEL_REF;
+    m.setTexture(0,tree);driver->setMaterial(m);
+    for(auto& v:vertices){v.Color=video::SColor(255,255,255,255);v.Normal={.35f,-.85f,-.40f};}
+    stk_fenix_set_quality(1);
+    const auto back=render()[32*64+32];
+    for(auto& v:vertices)v.Normal={-.35f,.85f,.40f};
+    const auto front=render()[32*64+32];
+    assert(front==back&&back!=0);
+    for(auto& v:vertices)v.Normal={.35f,-.85f,-.40f};
+    m.setTexture(0,stone);driver->setMaterial(m);
+    const auto opaque_back=render()[32*64+32];
+    assert(((back>>5)&63)>((opaque_back>>5)&63));
+    m.setTexture(0,nullptr);driver->setMaterial(m);tree->drop();stone->drop();
+    puts("PASS foliage two-sided diffuse, brighter shaded leaves and ordinary-material distinction");
     driver->drop();
     puts("PASS actual STK Irrlicht CNullDriver subclass, perspective, FENIX RGB565 and GUI");
 }

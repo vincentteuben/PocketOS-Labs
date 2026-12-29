@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title description">
+  <title id="title">GRAVITOM — Impact &amp; Tumble sprint crown</title>
+  <desc id="description">A machined, pixel-stepped PocketOS crown above a circular red and blue light-ring arena, with a cobalt crash-test robot somersaulting down a titanium staircase. Celebrates the completed FENIX arcade game and owner acceptance on iPad.</desc>
+  <defs>
+    <radialGradient id="space" cx=".49" cy=".4" r=".74">
+      <stop stop-color="#18324d"/><stop offset=".58" stop-color="#0b172a"/><stop offset="1" stop-color="#030811"/>
+    </radialGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2=".95" y2="1">
+      <stop stop-color="#d8eaf4"/><stop offset=".19" stop-color="#7796ae"/><stop offset=".48" stop-color="#d2e7ef"/><stop offset=".7" stop-color="#52647d"/><stop offset="1" stop-color="#243b55"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2=".85" y2="1">
+      <stop stop-color="#5aeeff"/><stop offset=".45" stop-color="#1690d2"/><stop offset="1" stop-color="#164879"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ff9d98"/><stop offset=".45" stop-color="#ed445b"/><stop offset="1" stop-color="#701d36"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2=".85" y2="1">
+      <stop stop-color="#fff5c3"/><stop offset=".4" stop-color="#f6c95d"/><stop offset="1" stop-color="#9c652c"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#bfffc8"/><stop offset=".45" stop-color="#56bf83"/><stop offset="1" stop-color="#185343"/>
+    </linearGradient>
+    <radialGradient id="deck"><stop stop-color="#25394e"/><stop offset="1" stop-color="#07111f"/></radialGradient>
+    <radialGradient id="halo"><stop stop-color="#2aa9e4" stop-opacity=".28"/><stop offset="1" stop-color="#2aa9e4" stop-opacity="0"/></radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#90c2d9" stroke-opacity=".09"/></pattern>
+    <g id="dummy" stroke-linecap="round" stroke-linejoin="round">
+      <g fill="none" stroke="#9eb4c3" stroke-width="18">
+        <path d="M0 -47L-27 -25L-38 15L-57 48M0 -47L30 -26L44 5L58 -20M0 10L-12 57L-42 85M0 10L35 44L54 11"/>
+      </g>
+      <g stroke="#bce6f3" stroke-width="2.5">
+        <path d="M-21 -48L22 -48 32 -10 17 20 -17 20 -31 -10Z" fill="url(#blue)"/>
+        <path d="M-21 -47L8 -42 17 18 -17 19 -31 -10Z" fill="#33b6eb" opacity=".8"/>
+        <path d="M-15 -62H15V-44H-15Z" fill="#d2dce4"/>
+        <path d="M-30 -105L0 -117 27 -104 34 -76 17 -59 -17 -59 -35 -77Z" fill="url(#blue)"/>
+        <path d="M-30 -105L0 -117 10 -90 -35 -77Z" fill="#66d0f7"/>
+        <path d="M10 -90L27 -104 34 -76 17 -59Z" fill="#135c9a"/>
+        <path d="M-30 -84H-11M11 -84H27" stroke="#ecf8ff" stroke-width="4"/>
+        <path d="M-34 -25L-44 4L-30 10L-20 -20ZM37 -22L53 0 41 13 27 -12ZM-3 31L-18 58 -30 51 -17 23ZM20 26L39 37 31 51 9 40Z" fill="url(#blue)"/>
+        <path d="M-48 21L-59 46 -48 53 -33 29ZM49 7L61 -16 49 -24 36 0ZM-19 62L-43 81 -34 93 -10 72ZM38 36L55 15 66 23 50 49Z" fill="url(#blue)"/>
+      </g>
+      <g fill="#c6d6df" stroke="#5b768b" stroke-width="2">
+        <circle cx="-28" cy="-25" r="11"/><circle cx="30" cy="-26" r="11"/>
+        <circle cx="-38" cy="15" r="10"/><circle cx="44" cy="5" r="10"/>
+        <circle cx="-12" cy="57" r="11"/><circle cx="35" cy="44" r="11"/>
+      </g>
+      <g fill="#141d28" stroke="#8ba9bd" stroke-width="2.5">
+        <path d="M-49 77L-60 89 -39 103 -26 87Z"/>
+        <path d="M55 8L69 2 77 17 60 28Z"/>
+      </g>
+      <circle cx="5" cy="-30" r="8" fill="#e1faff" stroke="#39cfff" stroke-width="3"/>
+    </g>
+  </defs>
+  <rect width="1200" height="1200" rx="0" fill="url(#space)"/>
+  <rect x="34" y="34" width="1132" height="1132" rx="4" fill="none" stroke="#46637f" stroke-width="2"/>
+  <path d="M34 140V34H140 M1060 34H1166V140 M34 1060V1166H140 M1060 1166H1166V1060" fill="none" stroke="#99bdcb" stroke-width="4"/>
+  <circle cx="600" cy="530" r="530" fill="url(#halo)"/>
+  <path d="M82 287H1118V895H82Z" fill="url(#grid)"/>
+  <g font-family="DejaVu Sans" text-anchor="middle">
+    <text x="600" y="94" font-size="24" font-weight="bold" letter-spacing="9" fill="#e0eefa">POCKETOS LABS</text>
+    <text x="600" y="132" font-size="17" letter-spacing="4" fill="#9bb6cb">SPRINT CROWN · 29 DEC 2026</text>
+    <text x="600" y="210" font-size="77" font-weight="bold" letter-spacing="5" fill="#dff8ff">GRAVITOM</text>
+    <text x="600" y="252" font-size="25" letter-spacing="6" fill="#65d9ff" font-weight="bold">IMPACT &amp; TUMBLE</text>
+  </g>
+  <!-- The three PocketOS crown points, milled metal in the arena's blue/red palette. -->
+  <g stroke-linejoin="round">
+    <path d="M122 331H184V373H226V415H268V457H310V499H416V704H207V662H166V594H122Z" fill="#07101b" transform="translate(0 13)"/>
+    <path d="M784 499H890V457H932V415H974V373H1016V331H1078V594H1034V662H993V704H784Z" fill="#07101b" transform="translate(0 13)"/>
+    <path d="M392 503V416H434V374H476V332H518V285H682V332H724V374H766V416H808V704H392Z" fill="#07101b" transform="translate(0 13)"/>
+    <path d="M122 331H184V373H226V415H268V457H310V499H416V704H207V662H166V594H122Z" fill="url(#red)" stroke="#ff9f9e" stroke-width="3"/>
+    <path d="M784 499H890V457H932V415H974V373H1016V331H1078V594H1034V662H993V704H784Z" fill="url(#blue)" stroke="#a1edff" stroke-width="3"/>
+    <path d="M392 503V416H434V374H476V332H518V285H682V332H724V374H766V416H808V704H392Z" fill="url(#steel)" stroke="#ecf9ff" stroke-width="3"/>
+    <path d="M154 366H167V401H212V445H254V487H298V532H388" fill="none" stroke="#ffd4d4" stroke-width="3" opacity=".6"/>
+    <path d="M1046 366H1033V401H988V445H946V487H902V532H812" fill="none" stroke="#d3faff" stroke-width="3" opacity=".6"/>
+    <path d="M427 515V430H468V389H510V347H553V318H647V347H690V389H732V430H773V515" fill="none" stroke="#e9f9ff" stroke-width="3" opacity=".6"/>
+    <rect x="207" y="544" width="159" height="105" rx="9" fill="#172333" stroke="#ffb5a8" stroke-width="2.5"/>
+    <circle cx="286" cy="596" r="33" fill="none" stroke="#fc6673" stroke-width="6" stroke-dasharray="14 8"/>
+    <circle cx="286" cy="596" r="19" fill="none" stroke="#cfdce8" stroke-width="3"/>
+    <path d="M286 546V566M286 626V646M236 596H256M316 596H336" stroke="#fbeced" stroke-width="3"/>
+    <rect x="834" y="544" width="159" height="105" rx="9" fill="#172333" stroke="#89f0ff" stroke-width="2.5"/>
+    <path d="M858 623L921 561M921 561L912 590 876 554 944 554 944 622 907 586Z" fill="url(#blue)" stroke="#a5f2ff" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="445" y="363" width="310" height="279" rx="14" fill="#091a2c" stroke="#edf9ff" stroke-width="3"/>
+    <path d="M468 386H732V618H468Z" fill="url(#grid)"/>
+    <circle cx="600" cy="503" r="112" fill="none" stroke="#397eae" stroke-width="4" stroke-dasharray="20 11"/>
+    <circle cx="600" cy="503" r="127" fill="none" stroke="#e74664" stroke-width="3" stroke-dasharray="48 20" transform="rotate(-13 600 503)"/>
+    <path d="M503 547 A111 111 0 1 1 676 586" fill="none" stroke="#b3efff" stroke-opacity=".9" stroke-width="4" stroke-dasharray="7 8"/>
+    <use xlink:href="#dummy" transform="translate(600 513) rotate(126) scale(.91)"/>
+    <path d="M689 575L661 581 677 603Z" fill="#b3efff"/>
+  </g>
+  <!-- Arena deck and real twelve numbered step silhouettes. -->
+  <ellipse cx="600" cy="833" rx="493" ry="152" fill="#020713" opacity=".8"/>
+  <ellipse cx="600" cy="812" rx="485" ry="150" fill="url(#deck)" stroke="#7d97b0" stroke-width="4"/>
+  <ellipse cx="600" cy="809" rx="463" ry="132" fill="none" stroke="#204a63" stroke-width="18"/>
+  <ellipse cx="600" cy="809" rx="463" ry="132" fill="none" stroke="#ff405a" stroke-width="13" stroke-dasharray="86 31" stroke-dashoffset="37"/>
+  <ellipse cx="600" cy="809" rx="424" ry="111" fill="none" stroke="#153b59" stroke-width="16"/>
+  <ellipse cx="600" cy="809" rx="424" ry="111" fill="none" stroke="#28bafe" stroke-width="11" stroke-dasharray="67 27" stroke-dashoffset="13"/>
+  <ellipse cx="600" cy="809" rx="378" ry="90" fill="none" stroke="#88ddec" stroke-width="2" stroke-dasharray="5 8" opacity=".65"/>
+  <g transform="translate(413 786)">
+    <path d="M0 0L295 0 355 65 55 65Z" fill="#07111e" opacity=".8"/>
+    <path d="M0 -104H92V-95H112V-86H132V-77H152V-68H172V-59H192V-50H212V-41H232V-32H252V-23H272V-14H292V-5H312V24H0Z" fill="#28405a" stroke="#688ca7" stroke-width="2"/>
+    <path d="M0 -104H92L133 -66H41Z" fill="url(#steel)" stroke="#d2ebf5" stroke-width="2"/>
+    <path d="M92 -95h20l41 38h-20Z" fill="url(#steel)" stroke="#b6d6e8" stroke-width="1.5"/>
+    <path d="M94 -94l37 35" stroke="#f04f64" stroke-width="3"/>
+    <path d="M112 -86h20l41 38h-20Z" fill="url(#steel)" stroke="#b6d6e8" stroke-width="1.5"/>
+    <path d="M114 -85l37 35" stroke="#35cfff" stroke-width="3"/>
+    <path d="M132 -77h20l41 38h-20Z" fill="url(#steel)" stroke="#b6d6e8" stroke-width="1.5"/>
+    <path d="M134 -76l37 35" stroke="#f04f64" stroke-width="3"/>
+    <path d="M152 -68h20l41 38h-20Z" fill="url(#steel)" stroke="#b6d6e8" stroke-width="1.5"/>
+    <path d="M154 -67l37 35" stroke="#35cfff" stroke-width="3"/>
+    <path d="M172 -59h20l41 38h-20Z" fill="url(#steel)" stroke="#b6d6e8" stroke-width="1.5"/>
+    <path d="M174 -58l37 35" stroke="#f04f64" stroke-width="3"/>
+    <path d="M192 -50h20l41 38h-20Z" fill="url(#steel)" stroke="#b6d6e8" stroke-width="1.5"/>
+    <path d="M194 -49l37 35" stroke="#35cfff" stroke-width="3"/>
+    <path d="M212 -41h20l41 38h-20Z" fill="url(#steel)" stroke="#b6d6e8" stroke-width="1.5"/>
+    <path d="M214 -40l37 35" stroke="#f04f64" stroke-width="3"/>
+    <path d="M232 -32h20l41 38h-20Z" fill="url(#steel)" stroke="#b6d6e8" stroke-width="1.5"/>
+    <path d="M234 -31l37 35" stroke="#35cfff" stroke-width="3"/>
+    <path d="M252 -23h20l41 38h-20Z" fill="url(#steel)" stroke="#b6d6e8" stroke-width="1.5"/>
+    <path d="M254 -22l37 35" stroke="#f04f64" stroke-width="3"/>
+    <path d="M272 -14h20l41 38h-20Z" fill="url(#steel)" stroke="#b6d6e8" stroke-width="1.5"/>
+    <path d="M274 -13l37 35" stroke="#35cfff" stroke-width="3"/>
+    <path d="M292 -5h20l41 38h-20Z" fill="url(#steel)" stroke="#b6d6e8" stroke-width="1.5"/>
+    <path d="M294 -4l37 35" stroke="#f04f64" stroke-width="3"/>
+    <path d="M312 4h20l41 38h-20Z" fill="url(#steel)" stroke="#b6d6e8" stroke-width="1.5"/>
+    <path d="M314 5l37 35" stroke="#35cfff" stroke-width="3"/>
+  </g>
+  <g opacity=".23">
+    <use xlink:href="#dummy" transform="translate(503 678) rotate(25) scale(.40)"/>
+    <use xlink:href="#dummy" transform="translate(573 714) rotate(118) scale(.40)"/>
+    <use xlink:href="#dummy" transform="translate(664 752) rotate(252) scale(.40)"/>
+  </g>
+  <path d="M483 656C523 622 558 678 568 695S638 748 680 742" fill="none" stroke="#67d5ff" stroke-width="3" stroke-dasharray="4 9"/>
+  <use xlink:href="#dummy" transform="translate(698 782) rotate(208) scale(.47)"/>
+  <g font-family="DejaVu Sans" text-anchor="middle">
+    <text x="600" y="1005" font-size="30" letter-spacing="5" font-weight="bold" fill="#e4f6ff">IPAD ACCEPTED</text>
+    <text x="600" y="1046" font-size="22" font-weight="bold" letter-spacing="2" fill="#73dcff">FENIX · 3 FLIPS · 1,195 FAST CASES</text>
+    <path d="M330 1082H528" stroke="url(#red)" stroke-width="7" stroke-linecap="round"/>
+    <path d="M541 1082H659" stroke="url(#gold)" stroke-width="7" stroke-linecap="round"/>
+    <path d="M672 1082H870" stroke="url(#green)" stroke-width="7" stroke-linecap="round"/>
+    <text x="600" y="1125" font-size="17" letter-spacing="3.5" fill="#bdcfdd">ONE OS — ONE STYLE — EVERY DEVICE</text>
+  </g>
+</svg>

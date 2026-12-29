@@ -41,3 +41,8 @@
   #9 and #10. Native C++ rules, art and synthesized sound are supplied by
   Team Dushi; the apps use the MIT-licensed pinned PocketOS Core and the
   original Labs MIT license. No third-party game assets are included.
+
+- **Wolf3D adapter**: Team Dushi PR #7. The existing pinned Intenseflow engine,
+  adapter and browser shell are distributed as source and WASM; see
+  [notices](assets/wolf3d-shareware/NOTICE.md). No Wolfenstein game data is bundled,
+  fetched or transmitted. The operator selects an authorized local archive.

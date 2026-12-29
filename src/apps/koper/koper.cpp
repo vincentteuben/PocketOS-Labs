@@ -1257,13 +1257,23 @@ void draw_parts( PocketOSAppContext& c ) {
 
 
 void init( PocketOSAppContext& c ) {
+#ifdef POCKETOS_LABS_ALLINONE
+    // HOME and other native apps must not discard an unsaved CAD workspace.
+    if ( !state ) {
+        state = std::make_unique<State>();
+        state->revision = project_revision();
+    }
+#else
     state = std::make_unique<State>();
     state->revision = project_revision();
+#endif
     state->view.resize( canvas( c ) );
 }
 
 void exit( PocketOSAppContext& ) {
+#ifndef POCKETOS_LABS_ALLINONE
     state.reset();
+#endif
 }
 
 void update( PocketOSAppContext& c ) {

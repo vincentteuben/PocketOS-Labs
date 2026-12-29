@@ -27,6 +27,27 @@ constexpr int TILE = 232, GAP = 6;
 constexpr PocketOSTextSize SMALL = PocketOSTextSize::Small;
 constexpr PocketOSTextSize NORMAL = PocketOSTextSize::Normal;
 
+// The standalone studio remains 960x540. The shared 1280x720 Labs device
+// scales native PocketGUI geometry as one canvas (not a second OS or renderer).
+constexpr int geom( int n ) {
+#ifdef POCKETOS_LABS_ALLINONE
+    return n * 4 / 3;
+#else
+    return n;
+#endif
+}
+constexpr int logical( int n ) {
+#ifdef POCKETOS_LABS_ALLINONE
+    return ( n * 3 + 2 ) / 4;
+#else
+    return n;
+#endif
+}
+PocketGUIRect geometry( PocketGUIRect r ) {
+    return { geom( r.x ), geom( r.y ), geom( r.x + r.w ) - geom( r.x ), geom( r.y + r.h ) - geom( r.y ) };
+}
+
+
 enum View { Synth, More, Presets, Pattern, Sampler, Keys, Mixer, Arrangement, Project, Advanced };
 enum Action {
     Home, Play, BpmDown, BpmUp, Theme, WaveAChange, WaveBChange, FilterMode, Init, Audition,
@@ -73,12 +94,13 @@ uint16_t accent( PocketOSAppContext& c ) { return c.theme_color( ACC1 ); }
 
 void label( PocketOSAppContext& c, PocketGUIRect r, const char* words,
     PocketOSTextSize size = SMALL, bool center = false, uint16_t color = 0 ) {
-    PocketGUILabel item( r, words, size, color ? color : text( c ),
+    PocketGUILabel item( geometry( r ), words, size, color ? color : text( c ),
         center ? PocketGUITextAlign::Center : PocketGUITextAlign::Left );
     item.render( c );
 }
 
 void button( PocketOSAppContext& c, PocketGUIRect r, const char* words, int action, bool active = false ) {
+    r = geometry( r );
     PocketGUIButton item( r, words );
     item.set_selected( active );
     item.render( c );
@@ -87,12 +109,14 @@ void button( PocketOSAppContext& c, PocketGUIRect r, const char* words, int acti
 }
 
 void panel( PocketOSAppContext& c, PocketGUIRect r, const char* title ) {
-    c.gui_panel( r.x, r.y, r.w, r.h, 8, true );
+    const auto physical = geometry( r );
+    c.gui_panel( physical.x, physical.y, physical.w, physical.h, geom( 8 ), true );
     label( c, { r.x + 10, r.y + 3, r.w - 20, 32 }, title, NORMAL );
 }
 
 void plot( PocketOSAppContext& c, PocketGUIRect r, const float* values, unsigned count ) {
-    c.fill_rect( r.x, r.y, r.w, r.h, 5, bg( c ) );
+    r = geometry( r );
+    c.fill_rect( r.x, r.y, r.w, r.h, geom( 5 ), bg( c ) );
     c.line( r.x + 4, r.y + r.h / 2, r.x + r.w - 5, r.y + r.h / 2, surface( c ) );
 
     for ( unsigned i = 1; i < count; ++i ) {
@@ -172,7 +196,7 @@ void format( Param p, float v, char* out, size_t size ) {
 void knob( PocketOSAppContext& c, Param p, PocketGUIRect bounds, const char* name = nullptr ) {
     auto& k = knobs[p];
     const float value = engine.track( channel ).patch[p];
-    k.set_bounds( bounds );
+    k.set_bounds( geometry( bounds ) );
     k.set_visible( true );
     k.set_domain_value( value );
     format( p, value, displays[p], sizeof( displays[p] ) );
@@ -180,7 +204,7 @@ void knob( PocketOSAppContext& c, Param p, PocketGUIRect bounds, const char* nam
     k.render( c );
     // The muted theme token is intentionally subtle. Numeric editing needs
     // stronger contrast in the dark theme, so use a normal native label.
-    const int th = c.text_height( SMALL );
+    const int th = logical( c.text_height( SMALL ) );
     label( c, { bounds.x, bounds.y + bounds.h - th - 3, bounds.w, th }, displays[p], SMALL, true );
 }
 
@@ -233,7 +257,7 @@ void header( PocketOSAppContext& c ) {
     label( c, { 488, 8, 101, 42 }, bpm, NORMAL, true );
     button( c, { 592, 8, 48, 42 }, "+", BpmUp );
     label( c, { 652, 8, 82, 20 }, "MASTER", SMALL );
-    c.gui_progress( 652, 34, 128, clamp( engine.master(), 0, 1 ), accent( c ) );
+    c.gui_progress( geom( 652 ), geom( 34 ), geom( 128 ), clamp( engine.master(), 0, 1 ), accent( c ) );
     button( c, { 791, 8, 161, 42 }, c.service_bool( "THEME", "dark" ) ? "LIGHT" : "DARK", Theme );
 }
 
@@ -248,21 +272,21 @@ void tracks( PocketOSAppContext& c ) {
         }
 
         const auto& t = engine.track( i );
-        c.fill_rect( x, 58, TILE, 78, 7, i == channel ? accent( c ) : surface( c ) );
+        c.fill_rect( geom( x ), geom( 58 ), geom( TILE ), geom( 78 ), geom( 7 ), i == channel ? accent( c ) : surface( c ) );
         const uint16_t ink = i == channel ? c.rgb565( 255, 255, 255 ) : text( c );
         label( c, { x + 8, 61, TILE - 16, 32 }, t.name(), NORMAL, false, ink );
-        if ( target_count < targets.size() ) targets[target_count++] = { { x, 58, TILE, 36 }, TrackBase + int( i ) };
+        if ( target_count < targets.size() ) targets[target_count++] = { geometry( { x, 58, TILE, 36 } ), TrackBase + int( i ) };
 
-        c.fill_rect( x + 6, 96, TILE - 12, 31, 4, bg( c ) );
+        c.fill_rect( geom( x + 6 ), geom( 96 ), geom( TILE - 12 ), geom( 31 ), geom( 4 ), bg( c ) );
 
         for ( unsigned s = 0; s < STEPS; ++s ) {
             const int left = x + 9 + int( s ) * 13;
             const bool hit = t.steps & ( 1u << s );
             const bool head = engine.playing() && engine.step() == int( s );
             const uint16_t paint = hit ? accent( c ) : surface( c );
-            c.fill_rect( left, 100, 11, 23, 1, paint );
+            c.fill_rect( geom( left ), geom( 100 ), geom( 11 ), geom( 23 ), geom( 1 ), paint );
 
-            if ( head ) c.rect( left, 100, 11, 23, c.rgb565( 255, 192, 65 ) );
+            if ( head ) c.rect( geom( left ), geom( 100 ), geom( 11 ), geom( 23 ), c.rgb565( 255, 192, 65 ) );
         }
     }
 }
@@ -417,10 +441,10 @@ void pattern( PocketOSAppContext& c ) {
             char word[8];
             if ( track.releases & ( 1u << s ) ) snprintf( word, sizeof word, "OFF" );
             else snprintf( word, sizeof( word ), "%u", engine.step_page + s + 1 );
-            PocketGUIButton b( { x, y, 42, 52 }, word );
+            PocketGUIButton b( geometry( { x, y, 42, 52 } ), word );
             b.set_selected( ( track.steps & ( 1u << s ) ) != 0 );
             b.render( c );
-            if ( engine.playing() && engine.step() == int( s ) ) c.rect( x, y, 42, 52, c.rgb565( 255, 192, 65 ) );
+            if ( engine.playing() && engine.step() == int( s ) ) c.rect( geom( x ), geom( y ), geom( 42 ), geom( 52 ), c.rgb565( 255, 192, 65 ) );
         }
     }
 
@@ -445,7 +469,7 @@ void extra_knob( PocketOSAppContext& c, unsigned i, PocketGUIRect r, float value
         k.configure( lo, hi, step, value );
         k.set_domain_value( value );
     }
-    k.set_bounds( r ); k.set_visible( true );
+    k.set_bounds( geometry( r ) ); k.set_visible( true );
     snprintf( extra_displays[i], sizeof extra_displays[i], "%.1f%s", double( value ), unit );
     k.set_label( name, extra_displays[i] ); k.render( c );
 }
@@ -477,7 +501,7 @@ void sample_screen( PocketOSAppContext& c ) {
     button( c, { 238, 184, 250, 44 }, "LOAD WAV", SampleLoad );
     button( c, { 498, 184, 190, 44 }, engine.capturing ? "STOP REC" : "RECORD", SampleCapture, engine.capturing );
     button( c, { 698, 184, 244, 44 }, "NORMALIZE", SampleNormalize );
-    waveform.set_bounds( { 18, 237, 924, 101 } ); update_wave(); waveform.render( c );
+    waveform.set_bounds( geometry( { 18, 237, 924, 101 } ) ); update_wave(); waveform.render( c );
     label( c, { 18, 339, 924, 24 }, engine.status(), SMALL, true );
     const auto& p = engine.draft.sample;
     extra_knob( c, 0, { 18, 360, 184, 108 }, p.pitch_semitones, -24, 24, 1, "PITCH", " st" );
@@ -499,7 +523,7 @@ void keys_screen( PocketOSAppContext& c ) {
     snprintf( val, sizeof val, "LEN %u", engine.note_steps ); label( c, { 479, 184, 112, 44 }, val, SMALL, true );
     button( c, { 594, 184, 44, 44 }, "+", LengthUp );
     button( c, { 648, 184, 294, 44 }, engine.recording() ? "REC ON" : "REC", Record, engine.recording() );
-    keyboard.set_bounds( { 18, 238, 924, 171 } ); keyboard.render( c );
+    keyboard.set_bounds( geometry( { 18, 238, 924, 171 } ) ); keyboard.render( c );
     constexpr const char* names[] = { "OCTAVE -", "OCTAVE +", "REST", "OFF", "CLEAR CELL", "DONE" };
     constexpr Action actions[] = { OctaveDown, OctaveUp, Rest, ReleaseCell, ClearCell, Close };
     for ( unsigned i = 0; i < 6; ++i ) button( c, { 18 + int( i ) * 155, 420, 149, 44 }, names[i], actions[i] );
@@ -515,7 +539,7 @@ void mixer_screen( PocketOSAppContext& c ) {
         label( c, { x, 185, 225, 28 }, ch.name.value, SMALL, true );
         extra_knob( c, n * 2, { x, 216, 110, 106 }, ch.mix.gain_centidb / 100.f, -96, 12, .5f, "GAIN", " dB" );
         extra_knob( c, n * 2 + 1, { x + 113, 216, 110, 106 }, ch.mix.pan_permille / 10.f, -100, 100, 1, "PAN", "%" );
-        auto& m = meters[n]; m.set_bounds( { x, 325, 225, 37 } );
+        auto& m = meters[n]; m.set_bounds( geometry( { x, 325, 225, 37 } ) );
         const auto l = engine.channelLevel( idx );
         if ( l.available ) {
             m.update( 0, l.peak_left_centidbfs, l.clipped, c.millis() );
@@ -539,8 +563,8 @@ void arrangement_screen( PocketOSAppContext& c ) {
     label( c, { 178, 184, 294, 44 }, engine.pattern().name.value, NORMAL, true );
     button( c, { 482, 184, 150, 44 }, "PATTERN +", PatternNext );
     button( c, { 642, 184, 300, 44 }, "NEW PATTERN", PatternNew );
-    order_grid.set_bounds( { 18, 237, 924, 132 } );
-    order_grid.set_geometry( 390, 40, 75, 28 );
+    order_grid.set_bounds( geometry( { 18, 237, 924, 132 } ) );
+    order_grid.set_geometry( geom( 390 ), geom( 40 ), geom( 75 ), geom( 28 ) );
     if ( order_grid.model().rows() != engine.song().orderCount() || order_grid.model().columns() != 2 )
         order_grid.model().dimensions( uint32_t( engine.song().orderCount() ), 2 );
     if ( engine.song().orderCount() && order_grid.model().selection().row != engine.order_index )
@@ -608,7 +632,11 @@ void update( PocketOSAppContext& c ) {
     }
 
     c.clear( bg( c ) );
+#ifdef POCKETOS_LABS_ALLINONE
+    if ( c.width() != geom( WIDTH ) || c.height() != geom( HEIGHT ) ) {
+#else
     if ( c.width() != WIDTH || c.height() != HEIGHT ) {
+#endif
         c.center_text( "RIDDIM LAB / 960 x 540", c.height() / 2, NORMAL, text( c ) );
         return;
     }
@@ -793,24 +821,25 @@ bool event( PocketOSAppContext& c, const PocketOSEvent& e ) {
         if ( hit.event( c, e ) ) return action( c, target.action );
     }
 
-    if ( e.x >= 652 && e.x < 780 && e.y >= 8 && e.y < 51 ) {
-        engine.master( float( e.x - 652 ) / 127 );
+    const int x = logical( e.x ), y = logical( e.y );
+    if ( x >= 652 && x < 780 && y >= 8 && y < 51 ) {
+        engine.master( float( x - 652 ) / 127 );
         c.invalidate();
         return true;
     }
 
-    if ( mode == Pattern && e.y >= 184 && e.y < 420 && e.x >= 192 && e.x < 928 ) {
-        const unsigned i = track_page * 4 + unsigned( e.y - 184 ) / 59;
-        const unsigned s = unsigned( e.x - 192 ) / 46;
+    if ( mode == Pattern && y >= 184 && y < 420 && x >= 192 && x < 928 ) {
+        const unsigned i = track_page * 4 + unsigned( y - 184 ) / 59;
+        const unsigned s = unsigned( x - 192 ) / 46;
         if ( i < engine.count() ) select_channel( i );
         engine.toggle( i, s );
         c.invalidate();
         return true;
     }
 
-    if ( e.y >= 96 && e.y < 127 && e.x >= 8 ) {
-        const unsigned n = unsigned( e.x - 8 ) / ( TILE + GAP );
-        const int cell = ( e.x - 8 ) % ( TILE + GAP ) - 9;
+    if ( y >= 96 && y < 127 && x >= 8 ) {
+        const unsigned n = unsigned( x - 8 ) / ( TILE + GAP );
+        const int cell = ( x - 8 ) % ( TILE + GAP ) - 9;
         if ( n < 4 && cell >= 0 && cell < 16 * 13 ) {
             engine.toggle( track_page * 4 + n, unsigned( cell ) / 13 );
             c.invalidate();

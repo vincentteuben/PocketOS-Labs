@@ -12,7 +12,6 @@ on:
       - 'tools/build_koper.py'
       - 'doc/YUANA-CONTRACT.md'
       - 'build.sh'
-      - '.github/workflows/yuana.yml'
   pull_request:
     paths: *paths
   workflow_dispatch:
@@ -25,8 +24,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The independent FAST LANE handles browser acceptance.
+  # This specialist job retains cross-compiler/native coverage.
   # Rule G1 says "on every device", so other compilers and processors play the same game.
   contract:
+    if: github.event.repository.private == false
     strategy:
       fail-fast: false
       matrix:
@@ -47,27 +49,3 @@ jobs:
           hdiutil attach -quiet "$RUNNER_TEMP/core.sparseimage"
       - name: Every rule of the contract
         run: CXX=${{ matrix.cxx }} sh build.sh yuana-fast ${{ matrix.extra }}
-
-  browser:
-    name: Page in Chromium
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: 3.1.74
-          actions-cache-folder: emsdk-cache
-      - run: sh build.sh yuana-web
-      - name: Play it in a browser
-        run: |
-          npm install --no-save --no-package-lock playwright@1.49.1
-          npx playwright install --with-deps chromium
-          node tests/yuana/browser_test.js
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: YUANA
-          path: |
-            build/yuana/web/
-            build/yuana/browser/

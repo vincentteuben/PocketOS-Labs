@@ -32,7 +32,15 @@ class TestNeverball(unittest.TestCase):
     def test_entry_points(self):
         self.assertIn('href="neverball/"', (root / "web/index.html").read_text())
         self.assertIn("neverball-web)", (root / "build.sh").read_text())
-        self.assertIn("sh build.sh neverball-web", (root / ".github/workflows/web.yml").read_text())
+        # FAST LANE dispatches the same independent targets via its owner registry.
+        workflow = (root / ".github/workflows/web.yml").read_text()
+        recipe = (root / "tools/fastlane/build.py").read_text()
+        registry = (root / "tools/fastlane/registry.py").read_text()
+        self.assertIn('tools/fastlane/build.py "$APP"', workflow)
+        self.assertIn('elif app=="neverball":', recipe)
+        self.assertIn('run("sh","build.sh","neverball-web")', recipe)
+        self.assertIn('run("sh","build.sh","neverball-fenix-web")', recipe)
+        self.assertIn('"neverball-fenix/index.html"', registry)
 
 
 if __name__ == "__main__":
