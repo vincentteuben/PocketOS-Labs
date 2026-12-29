@@ -184,7 +184,8 @@
     const mouse = event => {
         if (engine._hellyard_screen() !== FIGHT) return;
         byMouse = true;
-        held = event.buttons;
+        // While the browser holds the mouse, only a press or a release counts: some browsers send moves without the button that is down.
+        if (event.type !== "pointermove" || event.button >= 0 || !locked()) held = event.buttons;
         const [x] = place(event);
         edge = locked() ? 0 : x < WIDTH * .08 ? -1 : x > WIDTH * .92 ? 1 : 0;
         engine._hellyard_mouse(event.movementX || 0, event.movementY || 0, 0, held & 1, held >> 1 & 1);
