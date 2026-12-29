@@ -110,7 +110,12 @@
             canvas,noInitialRun:true,wasmBinary:new Uint8Array(wasm),
             locateFile:path=>url(path),
             getPreloadedPackage(name,size) {
-                if(!name.endsWith(dataFile)||data.byteLength!==size)throw Error("Unexpected data package");
+                // Emscripten passes locateFile's versioned URL back here.
+                // Compare the actual path and release, not a string suffix.
+                const requested=new URL(name,dir),expected=new URL(url(dataFile));
+                if(requested.origin!==expected.origin||requested.pathname!==expected.pathname||
+                    (requested.search&&requested.search!==expected.search)||data.byteLength!==size)
+                    throw Error("Unexpected data package");
                 return data;
             },
             print:msg=>console.log(msg),printErr:msg=>console.warn(msg)
