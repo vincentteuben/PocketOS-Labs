@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640">
+<title>Timo's Arcade — PocketOS Labs sprint crown</title>
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#081322"/><stop offset="1" stop-color="#112c37"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#3b7c82" stop-opacity=".85"/><stop offset="1" stop-color="#142d39" stop-opacity="0"/></radialGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffdf8d"/><stop offset="1" stop-color="#bd783f"/></linearGradient>
+ <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#7ea5a8" stroke-opacity=".07"/></pattern>
+</defs>
+<rect width="1200" height="640" fill="url(#bg)"/>
+<rect width="1200" height="640" fill="url(#grid)"/>
+<rect x="18" y="18" width="1164" height="604" rx="14" fill="none" stroke="#91bfc1" stroke-opacity=".32" stroke-width="2"/>
+<path d="M53 88h89" stroke="#ff5449" stroke-width="5"/><path d="M150 88h89" stroke="#ffca45" stroke-width="5"/><path d="M247 88h89" stroke="#38dc91" stroke-width="5"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#eaf7f3"><text x="54" y="63" font-size="21" letter-spacing="3">POCKETOS LABS</text><text x="1148" y="63" text-anchor="end" font-size="18" letter-spacing="2" fill="#a9c5c6">30 DEC 2026</text>
+<text x="600" y="148" text-anchor="middle" font-size="66" font-weight="bold" letter-spacing="-2">TIMO'S ARCADE</text></g>
+<path d="M125 182h6 M128 179v6" stroke="#bce9e8" stroke-opacity=".5" stroke-width="1.5"/><path d="M207 153h6 M210 150v6" stroke="#bce9e8" stroke-opacity=".5" stroke-width="1.5"/><path d="M311 194h6 M314 191v6" stroke="#bce9e8" stroke-opacity=".5" stroke-width="1.5"/><path d="M376 158h6 M379 155v6" stroke="#bce9e8" stroke-opacity=".5" stroke-width="1.5"/><path d="M807 173h6 M810 170v6" stroke="#bce9e8" stroke-opacity=".5" stroke-width="1.5"/><path d="M904 153h6 M907 150v6" stroke="#bce9e8" stroke-opacity=".5" stroke-width="1.5"/><path d="M1101 175h6 M1104 172v6" stroke="#bce9e8" stroke-opacity=".5" stroke-width="1.5"/><path d="M1126 232h6 M1129 229v6" stroke="#bce9e8" stroke-opacity=".5" stroke-width="1.5"/><path d="M75 292h6 M78 289v6" stroke="#bce9e8" stroke-opacity=".5" stroke-width="1.5"/><path d="M389 235h6 M392 232v6" stroke="#bce9e8" stroke-opacity=".5" stroke-width="1.5"/>
+<!-- Doekie's rail: lift hill, valley and return, like the toy's own pixel artwork. -->
+<g transform="translate(40 14)">
+ <path d="M40 435H373" stroke="#427b71" stroke-width="7" stroke-linecap="square"/>
+ <path d="M71 365V432M133 296V432M193 246V432M255 307V432M320 358V432" stroke="#4d93a0" stroke-width="9"/>
+ <path d="M49 373H96L193 251 290 373H363" fill="none" stroke="#a43d35" stroke-width="16" stroke-linejoin="round"/>
+ <path d="M49 367H96L193 245 290 367H363" fill="none" stroke="#f36a47" stroke-width="9" stroke-linejoin="round"/>
+ <g transform="translate(153 259) rotate(-52 38 26)">
+  <rect x="6" y="30" width="78" height="25" rx="5" fill="#d53e35"/>
+  <rect x="13" y="33" width="63" height="8" fill="#ffd46a"/>
+  <circle cx="23" cy="56" r="10" fill="#182739" stroke="#81b5be" stroke-width="3"/><circle cx="64" cy="56" r="10" fill="#182739" stroke="#81b5be" stroke-width="3"/>
+  <path d="M22 30V13h13V3h8v13h10V3h8v10h12v17Z" fill="#e8c39b"/>
+  <path d="M33 18h8v6h-8zm21 0h8v6h-8z" fill="#1e3033"/>
+  <rect x="45" y="25" width="6" height="4" fill="#a96c6c"/>
+ </g>
+</g>
+<!-- Ninja Chess: original-style little ninja standing on a perspective board. -->
+<g><path d="M936 381l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/><path d="M966 388l30 7 -16 14 -30 -7Z" fill="#557d77" stroke="#162b36" stroke-width="1"/><path d="M996 395l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/><path d="M1026 402l30 7 -16 14 -30 -7Z" fill="#557d77" stroke="#162b36" stroke-width="1"/><path d="M1056 409l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/><path d="M920 395l30 7 -16 14 -30 -7Z" fill="#557d77" stroke="#162b36" stroke-width="1"/><path d="M950 402l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/><path d="M980 409l30 7 -16 14 -30 -7Z" fill="#557d77" stroke="#162b36" stroke-width="1"/><path d="M1010 416l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/><path d="M1040 423l30 7 -16 14 -30 -7Z" fill="#557d77" stroke="#162b36" stroke-width="1"/><path d="M904 409l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/><path d="M934 416l30 7 -16 14 -30 -7Z" fill="#557d77" stroke="#162b36" stroke-width="1"/><path d="M964 423l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/><path d="M994 430l30 7 -16 14 -30 -7Z" fill="#557d77" stroke="#162b36" stroke-width="1"/><path d="M1024 437l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/><path d="M888 423l30 7 -16 14 -30 -7Z" fill="#557d77" stroke="#162b36" stroke-width="1"/><path d="M918 430l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/><path d="M948 437l30 7 -16 14 -30 -7Z" fill="#557d77" stroke="#162b36" stroke-width="1"/><path d="M978 444l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/><path d="M1008 451l30 7 -16 14 -30 -7Z" fill="#557d77" stroke="#162b36" stroke-width="1"/><path d="M872 437l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/><path d="M902 444l30 7 -16 14 -30 -7Z" fill="#557d77" stroke="#162b36" stroke-width="1"/><path d="M932 451l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/><path d="M962 458l30 7 -16 14 -30 -7Z" fill="#557d77" stroke="#162b36" stroke-width="1"/><path d="M992 465l30 7 -16 14 -30 -7Z" fill="#dab58c" stroke="#162b36" stroke-width="1"/>
+ <g transform="translate(885 210)">
+ <ellipse cx="92" cy="180" rx="74" ry="15" fill="#0b1722" opacity=".8"/>
+ <path d="M24 161h136v24H24z" fill="#c6a678"/><path d="M39 142h106v19H39z" fill="#f3d9ac"/>
+ <path d="M44 76h96l-5 65H49Z" fill="#172f41" stroke="#477072" stroke-width="6"/>
+ <path d="M54 32h78l18 13v59H34V45Z" fill="#1c3548" stroke="#62958d" stroke-width="5"/>
+ <path d="M40 57h103v24H40z" fill="#111f2a"/><path d="M53 61h26v12H53zm48 0h26v12h-26z" fill="#77e4c4"/>
+ <path d="M143 43l50-9-28 15 28 16-50-8z" fill="#cf4f49"/>
+ <path d="M43 112l98 23-5 18-96-23z" fill="#d04f47"/><path d="m122 101 45-14 3 8-46 17z" fill="#ddd7ab"/><path d="M82 112h22v16H82z" fill="#ffca45"/>
+ <path d="M52 31V17h20v11h13V12h17v16h13V17h18v14Z" fill="#ffca45"/>
+ </g>
+</g>
+<!-- The canonical PocketOS crown, using the established sprint-crown colours. -->
+<circle cx="600" cy="331" r="183" fill="url(#halo)"/>
+<circle cx="600" cy="331" r="146" fill="#102632" stroke="#4f8d8a" stroke-width="2"/>
+<circle cx="600" cy="331" r="129" fill="#081623" stroke="#99b8b2" stroke-width="1.5" stroke-dasharray="3 7"/>
+<circle cx="600" cy="331" r="119" fill="none" stroke="#ffca45" stroke-width="2.5" stroke-opacity=".65"/>
+<g transform="translate(490 221) scale(1.796)"><g xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:ns2="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" inkscape:label="Laag 1" inkscape:groupmode="layer" id="layer1" transform="translate(-34.481243,-43.306101)">
+    <g id="g917" transform="matrix(0.37016786,0.37016786,-0.37016786,0.37016786,168.81358,-46.441236)" style="stroke-width:1.91024">
+      <path id="path2" style="display:inline;fill:#f4fcff;fill-opacity:1;stroke:none;stroke-width:3.82046;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers" d="M 105.24974,223.71265 C 81.65586,222.37956 74.337077,251.69258 94.365135,265.46617 93.776402,278.6005 78.326302,307.285 64.015049,310.42518 49.703796,313.56537 37.659948,302.82863 33.20246,292.45109 c 7.638336,-13.13164 -7.123075,-28.04685 -18.667595,-17.61495 -7.413371,5.12041 -5.4867361,21.8269 10.108427,24.46259 7.136144,11.29142 13.016375,39.481 13.266374,54.77805 15.973656,0.25 53.712309,-1.96204 67.340074,-1.71204 13.62777,-0.25 51.36642,1.96204 67.34008,1.71204 0.25,-15.29705 6.13075,-43.48663 13.26689,-54.77805 15.59515,-2.63569 17.5218,-19.34218 10.10843,-24.46259 -11.54452,-10.4319 -26.30593,4.48331 -18.6676,17.61495 -4.45748,10.37754 -16.50133,21.11428 -30.81259,17.97409 -14.31125,-3.14018 -29.76135,-31.82468 -30.35008,-44.95901 17.58377,-8.57949 11.18107,-42.47554 -10.88513,-41.75352 z" ns2:nodetypes="ccscccccccccscc" inkscape:export-filename="kroon_tattoo.png" inkscape:export-xdpi="96" inkscape:export-ydpi="96" />
+      <circle style="display:inline;fill:#ff5449;fill-opacity:1;stroke:none;stroke-width:3.82048;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers" id="path3" cx="22.780704" cy="284.54993" r="7.7249169" />
+      <circle style="display:inline;fill:#ffca45;fill-opacity:1;stroke:none;stroke-width:3.82046;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers" id="circle8" cx="104.64607" cy="244.61711" r="14.078136" />
+      <circle style="display:inline;fill:#38dc91;fill-opacity:1;stroke:none;stroke-width:3.82048;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers" id="circle911" cx="187.61955" cy="284.81494" r="7.7249169" />
+    </g>
+  </g>
+</g>
+<g font-family="DejaVu Sans,sans-serif" text-anchor="middle">
+ <text x="220" y="509" font-size="25" font-weight="bold" fill="#fce2b0">DOEKIE TEST PARK</text>
+ <text x="980" y="509" font-size="25" font-weight="bold" fill="#fce2b0">NINJA CHESS</text>
+ <path d="M50 522H1150" stroke="#68918e" stroke-opacity=".55"/>
+ <text x="600" y="563" font-size="27" letter-spacing="3" font-weight="bold" fill="#96e2bf">TWO GAMES · ONE CORE</text>
+ <text x="600" y="595" font-size="18" letter-spacing="2" fill="#d0dfde">NATIVE C++17  /  ACCEPTED  /  LABS MAIN</text>
+</g>
+</svg>

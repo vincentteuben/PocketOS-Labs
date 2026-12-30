@@ -161,6 +161,8 @@ app context. Core sources are never patched.
 
 ## Sprint journal
 
+- [2026-12-30 — TIMO'S ARCADE: Het paard in de achtbaan](journal/2026-12-30_raith-arcade_journal.md) — original Doekie Test Park and Ninja Chess native ports, owner acceptance and shared sprint crown; [verified acceptance card](journal/2026-12-30_raith-arcade_acceptance.md).
+
 - [2026-12-28 — RIDDIM: Five songs, one crown](journal/2026-12-28_riddim-factory-songs_journal.md) — five original factory songs, iPad owner acceptance and sprint crown; [verified acceptance card](journal/2026-12-28_riddim-factory-songs_acceptance.md).
 
 - [2026-12-27 — DOOM: Plug & Play / FM128 BOOST](journal/2026-12-27_doom-plug-play_journal.md) — sprint crown and fictional office journal; [verified acceptance card](journal/2026-12-27_doom-plug-play_acceptance.md).
