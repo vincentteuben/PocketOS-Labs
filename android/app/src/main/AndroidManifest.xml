@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:label="PocketOS Labs Native" android:icon="@drawable/pocketos_icon"
         android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <service android:name=".DoomService" android:exported="false" android:process=":doom"/>
+        <service android:name=".WolfService" android:exported="false" android:process=":wolf"/>
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard">
             <intent-filter>

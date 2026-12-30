@@ -27,3 +27,6 @@ if not sources or not all(p.is_file() for p in sources):
     + ''.join('    "' + p.as_posix() + '"\n' for p in sources) + ')\n'
 )
 print("Android native source manifest:", len(sources), "translation units")
+sys.path.insert(0, str(ROOT / "android/native"))
+from guest_sources import prepare_guests
+prepare_guests(ROOT, OUT)

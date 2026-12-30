@@ -3,6 +3,7 @@
 #include "host.h"
 #include "deck.h"
 #include "store.h"
+#include "guest_channel.h"
 #include <jni.h>
 #include <android/bitmap.h>
 #include <android/log.h>
@@ -27,6 +28,19 @@ std::array<bool,232> held_keys{};
 std::vector<uint32_t> revisions;
 std::string root;
 std::string last_app;
+std::array<GuestChannel,3> guests;
+std::array<uint32_t,3> guest_sequence{};
+void pause_guests(){for(int i=1;i<=2;++i)guests[i].command(0);}
+void guest_frame() {
+    int selected=allinone_external_id();
+    for(int id=1;id<=2;++id) {
+        if(!guests[id])continue;
+        guests[id].command(id==selected?GuestActive|allinone_guest_mask():0);
+        if(id==selected)guests[id].receive(guest_sequence[id],[&](const uint16_t* p,int w,int h){
+            allinone_external_frame(id,p,w,h);
+        });
+    }
+}
 
 std::string str(JNIEnv* env,jstring s) {
     if(!s) return {};
@@ -72,6 +86,16 @@ void apply_pad() {
         if(held_keys[21])keys.buttons|=Y;
         if(held_keys[current==Profile::Gravitom?23:8])keys.buttons|=B;
     }
+    if(current==Profile::Classic) {
+        auto key=[](int a,int b){return int(held_keys[a]||held_keys[b]);};
+        keys.ly=Limit*(key(82,26)-key(81,22));
+        keys.rx=Limit*(key(79,7)-key(80,4));
+        keys.lx=Limit*(int(held_keys[21])-int(held_keys[20]));
+        if(held_keys[44])keys.buttons|=R1;
+        if(held_keys[8])keys.buttons|=X;
+        if(held_keys[40])keys.buttons|=A;
+        if(held_keys[41])keys.buttons|=Start;
+    }
     auto p=deck.sample(current,logical_ms,merge(hardware,keys));
     allinone_gamepad(physical || current!=Profile::None,p.buttons,p.lx,p.ly,p.rx,p.ry,p.lt,p.rt);
 }
@@ -88,6 +112,8 @@ const char* glyph(char c) {
     switch(c) {
     case 'A':return "01110100011000111111100011000110001";
     case 'B':return "11110100011000111110100011000111110";
+    case 'F':return "11111100001000011110100001000010000";
+    case 'S':return "01111100001000001110000010000111110";
     case 'E':return "11111100001000011110100001000011111";
     case 'I':return "11111001000010000100001000010011111";
     case 'J':return "00111000100001000010000101001001100";
@@ -157,7 +183,8 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(nativeStart)(JNIEnv* env,jclass,jstrin
     }
     started=allinone_start(uint32_t(low),uint32_t(high))!=0;
     if(started) {
-        for(int i=1;i<=4;++i) allinone_external_status(i,"Native engine port pending");
+        for(int i=1;i<=2;++i) allinone_external_status(i,"Select your game data");
+        for(int i=3;i<=4;++i) allinone_external_status(i,"Native engine port pending");
         log("CORE INIT PASS (native C++)");
     }
     return started;
@@ -171,6 +198,7 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv* env,jclass,jobjec
     if(logical_ms-last_tick<33) return false;
     last_tick=logical_ms;
     update_profile();apply_pad();
+    guest_frame();
     allinone_step(logical_ms);
     update_profile();
     if(logical_ms-last_save>=1000) {save();last_save=logical_ms;}
@@ -198,7 +226,7 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv* env,jclass,jobjec
 }
 extern "C" JNIEXPORT void JNICALL JNI(nativePause)(JNIEnv*,jclass) {
     if(!started) return;
-    cancel();last_ms=0;save();
+    cancel();pause_guests();last_ms=0;save();
 }
 extern "C" JNIEXPORT void JNICALL JNI(nativeCancel)(JNIEnv*,jclass) {if(started)cancel();}
 extern "C" JNIEXPORT void JNICALL JNI(nativeHome)(JNIEnv*,jclass) {if(started){cancel();allinone_home();}}
@@ -245,7 +273,7 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(nativeKey)(JNIEnv*,jclass,jint hid,jin
     if(hid>0&&hid<int(held_keys.size())) {
         const bool repeat=held_keys[hid]==bool(down);
         held_keys[hid]=down;
-        if(current==Profile::Gravitom||current==Profile::Casibari) return true;
+        if(current==Profile::Gravitom||current==Profile::Casibari||current==Profile::Classic) return true;
         if(down&&!repeat) {
             int nav=0;
             switch(hid) {case 80:nav=8;break;case 79:nav=9;break;case 82:nav=10;break;
@@ -297,4 +325,22 @@ extern "C" JNIEXPORT jbyteArray JNICALL JNI(nativeKoperSaveData)(JNIEnv* env,jcl
 }
 extern "C" JNIEXPORT void JNICALL JNI(nativeKoperFinish)(JNIEnv* env,jclass,jboolean saved,jstring message) {
     allinone_koper_finish_save(saved,str(env,message).c_str());
+}
+
+extern "C" JNIEXPORT jint JNICALL JNI(nativeGuestId)(JNIEnv*,jclass) {return started?allinone_external_id():0;}
+extern "C" JNIEXPORT jstring JNICALL JNI(nativeGuestOpen)(JNIEnv* env,jclass,jint id) {
+    if(id<1||id>2)return nullptr;
+    guests[id].command(GuestStop);
+    auto path=guests[id].create(root);guest_sequence[id]=0;
+    allinone_external_status(id,path.empty()?"Engine transport failed":"Starting native engine");
+    return path.empty()?nullptr:env->NewStringUTF(path.c_str());
+}
+extern "C" JNIEXPORT void JNICALL JNI(nativeGuestClose)(JNIEnv* env,jclass,jint id,jstring message) {
+    if(id<1||id>2)return;
+    guests[id].command(GuestStop);guests[id].close();
+    allinone_external_status(id,str(env,message).c_str());
+}
+
+extern "C" JNIEXPORT jboolean JNICALL JNI(nativeGuestHasFrame)(JNIEnv*,jclass,jint id) {
+    return id>=1&&id<=2&&guest_sequence[id]!=0;
 }

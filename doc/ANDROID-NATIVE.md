@@ -61,3 +61,18 @@ private save data. Back up before replacing.
   audio, touch deck and gamepad, local save/load across cold restart, offline.
 - Do not merge this intermediate candidate as the complete sprint; maintain
   a single ALL IN ONE Core and keep the frozen production RC1 unchanged.
+
+## Classic engines — second candidate
+
+The owner reported that the first seven-app phone candidate works on his phone.
+The two classic adapters reuse the pinned DoomGeneric and Intenseflow code from
+Labs. Each is a separate private Android service process. The C++ transport
+uses a private memory map, bounded RGB565 frames and the existing guest gamepad
+mask; the Core and web builds are unchanged. Only the selected guest advances.
+Game data is imported through Android's document picker and cached privately.
+DOOM accepts a user IWAD; Wolf accepts W3DSW14.SHR or its 1wolf14.zip wrapper.
+Neither the APK nor native build scripts fetch, embed or distribute game data.
+Classic audio is not enabled in this candidate; full audio parity is pending.
+Neverball and STK remain pending rather than emulated through WASM/WebView.
+The local transport FAST passes. Android NDK CI and phone acceptance are still
+required; do not mark the full sprint released or merge before those gates.

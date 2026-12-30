@@ -13,12 +13,13 @@ struct Pad {
     int lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0;
 };
 constexpr int Limit = 32767;
-constexpr uint32_t A = 1, B = 2, X = 4, Y = 8, Down = 32, Start = 1024;
-enum class Profile { None, Casibari, Gravitom, Yuana };
+constexpr uint32_t A = 1, B = 2, X = 4, Y = 8, Down = 32, R1 = 512, Start = 1024;
+enum class Profile { None, Casibari, Gravitom, Yuana, Classic };
 inline Profile profile(const char* app) {
     if (!std::strcmp(app, "CASIBARI")) return Profile::Casibari;
     if (!std::strcmp(app, "GRAVITOM")) return Profile::Gravitom;
     if (!std::strcmp(app, "YUANA")) return Profile::Yuana;
+    if (!std::strcmp(app, "DOOM") || !std::strcmp(app, "WOLF3D")) return Profile::Classic;
     return Profile::None;
 }
 struct Button {
@@ -35,6 +36,14 @@ constexpr Button Move[] = {
     {88, 582, 68, 68, "V", {0,0,-Limit}},
     {160,582, 68, 68, ">", {0,Limit}}
 };
+constexpr Button ClassicMove[] = {
+    {88,510,68,68,"^",{0,0,Limit}}, {16,582,68,68,"<",{0,0,0,-Limit}},
+    {88,582,68,68,"V",{0,0,-Limit}}, {160,582,68,68,">",{0,0,0,Limit}}
+};
+constexpr Button Classic[] = {
+    {1000,510,124,68,"FIRE",{R1}}, {1128,510,136,68,"USE",{X}},
+    {1000,582,124,68,"MENU",{Start}}, {1128,582,136,68,"OK",{A}}
+};
 constexpr Button Casibari[] = {
     {1000,510,124,68,"BITE",{X}}, {1128,510,136,68,"OK",{A}},
     {1000,582,124,68,"RETRY",{Y}}, {1128,582,136,68,"MAP",{B}}
@@ -49,9 +58,10 @@ constexpr Button Yuana[] = {
 };
 inline const Button* button(Profile p, int i) {
     if (p == Profile::None || i < 0 || i > 7) return nullptr;
-    if (i < 4) return &Move[i];
+    if (i < 4) return p==Profile::Classic ? &ClassicMove[i] : &Move[i];
     i -= 4;
     if (p == Profile::Casibari) return &Casibari[i];
+    if (p == Profile::Classic) return &Classic[i];
     if (i >= 3) return nullptr;
     return p == Profile::Gravitom ? &Gravitom[i] : &Yuana[i];
 }

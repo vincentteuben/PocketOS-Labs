@@ -10,6 +10,9 @@ on:
       - 'src/allinone/**'
       - 'src/apps/**'
       - 'tools/build_allinone.py'
+      - 'tools/build_engine.py'
+      - 'tools/build_wolf.py'
+      - 'src/wolf/**'
       - 'tools/build_koper.py'
       - 'tools/build_hellyard.py'
       - 'tools/riddim_bank.cjs'
@@ -22,6 +25,9 @@ on:
       - 'src/allinone/**'
       - 'src/apps/**'
       - 'tools/build_allinone.py'
+      - 'tools/build_engine.py'
+      - 'tools/build_wolf.py'
+      - 'src/wolf/**'
       - 'tools/build_koper.py'
       - 'tools/build_hellyard.py'
       - 'tools/riddim_bank.cjs'
@@ -67,6 +73,11 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           unzip -Z1 "$APK" | grep -Fx lib/arm64-v8a/libpocketos_labs.so
           unzip -Z1 "$APK" | grep -Fx lib/x86_64/libpocketos_labs.so
+          for abi in arm64-v8a x86_64; do
+            for lib in pocketos_doom pocketos_wolf; do
+              unzip -Z1 "$APK" | grep -Fx "lib/$abi/lib$lib.so"
+            done
+          done
           if unzip -Z1 "$APK" | grep -Ei '\.(wasm|js|html|wad|wl1|ogg|mp3)$'; then
             echo "Unexpected web/game payload"; exit 1
           fi
@@ -74,6 +85,10 @@ jobs:
           mkdir -p dist-android
           cp "$APK" dist-android/PocketOS-Labs-Native-candidate.apk
           (cd dist-android && sha256sum PocketOS-Labs-Native-candidate.apk > SHA256SUMS)
+          cp licenses/GPL-2.0.txt dist-android/GPL-2.0.txt
+          cp doc/ANDROID-NATIVE.md dist-android/ANDROID-NATIVE.md
+          git rev-parse HEAD > dist-android/SOURCE-COMMIT
+          printf '%s\n' "https://github.com/vincentteuben/PocketOS-Labs/tree/$(git rev-parse HEAD)" > dist-android/SOURCE-URL
       # A debug phone-test artifact is not emulator acceptance or a release.
       - name: Upload signed physical First Light candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -82,14 +97,22 @@ jobs:
           path: |
             dist-android/PocketOS-Labs-Native-candidate.apk
             dist-android/SHA256SUMS
+            dist-android/GPL-2.0.txt
+            dist-android/ANDROID-NATIVE.md
+            dist-android/SOURCE-COMMIT
+            dist-android/SOURCE-URL
           if-no-files-found: error
       - name: Emulator first light
         run: |
           sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'system-images;android-34;google_apis;x86_64'
-          echo no | avdmanager create avd --force --name labs-native --package 'system-images;android-34;google_apis;x86_64'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/labs-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name labs-native --path "$ANDROID_AVD_HOME/labs-native.avd" --package 'system-images;android-34;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/labs-native.ini"
           if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
           EMU="$ANDROID_HOME/emulator/emulator"
           test -x "$EMU"
+          "$EMU" -list-avds | grep -Fx labs-native
           "$EMU" -accel-check
           "$EMU" -avd labs-native -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/labs-emulator.log 2>&1 &
           pid=$!
@@ -114,3 +137,4 @@ jobs:
           name: PocketOS-Labs-Native-candidate
           path: dist-android/
           if-no-files-found: error
+

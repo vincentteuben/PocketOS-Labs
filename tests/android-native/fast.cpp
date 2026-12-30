@@ -1,6 +1,8 @@
 #include "../../android/native/deck.h"
 #include "../../android/native/store.h"
+#include "../../android/native/guest_channel.h"
 #include <cassert>
+#include <sys/wait.h>
 #include <iostream>
 
 using namespace labs_android;
@@ -20,6 +22,11 @@ int main() {
     deck.clear(); assert(deck.down(3,4,0)); assert(deck.down(4,5,0));
     assert(deck.sample(Profile::Casibari,1,{Y}).buttons==(X|A|Y));
     deck.clear(); assert(deck.sample(p,1,{0,Limit}).lx==Limit);
+    deck.clear();
+    assert(profile("DOOM")==Profile::Classic && profile("WOLF3D")==Profile::Classic);
+    assert(deck.down(1,1,1) && deck.down(2,4,1));
+    auto classic=deck.sample(Profile::Classic,10);
+    assert(classic.rx==-Limit && classic.buttons==R1 && classic.lx==0);
     char tmp[]="/tmp/labs-android-XXXXXX";
     const std::string root=mkdtemp(tmp);
     auto path=file_name(root,"apps/score");
@@ -31,6 +38,26 @@ int main() {
     assert(!atomic_write(path,data,3,2)); assert(read_file(path,out) && out.size()==3);
     assert(!read_file(path,out,2));
     assert(atomic_write(path,nullptr,0)); assert(read_file(path,out) && out.empty());
-    unlink(path.c_str()); rmdir(root.c_str());
-    std::cout<<"PASS Android native touch deck and private storage\n";
+    unlink(path.c_str());
+    GuestChannel host;
+    auto session=host.create(root);assert(!session.empty());
+    host.command(GuestActive|17);
+    pid_t pid=fork();assert(pid>=0);
+    if(pid==0){
+        GuestChannel worker;assert(worker.open(session.c_str()));
+        assert(worker.command()==(GuestActive|17));
+        constexpr uint16_t pixels[]={0x1234,0xabcd,0,0xffff};
+        assert(!worker.publish(pixels,641,1,641));
+        assert(worker.publish(pixels,2,2,2));
+        _exit(0);
+    }
+    int status=0;assert(waitpid(pid,&status,0)==pid && WIFEXITED(status) && WEXITSTATUS(status)==0);
+    uint32_t sequence=0;
+    assert(host.receive(sequence,[](const uint16_t* p,int w,int h){
+        assert(w==2&&h==2&&p[0]==0x1234&&p[3]==0xffff);
+    }));
+    assert(!host.receive(sequence,[](const uint16_t*,int,int){}));
+    host.command(GuestStop);host.close();
+    assert(rmdir(root.c_str())==0);
+    std::cout<<"PASS Android native touch deck, private storage and cross-process RGB565\n";
 }
