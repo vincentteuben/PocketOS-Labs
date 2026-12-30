@@ -2,7 +2,7 @@ name: Labs Android native APK
 on:
   workflow_dispatch:
   push:
-    branches: ['sprint/android-native', 'sprint/android-native-fenix', main]
+    branches: ['sprint/android-native', 'sprint/android-native-fenix', 'sprint/android-native-all', main]
     paths:
       - 'android/**'
       - 'tests/android-native/**'
@@ -38,7 +38,34 @@ concurrency:
   group: labs-native-android-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  stk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: ''
+      - name: Pinned STK Android toolchain
+        run: sdkmanager --sdk_root="$ANDROID_HOME" 'ndk;28.1.13356709'
+      - name: Native STK FENIX guest
+        env:
+          STK_ABI: ${{ matrix.abi }}
+          STK_GUEST: '1'
+        run: sh android/stk/build-code.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stk-fenix-${{ matrix.abi }}
+          path: build/android-stk/
+          if-no-files-found: error
   native:
+    needs: stk
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -55,6 +82,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Verify native STK data ZIP importer
+        run: |
+          mkdir -p /tmp/stk-test
+          javac -d /tmp/stk-test android/app/src/main/java/org/pocketos/labs/nativeapp/GuestFiles.java tests/android-native/GuestFilesTest.java
+          java -cp /tmp/stk-test org.pocketos.labs.nativeapp.GuestFilesTest
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: stk-fenix-*
+          path: build/android-stk/
+          merge-multiple: true
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
         with:
           gradle-version: '8.9'
@@ -74,7 +111,7 @@ jobs:
           unzip -Z1 "$APK" | grep -Fx lib/arm64-v8a/libpocketos_labs.so
           unzip -Z1 "$APK" | grep -Fx lib/x86_64/libpocketos_labs.so
           for abi in arm64-v8a x86_64; do
-            for lib in pocketos_doom pocketos_wolf pocketos_neverball; do
+            for lib in pocketos_doom pocketos_wolf pocketos_neverball pocketos_stk SDL2; do
               unzip -Z1 "$APK" | grep -Fx "lib/$abi/lib$lib.so"
             done
           done
@@ -87,6 +124,7 @@ jobs:
           (cd dist-android && sha256sum PocketOS-Labs-Native-candidate.apk > SHA256SUMS)
           cp licenses/GPL-2.0.txt dist-android/GPL-2.0.txt
           cp doc/ANDROID-NATIVE.md dist-android/ANDROID-NATIVE.md
+          cp -a build/android-stk/notices dist-android/STK-NOTICES
           git rev-parse HEAD > dist-android/SOURCE-COMMIT
           printf '%s\n' "https://github.com/vincentteuben/PocketOS-Labs/tree/$(git rev-parse HEAD)" > dist-android/SOURCE-URL
       # A debug phone-test artifact is not emulator acceptance or a release.
@@ -101,6 +139,7 @@ jobs:
             dist-android/ANDROID-NATIVE.md
             dist-android/SOURCE-COMMIT
             dist-android/SOURCE-URL
+            dist-android/STK-NOTICES/
           if-no-files-found: error
       - name: Emulator first light
         run: |
@@ -132,6 +171,7 @@ jobs:
           adb shell pidof org.pocketos.labs.nativeapp
           adb exec-out screencap -p > dist-android/first-light.png
           adb logcat -d -s PocketOSLabsNative > dist-android/first-light.log
+          python3 tests/android-native/arcade_smoke.py | tee dist-android/arcade-smoke.log
           python3 tests/android-native/doom_smoke.py | tee dist-android/doom-smoke.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

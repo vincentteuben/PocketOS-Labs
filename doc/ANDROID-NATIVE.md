@@ -19,9 +19,9 @@ The existing web/iPad build and the production repository are unchanged.
 
 Nine original native app implementations are linked, not rewritten, including
 DOEKIE and NINJACHESS from the owner's RAITH Arcade. DOOM, WOLF3D and
-Neverball are native guest services; STK is still a separate build sprint. No
-web fallback or game data is packaged. Completing the sprint requires native
-STK integration and real gameplay acceptance for all engines.
+Neverball use native guest services; STK uses the same service and FENIX
+transport in the all-engine candidate. No web fallback or game data is
+packaged. Real gameplay acceptance for all engines remains mandatory.
 
 The Android bridge provides a fixed 1280x720 RGB565 display with aspect-fit,
 multitouch, a C++ Touch Deck for CASIBARI/GRAVITOM/YUANA (D toggles it),
@@ -37,12 +37,14 @@ file picker and all nine app interactions still need real-device acceptance.
 
 ## Build and evidence
 
-JDK 17, Android SDK 35, NDK 27.2.12479018, CMake 3.22.1, Gradle 8.9,
+JDK 17, Android SDK 35, NDK 27.2.12479018 and 28.1.13356709 (STK), CMake 3.22.1, Gradle 8.9,
 Python 3, Node, git and C++17.
 
     c++ -std=c++17 -Wall -Wextra -Werror tests/android-native/fast.cpp -o /tmp/android-fast
     /tmp/android-fast
     python3 tools/build_allinone.py test
+    STK_GUEST=1 STK_ABI=arm64-v8a sh android/stk/build-code.sh
+    STK_GUEST=1 STK_ABI=x86_64 sh android/stk/build-code.sh
     python3 android/prepare.py
     cd android
     gradle --no-daemon :app:assembleDebug
@@ -57,7 +59,7 @@ private save data. Back up before replacing.
 ## Remaining acceptance
 
 - Native engine adapters and authorized local file imports for DOOM/WOLF3D,
-  native FENIX engine/asset integration for NEVERBALL/STK.
+  authorized asset import and actual FENIX gameplay for NEVERBALL/STK.
 - Hardware acceptance: real Silk, all thirteen actual playable tiles, resume,
   audio, touch deck and gamepad, local save/load across cold restart, offline.
 - Do not merge this intermediate candidate as the complete sprint; maintain
@@ -75,7 +77,11 @@ DOOM accepts a user IWAD; Wolf accepts W3DSW14.SHR or its 1wolf14.zip wrapper.
 Neither the APK nor native build scripts fetch, embed or distribute game data.
 Wolf PCM and DOOM DMX effects from user-provided data are routed through the existing 44.1 kHz stereo contract. DOOM music remains disabled; full audio parity is pending.
 Neverball uses the native FENIX RGB565 CPU renderer and the operator's base ZIP.
-Its gameplay acceptance is pending. STK remains pending rather than emulated
-through WASM/WebView. The prior candidate passed the Android ARM64/x86_64 build
+Its gameplay acceptance is pending. STK uses the original pinned native
+engine with the Labs FENIX CPU adapter, an isolated SDL dummy window, and
+a bounded RGB565 channel. Select your authorized STK 1.5 ZIP with a top-level
+`data/` directory, including `data/stk_config.xml` and `data/supertuxkart.1.5`.
+Its data is extracted and cached privately; sound and network are disabled.
+The prior candidate passed the Android ARM64/x86_64 build
 and emulator DOOM frame/launcher round trip. Real phone acceptance of the
-three guest engines and the two Arcade games remains required.
+guest engines and the two Arcade games remains required.

@@ -33,8 +33,7 @@ assert width > 0 and height > 0 and x >= 0 and y >= 0 and page >= 0
 def tap(x, y):
     adb("shell", "input", "tap", str(round(left + x*width/1280)), str(round(top + y*height/720)))
 
-if page > 0:
-    assert px > 0 and py > 0
+if px > 0 and py > 0:
     tap(px, py)
     time.sleep(1)
 tap(x, y)

@@ -4,6 +4,7 @@
         <service android:name=".DoomService" android:exported="false" android:process=":doom"/>
         <service android:name=".WolfService" android:exported="false" android:process=":wolf"/>
         <service android:name=".NeverballService" android:exported="false" android:process=":neverball"/>
+        <service android:name=".StkService" android:exported="false" android:process=":stk"/>
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard">
             <intent-filter>

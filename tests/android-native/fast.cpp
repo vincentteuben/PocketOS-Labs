@@ -28,6 +28,13 @@ int main() {
     assert(deck.down(1,1,1) && deck.down(2,4,1));
     auto classic=deck.sample(Profile::Classic,10);
     assert(classic.rx==-Limit && classic.buttons==R1 && classic.lx==0);
+    assert(profile("STK")==Profile::Kart);
+    assert(kart_extra({L1|R1|X|Y})==0x0f00);
+    // 640x480 content is centered inside the 1280x720 Core.
+    auto pointer=guest_pointer(160,0,640,480,true);
+    assert((pointer&2047u)==0 && (pointer&(1u<<22)));
+    pointer=guest_pointer(640,360,640,480,false);
+    assert((pointer&2047u)==640 && ((pointer>>11)&2047u)==360);
     DmxMixer mixer;
     // Synthetic fixture, not an actual game asset.
     uint8_t dmx[48]{3,0,0x44,0xac,40,0,0,0};
