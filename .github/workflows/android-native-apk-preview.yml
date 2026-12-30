@@ -1,0 +1,151 @@
+name: Labs Android verified native guest preview
+on:
+  workflow_dispatch:
+  push:
+    branches: ['sprint/android-native-apk-preview']
+    paths: ['.github/workflows/android-native-apk-preview.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: labs-native-apk-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Android device FAST
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror tests/android-native/fast.cpp -o /tmp/android-fast
+          /tmp/android-fast
+      - name: Existing ALL IN ONE native FAST
+        run: python3 tools/build_allinone.py test
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify native STK data ZIP importer
+        run: |
+          mkdir -p /tmp/stk-test
+          javac -d /tmp/stk-test android/app/src/main/java/org/pocketos/labs/nativeapp/GuestFiles.java tests/android-native/GuestFilesTest.java
+          java -cp /tmp/stk-test org.pocketos.labs.nativeapp.GuestFilesTest
+      - name: Verify the exact successful native STK guest build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PIN=ca77199ea2b61571be7d4cb60d9955f7afc411d3
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52746067755" \
+            | jq -e --arg pin "$PIN" '.head_sha == $pin and .conclusion == "success"'
+          git fetch --depth 1 origin "$PIN"
+          git diff --exit-code "$PIN" HEAD -- android/stk/guest.cpp android/stk/guest-overlay.py \
+            android/native/guest_channel.h android/native/guest_worker.h tools/supertuxkart tools/neverball/fenix
+          git show "$PIN:android/stk/build-code.sh" | sed '/  notices=/,$d' | sed '$d' > /tmp/old-build
+          sed '/  notices=/,$d' android/stk/build-code.sh > /tmp/new-build
+          diff -u /tmp/old-build /tmp/new-build
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52746067755
+          pattern: stk-fenix-*
+          path: build/android-stk/jniLibs/
+          merge-multiple: true
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: ''
+      - name: Pinned SDK / NDK
+        run: sdkmanager --sdk_root="$ANDROID_HOME" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - name: Prepare exact Core source manifest
+        run: python3 android/prepare.py
+      - name: Preserve pinned STK and SDL source notices
+        run: |
+          sh tools/supertuxkart/prepare.sh
+          mkdir -p build/android-stk/notices
+          cp build/supertuxkart-driver/stk/COPYING build/android-stk/notices/STK-COPYING.txt
+          cp build/android-fenix/sdl/LICENSE.txt build/android-stk/notices/SDL-LICENSE.txt
+          printf '%s\n' 'STK guest source commit ca77199ea2b61571be7d4cb60d9955f7afc411d3' \
+            'Verified native build https://github.com/vincentteuben/PocketOS-Labs/actions/runs/52746067755' \
+            > build/android-stk/notices/SOURCE.txt
+      - name: Build ARM64 and x86_64 APK
+        working-directory: android
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify native libraries and APK signature
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -Z1 "$APK" | grep -Fx lib/arm64-v8a/libpocketos_labs.so
+          unzip -Z1 "$APK" | grep -Fx lib/x86_64/libpocketos_labs.so
+          for abi in arm64-v8a x86_64; do
+            for lib in pocketos_doom pocketos_wolf pocketos_neverball pocketos_stk SDL2; do
+              unzip -Z1 "$APK" | grep -Fx "lib/$abi/lib$lib.so"
+            done
+          done
+          if unzip -Z1 "$APK" | grep -Ei '\.(wasm|js|html|wad|wl1|ogg|mp3)$'; then
+            echo "Unexpected web/game payload"; exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p dist-android
+          cp "$APK" dist-android/PocketOS-Labs-Native-candidate.apk
+          (cd dist-android && sha256sum PocketOS-Labs-Native-candidate.apk > SHA256SUMS)
+          cp licenses/GPL-2.0.txt dist-android/GPL-2.0.txt
+          cp doc/ANDROID-NATIVE.md dist-android/ANDROID-NATIVE.md
+          cp -a build/android-stk/notices dist-android/STK-NOTICES
+          git rev-parse HEAD > dist-android/SOURCE-COMMIT
+          printf '%s\n' "https://github.com/vincentteuben/PocketOS-Labs/tree/$(git rev-parse HEAD)" > dist-android/SOURCE-URL
+      # A debug phone-test artifact is not emulator acceptance or a release.
+      - name: Upload signed physical First Light candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PocketOS-Labs-Native-phone-test
+          path: |
+            dist-android/PocketOS-Labs-Native-candidate.apk
+            dist-android/SHA256SUMS
+            dist-android/GPL-2.0.txt
+            dist-android/ANDROID-NATIVE.md
+            dist-android/SOURCE-COMMIT
+            dist-android/SOURCE-URL
+            dist-android/STK-NOTICES/
+          if-no-files-found: error
+      - name: Emulator first light
+        run: |
+          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'system-images;android-34;google_apis;x86_64'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/labs-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name labs-native --path "$ANDROID_AVD_HOME/labs-native.avd" --package 'system-images;android-34;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/labs-native.ini"
+          if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+          EMU="$ANDROID_HOME/emulator/emulator"
+          test -x "$EMU"
+          "$EMU" -list-avds | grep -Fx labs-native
+          "$EMU" -accel-check
+          "$EMU" -avd labs-native -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/labs-emulator.log 2>&1 &
+          pid=$!
+          trap 'adb logcat -d -s PocketOSLabsNative PocketOSGuest AndroidRuntime || true; cat /tmp/labs-emulator.log || true; adb emu kill || true; kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 120); do
+            kill -0 "$pid" || { echo "Emulator exited before adb appeared"; exit 1; }
+            if adb devices | grep -q '^emulator-.*[[:space:]]device$'; then break; fi
+            sleep 2
+          done
+          timeout 20 adb wait-for-device
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+          adb install dist-android/PocketOS-Labs-Native-candidate.apk
+          adb logcat -c
+          adb shell am start -n org.pocketos.labs.nativeapp/.MainActivity
+          timeout 75 bash -c 'until adb logcat -d -s PocketOSLabsNative | grep -F "SILK READY: LAUNCHER apps=14 boot=1"; do sleep 2; done'
+          adb shell pidof org.pocketos.labs.nativeapp
+          adb exec-out screencap -p > dist-android/first-light.png
+          adb logcat -d -s PocketOSLabsNative > dist-android/first-light.log
+          python3 tests/android-native/arcade_smoke.py | tee dist-android/arcade-smoke.log
+          python3 tests/android-native/doom_smoke.py | tee dist-android/doom-smoke.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PocketOS-Labs-Native-candidate
+          path: dist-android/
+          if-no-files-found: error
+
