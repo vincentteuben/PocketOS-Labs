@@ -7,6 +7,7 @@
           One pinned ALL IN ONE Core, Silk, RGB565, PCM
                              |
           HEKTA RIZZISTA RIDDIM GRAVITOM CASIBARI YUANA HELLYARD
+                          DOEKIE NINJACHESS
 
 No browser, WebView, Emscripten, WASM, or second Core. The Java Activity is
 only the Android platform boundary (native Bitmap presentation, lifecycle,
@@ -16,11 +17,11 @@ The existing web/iPad build and the production repository are unchanged.
 
 ## Candidate status
 
-Seven existing native app implementations are linked, not rewritten.
-The four independent engine tiles (DOOM, WOLF3D, NEVERBALL and STK) explicitly
-say "Native engine port pending" in this candidate. No web fallback and no
-game data are packaged. Do not mark the complete ALL IN ONE Android sprint
-finished before those engines have native integration and tests.
+Nine original native app implementations are linked, not rewritten, including
+DOEKIE and NINJACHESS from the owner's RAITH Arcade. DOOM, WOLF3D and
+Neverball are native guest services; STK is still a separate build sprint. No
+web fallback or game data is packaged. Completing the sprint requires native
+STK integration and real gameplay acceptance for all engines.
 
 The Android bridge provides a fixed 1280x720 RGB565 display with aspect-fit,
 multitouch, a C++ Touch Deck for CASIBARI/GRAVITOM/YUANA (D toggles it),
@@ -32,7 +33,7 @@ opens PULSE; the existing Silk edge gestures remain available.
 No network or microphone permissions. HELLYARD peer transport and RIDDIM
 microphone capture are not connected in this first candidate. Storage and
 audio are foreground only; physical tablet timing/UX, controller coverage,
-file picker and all seven app interactions still need real-device acceptance.
+file picker and all nine app interactions still need real-device acceptance.
 
 ## Build and evidence
 
@@ -57,7 +58,7 @@ private save data. Back up before replacing.
 
 - Native engine adapters and authorized local file imports for DOOM/WOLF3D,
   native FENIX engine/asset integration for NEVERBALL/STK.
-- Hardware acceptance: real Silk, all eleven actual playable tiles, resume,
+- Hardware acceptance: real Silk, all thirteen actual playable tiles, resume,
   audio, touch deck and gamepad, local save/load across cold restart, offline.
 - Do not merge this intermediate candidate as the complete sprint; maintain
   a single ALL IN ONE Core and keep the frozen production RC1 unchanged.
@@ -73,6 +74,8 @@ Game data is imported through Android's document picker and cached privately.
 DOOM accepts a user IWAD; Wolf accepts W3DSW14.SHR or its 1wolf14.zip wrapper.
 Neither the APK nor native build scripts fetch, embed or distribute game data.
 Wolf PCM and DOOM DMX effects from user-provided data are routed through the existing 44.1 kHz stereo contract. DOOM music remains disabled; full audio parity is pending.
-Neverball integration is now under a separate FENIX candidate gate. STK remains pending rather than emulated through WASM/WebView.
-The local transport FAST passes. Android NDK CI and phone acceptance are still
-required; do not mark the full sprint released or merge before those gates.
+Neverball uses the native FENIX RGB565 CPU renderer and the operator's base ZIP.
+Its gameplay acceptance is pending. STK remains pending rather than emulated
+through WASM/WebView. The prior candidate passed the Android ARM64/x86_64 build
+and emulator DOOM frame/launcher round trip. Real phone acceptance of the
+three guest engines and the two Arcade games remains required.

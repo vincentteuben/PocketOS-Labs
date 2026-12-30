@@ -116,7 +116,7 @@ jobs:
           "$EMU" -accel-check
           "$EMU" -avd labs-native -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/labs-emulator.log 2>&1 &
           pid=$!
-          trap 'cat /tmp/labs-emulator.log || true; adb emu kill || true; kill "$pid" 2>/dev/null || true' EXIT
+          trap 'adb logcat -d -s PocketOSLabsNative PocketOSGuest AndroidRuntime || true; cat /tmp/labs-emulator.log || true; adb emu kill || true; kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 120); do
             kill -0 "$pid" || { echo "Emulator exited before adb appeared"; exit 1; }
             if adb devices | grep -q '^emulator-.*[[:space:]]device$'; then break; fi
@@ -128,7 +128,7 @@ jobs:
           adb install dist-android/PocketOS-Labs-Native-candidate.apk
           adb logcat -c
           adb shell am start -n org.pocketos.labs.nativeapp/.MainActivity
-          timeout 75 bash -c 'until adb logcat -d -s PocketOSLabsNative | grep -F "SILK READY: LAUNCHER apps=12 boot=1"; do sleep 2; done'
+          timeout 75 bash -c 'until adb logcat -d -s PocketOSLabsNative | grep -F "SILK READY: LAUNCHER apps=14 boot=1"; do sleep 2; done'
           adb shell pidof org.pocketos.labs.nativeapp
           adb exec-out screencap -p > dist-android/first-light.png
           adb logcat -d -s PocketOSLabsNative > dist-android/first-light.log

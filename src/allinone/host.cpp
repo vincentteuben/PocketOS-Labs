@@ -5,6 +5,7 @@
 #include "host.h"
 #include "../runtime/boot_identity.h"
 #include "../apps/casibari/casibari.h"
+#include "../apps/raith_arcade/apps.h"
 #include "../apps/gravitom/gravitom.h"
 #include "../apps/hekta/hekta.h"
 #include "../apps/hekta/studio.h"
@@ -378,7 +379,8 @@ PocketOSApp* pocket_os_default_apps( size_t& count ) {
         external_app<3>( "Neverball", "FENIX external engine", 0x4d9e ),
         external_app<4>( "SuperTuxKart", "FENIX external engine", 0x54f8 ),
         pocket_os_hekta_app(), pocket_os_koper_app(), riddim_live::descriptor(),
-        gravitom::descriptor(), casibari::descriptor(), yuana::descriptor(), hellyard::descriptor()
+        gravitom::descriptor(), casibari::descriptor(), yuana::descriptor(), hellyard::descriptor(),
+        raith_arcade::doekie_app(), raith_arcade::chess_app()
     };
     count = sizeof( apps ) / sizeof( apps[0] );
     return apps;

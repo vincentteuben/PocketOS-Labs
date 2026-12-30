@@ -344,8 +344,8 @@ PCM placeholder SFX, and local high score. See [GRAVITOM](doc/GRAVITOM.md).
 ## ALL IN ONE — integrated single-Core iPad target
 
 [Open ALL IN ONE](https://vincentteuben.github.io/PocketOS-Labs/allinone/) after
-verified Pages publication. Eleven native Silk tiles share one unmodified pinned
-RC1 Core and boot identity. Seven Labs apps link directly (including HELLYARD); DOOM/Wolf engine-only
+verified Pages publication. Thirteen native Silk tiles share one unmodified pinned
+RC1 Core and boot identity. Nine Labs apps link directly (including HELLYARD, DOEKIE and NINJACHESS); DOOM/Wolf engine-only
 WASM and the existing silent Neverball/STK FENIX engines load on first use
 without booting another PocketOS. HOME/PULSE retain the guest session.
 Bring your authorized game data if the local verified classic-game cache is

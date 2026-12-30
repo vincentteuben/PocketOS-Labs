@@ -23,7 +23,7 @@ const server = http.createServer((req, res) => {
     res.setHeader("Content-Type", types[path.extname(file)] || "application/octet-stream");
     fs.createReadStream(file).pipe(res);
 });
-const native = new Set(["RIDDIM", "HEKTA", "RIZZISTA", "GRAVITOM", "CASIBARI", "YUANA", "HELLYARD"]);
+const native = new Set(["RIDDIM", "HEKTA", "RIZZISTA", "GRAVITOM", "CASIBARI", "YUANA", "HELLYARD", "DOEKIE", "NINJACHESS"]);
 const guests = new Map([["DOOM", 1], ["WOLF3D", 2], ["NEVERBALL", 3], ["STK", 4]]);
 const counter = (s, id) => s.guestFrameCounts?.[guests.get(id)] ?? s.guestFrameCounts?.[id];
 const copied = (s, id) => s.guestCopiedFrameCounts?.[guests.get(id)] ?? s.guestCopiedFrameCounts?.[id];
@@ -74,7 +74,7 @@ const staged = {
         assert.equal(boot.width, 1280); assert.equal(boot.height, 720);
         assert.ok(typeof boot.euid === "string" && boot.euid.length > 0);
         assert.equal(boot.engineCount, 0, "external engines are lazy at startup");
-        assert.equal(boot.appCount, 12, "Core has launcher plus all eleven registered experiments");
+        assert.equal(boot.appCount, 14, "Core has launcher plus all thirteen registered experiments");
         assert.deepEqual([...boot.appIds].sort(), ["LAUNCHER", ...native, ...guests.keys()].sort());
         assert.ok(!requests.some(u => /\/(?:engines\/|neverball-fenix\/|supertuxkart-fenix-race\/)/.test(u)), "heavy engine bytes fetched before app launch");
         await page.evaluate(() => { window.fastCoreCanvas = document.querySelector("#screen"); });
@@ -166,20 +166,17 @@ const staged = {
             throw Error(`${id} real engine did not render into Core: ${JSON.stringify({game, state:await read(), status:await page.locator("#status").textContent(), errors})}`);
         }
         const observed = new Set(), executed = new Set(), addresses = new Map();
-        // The fixed 1280x720 RC1 L-profile launcher: 168px icon tile, 24px
-        // gutter, titlebar 60, 6x2 tiles. Touch every real tile; discover app
-        // IDs from actual Core state, not from link labels or a fake launcher.
-        // Prefer exported read-only geometry if available for future profiles.
-        const tileGeometry = await page.evaluate(() => {
-            if (typeof allInOne.tile !== "function") return null;
-            return [...Array(allInOne.appCount - 1)].map((_, i) => allInOne.tile(i + 1)).filter(Boolean);
-        });
-        const points = tileGeometry?.length >= native.size + guests.size && tileGeometry.every(p => Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.y >= 0)
-            ? tileGeometry : [...Array(12)].map((_, i) => ({ x: 160 + i % 6 * 192, y: 168 + Math.floor(i / 6) * 234 }));
-        // This profile holds up to twelve apps on page 1. The Labs target
-        // intentionally registers eleven experiments (plus the launcher itself).
+        // Discover the actual Core tile geometry and select its Silk page.
+        const points = await page.evaluate(() => Array.from({length:allInOne.appCount-1}, (_,i)=>allInOne.tile(i+1)));
+        assert.ok(points.every(p=>p && p.x>=0 && p.y>=0 && p.page>=0), "all real tile positions exposed");
+        async function selectTilePage(point) {
+            const selector=await page.evaluate(n=>allInOne.pageSelector(n),point.page);
+            assert.ok(selector && selector.x>=0);
+            await tap(selector.x,selector.y); await page.waitForTimeout(600);
+        }
         for (const point of points) {
             if (observed.size === native.size + guests.size) break;
+            await selectTilePage(point);
             const before = await capture();
             await tap(point.x, point.y);
             try { await page.waitForFunction(() => allInOne.active !== "LAUNCHER", null, { timeout: 4000 }); }
@@ -201,6 +198,19 @@ const staged = {
                     await wait(() => !!localStorage.getItem("pocketos.allinone.file.apps/riddim-v2.project"));
                     assert.equal(await page.evaluate(() => atob(localStorage.getItem("pocketos.allinone.file.apps/riddim-v2.project")).slice(0, 4)), "RV2P",
                         "actual native Save Project reached browser storage via common device");
+                }
+                if (id === "DOEKIE") {
+                    const arcade=(x,y)=>tap(40+x*1.5,y*1.5);
+                    await arcade(180,240); await arcade(532,240);
+                    assert.notEqual((await capture()).hash,shown.hash,"touch edits original rail");
+                    await arcade(675,428); await page.waitForTimeout(3000);
+                    assert.notEqual((await capture()).hash,shown.hash,"original coaster animates");
+                }
+                if (id === "NINJACHESS") {
+                    const arcade=(x,y)=>tap(40+x*1.5,y*1.5);
+                    await arcade(122,219);
+                    await arcade(470,370); await arcade(470,266);
+                    assert.notEqual((await capture()).hash,shown.hash,"chess position updates through Core touch");
                 }
                 if (id === "HEKTA") { await tap(158, 89); await tap(340, 200); }
                 if (id === "HELLYARD") {
@@ -406,12 +416,13 @@ const staged = {
                 assert.equal(counter(await sameCore(), id), paused, `${id} continued running behind HOME`);
             }
         }
-        assert.deepEqual([...observed].sort(), [...native, ...guests.keys()].sort(), "all eleven Labs app tiles reachable via real Silk input");
+        assert.deepEqual([...observed].sort(), [...native, ...guests.keys()].sort(), "all thirteen Labs app tiles reachable via real Silk input");
         // Enter each loaded guest after leaving it at HOME and visiting other
         // real apps. Its existing instance must continue and never download a
         // fresh module or start another PocketOS node.
         for (const id of executed) {
             const old = await sameCore(), number = guests.get(id), point = addresses.get(id);
+            await selectTilePage(point);
             await tap(point.x, point.y);
             await wait(n => allInOne.externalId === n, number);
             await wait(previous => allInOne.guestFrames > previous, counter(old, id));
@@ -434,6 +445,6 @@ const staged = {
                 `${id} ${name} requested on demand exactly once, not again on PULSE/HOME`);
         }
         assert.deepEqual(errors, [], "uncaught browser errors");
-        console.log(`ALL IN ONE ${process.env.BROWSER || "webkit"} PASS: eleven real Silk tiles, seven native apps, one boot EUID ${boot.euid}, shared HOME/PULSE. Actual guest engine runs: ${executed.size}/4. Not physical iPad acceptance.`);
+        console.log(`ALL IN ONE ${process.env.BROWSER || "webkit"} PASS: thirteen real Silk tiles, nine native apps, one boot EUID ${boot.euid}, shared HOME/PULSE. Actual guest engine runs: ${executed.size}/4. Not physical iPad acceptance.`);
     } finally { if (browser) await browser.close(); server.close(); }
 })().catch(err => { console.error(err); server.close(); process.exitCode = 1; });
