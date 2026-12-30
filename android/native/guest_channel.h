@@ -13,10 +13,10 @@
 #include <cstdlib>
 
 namespace labs_android {
-constexpr uint32_t GuestMagic=0x504f4732;
+constexpr uint32_t GuestMagic=0x504f4733;
 constexpr int GuestWidth=640, GuestHeight=480, GuestAudioFrames=4096;
 struct GuestData {
-    uint32_t magic, command, sequence, width, height;
+    uint32_t magic, command, sequence, width, height, pointer_state;
     uint16_t pixels[GuestWidth*GuestHeight];
     uint32_t audio_read,audio_count;
     int16_t audio[GuestAudioFrames*2];
@@ -69,6 +69,8 @@ public:
     uint32_t command() const {
         return data?__atomic_load_n(&data->command,__ATOMIC_ACQUIRE):GuestStop;
     }
+    void pointer(uint32_t state){if(data)__atomic_store_n(&data->pointer_state,state,__ATOMIC_RELEASE);}
+    uint32_t pointer() const{return data?__atomic_load_n(&data->pointer_state,__ATOMIC_ACQUIRE):0;}
     bool publish(const uint16_t* pixels,int w,int h,int stride) {
         if(!data||!pixels||w<1||w>GuestWidth||h<1||h>GuestHeight||stride<w) return false;
         if(flock(fd,LOCK_EX|LOCK_NB)) return false;

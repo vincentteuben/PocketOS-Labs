@@ -28,15 +28,16 @@ std::array<bool,232> held_keys{};
 std::vector<uint32_t> revisions;
 std::string root;
 std::string last_app;
-std::array<GuestChannel,3> guests;
-std::array<uint32_t,3> guest_sequence{};
-void pause_guests(){for(int i=1;i<=2;++i){guests[i].command(0);guests[i].audio_clear();}}
+int guestPointer=-1;
+std::array<GuestChannel,4> guests;
+std::array<uint32_t,4> guest_sequence{};
+void pause_guests(){for(int i=1;i<=3;++i){guests[i].pointer(0);guests[i].command(0);guests[i].audio_clear();}}
 void guest_frame() {
     int selected=allinone_external_id();
-    for(int id=1;id<=2;++id) {
+    for(int id=1;id<=3;++id) {
         if(!guests[id])continue;
         guests[id].command(id==selected?GuestActive|allinone_guest_mask():0);
-        if(id!=selected)guests[id].audio_clear();
+        if(id!=selected){guests[id].pointer(0);guests[id].audio_clear();}
         if(id==selected)guests[id].receive(guest_sequence[id],[&](const uint16_t* p,int w,int h){
             if(!guest_sequence[id])
                 __android_log_print(ANDROID_LOG_INFO,Tag,"GUEST FRAME %d %dx%d",id,w,h);
@@ -63,7 +64,7 @@ void save() {
 }
 void cancel() {
     deck.clear();contacts.clear();edge_start.clear();held_keys.fill(false);
-    hardware={};physical=false;allinone_cancel();
+    hardware={};physical=false;guestPointer=-1;guests[3].pointer(0);allinone_cancel();
 }
 void update_profile() {
     const auto p=allinone_game_ready()?profile(allinone_active()):Profile::None;
@@ -89,11 +90,16 @@ void apply_pad() {
         if(held_keys[21])keys.buttons|=Y;
         if(held_keys[current==Profile::Gravitom?23:8])keys.buttons|=B;
     }
-    if(current==Profile::Classic) {
+    if(current==Profile::Classic||current==Profile::Fenix) {
         auto key=[](int a,int b){return int(held_keys[a]||held_keys[b]);};
         keys.ly=Limit*(key(82,26)-key(81,22));
         keys.rx=Limit*(key(79,7)-key(80,4));
         keys.lx=Limit*(int(held_keys[21])-int(held_keys[20]));
+        if(current==Profile::Fenix){
+            keys.lx=keys.rx;keys.rx=0;
+            if(held_keys[20])keys.buttons|=L1;
+            if(held_keys[8])keys.buttons|=R1;
+        }
         if(held_keys[44])keys.buttons|=R1;
         if(held_keys[8])keys.buttons|=X;
         if(held_keys[40])keys.buttons|=A;
@@ -115,6 +121,7 @@ const char* glyph(char c) {
     switch(c) {
     case 'A':return "01110100011000111111100011000110001";
     case 'B':return "11110100011000111110100011000111110";
+    case 'C':return "01111100001000010000100001000001111";
     case 'F':return "11111100001000011110100001000010000";
     case 'S':return "01111100001000001110000010000111110";
     case 'E':return "11111100001000011110100001000011111";
@@ -186,8 +193,8 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(nativeStart)(JNIEnv* env,jclass,jstrin
     }
     started=allinone_start(uint32_t(low),uint32_t(high))!=0;
     if(started) {
-        for(int i=1;i<=2;++i) allinone_external_status(i,"Select your game data");
-        for(int i=3;i<=4;++i) allinone_external_status(i,"Native engine port pending");
+        for(int i=1;i<=3;++i) allinone_external_status(i,"Select your game data");
+        for(int i=4;i<=4;++i) allinone_external_status(i,"Native engine port pending");
         log("CORE INIT PASS (native C++)");
     }
     return started;
@@ -211,7 +218,7 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv* env,jclass,jobjec
                             allinone_active(),allinone_app_count(),allinone_boot_count());
         for(int i=0;i<allinone_app_count();++i) {
             const char* id=allinone_app_id(i);
-            if(std::strcmp(id,"DOOM")&&std::strcmp(id,"WOLF3D"))continue;
+            if(std::strcmp(id,"DOOM")&&std::strcmp(id,"WOLF3D")&&std::strcmp(id,"NEVERBALL"))continue;
             int page=allinone_tile_page(i);
             __android_log_print(ANDROID_LOG_INFO,Tag,"GUEST TILE %s %d %d %d %d %d",
                 id,allinone_tile_x(i),allinone_tile_y(i),page,allinone_tile_page_x(page),allinone_tile_page_y());
@@ -257,7 +264,17 @@ extern "C" JNIEXPORT void JNICALL JNI(nativeTouch)(JNIEnv*,jclass,jint id,jint x
     }
     auto it=contacts.find(id);
     if(it==contacts.end()) return;
-    if(it->second==0) allinone_finger(uint32_t(id+1),x,y,action!=2);
+    if(it->second==0){
+        allinone_finger(uint32_t(id+1),x,y,action!=2);
+        if(current==Profile::Fenix){
+            if(action==0&&guestPointer<0)guestPointer=id;
+            if(guestPointer==id){
+                guests[3].pointer((uint32_t(x)&2047u)|((uint32_t(y)&2047u)<<11)|
+                    (action!=2?1u<<22:0));
+                if(action==2)guestPointer=-1;
+            }
+        }
+    }
     else if(it->second==1 && action==2) deck.up(id,logical_ms);
     else if(action==2 && (it->second==3||it->second==4)) {
         const int mode=it->second,delta=y-edge_start[id];
@@ -283,7 +300,7 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(nativeKey)(JNIEnv*,jclass,jint hid,jin
     if(hid>0&&hid<int(held_keys.size())) {
         const bool repeat=held_keys[hid]==bool(down);
         held_keys[hid]=down;
-        if(current==Profile::Gravitom||current==Profile::Casibari||current==Profile::Classic) return true;
+        if(current==Profile::Gravitom||current==Profile::Casibari||current==Profile::Classic||current==Profile::Fenix) return true;
         if(down&&!repeat) {
             int nav=0;
             switch(hid) {case 80:nav=8;break;case 79:nav=9;break;case 82:nav=10;break;
@@ -350,18 +367,18 @@ extern "C" JNIEXPORT void JNICALL JNI(nativeKoperFinish)(JNIEnv* env,jclass,jboo
 
 extern "C" JNIEXPORT jint JNICALL JNI(nativeGuestId)(JNIEnv*,jclass) {return started?allinone_external_id():0;}
 extern "C" JNIEXPORT jstring JNICALL JNI(nativeGuestOpen)(JNIEnv* env,jclass,jint id) {
-    if(id<1||id>2)return nullptr;
+    if(id<1||id>3)return nullptr;
     guests[id].command(GuestStop);
     auto path=guests[id].create(root);guest_sequence[id]=0;
     allinone_external_status(id,path.empty()?"Engine transport failed":"Starting native engine");
     return path.empty()?nullptr:env->NewStringUTF(path.c_str());
 }
 extern "C" JNIEXPORT void JNICALL JNI(nativeGuestClose)(JNIEnv* env,jclass,jint id,jstring message) {
-    if(id<1||id>2)return;
+    if(id<1||id>3)return;
     guests[id].command(GuestStop);guests[id].close();
     allinone_external_status(id,str(env,message).c_str());
 }
 
 extern "C" JNIEXPORT jboolean JNICALL JNI(nativeGuestHasFrame)(JNIEnv*,jclass,jint id) {
-    return id>=1&&id<=2&&guest_sequence[id]!=0;
+    return id>=1&&id<=3&&guest_sequence[id]!=0;
 }

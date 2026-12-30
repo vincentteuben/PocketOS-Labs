@@ -4,7 +4,7 @@ import java.util.Enumeration;
 import java.util.zip.*;
 
 final class GuestFiles {
-    private static final long WAD_MAX=128L*1024*1024, SHR_MAX=16L*1024*1024;
+    private static final long WAD_MAX=128L*1024*1024, SHR_MAX=16L*1024*1024, NB_MAX=128L*1024*1024;
     private static void copy(InputStream in,File dest,long max) throws IOException {
         if(in==null)throw new IOException("File unavailable");
         try(InputStream s=in; FileOutputStream out=new FileOutputStream(dest)){
@@ -31,13 +31,33 @@ final class GuestFiles {
             }
         }
     }
+    static void validateNeverball(File file) throws IOException {
+        try(ZipFile archive=new ZipFile(file)){
+            if(archive.size()>10000)throw new IOException("Too many Neverball archive entries");
+            if(archive.getEntry("gui/title.sol")==null||archive.getEntry("sets.txt")==null)
+                throw new IOException("Select the Labs base-neverball.zip");
+            long total=0;
+            Enumeration<? extends ZipEntry> entries=archive.entries();
+            while(entries.hasMoreElements()){
+                ZipEntry e=entries.nextElement();
+                String name=e.getName();
+                if(name.startsWith("/")||name.contains("\\")||name.contains("../")||
+                   e.getSize()<0||e.getSize()>64L*1024*1024)
+                    throw new IOException("Invalid Neverball archive entry");
+                total+=e.getSize();if(total>512L*1024*1024)throw new IOException("Neverball assets too large");
+            }
+        }
+    }
     static void install(InputStream data,File dest,int id) throws IOException {
+        if(!dest.getParentFile().isDirectory()&&!dest.getParentFile().mkdirs())
+            throw new IOException("Private data directory unavailable");
         File tmp=File.createTempFile("guest-import-",".tmp",dest.getParentFile());
         File shr=null;
         try{
-            copy(data,tmp,id==1?WAD_MAX:SHR_MAX);
+            copy(data,tmp,id==1?WAD_MAX:id==2?SHR_MAX:NB_MAX);
             File candidate=tmp;
             if(id==1)validateWad(tmp);
+            else if(id==3)validateNeverball(tmp);
             else{
                 boolean zip;
                 try(RandomAccessFile f=new RandomAccessFile(tmp,"r")){zip=f.length()>=4&&f.readInt()==0x504b0304;}

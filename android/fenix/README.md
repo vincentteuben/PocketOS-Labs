@@ -11,7 +11,7 @@ the original game data is not downloaded or published as part of this target.
 - Silent audio backend as in the existing FENIX Labs build.
 - Package fetch disabled, operator-provided base ZIP expected.
 
-This is a compile spike, not a released port. After the cross-build passes,
-integrate the guest service, data import and touch controls in the APK, test
-the emulator and a real Android device, and enable the x86-64 ABI. The STK
+This is a candidate branch, not a released port. The native guest service,
+scoped ZIP import and touch controls are connected to the existing host.
+Android dual-ABI build, emulator gameplay and real-device acceptance are required. The STK
 native engine and its larger set of dependencies still need their own port.

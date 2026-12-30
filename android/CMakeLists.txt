@@ -41,3 +41,5 @@ target_compile_definitions(pocketos_wolf PRIVATE SDL_MAIN_HANDLED
     ARTSEXTERN DEBUGKEYS DEMOSEXTERN PLAYDEMOLIKEORIGINAL)
 target_compile_options(pocketos_wolf PRIVATE -O2 -w -fvisibility=hidden)
 target_link_libraries(pocketos_wolf PRIVATE m log)
+
+add_subdirectory(fenix)

@@ -2,7 +2,7 @@ name: Labs Android native APK
 on:
   workflow_dispatch:
   push:
-    branches: ['sprint/android-native', main]
+    branches: ['sprint/android-native', 'sprint/android-native-fenix', main]
     paths:
       - 'android/**'
       - 'tests/android-native/**'
@@ -40,7 +40,7 @@ concurrency:
 jobs:
   native:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -74,7 +74,7 @@ jobs:
           unzip -Z1 "$APK" | grep -Fx lib/arm64-v8a/libpocketos_labs.so
           unzip -Z1 "$APK" | grep -Fx lib/x86_64/libpocketos_labs.so
           for abi in arm64-v8a x86_64; do
-            for lib in pocketos_doom pocketos_wolf; do
+            for lib in pocketos_doom pocketos_wolf pocketos_neverball; do
               unzip -Z1 "$APK" | grep -Fx "lib/$abi/lib$lib.so"
             done
           done

@@ -30,3 +30,6 @@ print("Android native source manifest:", len(sources), "translation units")
 sys.path.insert(0, str(ROOT / "android/native"))
 from guest_sources import prepare_guests
 prepare_guests(ROOT, OUT)
+
+# Prepare the native CPU-only FENIX engine; independent source tree.
+run(sys.executable, ROOT / "android/fenix/prepare.py")

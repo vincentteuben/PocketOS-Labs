@@ -71,10 +71,10 @@ public final class MainActivity extends Activity implements Choreographer.FrameC
     private static final int HEKTA_OPEN=101, HEKTA_SAVE=102, KOPER_OPEN=103, KOPER_SAVE=104;
     private boolean ready,resumed,scheduled,picking;
     private int koperCount, lastGuest;
-    private static final int GUEST_DOOM=105,GUEST_WOLF=106;
-    private final ServiceConnection[] guestConnections=new ServiceConnection[3];
+    private static final int GUEST_DOOM=105,GUEST_WOLF=106,GUEST_NEVERBALL=107;
+    private final ServiceConnection[] guestConnections=new ServiceConnection[4];
     private boolean importingGuest;
-    private File guestData(int id){return new File(getFilesDir(),id==1?"doom.iwad":"wolf.shr");}
+    private File guestData(int id){return new File(getFilesDir(),id==1?"doom.iwad":id==2?"wolf.shr":"neverball-data/base.zip");}
     private void closeGuest(int id,String message){
         ServiceConnection old=guestConnections[id];guestConnections[id]=null;
         nativeGuestClose(id,message);
@@ -82,11 +82,11 @@ public final class MainActivity extends Activity implements Choreographer.FrameC
     }
     private void startGuest(int id){
         if(guestConnections[id]!=null||isFinishing()||isDestroyed())return;
-        File state=new File(getFilesDir(),id==1?"doom-state":"wolf-state");
+        File state=new File(getFilesDir(),id==1?"doom-state":id==2?"wolf-state":"neverball-state");
         if(!state.isDirectory()&&!state.mkdirs()){toast("Cannot create native state");return;}
         String channel=nativeGuestOpen(id);
         if(channel==null){toast("Cannot open engine transport");return;}
-        Intent intent=new Intent(this,id==1?DoomService.class:WolfService.class);
+        Intent intent=new Intent(this,id==1?DoomService.class:id==2?WolfService.class:NeverballService.class);
         intent.putExtra("channel",channel).putExtra("data",guestData(id).getAbsolutePath())
             .putExtra("state",state.getAbsolutePath());
         ServiceConnection connection=new ServiceConnection(){
@@ -112,13 +112,13 @@ public final class MainActivity extends Activity implements Choreographer.FrameC
         int id=nativeGuestId();
         if(id==lastGuest)return;
         lastGuest=id;
-        if(id<1||id>2||guestConnections[id]!=null||importingGuest)return;
+        if(id<1||id>3||guestConnections[id]!=null||importingGuest)return;
         if(guestData(id).isFile()){startGuest(id);return;}
         picker(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("*/*"),id==1?GUEST_DOOM:GUEST_WOLF);
+            .setType("*/*"),id==1?GUEST_DOOM:id==2?GUEST_WOLF:GUEST_NEVERBALL);
     }
     @Override protected void onDestroy(){
-        if(ready)for(int id=1;id<=2;id++)closeGuest(id,"Select your game data");
+        if(ready)for(int id=1;id<=3;id++)closeGuest(id,"Select your game data");
         super.onDestroy();
     }
     private Screen screen;
@@ -397,11 +397,11 @@ public final class MainActivity extends Activity implements Choreographer.FrameC
         if(!ready)return;
         if(result!=RESULT_OK||data==null){
             if(request==KOPER_SAVE)nativeKoperFinish(false,"Cancelled");
-            if(request==GUEST_DOOM||request==GUEST_WOLF)nativeHome();
+            if(request==GUEST_DOOM||request==GUEST_WOLF||request==GUEST_NEVERBALL)nativeHome();
             return;
         }
-        if(request==GUEST_DOOM||request==GUEST_WOLF){
-            final int id=request==GUEST_DOOM?1:2;
+        if(request==GUEST_DOOM||request==GUEST_WOLF||request==GUEST_NEVERBALL){
+            final int id=request==GUEST_DOOM?1:request==GUEST_WOLF?2:3;
             final Uri uri=data.getData();
             importingGuest=true;
             new Thread(()->{

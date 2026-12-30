@@ -7,6 +7,7 @@
 namespace {
 labs_android::GuestWorker worker;
 uint16_t held=0;
+uint32_t old_pointer=0;
 constexpr SDL_Keycode keys[]={SDLK_UP,SDLK_DOWN,SDLK_LEFT,SDLK_RIGHT,
     SDLK_UNKNOWN,SDLK_UNKNOWN,SDLK_RETURN,SDLK_ESCAPE,SDLK_q,SDLK_e,SDLK_c,SDLK_SPACE};
 std::string str(JNIEnv* env,jstring s){
@@ -29,6 +30,24 @@ extern "C" int nb_android_step(){
         SDL_PushEvent(&e);
     }
     held=now;
+    const uint32_t pointer=worker.channel.pointer();
+    if(pointer!=old_pointer){
+        bool down=bool(pointer&(1u<<22)),was=bool(old_pointer&(1u<<22));
+        int x=int(pointer&2047u)*640/1280,y=int((pointer>>11)&2047u)*480/720;
+        int oldx=int(old_pointer&2047u)*640/1280,oldy=int((old_pointer>>11)&2047u)*480/720;
+        if(down||was){
+            SDL_Event e{};
+            e.type=SDL_MOUSEMOTION;e.motion.x=x;e.motion.y=y;
+            e.motion.xrel=was&&down&&!resumed?x-oldx:0;e.motion.yrel=was&&down&&!resumed?y-oldy:0;
+            e.motion.state=down?SDL_BUTTON_LMASK:0;SDL_PushEvent(&e);
+        }
+        if(down!=was){
+            SDL_Event e{};e.type=down?SDL_MOUSEBUTTONDOWN:SDL_MOUSEBUTTONUP;
+            e.button.state=down?SDL_PRESSED:SDL_RELEASED;e.button.button=SDL_BUTTON_LEFT;
+            e.button.x=x;e.button.y=y;SDL_PushEvent(&e);
+        }
+        old_pointer=pointer;
+    }
     SDL_Delay(1);
     return resumed;
 }

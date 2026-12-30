@@ -26,6 +26,16 @@ pins={
 }
 for name,(url,pin) in pins.items():
     checkout(OUT/name,url,pin,"/*\n"+''.join(f"!*{ext}\n" for ext in sorted(AUDIO)))
+# SDL runs only the dummy backend inside a bound service. Do not initialize
+# org.libsdl.app Java Activity callbacks that this host deliberately lacks.
+p=OUT/"sdl/src/core/android/SDL_android.c"
+s=p.read_text()
+old='    register_methods(env, "org/libsdl/app/SDLActivity", SDLActivity_tab, SDL_arraysize(SDLActivity_tab));'
+if old in s:
+    begin=s.index(old)
+    end=s.index("    return JNI_VERSION_1_4;",begin)
+    s=s[:begin]+"    Android_JNI_CreateKey_once();\n    Android_JNI_SetEnv(env);\n    SDL_SetMainReady();\n\n"+s[end:]
+    p.write_text(s)
 # Reuse the already accepted Labs FENIX patch (changes only a disposable tree).
 (source/"data").mkdir(exist_ok=True)
 sys.path.insert(0,str(ROOT/"tools/neverball/fenix"))
@@ -48,11 +58,19 @@ s=p.read_text()
 s=s.replace('#ifdef __EMSCRIPTEN__\n#include "adapter.h"\n#endif','#include "adapter.h"')
 p.write_text(s)
 if '#include "adapter.h"' not in s:raise RuntimeError("Missing native adapter include")
+# The offline native stub lacks the event symbol referenced by ball/main.c.
+p=source/"share/fetch_null.c"
+s=p.read_text()
+if "unsigned long FETCH_EVENT" not in s:
+    p.write_text(s+"\nunsigned long FETCH_EVENT = (unsigned long) -1;\n")
 p=source/"ball/main.c"
 s=p.read_text()
 if "nb_android_step()" not in s:
     s=s.replace("static void step(void *data)","extern int nb_android_step(void);\nstatic void step(void *data)")
     s=s.replace("    int running = loop();","    if (nb_android_step()) reset_game_clock=1;\n    int running = loop();")
+    # Android controller input already comes from PocketOS's native contract.
+    s=s.replace("    joy_init();","    /* PocketOS gamepad supplies keyboard and pointer events. */")
+    s=s.replace("    joy_quit();","    /* No SDL Android joystick subsystem was created. */")
     # Keep the existing desktop main loop, audio backend and network disabled.
     p.write_text(s)
 adapter=(ROOT/"tools/neverball/fenix/adapter.cpp").read_text()

@@ -52,10 +52,12 @@ int main() {
     GuestChannel host;
     auto session=host.create(root);assert(!session.empty());
     host.command(GuestActive|17);
+    host.pointer(0x401234);
     pid_t pid=fork();assert(pid>=0);
     if(pid==0){
         GuestChannel worker;assert(worker.open(session.c_str()));
         assert(worker.command()==(GuestActive|17));
+        assert(worker.pointer()==0x401234);
         constexpr uint16_t pixels[]={0x1234,0xabcd,0,0xffff};
         assert(!worker.publish(pixels,641,1,641));
         assert(worker.publish(pixels,2,2,2));
