@@ -14,7 +14,7 @@ from build_hellyard import banks as hellyard_banks, BUILD as HELLYARD_BUILD
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build/allinone"
 HOST = ROOT / "src/allinone"
-APPS = ("casibari", "gravitom", "hekta", "koper", "riddim_live", "yuana", "hellyard")
+APPS = ("casibari", "gravitom", "hekta", "koper", "riddim_live", "yuana", "hellyard", "raith_arcade")
 
 
 def run(*args):

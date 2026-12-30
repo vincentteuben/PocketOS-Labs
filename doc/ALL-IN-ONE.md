@@ -3,7 +3,7 @@
                     Native Silk catalogue
                               |
       +-----------------------+------------------------+
-      | seven native PocketGUI apps                      |
+      | nine native PocketGUI apps                      |
       | four engine-only RGB565 adapters               |
       +-----------------------+------------------------+
                               |
@@ -27,6 +27,8 @@ WebAudio and game-engine loading; it does not implement a second launcher.
 | CASIBARI | |
 | YUANA | |
 | HELLYARD | |
+| DOEKIE (Doekie Test Park — Timo edition) | |
+| NINJACHESS (Ninja Chess — Timo edition) | |
 
 Headless experiments (Runtime on Demand, NEITH mesh, FORTRESS and remote administration) retain their independent headless runtime targets; they are not graphical launcher applications.
 
@@ -34,7 +36,9 @@ The native app registry is frozen at boot. Guests are not OS instances;
 each can submit a bounded RGB565 frame only while it is active and Silk is
 not transitioning or showing PULSE. HOME and PULSE pause guest simulation
 and input, and keep the module and last frame available for resume. Heavy
-guests use separate WASM heaps to keep the Core's boot small. Native RIDDIM
+guests use separate WASM heaps to keep the Core's boot small. DOEKIE and NINJACHESS port the original RAITH Arcade C++ with a direct
+RGB565 and touch adapter; see [port provenance](../src/apps/raith_arcade/README.md).
+Native RIDDIM
 uses 1280×720 geometry under the Labs-only target flag. Koper retains its
 working document while switched away. HEKTA honors the shared theme.
 
@@ -68,7 +72,7 @@ node tests/fastlane/preview_storage.cjs
 python3 tools/fastlane/build.py allinone
 ```
 
-Local native FAST checks the eleven *actual* Silk tiles, one live registry EUID,
+Local native FAST checks the thirteen *actual* Silk tiles, one live registry EUID,
 single boot counter, actual native app interaction, state retention, shared
 theme, PCM, project storage, and rejected stale/oversize guest frames.
 

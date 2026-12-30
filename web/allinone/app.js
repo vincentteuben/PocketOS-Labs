@@ -648,6 +648,7 @@
         get appCount(){return core?core._allinone_app_count():0;},
         get appIds(){return core?Array.from({length:core._allinone_app_count()},(_,i)=>str(core._allinone_app_id(i))):[];},
         get theme(){return core?core._allinone_theme_dark():0;},
+        pageSelector(index){return core?{x:core._allinone_tile_page_x(index),y:core._allinone_tile_page_y()}:null;},
         tile(index){return core?{x:core._allinone_tile_x(index),y:core._allinone_tile_y(index),page:core._allinone_tile_page(index)}:null;}
     });
     $("start").onclick=async()=>{

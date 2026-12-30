@@ -7,6 +7,7 @@
           One pinned ALL IN ONE Core, Silk, RGB565, PCM
                              |
           HEKTA RIZZISTA RIDDIM GRAVITOM CASIBARI YUANA HELLYARD
+                          DOEKIE NINJACHESS
 
 No browser, WebView, Emscripten, WASM, or second Core. The Java Activity is
 only the Android platform boundary (native Bitmap presentation, lifecycle,
@@ -16,7 +17,9 @@ The existing web/iPad build and the production repository are unchanged.
 
 ## Candidate status
 
-Seven existing native app implementations are linked, not rewritten.
+Nine native app implementations are linked, not rewritten. The original
+RAITH Arcade DOEKIE and NINJACHESS ports use the same C++ source manifest,
+RGB565 and touch path as web ALL IN ONE, without WASM.
 The four independent engine tiles (DOOM, WOLF3D, NEVERBALL and STK) explicitly
 say "Native engine port pending" in this candidate. No web fallback and no
 game data are packaged. Do not mark the complete ALL IN ONE Android sprint
@@ -32,7 +35,7 @@ opens PULSE; the existing Silk edge gestures remain available.
 No network or microphone permissions. HELLYARD peer transport and RIDDIM
 microphone capture are not connected in this first candidate. Storage and
 audio are foreground only; physical tablet timing/UX, controller coverage,
-file picker and all seven app interactions still need real-device acceptance.
+file picker and all nine native app interactions still need real-device acceptance.
 
 ## Build and evidence
 
@@ -57,7 +60,7 @@ private save data. Back up before replacing.
 
 - Native engine adapters and authorized local file imports for DOOM/WOLF3D,
   native FENIX engine/asset integration for NEVERBALL/STK.
-- Hardware acceptance: real Silk, all eleven actual playable tiles, resume,
+- Hardware acceptance: real Silk, all thirteen actual playable tiles, resume,
   audio, touch deck and gamepad, local save/load across cold restart, offline.
 - Do not merge this intermediate candidate as the complete sprint; maintain
   a single ALL IN ONE Core and keep the frozen production RC1 unchanged.
