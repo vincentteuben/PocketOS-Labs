@@ -32,6 +32,13 @@ sys.path.insert(0,str(ROOT/"tools/neverball/fenix"))
 fenix=runpy.run_path(str(ROOT/"tools/neverball/fenix/build.py"))
 fenix["patch"](source)
 generated=fenix["generate"](OUT/"core",OUT/"generated")
+# Bionic exposes PASS_MAX from limits.h; rename the private draw-pass enum.
+for folder in ("ball","putt","share"):
+    for file in (source/folder).rglob("*"):
+        if file.suffix in (".c",".h"):
+            original=file.read_bytes()
+            patched=re.sub(rb"\bPASS_MAX\b",b"NB_DRAW_PASS_MAX",original)
+            if patched!=original:file.write_bytes(patched)
 # The CPU GL alias path is a FENIX feature, not a fake Emscripten target.
 for name in ("share/glext.h","share/glext.c"):
     p=source/name
