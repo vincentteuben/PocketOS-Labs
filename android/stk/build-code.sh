@@ -20,6 +20,14 @@ test -n "$dep"
 dep=$(dirname "$dep")
 test -d "$dep/openal"
 rsync -a "$dep/" "$game/lib/"
+checkout "$OUT/android-sdl2" https://github.com/libsdl-org/SDL.git fa24d868ac2f8fd558e4e914c9863411245db8fd "/*
+!*.ogg
+!*.mp3
+!*.wav
+!*.flac
+!*.opus
+!*.mid"
+rsync -a --delete --exclude=.git "$OUT/android-sdl2/" "$game/lib/sdl2/"
 # Install the existing Labs FENIX driver only in the disposable native checkout.
 python3 tools/supertuxkart/overlay.py "$game" "$ROOT" "$FENIX" "$GL_HEADERS"
 mkdir -p "$game/pocketos-fenix"
@@ -34,14 +42,21 @@ p=game/"android/make_deps.sh"
 s=p.read_text()
 # CPU FENIX has no use for a Mesa Vulkan driver build. Keep the upstream
 # native link dependencies for this first code-only compile.
-start=s.index('        if [ ! -f "$DIRNAME/deps-$ARCH_OPTION/mesa.stamp" ]; then')
-end=s.index('\n    fi\n}',start)
+start=s.index('    # libadrenotools (for custom vulkan driver(s))')
+end=s.index('\n}',start)
 s=s[:start]+s[end:]
 s=s.replace('echo "Error ocurred."\n        exit','echo "Error ocurred."\n        exit 1')
 s=s.replace('$(($(nproc) + 1))','4')
 p.write_text(s)
+# The SDK dependency tarball uses an STK-specific SDL Android Vulkan hook.
+# Use the same stock, pinned SDL2 as the native Neverball guest.
 p=game/"android/Android.mk"
 s=p.read_text()
+start=s.index('# libadrenotools')
+end=s.index('# ifaddrs',start) if '# ifaddrs' in s[start:] else s.index('LOCAL_MODULE    := ifaddrs',start)
+s=s[:start]+s[end:]
+s=s.replace('  \\\n                      -I../lib/libadrenotools/include','')
+s=s.replace('ifeq ($(TARGET_ARCH_ABI), arm64-v8a)\nLOCAL_STATIC_LIBRARIES += libadrenotools liblinkernsbypass\nendif','')
 anchor='LOCAL_SRC_FILES    := $(wildcard ../lib/irrlicht/source/Irrlicht/*.cpp)'
 assert s.count(anchor)==1
 s=s.replace(anchor,anchor+' \\\n                      ../pocketos-fenix/driver/stk_adapter.cpp \\\n                      ../pocketos-fenix/generated/graphics/fenix/fenix3d.cpp')
@@ -53,7 +68,7 @@ p.write_text(s)
 PY
 # Upstream Android recipe is itself native, and is pinned to STK's source.
 export NDK_PATH="$ANDROID_HOME/ndk" STK_NDK_VERSION="28.1.13356709" COMPILE_ARCH=aarch64
-sh "$game/android/make_deps.sh"
+bash "$game/android/make_deps.sh"
 for lib in zlib/libz.a libpng/libpng.a freetype/build/libfreetype.a harfbuzz/build/libharfbuzz.a openal/libopenal.a; do
   test -s "$game/android/deps-arm64-v8a/$lib"
 done
