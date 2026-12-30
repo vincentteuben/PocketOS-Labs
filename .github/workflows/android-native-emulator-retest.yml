@@ -1,0 +1,83 @@
+name: Labs Android exact APK emulator retest
+on:
+  workflow_dispatch:
+  push:
+    branches: ['sprint/android-native-apk-preview']
+    paths: ['.github/workflows/android-native-emulator-retest.yml', 'tests/android-native/arcade_smoke.py']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: labs-native-emulator-retest-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify identical source and signed APK artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PIN=f6e5d3d0bec376c8bed67302494a83e45b64fbdc
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52748467490" \
+            | jq -e --arg pin "$PIN" '.head_sha == $pin'
+          git fetch --depth 1 origin "$PIN"
+          git diff --exit-code "$PIN" HEAD -- android src tools
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52748467490
+          name: PocketOS-Labs-Native-phone-test
+          path: dist-android/
+      - name: Verify APK hash
+        run: |
+          cd dist-android
+          sha256sum -c SHA256SUMS
+          grep -Fx f6e5d3d0bec376c8bed67302494a83e45b64fbdc SOURCE-COMMIT
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: ''
+      - name: Emulator first light
+        shell: bash
+        run: |
+          set -o pipefail
+          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'system-images;android-34;google_apis;x86_64'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/labs-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name labs-native --path "$ANDROID_AVD_HOME/labs-native.avd" --package 'system-images;android-34;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/labs-native.ini"
+          if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+          EMU="$ANDROID_HOME/emulator/emulator"
+          test -x "$EMU"
+          "$EMU" -list-avds | grep -Fx labs-native
+          "$EMU" -accel-check
+          "$EMU" -avd labs-native -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/labs-emulator.log 2>&1 &
+          pid=$!
+          trap 'adb logcat -d -s PocketOSLabsNative PocketOSGuest AndroidRuntime || true; cat /tmp/labs-emulator.log || true; adb emu kill || true; kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 120); do
+            kill -0 "$pid" || { echo "Emulator exited before adb appeared"; exit 1; }
+            if adb devices | grep -q '^emulator-.*[[:space:]]device$'; then break; fi
+            sleep 2
+          done
+          timeout 20 adb wait-for-device
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+          adb install dist-android/PocketOS-Labs-Native-candidate.apk
+          adb logcat -c
+          adb shell am start -n org.pocketos.labs.nativeapp/.MainActivity
+          timeout 75 bash -c 'until adb logcat -d -s PocketOSLabsNative | grep -F "SILK READY: LAUNCHER apps=14 boot=1"; do sleep 2; done'
+          adb shell pidof org.pocketos.labs.nativeapp
+          adb exec-out screencap -p > dist-android/first-light.png
+          adb logcat -d -s PocketOSLabsNative > dist-android/first-light.log
+          python3 -u tests/android-native/arcade_smoke.py | tee dist-android/arcade-smoke.log
+          python3 -u tests/android-native/doom_smoke.py | tee dist-android/doom-smoke.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PocketOS-Labs-Native-emulator-evidence
+          path: dist-android/
+          if-no-files-found: error
+

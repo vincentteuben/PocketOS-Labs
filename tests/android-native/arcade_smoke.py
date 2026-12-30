@@ -20,19 +20,35 @@ left,top,width,height=map(float,wait(r"VIEW ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)"
 def tap(x,y):
     adb("shell","input","tap",str(round(left+x*width/1280)),str(round(top+y*height/720)))
 
-def open_tile(id,group):
-    x,y,page,px,py=map(int,wait(rf"{group} TILE {id} (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+)"))
-    assert x>=0 and y>=0 and page>=0
-    if px>0 and py>0:tap(px,py);time.sleep(1)
-    previous=len(re.findall(rf"APP {id}",logs()))
-    tap(x,y);wait(rf"APP {id}",previous+1)
-    time.sleep(1)
+def current():
+    matches=re.findall(r"APP ([A-Z0-9_]+)",logs())
+    return matches[-1] if matches else ""
 
 def home():
     previous=len(re.findall(r"APP LAUNCHER",logs()))
     adb("shell","input","keyevent","4")
     wait(r"APP LAUNCHER",previous+1)
-    time.sleep(1)
+    # APP changes when a Silk transition starts, not when it finishes.
+    time.sleep(3)
+
+def open_tile(id,group):
+    x,y,page,px,py=map(int,wait(rf"{group} TILE {id} (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+)"))
+    assert x>=0 and y>=0 and page>=0
+    for attempt in range(3):
+        if current() not in ("","LAUNCHER"):home()
+        time.sleep(2)
+        print(f"Tap {id} page={page} selector=({px},{py}) tile=({x},{y}) attempt={attempt+1}",flush=True)
+        if px>0 and py>0:tap(px,py);time.sleep(3)
+        previous=len(re.findall(rf"APP {id}",logs()))
+        tap(x,y)
+        try:
+            wait(rf"APP {id}",previous+1,timeout=10)
+            time.sleep(2)
+            return
+        except RuntimeError:
+            print("Current app:",current(),flush=True)
+    print(logs()[-12000:],flush=True)
+    raise RuntimeError("Could not activate "+id)
 
 for id in ("DOEKIE","NINJACHESS"):
     open_tile(id,"NATIVE")
