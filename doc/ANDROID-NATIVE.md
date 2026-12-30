@@ -85,3 +85,23 @@ Its data is extracted and cached privately; sound and network are disabled.
 The prior candidate passed the Android ARM64/x86_64 build
 and emulator DOOM frame/launcher round trip. Real phone acceptance of the
 guest engines and the two Arcade games remains required.
+
+
+## v0.4 test candidate evidence
+
+- The native STK guest linked its actual ARM64 and x86_64 JNI entrypoints:
+  https://github.com/vincentteuben/PocketOS-Labs/actions/runs/52746067755
+- The source-verified signed APK contains four native guest engines and no
+  game or web payload:
+  https://github.com/vincentteuben/PocketOS-Labs/actions/runs/52748467490/artifacts/18239988782
+- The exact signed APK was SHA256-verified and retested with strict pipe
+  failure handling, waiting for actual Silk page transitions:
+  https://github.com/vincentteuben/PocketOS-Labs/actions/runs/52750166478
+  DOEKIE and NINJACHESS tile/launcher round trips, STK local data picker,
+  STK dynamic load and safe rejection of synthetic invalid data, and actual
+  DOOM RGB565 frame and launcher round trip passed. This is not a real STK
+  race, Neverball level or Wolf gameplay test.
+- The complete phone candidate is ready for hardware acceptance. Real Wolf,
+  Neverball and STK gameplay remains pending until authorized local game
+  data is supplied. RC1 is unchanged. Do not mark the sprint fully released
+  on the basis of linker, launcher or synthetic loader tests alone.

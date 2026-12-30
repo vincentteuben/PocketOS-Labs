@@ -35,7 +35,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: labs-native-android-${{ github.ref }}
+  group: labs-native-android-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   stk:
@@ -142,7 +142,9 @@ jobs:
             dist-android/STK-NOTICES/
           if-no-files-found: error
       - name: Emulator first light
+        shell: bash
         run: |
+          set -o pipefail
           sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'system-images;android-34;google_apis;x86_64'
           export ANDROID_AVD_HOME="$RUNNER_TEMP/labs-avd"
           mkdir -p "$ANDROID_AVD_HOME"
@@ -171,8 +173,8 @@ jobs:
           adb shell pidof org.pocketos.labs.nativeapp
           adb exec-out screencap -p > dist-android/first-light.png
           adb logcat -d -s PocketOSLabsNative > dist-android/first-light.log
-          python3 tests/android-native/arcade_smoke.py | tee dist-android/arcade-smoke.log
-          python3 tests/android-native/doom_smoke.py | tee dist-android/doom-smoke.log
+          python3 -u tests/android-native/arcade_smoke.py | tee dist-android/arcade-smoke.log
+          python3 -u tests/android-native/doom_smoke.py | tee dist-android/doom-smoke.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: PocketOS-Labs-Native-candidate
