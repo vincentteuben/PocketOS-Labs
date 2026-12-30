@@ -5,6 +5,8 @@
 
 #include "../../src/allinone/host.h"
 #include "../../src/apps/casibari/casibari.h"
+#include "../../src/apps/raith_arcade/game.h"
+#include "../../src/apps/raith_arcade/ninja_chess_rules.h"
 #include "../../src/apps/gravitom/gravitom.h"
 #include "../../src/apps/hellyard/hellyard.h"
 #include "../../src/apps/hekta/studio.h"
@@ -92,7 +94,7 @@ void tile( const char* id ) {
     for ( int i = 1; i < catalogue.count; ++i ) if ( std::string( apps[catalogue.at( i )].id ) == id ) slot = i - 1;
     check( slot >= 0, "app has actual registered Silk tile" );
     const int page = slot / layout.page_size;
-    if ( page > 0 ) { check( layout.direct_pages(), "launcher has direct page selectors" ); tap( layout.dot_x( page ), layout.bottom + 5 ); ticks( 700 ); }
+    if ( layout.page_count > 1 ) { check( layout.direct_pages(), "launcher has direct page selectors" ); tap( layout.dot_x( page ), layout.bottom + 5 ); ticks( 700 ); }
     slot %= layout.page_size;
     const auto before = framebuffer_hash();
     tap( layout.x( slot % layout.columns ) + layout.tile_width / 2,
@@ -117,7 +119,7 @@ int main() {
     ticks( 8200 );
     check( allinone_booted() && active( "LAUNCHER" ), "boot completed at launcher" );
     check( allinone_width() == 1280 && allinone_height() == 720, "shared native display dimensions" );
-    check( allinone_app_count() == 12, "one launcher plus eleven actual apps" );
+    check( allinone_app_count() == 14, "one launcher plus thirteen actual apps" );
     check( allinone_frames() > 0 && distinct_colors() > 3, "launcher presents nonempty RGB565 frames" );
     identity = allinone_euid();
     check( !identity.empty(), "readable native boot identity" );
@@ -290,6 +292,43 @@ int main() {
     check( allinone_file_revision( project ) == saved_revision && allinone_file_size( project ) > 100, "shared project bytes retained across app switches" );
     home();
 
+    // Original RAITH Arcade games use the shared RGB565 Core and real touch.
+    auto arcade_tap = [](int x, int y) { tap(40 + x * 3 / 2, y * 3 / 2); };
+    tile("DOEKIE");
+    check(doekie_piece(1)==0 && doekie_piece(5)==0, "Doekie starts with the original first puzzle");
+    arcade_tap(675,428); ticks(1800);
+    check(doekie_mode()==4 && doekie_stars()==0, "original incomplete rail reaches retry, no star");
+    arcade_tap(180,240); arcade_tap(532,240);
+    check(doekie_piece(1)==1 && doekie_piece(5)==1, "touch repairs both missing original rails");
+    arcade_tap(675,428); ticks(3000);
+    check(doekie_mode()==3 && doekie_stars()==1, "repaired original coaster passes and awards one star");
+    home(); tile("DOEKIE");
+    check(doekie_mode()==3 && doekie_stars()==1, "Doekie retains progress across HOME");
+    arcade_tap(482,428);
+    check(doekie_mode()==0 && doekie_stars()==1, "next original puzzle unlocks");
+    home();
+
+    tile("NINJACHESS");
+    check(ninja_turn()==1 && ninja_piece(52)==ninja_rules::P, "original chess initial position");
+    arcade_tap(122,219); // local two-player match
+    arcade_tap(470,370); arcade_tap(470,266);
+    check(ninja_turn()==-1 && ninja_piece(52)==0 && ninja_piece(36)==ninja_rules::P, "touch plays e2-e4");
+    arcade_tap(470,110); arcade_tap(470,214);
+    check(ninja_turn()==1 && ninja_piece(12)==0 && ninja_piece(28)==-ninja_rules::P, "local opponent plays e7-e5");
+    pulse(true); pulse(false);
+    home(); tile("NINJACHESS");
+    check(ninja_piece(36)==ninja_rules::P && ninja_piece(28)==-ninja_rules::P, "chess board survives HOME/PULSE");
+    arcade_tap(122,171); // computer match resets the board
+    arcade_tap(470,370); arcade_tap(470,266); ticks(1500);
+    check(ninja_turn()==1 && ninja_piece(36)==ninja_rules::P, "original computer responds to e2-e4");
+    home();
+
+    using namespace ninja_rules;
+    auto original=initial();
+    check(moves(original).n==20 && !legal(original,{52,28,Q}), "original chess legal opening moves");
+    auto fool=apply(apply(apply(apply(original,{53,45,Q}),{12,28,Q}),{54,38,Q}),{3,39,Q});
+    check(ninja_rules::check(fool,1) && moves(fool).n==0, "original chess detects Fool's Mate");
+
     // External descriptors are real Core apps. This native gate tests only the
     // handoff/pause and frame bridge with a diagnostic color pattern: no game
     // assets, gameplay, third-party engine boot, or game fixture is claimed.
@@ -335,6 +374,6 @@ int main() {
     // Second boot is rejected or idempotent and cannot replace identity.
     (void) allinone_start( 1u, 2u ); ticks( 100 ); same_core();
     check( active( "LAUNCHER" ), "second start cannot replace original Core" );
-    std::cout << "ALL IN ONE native FAST PASS: " << checks << " checks; seven real native apps, four external descriptor handoffs, one Core EUID " << identity << '\n';
+    std::cout << "ALL IN ONE native FAST PASS: " << checks << " checks; nine real native apps, four external descriptor handoffs, one Core EUID " << identity << '\n';
 }
 

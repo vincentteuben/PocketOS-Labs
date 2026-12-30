@@ -76,7 +76,7 @@ APPS = {
              "tools/build_allinone.py", "web/allinone/*", "tests/allinone/*",
              "tests/allinone_engines/*", "src/runtime/boot_identity.h", "src/runtime/euid.h",
              "src/apps/casibari/*", "src/apps/gravitom/*", "src/apps/hekta/*",
-             "src/apps/koper/*", "src/apps/riddim_live/*", "src/apps/yuana/*", "src/apps/hellyard/*",
+             "src/apps/koper/*", "src/apps/riddim_live/*", "src/apps/yuana/*", "src/apps/hellyard/*", "src/apps/raith_arcade/*",
              "web/hellyard/*.webp", "web/hellyard/link.js", "web/hellyard/meet.js", "tools/build_hellyard.py", "tools/build_yuana.py",
              "examples/koper/*", "tools/riddim_bank.cjs", "web/riddim-native/pcm-direct.js",
              "src/web/web_sound.c", "src/wolf/bridge.h", "src/wolf/engine_glue.cpp",
