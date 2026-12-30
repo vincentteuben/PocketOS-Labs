@@ -50,6 +50,14 @@ s=s.replace('$(($(nproc) + 1))','4')
 p.write_text(s)
 # The SDK dependency tarball uses an STK-specific SDL Android Vulkan hook.
 # Use the same stock, pinned SDL2 as the native Neverball guest.
+# The old SDL fork exported this optional Vulkan driver query. FENIX uses
+# only the CPU path, so there is no custom Vulkan driver in this build.
+p=game/"lib/graphics_engine/src/ge_vulkan_features.cpp"
+s=p.read_text()
+assert s.count("if (Android_Custom_Vulkan_Driver_In_Use() != NULL)")==1
+s=s.replace('extern "C" const char* Android_Custom_Vulkan_Driver_In_Use();',"")
+s=s.replace("if (Android_Custom_Vulkan_Driver_In_Use() != NULL)","if (false)")
+p.write_text(s)
 p=game/"android/Android.mk"
 s=p.read_text()
 start=s.index('# libadrenotools')
