@@ -1,0 +1,26 @@
+name: Labs Android STK native compile
+on:
+  workflow_dispatch:
+  push:
+    branches: ['sprint/android-native-stk']
+    paths: ['android/stk/**', '.github/workflows/android-native-stk.yml']
+permissions:
+  contents: read
+concurrency:
+  group: labs-native-stk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: ''
+      - name: Pinned STK Android toolchain
+        run: sdkmanager --sdk_root="$ANDROID_HOME" 'ndk;28.1.13356709'
+      - name: Code-only native STK compile
+        run: sh android/stk/build-code.sh

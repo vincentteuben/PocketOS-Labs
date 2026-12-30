@@ -1,0 +1,67 @@
+#!/bin/sh
+# Native STK build-only milestone. All game data and music remain external.
+set -eu
+. "$(dirname "$0")/../../tools/supertuxkart/prepare.sh"
+game="$OUT/android-game-src"
+mkdir -p "$game"
+rsync -a --delete --exclude=.git "$STK_CODE/" "$game/"
+mkdir -p "$game/data" "$OUT/android-dependencies"
+archive="$OUT/android-dependencies/dependencies-android-src.tar.xz"
+# Upstream's exact Android code dependency release (project version 1.5).
+curl --fail --location --silent --show-error --retry 2 \
+  https://github.com/supertuxkart/dependencies/releases/download/1.5/dependencies-android-src.tar.xz -o "$archive"
+printf '%s  %s\n' 961793e4190951c7503c7f5a37efa88ea5346918c48bf8c31c57276d629dde79 "$archive" | sha256sum -c -
+mkdir -p "$OUT/android-dependencies/extracted"
+tar -xJf "$archive" -C "$OUT/android-dependencies/extracted" \
+  --exclude='*.ogg' --exclude='*.mp3' --exclude='*.wav' --exclude='*.flac' --exclude='*.mid' \
+  --exclude='*.opus' --exclude='*.m4a' --exclude='*.aac' --exclude='*.mp4' --exclude='*.webm'
+dep=$(find "$OUT/android-dependencies/extracted" -type d -name freetype -print -quit)
+test -n "$dep"
+dep=$(dirname "$dep")
+test -d "$dep/openal"
+rsync -a "$dep/" "$game/lib/"
+# Install the existing Labs FENIX driver only in the disposable native checkout.
+python3 tools/supertuxkart/overlay.py "$game" "$ROOT" "$FENIX" "$GL_HEADERS"
+mkdir -p "$game/pocketos-fenix"
+cp -a "$OUT/generated" "$game/pocketos-fenix/generated"
+cp -a "$ROOT/tools/supertuxkart/driver" "$game/pocketos-fenix/driver"
+cp -a "$ROOT/tools/neverball/fenix" "$game/pocketos-fenix/nb"
+python3 - "$game" <<'PY'
+from pathlib import Path
+import sys
+game=Path(sys.argv[1])
+p=game/"android/make_deps.sh"
+s=p.read_text()
+# CPU FENIX has no use for a Mesa Vulkan driver build. Keep the upstream
+# native link dependencies for this first code-only compile.
+start=s.index('        if [ ! -f "$DIRNAME/deps-$ARCH_OPTION/mesa.stamp" ]; then')
+end=s.index('\n    fi\n}',start)
+s=s[:start]+s[end:]
+s=s.replace('echo "Error ocurred."\n        exit','echo "Error ocurred."\n        exit 1')
+s=s.replace('$(($(nproc) + 1))','4')
+p.write_text(s)
+p=game/"android/Android.mk"
+s=p.read_text()
+anchor='LOCAL_SRC_FILES    := $(wildcard ../lib/irrlicht/source/Irrlicht/*.cpp)'
+assert s.count(anchor)==1
+s=s.replace(anchor,anchor+' \\\n                      ../pocketos-fenix/driver/stk_adapter.cpp \\\n                      ../pocketos-fenix/generated/graphics/fenix/fenix3d.cpp')
+anchor='LOCAL_CFLAGS       := -I../lib/irrlicht/source/Irrlicht/ '
+assert s.count(anchor)==1
+s=s.replace(anchor,'LOCAL_CFLAGS       := -I../pocketos-fenix/driver \\\n                      -I../pocketos-fenix/nb \\\n                      -I../pocketos-fenix/generated/graphics/fenix \\\n                      -I../fenix-headers \\\n                      -I../lib/irrlicht/source/Irrlicht/ ')
+s=s.replace('-std=gnu++0x','-std=c++17')
+p.write_text(s)
+PY
+# Upstream Android recipe is itself native, and is pinned to STK's source.
+export NDK_PATH="$ANDROID_HOME/ndk" STK_NDK_VERSION="28.1.13356709" COMPILE_ARCH=aarch64
+sh "$game/android/make_deps.sh"
+for lib in zlib/libz.a libpng/libpng.a freetype/build/libfreetype.a harfbuzz/build/libharfbuzz.a openal/libopenal.a; do
+  test -s "$game/android/deps-arm64-v8a/$lib"
+done
+"$NDK_PATH/$STK_NDK_VERSION/ndk-build" -C "$game/android" -j4 \
+  NDK_PROJECT_PATH="$game/android" APP_BUILD_SCRIPT="$game/android/Android.mk" \
+  APP_ABI=arm64-v8a APP_PLATFORM=android-24 APP_STL=c++_shared \
+  PACKAGE_NAME=org.pocketos.labs.nativeapp PACKAGE_CALLBACK_NAME=org_pocketos_labs_nativeapp \
+  PACKAGE_CLASS_NAME=org/pocketos/labs/nativeapp APP_DIR_NAME=PocketOSLabs \
+  PROJECT_VERSION=1.5
+test -s "$game/android/libs/arm64-v8a/libmain.so"
+file "$game/android/libs/arm64-v8a/libmain.so"
