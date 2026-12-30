@@ -1,0 +1,38 @@
+name: Labs Android STK FENIX guest
+on:
+  workflow_dispatch:
+  push:
+    branches: ['sprint/android-native-stk-guest']
+    paths: ['android/stk/**', '.github/workflows/android-native-stk-guest.yml']
+permissions:
+  contents: read
+concurrency:
+  group: labs-native-stk-guest-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: ''
+      - name: Pinned STK Android toolchain
+        run: sdkmanager --sdk_root="$ANDROID_HOME" 'ndk;28.1.13356709'
+      - name: Isolated native FENIX guest link
+        env:
+          STK_ABI: ${{ matrix.abi }}
+          STK_GUEST: '1'
+        run: sh android/stk/build-code.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stk-fenix-${{ matrix.abi }}
+          path: build/android-stk/jniLibs/
+          if-no-files-found: error

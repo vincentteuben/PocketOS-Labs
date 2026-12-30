@@ -1,5 +1,5 @@
 #!/bin/sh
-# Native STK build-only milestone. All game data and music remain external.
+# Pinned STK native build, with optional isolated FENIX guest. No game data.
 set -eu
 . "$(dirname "$0")/../../tools/supertuxkart/prepare.sh"
 game="$OUT/android-game-src"
@@ -75,16 +75,33 @@ s=s.replace('-std=gnu++0x','-std=c++17')
 p.write_text(s)
 PY
 # Upstream Android recipe is itself native, and is pinned to STK's source.
-export NDK_PATH="$ANDROID_HOME/ndk" STK_NDK_VERSION="28.1.13356709" COMPILE_ARCH=aarch64
+ABI=${STK_ABI:-arm64-v8a}
+case "$ABI" in arm64-v8a) ARCH=aarch64;; x86_64) ARCH=x86_64;; *) exit 2;; esac
+export NDK_PATH="$ANDROID_HOME/ndk" STK_NDK_VERSION="28.1.13356709" COMPILE_ARCH="$ARCH"
+MODULE=main
+STL=c++_shared
+if [ "${STK_GUEST:-0}" = "1" ]; then
+  python3 "$ROOT/android/stk/guest-overlay.py" "$game" "$ROOT"
+  MODULE=pocketos_stk
+  # The guest's C++ objects never cross the SDL C ABI or the host process.
+  STL=c++_static
+fi
 bash "$game/android/make_deps.sh"
 for lib in zlib/libz.a libpng/libpng.a freetype/build/libfreetype.a harfbuzz/build/libharfbuzz.a openal/libopenal.a; do
-  test -s "$game/android/deps-arm64-v8a/$lib"
+  test -s "$game/android/deps-$ABI/$lib"
 done
 "$NDK_PATH/$STK_NDK_VERSION/ndk-build" -C "$game/android" -j4 \
   NDK_PROJECT_PATH="$game/android" APP_BUILD_SCRIPT="$game/android/Android.mk" \
-  APP_ABI=arm64-v8a APP_PLATFORM=android-24 APP_STL=c++_shared \
+  APP_ABI="$ABI" APP_PLATFORM=android-24 APP_STL="$STL" \
   PACKAGE_NAME=org.pocketos.labs.nativeapp PACKAGE_CALLBACK_NAME=org_pocketos_labs_nativeapp \
   PACKAGE_CLASS_NAME=org/pocketos/labs/nativeapp APP_DIR_NAME=PocketOSLabs \
   PROJECT_VERSION=1.5
-test -s "$game/android/libs/arm64-v8a/libmain.so"
-file "$game/android/libs/arm64-v8a/libmain.so"
+test -s "$game/android/libs/$ABI/lib$MODULE.so"
+file "$game/android/libs/$ABI/lib$MODULE.so"
+if [ "$MODULE" = pocketos_stk ]; then
+  out="$ROOT/build/android-stk/jniLibs/$ABI"
+  mkdir -p "$out"
+  cp "$game/android/libs/$ABI/lib$MODULE.so" "$game/android/libs/$ABI/libSDL2.so" "$out/"
+  nm="$NDK_PATH/$STK_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+  "$nm" -D "$out/lib$MODULE.so" | grep -F Java_org_pocketos_labs_nativeapp_StkService_runEngine
+fi
