@@ -18,7 +18,20 @@ extern "C" {
 namespace {
 labs_android::GuestWorker worker;
 uint16_t held=0;
-uint32_t last_yield=0;
+uint32_t last_yield=0,last_mix=0,remainder=0;
+std::array<int16_t,2048*2> pcm{};
+bool mixing=false;
+void mix(){
+    uint32_t now=worker.ticks(),ms=std::min(now-last_mix,46u);
+    if(ms<5||mixing)return;
+    last_mix=now;
+    uint32_t samples=ms*44100+remainder;
+    unsigned frames=samples/1000;remainder=samples%1000;
+    mixing=true;
+    int n=wolf_mix_audio(pcm.data(),int(frames));
+    mixing=false;
+    if(n>0&&n<=int(frames))worker.channel.audio_write(pcm.data(),n);
+}
 constexpr uint32_t keys[]={SDLK_UP,SDLK_DOWN,SDLK_LEFT,SDLK_RIGHT,SDLK_SPACE,SDLK_E,
     SDLK_RETURN,SDLK_ESCAPE,SDLK_Q,SDLK_R,SDLK_1,SDLK_2,SDLK_3,SDLK_4,SDLK_5,SDLK_6};
 std::string str(JNIEnv* env,jstring s){
@@ -51,7 +64,11 @@ bool unpack(const std::string& path){
         const uint8_t* p=data.data()+at+0x88;
         const uint32_t packed=uint32_t(p[0])|(uint32_t(p[1])<<8)|(uint32_t(p[2])<<16)|(uint32_t(p[3])<<24);
         at+=0xa8;if(packed>data.size()-at)return false;
-        if(required.count(name)){
+        std::string filename(name);
+        bool safe=filename.size()>4&&filename.substr(filename.size()-4)==".wl1";
+        for(size_t i=0;safe&&i<filename.size()-4;++i)
+            safe=std::isalnum(static_cast<unsigned char>(filename[i]))||filename[i]=='_';
+        if(safe){
             if(!found.insert(name).second)return false;
             FILE* f=fopen(name,"wb");if(!f)return false;
             Input src{data.data()+at,packed};Output dst{f,std::min<size_t>(remaining,8*1024*1024)};
@@ -62,7 +79,7 @@ bool unpack(const std::string& path){
         }
         at+=packed;
     }
-    return found==required;
+    return std::includes(found.begin(),found.end(),required.begin(),required.end());
 }
 }
 uint32_t wolf_ticks(){return worker.ticks();}
@@ -72,7 +89,7 @@ void wolf_yield(){
     uint16_t now=worker.wait_active();
     for(unsigned i=0;i<sizeof(keys)/sizeof(*keys);++i)if((held^now)&(1u<<i))
         wolf_push_key(keys[i],bool(now&(1u<<i)));
-    held=now;last_yield=wolf_ticks();
+    held=now;last_yield=wolf_ticks();mix();
 }
 void wolf_present(const uint16_t* pixels,int stride){
     worker.channel.publish(pixels,WOLF_WIDTH,WOLF_HEIGHT,stride);

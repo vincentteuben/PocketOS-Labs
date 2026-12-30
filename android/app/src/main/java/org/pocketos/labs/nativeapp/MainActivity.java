@@ -192,6 +192,7 @@ public final class MainActivity extends Activity implements Choreographer.FrameC
             float s=Math.min(w/(float)WIDTH,h/(float)HEIGHT);
             float left=(w-WIDTH*s)/2,top=(h-HEIGHT*s)/2;
             area.set(left,top,left+WIDTH*s,top+HEIGHT*s);
+            android.util.Log.i("PocketOSLabsNative","VIEW "+area.left+" "+area.top+" "+area.width()+" "+area.height());
         }
         @Override protected void onDraw(Canvas canvas) {
             canvas.drawColor(Color.BLACK);

@@ -30,13 +30,16 @@ std::string root;
 std::string last_app;
 std::array<GuestChannel,3> guests;
 std::array<uint32_t,3> guest_sequence{};
-void pause_guests(){for(int i=1;i<=2;++i)guests[i].command(0);}
+void pause_guests(){for(int i=1;i<=2;++i){guests[i].command(0);guests[i].audio_clear();}}
 void guest_frame() {
     int selected=allinone_external_id();
     for(int id=1;id<=2;++id) {
         if(!guests[id])continue;
         guests[id].command(id==selected?GuestActive|allinone_guest_mask():0);
+        if(id!=selected)guests[id].audio_clear();
         if(id==selected)guests[id].receive(guest_sequence[id],[&](const uint16_t* p,int w,int h){
+            if(!guest_sequence[id])
+                __android_log_print(ANDROID_LOG_INFO,Tag,"GUEST FRAME %d %dx%d",id,w,h);
             allinone_external_frame(id,p,w,h);
         });
     }
@@ -206,6 +209,13 @@ extern "C" JNIEXPORT jboolean JNICALL JNI(nativeFrame)(JNIEnv* env,jclass,jobjec
         boot_logged=true;
         __android_log_print(ANDROID_LOG_INFO,Tag,"SILK READY: %s apps=%d boot=%u",
                             allinone_active(),allinone_app_count(),allinone_boot_count());
+        for(int i=0;i<allinone_app_count();++i) {
+            const char* id=allinone_app_id(i);
+            if(std::strcmp(id,"DOOM")&&std::strcmp(id,"WOLF3D"))continue;
+            int page=allinone_tile_page(i);
+            __android_log_print(ANDROID_LOG_INFO,Tag,"GUEST TILE %s %d %d %d %d %d",
+                id,allinone_tile_x(i),allinone_tile_y(i),page,allinone_tile_page_x(page),allinone_tile_page_y());
+        }
     }
     if(last_app!=allinone_active()) {
         last_app=allinone_active();
@@ -289,7 +299,18 @@ extern "C" JNIEXPORT jint JNICALL JNI(nativeAudioRate)(JNIEnv*,jclass) {return a
 extern "C" JNIEXPORT void JNICALL JNI(nativeAudio)(JNIEnv* env,jclass,jshortArray arr) {
     if(!started || !arr) return;
     const int n=allinone_audio_frames()*2;
-    if(env->GetArrayLength(arr)==n) env->SetShortArrayRegion(arr,0,n,allinone_audio());
+    if(env->GetArrayLength(arr)!=n)return;
+    const int guest=allinone_external_id();
+    if(guest>=1&&guest<=2) {
+        std::array<int16_t,GuestAudioFrames*2> pcm{};
+        if(n/2<=GuestAudioFrames){
+            guests[guest].audio_read(pcm.data(),n/2);
+            const int volume=allinone_volume();
+            for(int i=0;i<n;++i)pcm[i]=int16_t(int32_t(pcm[i])*volume/100);
+            env->SetShortArrayRegion(arr,0,n,pcm.data());return;
+        }
+    }
+    env->SetShortArrayRegion(arr,0,n,allinone_audio());
 }
 extern "C" JNIEXPORT jint JNICALL JNI(nativeHektaRequest)(JNIEnv*,jclass) {
     if(std::strcmp(allinone_active(),"HEKTA")) return 0;

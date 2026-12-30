@@ -132,6 +132,7 @@ jobs:
           adb shell pidof org.pocketos.labs.nativeapp
           adb exec-out screencap -p > dist-android/first-light.png
           adb logcat -d -s PocketOSLabsNative > dist-android/first-light.log
+          python3 tests/android-native/doom_smoke.py | tee dist-android/doom-smoke.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: PocketOS-Labs-Native-candidate

@@ -72,7 +72,7 @@ mask; the Core and web builds are unchanged. Only the selected guest advances.
 Game data is imported through Android's document picker and cached privately.
 DOOM accepts a user IWAD; Wolf accepts W3DSW14.SHR or its 1wolf14.zip wrapper.
 Neither the APK nor native build scripts fetch, embed or distribute game data.
-Classic audio is not enabled in this candidate; full audio parity is pending.
+Wolf PCM and DOOM DMX effects from user-provided data are routed through the existing 44.1 kHz stereo contract. DOOM music remains disabled; full audio parity is pending.
 Neverball and STK remain pending rather than emulated through WASM/WebView.
 The local transport FAST passes. Android NDK CI and phone acceptance are still
 required; do not mark the full sprint released or merge before those gates.

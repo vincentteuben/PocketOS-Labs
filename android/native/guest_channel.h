@@ -13,11 +13,13 @@
 #include <cstdlib>
 
 namespace labs_android {
-constexpr uint32_t GuestMagic=0x504f4731;
-constexpr int GuestWidth=640, GuestHeight=480;
+constexpr uint32_t GuestMagic=0x504f4732;
+constexpr int GuestWidth=640, GuestHeight=480, GuestAudioFrames=4096;
 struct GuestData {
     uint32_t magic, command, sequence, width, height;
     uint16_t pixels[GuestWidth*GuestHeight];
+    uint32_t audio_read,audio_count;
+    int16_t audio[GuestAudioFrames*2];
 };
 constexpr uint32_t GuestActive=1u<<16, GuestStop=1u<<17;
 class GuestChannel {
@@ -73,6 +75,39 @@ public:
         for(int y=0;y<h;y++)std::memcpy(data->pixels+y*w,pixels+y*stride,w*2);
         data->width=uint32_t(w);data->height=uint32_t(h);++data->sequence;
         flock(fd,LOCK_UN);return true;
+    }
+    bool audio_write(const int16_t* pcm,int frames) {
+        if(!data||!pcm||frames<1||frames>GuestAudioFrames||flock(fd,LOCK_EX|LOCK_NB))return false;
+        uint32_t read=data->audio_read,count=data->audio_count;
+        if(read>=GuestAudioFrames||count>GuestAudioFrames){read=0;count=0;}
+        // Drop the oldest excess rather than grow latency unboundedly.
+        uint32_t drop=count+frames>GuestAudioFrames?count+frames-GuestAudioFrames:0;
+        read=(read+drop)%GuestAudioFrames;count-=drop;
+        for(int i=0;i<frames;++i){
+            uint32_t at=(read+count+i)%GuestAudioFrames;
+            data->audio[at*2]=pcm[i*2];data->audio[at*2+1]=pcm[i*2+1];
+        }
+        data->audio_read=read;data->audio_count=count+frames;
+        flock(fd,LOCK_UN);return true;
+    }
+    int audio_read(int16_t* pcm,int frames) {
+        if(!pcm||frames<1||frames>GuestAudioFrames)return 0;
+        std::memset(pcm,0,size_t(frames)*4);
+        if(!data||flock(fd,LOCK_EX|LOCK_NB))return 0;
+        uint32_t read=data->audio_read,count=data->audio_count;
+        if(read>=GuestAudioFrames||count>GuestAudioFrames){read=0;count=0;}
+        int n=frames<int(count)?frames:int(count);
+        for(int i=0;i<n;++i){
+            uint32_t at=(read+i)%GuestAudioFrames;
+            pcm[i*2]=data->audio[at*2];pcm[i*2+1]=data->audio[at*2+1];
+        }
+        data->audio_read=(read+n)%GuestAudioFrames;data->audio_count=count-n;
+        flock(fd,LOCK_UN);return n;
+    }
+    void audio_clear(){
+        if(data&&flock(fd,LOCK_EX|LOCK_NB)==0){
+            data->audio_read=data->audio_count=0;flock(fd,LOCK_UN);
+        }
     }
     template<class Receive> bool receive(uint32_t& last,Receive receive) {
         if(!data||flock(fd,LOCK_EX|LOCK_NB)) return false;

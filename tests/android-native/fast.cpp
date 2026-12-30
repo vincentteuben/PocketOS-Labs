@@ -1,6 +1,7 @@
 #include "../../android/native/deck.h"
 #include "../../android/native/store.h"
 #include "../../android/native/guest_channel.h"
+#include "../../android/native/doom_audio.h"
 #include <cassert>
 #include <sys/wait.h>
 #include <iostream>
@@ -27,6 +28,15 @@ int main() {
     assert(deck.down(1,1,1) && deck.down(2,4,1));
     auto classic=deck.sample(Profile::Classic,10);
     assert(classic.rx==-Limit && classic.buttons==R1 && classic.lx==0);
+    DmxMixer mixer;
+    // Synthetic fixture, not an actual game asset.
+    uint8_t dmx[48]{3,0,0x44,0xac,40,0,0,0};
+    for(int i=24;i<32;++i)dmx[i]=160;
+    assert(!mixer.start(0,dmx,12,127,128));
+    assert(mixer.start(0,dmx,sizeof(dmx),127,128));
+    int16_t block[18]{};
+    mixer.render(block,9);
+    assert(block[0]>0 && block[1]>0 && block[16]==0 && !mixer.playing(0));
     char tmp[]="/tmp/labs-android-XXXXXX";
     const std::string root=mkdtemp(tmp);
     auto path=file_name(root,"apps/score");
@@ -49,6 +59,8 @@ int main() {
         constexpr uint16_t pixels[]={0x1234,0xabcd,0,0xffff};
         assert(!worker.publish(pixels,641,1,641));
         assert(worker.publish(pixels,2,2,2));
+        int16_t pcm[]={10,-10,20,-20};
+        assert(worker.audio_write(pcm,2));
         _exit(0);
     }
     int status=0;assert(waitpid(pid,&status,0)==pid && WIFEXITED(status) && WEXITSTATUS(status)==0);
@@ -57,6 +69,9 @@ int main() {
         assert(w==2&&h==2&&p[0]==0x1234&&p[3]==0xffff);
     }));
     assert(!host.receive(sequence,[](const uint16_t*,int,int){}));
+    int16_t pcm[6]{};
+    assert(host.audio_read(pcm,3)==2 && pcm[0]==10 && pcm[3]==-20 && pcm[4]==0);
+    assert(host.audio_read(pcm,3)==0 && pcm[0]==0);
     host.command(GuestStop);host.close();
     assert(rmdir(root.c_str())==0);
     std::cout<<"PASS Android native touch deck, private storage and cross-process RGB565\n";
